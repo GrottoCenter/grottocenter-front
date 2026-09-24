@@ -2160,6 +2160,7 @@ __metadata:
     "@react-pdf/renderer": "npm:^4.9.2"
     "@reactour/tour": "npm:^3.8.0"
     "@reduxjs/toolkit": "npm:^2.15.0"
+    "@resvg/resvg-wasm": "npm:^2.6.2"
     "@storybook/addon-links": "npm:^10.6.9"
     "@storybook/react-vite": "npm:^10.6.9"
     "@tanstack/react-query": "npm:^5.108.4"
@@ -3751,6 +3752,13 @@ __metadata:
     react-redux:
       optional: true
   checksum: 10/d91848d5271a829ddaccb71657f885c378fb3a1dce2fe92e3e605e588770329f10433c4fc52a23e2dd0b19d9b38deb083bb7bdca15523108e3d0f4c69949029e
+  languageName: node
+  linkType: hard
+
+"@resvg/resvg-wasm@npm:^2.6.2":
+  version: 2.6.2
+  resolution: "@resvg/resvg-wasm@npm:2.6.2"
+  checksum: 10/11f9619e65de2248b1cd5e241cc71848fff7e3eb83f57c3fa36091956daa0146b804b5cf105d4804b77099062f89be09105271e57b67b390cd589f49f097aba4
   languageName: node
   linkType: hard
 
