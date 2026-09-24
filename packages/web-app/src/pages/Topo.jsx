@@ -1,8 +1,9 @@
 import React from 'react';
 
 import DocumentSvgViewer from '@/components/common/Maps/DocumentSvgViewer';
+import { withBase } from '@/utils/publicUrl';
 
-const SVG_URL = '/la-grande-topo.svg';
+const SVG_URL = withBase('/la-grande-topo.svg');
 
 // Minimal dedicated page for the SVG topo viewer (route /ui/topo).
 const Topo = () => (

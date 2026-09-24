@@ -343,11 +343,15 @@ export default defineConfig(({ mode }) => {
           // for content most will never see. Mobile JPGs are already outside
           // the precache glob and excluded from the runtime image cache — this
           // extends the same intent to the tablet PNGs.
+          // la-grande-topo.svg is fetched on demand: at ~10 MB it exceeds
+          // Workbox's precache limit and would penalize users who never open
+          // the dedicated viewer. A runtime rule below caches it after use.
           globIgnores: [
             '**/stats.html',
             '**/*.{gz,br}',
             '**/.well-known/**',
             '**/screenshots/**',
+            '**/la-grande-topo.svg',
             // Loading the static preview must not download the 3D engine,
             // including through the service worker's background installation.
             '**/modelViewer-*.js',
@@ -729,6 +733,24 @@ export default defineConfig(({ mode }) => {
                 cacheName: `blob-images-full${cacheSuffix}`,
                 expiration: {
                   maxEntries: 50,
+                  purgeOnQuotaError: true
+                },
+                cacheableResponse: { statuses: [0, 200] }
+              }
+            },
+            {
+              // The dedicated topo viewer's SVG is too large to precache. Cache
+              // it only after the viewer is opened so subsequent visits also
+              // work offline without adding ~10 MB to every installation.
+              urlPattern: ({ url, sameOrigin }) =>
+                sameOrigin &&
+                /^\/(?:pr\/\d+\/)?la-grande-topo\.svg$/.test(url.pathname),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: `static-topo${cacheSuffix}`,
+                expiration: {
+                  maxEntries: 1,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
                   purgeOnQuotaError: true
                 },
                 cacheableResponse: { statuses: [0, 200] }
