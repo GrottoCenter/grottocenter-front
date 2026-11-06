@@ -21,6 +21,8 @@ import {
   useLicenses,
   findLicenseByName,
   useLinkDocumentToEntrance,
+  usePoint,
+  useLinkDocumentsToPoint,
   usePermissions,
   useCreateDocument,
   useUpdateDocument
@@ -113,8 +115,18 @@ export const DocumentSubmission = ({
     (wantsEntranceLink && !linkedEntrance);
   const canSubmit = isFormValid && !isResolvingDocument;
   const linkEntranceMutation = useLinkDocumentToEntrance();
+  const pointIdParam = isNewDocument && searchParams.get('pointId');
+  const pointId = Number(pointIdParam);
+  const canLoadPoint =
+    Boolean(pointIdParam) &&
+    permissions.isAuth &&
+    Number.isSafeInteger(pointId) &&
+    pointId > 0;
+  const { data: linkedPoint } = usePoint(canLoadPoint ? pointId : null);
+  const linkPointMutation = useLinkDocumentsToPoint();
   const createdDocument = createMutation.data?.document;
-  const isLinking = linkEntranceMutation.isPending;
+  const isLinking =
+    linkEntranceMutation.isPending || linkPointMutation.isPending;
   const hasUnsavedChanges =
     permissions.isAuth &&
     ((!isDocSubmittedWithSuccess && (isDirty || isSubmitting)) || isLinking);
@@ -134,10 +146,18 @@ export const DocumentSubmission = ({
   }, [hasUnsavedChanges]);
 
   const linkCreatedDocument = savedDocument => {
-    linkEntranceMutation.mutate({
-      entranceId: linkedEntrance.id,
-      document: savedDocument
-    });
+    if (linkedEntrance) {
+      linkEntranceMutation.mutate({
+        entranceId: linkedEntrance.id,
+        document: savedDocument
+      });
+    }
+    if (canLoadPoint) {
+      linkPointMutation.mutate({
+        pointId,
+        documents: [savedDocument]
+      });
+    }
   };
 
   const submitDocument = () => {
@@ -145,7 +165,7 @@ export const DocumentSubmission = ({
     if (isNewDocument) {
       createMutation.mutate(document, {
         onSuccess: ({ document: savedDocument }) => {
-          if (linkedEntrance && savedDocument?.id)
+          if ((linkedEntrance || canLoadPoint) && savedDocument?.id)
             linkCreatedDocument(savedDocument);
         }
       });
@@ -184,6 +204,7 @@ export const DocumentSubmission = ({
   const resetSubmissionState = () => {
     createMutation.reset();
     linkEntranceMutation.reset();
+    linkPointMutation.reset();
     setSkipEntranceLink(false);
   };
 
@@ -280,6 +301,9 @@ export const DocumentSubmission = ({
             <FormContent
               onCancel={onCancel}
               linkedEntrance={linkedEntrance}
+              linkedPointName={
+                canLoadPoint ? (linkedPoint?.label ?? String(pointId)) : null
+              }
               entranceNotice={
                 wantsEntranceLink &&
                 !linkedEntrance && (

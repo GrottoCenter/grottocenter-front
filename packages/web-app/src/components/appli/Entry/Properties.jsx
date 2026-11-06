@@ -19,8 +19,8 @@ import {
   SECTION_TITLE_ACTION_BUTTON_SX,
   TOUCH_SECTION_ACTION_BUTTON_SX
 } from '@/components/common/sectionActionButtonStyles';
-import { useAnchorScroll, useCoordinatePreference, getCRSLabel } from '@/hooks';
-import CoordinateDisplay from '../../common/CoordinateDisplay';
+import CoordinatesProperty from '@/components/common/Properties/CoordinatesProperty';
+import { useAnchorScroll } from '@/hooks';
 
 import DataQualityBadge from '../../common/DataQualityBadge';
 import DataQualityHelpButton from '../../common/DataQualityBadge/DataQualityHelpButton';
@@ -100,7 +100,6 @@ const Properties = ({
   useAnchorScroll(LOCATION_ANCHOR);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const categoriesId = useId();
-  const [preferredCRS] = useCoordinatePreference();
   const massifsWithType =
     entrance?.massifs?.filter(m => m.undergroundType) ?? [];
   const cityValue = [entrance?.city, entrance?.region]
@@ -151,18 +150,13 @@ const Properties = ({
   const locationDetails = (
     <>
       {hasVisibleCoordinates && (
-        <Property
+        <CoordinatesProperty
           loading={isLoading}
-          label={`${formatMessage({ id: 'Coordinates' })} (${getCRSLabel(preferredCRS)})`}
-          value={
-            <CoordinateDisplay
-              latitude={latitude}
-              longitude={longitude}
-              precision={entrance.precision}
-              showMapLinks
-            />
-          }
-          icon={<CustomIcon type="coordinates" />}
+          latitude={latitude}
+          longitude={longitude}
+          precision={entrance.precision}
+          entityType="entrance"
+          entityId={id}
         />
       )}
       {hasLocationDetails && (
