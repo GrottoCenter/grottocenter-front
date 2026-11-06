@@ -70,6 +70,12 @@ export const entranceKeys = {
   featuredImage: id => [...entranceKeys.detail(id), 'featuredImage']
 };
 
+export const pointKeys = {
+  all: ['point'],
+  list: () => [...pointKeys.all, 'list'],
+  detail: detailKey('point')
+};
+
 export const personKeys = {
   all: ['person'],
   duplicates: ['person', 'authorDuplicates'],
