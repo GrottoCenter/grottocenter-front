@@ -1,9 +1,10 @@
 # Search visibility
 
-**The SPA is permanently `noindex` and `Disallow: /`.** Once the generated
-pages ship, `robots.txt` will also allow the few hub prefixes they are served at
-([grottocenter-api#1935](https://github.com/GrottoCenter/grottocenter-api/issues/1935),
-see below). Search visibility does not come from this app. It comes from static HTML pages that the API generates
+**The SPA is permanently `noindex` and `Disallow: /`.** `robots.txt` allows only
+the prefixes where the edge Worker serves a generated page, one entity type at a
+time: organizations first, then massifs, caves and the country and region hubs
+([grottocenter-api#1888](https://github.com/GrottoCenter/grottocenter-api/issues/1888)).
+Search visibility does not come from this app. It comes from static HTML pages that the API generates
 nightly from a SQL view enforcing every disclosure rule, and uploads to static
 hosting. Tracking issue:
 [GrottoCenter/grottocenter-api#1889](https://github.com/GrottoCenter/grottocenter-api/issues/1889).
@@ -11,8 +12,9 @@ hosting. Tracking issue:
 The two files that keep the SPA out of search indexes are:
 
 - `packages/web-app/index.html`: `<meta name="robots" content="noindex, nofollow" />`
-- `packages/web-app/public/robots.txt`: `User-agent: *` / `Disallow: /` (plus the
-  hub `Allow` lines once grottocenter-api#1935 lands)
+- `packages/web-app/public/robots.txt`: `User-agent: *` / `Disallow: /`, plus an
+  `Allow` line for each type whose generated pages are live at the edge
+  (organizations so far)
 
 `src/crawlPosture.test.js` fails if either file drifts from this posture
 ([#1500](https://github.com/GrottoCenter/grottocenter-front/issues/1500)).
@@ -21,9 +23,9 @@ The two files that keep the SPA out of search indexes are:
 HTML anyway. The two do not stack: a compliant crawler blocked by `Disallow: /`
 never downloads `index.html`, so it never sees the meta. Neither alone guarantees
 a URL is never listed, since a disallowed URL can still appear without a snippet
-when external sites link to it. At the allowed hub prefixes, `robots.txt` lets
+when external sites link to it. At the allowed prefixes, `robots.txt` lets
 crawlers in, so the `noindex` meta is the only protection for the SPA shell
-served there. Keep both; don't remove one as redundant.
+served there to anyone the edge does not recognise as a verified crawler. Keep both; don't remove one as redundant.
 
 If you were asked to "add SEO to the front-end", read the rest of this page
 first. An earlier plan put the work in this repo and lost. Each rejected idea
@@ -95,12 +97,12 @@ sounds reasonable on its own, so the reasoning is recorded here.
 - **Instead:** generated pages built from a whitelist, given only to verified
   crawlers at the same address. There is no separate crawler `robots.txt`: the
   tracked `public/robots.txt` is the only one, and it is the same for everyone and
-  every preview. It stays `Disallow: /` except for the few hub prefixes the
-  generated pages are served at, which
-  [grottocenter-api#1935](https://github.com/GrottoCenter/grottocenter-api/issues/1935)
-  adds; `src/crawlPosture.test.js` rejects any `Allow` line outside those hubs.
-  Other clients get the `noindex` shell at those addresses, so don't widen the allow-list to make the
-  SPA crawlable.
+  every preview. It stays `Disallow: /` except for the prefixes the generated
+  pages are served at (`/ui/organizations/`, `/ui/massifs/`, `/ui/caves/` and
+  `/ui/countries`), added one type per stage as its Worker route goes live;
+  `src/crawlPosture.test.js` rejects any `Allow` line outside those four.
+  Other clients get the `noindex` shell at those addresses, so don't widen the
+  allow-list to make the SPA crawlable.
 
 ### Serving the bot pages live from the Sails API
 
