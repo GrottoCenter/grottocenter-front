@@ -1,3 +1,10 @@
 # https://www.robotstxt.org/robotstxt.html
 User-agent: *
 Disallow: /
+# Generated pages that the edge Worker serves to verified crawlers
+# (grottocenter-api#1933). One entity type at a time (grottocenter-api#1888):
+# organizations first, then massifs, caves and the hubs.
+# Guarded by src/crawlPosture.test.js (#1500).
+Allow: /ui/organizations/
+
+Sitemap: https://grottocenter.org/sitemap.xml
