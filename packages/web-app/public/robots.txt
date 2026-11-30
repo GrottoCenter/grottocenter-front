@@ -6,5 +6,8 @@ Disallow: /
 # organizations first, then massifs, caves and the hubs.
 # Guarded by src/crawlPosture.test.js (#1500).
 Allow: /ui/organizations/
+# Sitemaps sit at the root (index and shards), outside /ui/.
+Allow: /sitemap.xml
+Allow: /sitemap-
 
 Sitemap: https://grottocenter.org/sitemap.xml
