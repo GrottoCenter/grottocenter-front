@@ -24,8 +24,10 @@ import { describe, expect, it } from 'vitest';
 
 const WEB_APP_ROOT = resolve(fileURLToPath(import.meta.url), '../..');
 
-// The only `Allow` lines robots.txt may contain: the hubs served by the edge
-// Worker (GrottoCenter/grottocenter-api#1935). The test compares the text of
+// The only `Allow` lines robots.txt may contain: the prefixes where the edge
+// Worker serves a generated page, added one entity type per stage
+// (organizations, massifs, caves, then the country and region hubs;
+// GrottoCenter/grottocenter-api#1888 and #1935). The test compares the text of
 // each line exactly, but crawlers apply `Allow` as a path PREFIX, so each line
 // also reaches everything beneath it (`/ui/caves/` covers every cave detail
 // page; `/ui/countries` covers `/ui/countries/FR/entrances`). That reach is
@@ -124,6 +126,33 @@ const getUnexpectedAllows = robotsTxt =>
 const hasRootDisallow = robotsTxt =>
   hasWildcardGroup(robotsTxt) &&
   getGroupsWithoutRootDisallow(robotsTxt).length === 0;
+
+// Fallback exclusions the service worker serves itself (precached or runtime
+// cached static files). Every other `navigationFallback.exclude` entry
+// (public/staticwebapp.config.json) is answered by the edge Worker or the
+// static hosting, so the service worker's `navigateFallbackDenylist`
+// (vite.config.mjs) must deny it to the app shell. A new exclusion fails the
+// check until it is denied or added here on purpose.
+const SERVED_BY_SW = ['/images/*', '/assets/*', '/sw.js'];
+
+// How an exclude entry reads in vite.config.mjs, after `escapeRegex(base)}`:
+// the leading slash is the base, a trailing `/*` or `*` is a prefix match, and
+// a dot is escaped (`\\.` in the source text).
+const denylistSourceOf = path =>
+  path
+    .slice(1)
+    .replace(/\/?\*$/, '')
+    .replace(/\./g, '\\\\.');
+
+const getMissingDenylistEntries = (staticWebAppConfig, viteConfigSource) =>
+  JSON.parse(staticWebAppConfig)
+    .navigationFallback.exclude.filter(path => !SERVED_BY_SW.includes(path))
+    .filter(
+      path =>
+        !viteConfigSource.includes(
+          `escapeRegex(base)}${denylistSourceOf(path)}`
+        )
+    );
 
 describe('crawl posture: the SPA stays blocked', () => {
   it(`keeps noindex in the robots meta of index.html. ${DELIBERATE}`, () => {
@@ -260,5 +289,47 @@ describe('crawl posture: the guard detects loosening', () => {
     expect(
       getUnexpectedAllows('User-agent: *\n# Allow: /ui/entrances/\nDisallow: /')
     ).toEqual([]);
+  });
+});
+
+describe('crawl posture: the service worker does not shadow the edge', () => {
+  const staticWebAppConfig = () =>
+    readWebAppFile('public/staticwebapp.config.json');
+
+  it('denies in the service worker every edge-answered fallback exclusion', () => {
+    expect(
+      getMissingDenylistEntries(
+        staticWebAppConfig(),
+        readWebAppFile('vite.config.mjs')
+      )
+    ).toEqual([]);
+  });
+
+  it('detects an exclusion the service worker does not deny', () => {
+    const withoutShards = readWebAppFile('vite.config.mjs')
+      .split('\n')
+      .filter(line => !line.includes('}sitemap-`'))
+      .join('\n');
+    expect(
+      getMissingDenylistEntries(staticWebAppConfig(), withoutShards)
+    ).toEqual(['/sitemap-*']);
+  });
+
+  it('ignores the static files the service worker serves itself', () => {
+    const config = JSON.stringify({
+      navigationFallback: { exclude: SERVED_BY_SW }
+    });
+    expect(getMissingDenylistEntries(config, '')).toEqual([]);
+  });
+
+  it('flags a new exclusion under any prefix until it is denied', () => {
+    const config = JSON.stringify({
+      navigationFallback: {
+        exclude: ['/images/*', '/feeds/*', '/.well-known/*']
+      }
+    });
+    expect(
+      getMissingDenylistEntries(config, readWebAppFile('vite.config.mjs'))
+    ).toEqual(['/feeds/*']);
   });
 });
