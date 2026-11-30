@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
  * visible, reviewed change to this test as well.
  * Covers: robots / crawler-specific metas, every robots.txt group (each must
  * keep `Disallow: /`, and a `User-agent: *` group must exist), and the
- * allow-list of hubs.
+ * allow-list of hubs and sitemap files.
  * See https://github.com/GrottoCenter/grottocenter-front/issues/1500
  */
 
@@ -169,7 +169,7 @@ describe('crawl posture: the SPA stays blocked', () => {
     expect(hasRootDisallow(readWebAppFile('public/robots.txt'))).toBe(true);
   });
 
-  it(`allows nothing beyond the generated hubs. ${DELIBERATE}`, () => {
+  it(`allows nothing beyond the generated hubs and the sitemaps. ${DELIBERATE}`, () => {
     expect(getUnexpectedAllows(readWebAppFile('public/robots.txt'))).toEqual(
       []
     );
@@ -292,6 +292,14 @@ describe('crawl posture: the guard detects loosening', () => {
       .join('\n')}\nSitemap: https://grottocenter.org/sitemap.xml\n`;
     expect(getUnexpectedAllows(robots)).toEqual([]);
     expect(hasRootDisallow(robots)).toBe(true);
+  });
+
+  it('flags a widened sitemap allow', () => {
+    expect(
+      getUnexpectedAllows(
+        'User-agent: *\nDisallow: /\nAllow: /sitemap\nAllow: /sitemap-\n'
+      )
+    ).toEqual(['/sitemap']);
   });
 
   it('ignores comments when reading rules', () => {
