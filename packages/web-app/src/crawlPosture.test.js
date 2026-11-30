@@ -160,6 +160,31 @@ const getMissingDenylistEntries = (staticWebAppConfig, viteConfigSource) =>
         )
     );
 
+// Denylist entries that have no `navigationFallback.exclude` twin: calls to
+// the API are not static-hosting exclusions, but the service worker must still
+// not answer them with the app shell.
+const DENIED_WITHOUT_EXCLUSION = ['api'];
+
+// The reverse of getMissingDenylistEntries: a `navigateFallbackDenylist` entry
+// in vite.config.mjs that no exclusion asks for (typically left behind when an
+// exclusion is removed). Only the denylist array is read, because
+// `escapeRegex(base)` is used elsewhere in that file.
+const getStaleDenylistEntries = (staticWebAppConfig, viteConfigSource) => {
+  const denylist = /navigateFallbackDenylist:\s*\[([^\]]*)\]/.exec(
+    viteConfigSource
+  );
+  if (!denylist) return ['navigateFallbackDenylist not found'];
+  const expected = [
+    ...JSON.parse(staticWebAppConfig)
+      .navigationFallback.exclude.filter(path => !SERVED_BY_SW.includes(path))
+      .map(denylistSourceOf),
+    ...DENIED_WITHOUT_EXCLUSION
+  ];
+  return [...denylist[1].matchAll(/escapeRegex\(base\)\}([^`(]*)/g)]
+    .map(([, entry]) => entry)
+    .filter(entry => !expected.includes(entry));
+};
+
 describe('crawl posture: the SPA stays blocked', () => {
   it(`keeps noindex in the robots meta of index.html. ${DELIBERATE}`, () => {
     expect(hasNoindex(readWebAppFile('index.html'))).toBe(true);
@@ -310,6 +335,10 @@ describe('crawl posture: the guard detects loosening', () => {
 });
 
 describe('crawl posture: the service worker does not shadow the edge', () => {
+  // One denylist line as it reads in vite.config.mjs.
+  const denylistLine = entry =>
+    `new RegExp(\`^\${escapeRegex(base)}${entry}\`)`;
+
   const staticWebAppConfig = () =>
     readWebAppFile('public/staticwebapp.config.json');
 
@@ -330,6 +359,51 @@ describe('crawl posture: the service worker does not shadow the edge', () => {
     expect(
       getMissingDenylistEntries(staticWebAppConfig(), withoutShards)
     ).toEqual(['/sitemap-*']);
+  });
+
+  it('denies in the service worker nothing that no exclusion asks for', () => {
+    expect(
+      getStaleDenylistEntries(
+        staticWebAppConfig(),
+        readWebAppFile('vite.config.mjs')
+      )
+    ).toEqual([]);
+  });
+
+  it('detects a denylist entry left behind by a removed exclusion', () => {
+    const withStaleEntry = readWebAppFile('vite.config.mjs').replace(
+      'sitemap-`)',
+      `sitemap-\`),\n            ${denylistLine('sitemaps/')}`
+    );
+    expect(
+      getStaleDenylistEntries(staticWebAppConfig(), withStaleEntry)
+    ).toEqual(['sitemaps/']);
+  });
+
+  it('detects a denylist entry when its exclusion is removed', () => {
+    const config = JSON.stringify({
+      navigationFallback: {
+        exclude: ['/.well-known/*', '/robots.txt', '/sitemap.xml']
+      }
+    });
+    expect(
+      getStaleDenylistEntries(config, readWebAppFile('vite.config.mjs'))
+    ).toEqual(['sitemap-']);
+  });
+
+  it('does not read escapeRegex(base) outside the denylist', () => {
+    const source =
+      `const re = path => new RegExp(\`\${escapeRegex(base)}\${path}\`);\n` +
+      `navigateFallbackDenylist: [${denylistLine('api')}]`;
+    expect(
+      getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
+    ).toEqual([]);
+  });
+
+  it('fails when the denylist cannot be found', () => {
+    expect(
+      getStaleDenylistEntries(staticWebAppConfig(), 'export default {}')
+    ).toEqual(['navigateFallbackDenylist not found']);
   });
 
   it('ignores the static files the service worker serves itself', () => {
