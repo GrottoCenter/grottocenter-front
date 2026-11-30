@@ -119,7 +119,13 @@ const selectAuthorization = async (title = permission.title, query = title) => {
     openAdvancedMetadata();
   await user.clear(input);
   await user.type(input, query);
-  await user.click(await screen.findByRole('option', { name: title }));
+  const option = await screen.findByRole('option', {
+    name: new RegExp(title)
+  });
+  expect(within(option).getByTestId('document-type-icon')).toHaveAccessibleName(
+    messages['Authorization To Publish']
+  );
+  await user.click(option);
 };
 
 const LicenseRecoveryForm = ({ parentId }) => {
@@ -301,6 +307,56 @@ describe('editing document publication rights', () => {
       expect(body.get('authorsOrganization')).toBe('[]');
     }
   );
+
+  it('suggests the current user again after an Image → Collection → Image round-trip', async () => {
+    renderSubmission({}, { isNewDocument: true });
+    fireEvent.click(await screen.findByTestId('document-type-5'));
+    await screen.findByTestId('document-author-persons-1');
+    fireEvent.click(screen.getByTestId('document-type-4'));
+    openAdvancedMetadata();
+    expect(
+      screen.queryByTestId('document-author-persons-1')
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('document-type-5'));
+    expect(
+      await screen.findByTestId('document-author-persons-1')
+    ).toHaveTextContent('Original author');
+  });
+
+  it('preserves chosen author credits when creating a collection from an image', async () => {
+    const user = userEvent.setup();
+    const coAuthor = { id: 2, nickname: 'Co-author', _type: 'persons' };
+    apiPost.mockResolvedValue({ results: [coAuthor] });
+    renderSubmission({}, { isNewDocument: true });
+    fireEvent.click(await screen.findByTestId('document-type-5'));
+    await screen.findByTestId('document-author-persons-1');
+    await user.type(
+      within(screen.getByTestId('document-authors')).getByRole('combobox'),
+      coAuthor.nickname
+    );
+    await user.click(await screen.findByRole('option', { name: /Co-author/ }));
+    await screen.findByTestId('document-author-persons-2');
+    fireEvent.click(screen.getByTestId('document-type-4'));
+    openAdvancedMetadata();
+    expect(screen.getByTestId('document-author-persons-1')).toBeInTheDocument();
+    expect(screen.getByTestId('document-author-persons-2')).toBeInTheDocument();
+    fireEvent.change(
+      screen.getByTestId('document-title').querySelector('input'),
+      { target: { value: 'Credited collection' } }
+    );
+    fireEvent.change(
+      screen.getByTestId('document-description').querySelector('textarea'),
+      { target: { value: 'Collection summary' } }
+    );
+    const submit = screen.getByTestId('document-submit');
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(apiPostForm).toHaveBeenCalledOnce());
+    const body = apiPostForm.mock.calls[0][1];
+    expect(body.get('type')).toBe('Collection');
+    expect(body.get('authors[0][id]')).toBe('1');
+    expect(body.get('authors[1][id]')).toBe('2');
+  });
 
   it('requires an explicit license when attaching an authorization to a collection', async () => {
     renderSubmission({

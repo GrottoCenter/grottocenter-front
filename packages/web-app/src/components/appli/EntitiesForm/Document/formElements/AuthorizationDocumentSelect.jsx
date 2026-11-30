@@ -1,10 +1,9 @@
-import { createElement } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Autocomplete } from '@mui/material';
 
 import EntityAutocompleteInput from '@/components/common/AutoCompleteSearch/EntityAutocompleteInput';
-import IconLabel from '@/components/common/IconLabel';
+import { entityOptionForSelector } from '@/helpers/Entity';
 import { AUTOCOMPLETE_MIN_CHARACTERS } from '@/conf/config';
 import { useEntitySearch } from '@/hooks';
 import {
@@ -71,13 +70,11 @@ const AuthorizationDocumentSelect = ({
       getOptionKey={doc => doc.id}
       getOptionLabel={doc => doc.title ?? ''}
       renderOption={(props, doc) =>
-        createElement(
-          'li',
-          props,
-          <IconLabel icon={authorizationIcon} alignToFirstLine>
-            {doc.title}
-          </IconLabel>
-        )
+        entityOptionForSelector(props, {
+          ...doc,
+          _type: 'documents',
+          type: DocumentTypes.AUTHORIZATION_TO_PUBLISH
+        })
       }
       isOptionEqualToValue={isSameAuthorization}
       value={value ?? null}

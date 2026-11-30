@@ -198,8 +198,9 @@ describe('Editing a document with publication authorization', () => {
         filter: { type: ['Authorization To Publish'] }
       });
     cy.contains('[role="option"]', permission.title)
-      .find('[data-testid="authorization-type-icon"]')
-      .should('be.visible');
+      .find('[data-testid="document-type-icon"]')
+      .should('be.visible')
+      .and('have.attr', 'aria-label', 'Authorization To Publish');
     cy.contains('[role="option"]', permission.title).click();
     cy.get('[data-testid="collection-publication-rights"]')
       .find('[data-testid="authorization-type-icon"]')
