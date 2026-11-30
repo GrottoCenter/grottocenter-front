@@ -366,8 +366,7 @@ export default defineConfig(({ mode }) => {
             // Workbox tests pathname + search, so allow a query string.
             new RegExp(`^${escapeRegex(base)}robots\\.txt(?:\\?|$)`),
             new RegExp(`^${escapeRegex(base)}sitemap\\.xml(?:\\?|$)`),
-            new RegExp(`^${escapeRegex(base)}sitemap-`),
-            new RegExp(`^${escapeRegex(base)}sitemaps/`)
+            new RegExp(`^${escapeRegex(base)}sitemap-`)
           ],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
