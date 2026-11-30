@@ -8,8 +8,7 @@
       "/sw.js",
       "/robots.txt",
       "/sitemap.xml",
-      "/sitemap-*",
-      "/sitemaps/*"
+      "/sitemap-*"
     ]
   },
   "globalHeaders": {
