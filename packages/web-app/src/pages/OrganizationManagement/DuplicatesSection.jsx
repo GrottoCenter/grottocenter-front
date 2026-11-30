@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useQueries } from '@tanstack/react-query';
@@ -554,6 +554,7 @@ const getOrganizationsPage = ({ pageParam, signal }) =>
   );
 
 const DuplicatesSection = ({ onPreview }) => {
+  const headingId = useId();
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const { query, hasStarted, hasCompleted, progress, analyze, cancel } =
@@ -613,12 +614,9 @@ const DuplicatesSection = ({ onPreview }) => {
   return (
     <Card
       component="section"
-      aria-labelledby="organization-duplicates-heading"
+      aria-labelledby={headingId}
       sx={{ minWidth: 0, p: { xs: 1.5, sm: 2 } }}>
-      <Typography
-        id="organization-duplicates-heading"
-        variant="h2"
-        sx={{ mb: 1 }}>
+      <Typography id={headingId} variant="h2" sx={{ mb: 1 }}>
         {formatMessage({ id: 'duplicates.heading' })}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

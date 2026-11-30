@@ -10,6 +10,7 @@ import {
   useDeleteOrganization
 } from '@/hooks';
 import OrganizationManagement from './index';
+import DuplicatesSection from './DuplicatesSection';
 
 vi.mock('@/api/client', () => ({
   apiGet: vi.fn(),
@@ -94,6 +95,30 @@ it('keeps non-moderators out and never requests the list', async () => {
 
   expect(await screen.findByText('Dashboard')).toBeInTheDocument();
   expect(apiPost).not.toHaveBeenCalled();
+});
+
+it('associates each duplicates section with its own unique heading', () => {
+  renderWithProviders(
+    <>
+      <DuplicatesSection onPreview={vi.fn()} />
+      <DuplicatesSection onPreview={vi.fn()} />
+    </>,
+    { messages }
+  );
+
+  const sections = screen.getAllByRole('region', {
+    name: 'Probable duplicates'
+  });
+  const headingIds = sections.map(section => {
+    const heading = within(section).getByRole('heading', {
+      name: 'Probable duplicates',
+      level: 2
+    });
+    expect(section).toHaveAttribute('aria-labelledby', heading.id);
+    expect(document.getElementById(heading.id)).toBe(heading);
+    return heading.id;
+  });
+  expect(new Set(headingIds).size).toBe(2);
 });
 
 it('scans the organization catalog and supports previewing a duplicate', async () => {
