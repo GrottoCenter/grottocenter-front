@@ -150,39 +150,92 @@ const denylistSourceOf = path =>
     .replace(/\/?\*$/, '')
     .replace(/\./g, '\\\\.');
 
-const getMissingDenylistEntries = (staticWebAppConfig, viteConfigSource) =>
-  JSON.parse(staticWebAppConfig)
-    .navigationFallback.exclude.filter(path => !SERVED_BY_SW.includes(path))
-    .filter(
-      path =>
-        !viteConfigSource.includes(
-          `escapeRegex(base)}${denylistSourceOf(path)}`
-        )
-    );
-
 // Denylist entries that have no `navigationFallback.exclude` twin: calls to
 // the API are not static-hosting exclusions, but the service worker must still
 // not answer them with the app shell.
 const DENIED_WITHOUT_EXCLUSION = ['api'];
 
-// The reverse of getMissingDenylistEntries: a `navigateFallbackDenylist` entry
-// in vite.config.mjs that no exclusion asks for (typically left behind when an
-// exclusion is removed). Only the denylist array is read, because
-// `escapeRegex(base)` is used elsewhere in that file.
-const getStaleDenylistEntries = (staticWebAppConfig, viteConfigSource) => {
-  const denylist = /navigateFallbackDenylist:\s*\[([^\]]*)\]/.exec(
-    viteConfigSource
+// The text between the brackets of `navigateFallbackDenylist: [...]`, or null.
+// Brackets are counted, so a character class (`[^/]+`) or a bracket in a
+// comment inside the array does not end it early. In the file text a regex
+// backslash is written twice (`\\]` is the regex `\]`), so a bracket that
+// follows an odd number of backslash PAIRS is escaped and is not counted.
+const getDenylistSource = viteConfigSource => {
+  const key = viteConfigSource.indexOf('navigateFallbackDenylist:');
+  if (key === -1) return null;
+  const open = viteConfigSource.indexOf('[', key);
+  if (open === -1) return null;
+  let depth = 0;
+  let backslashes = 0;
+  for (let i = open; i < viteConfigSource.length; i += 1) {
+    const char = viteConfigSource[i];
+    const escaped = Math.floor(backslashes / 2) % 2 === 1;
+    backslashes = char === '\\' ? backslashes + 1 : 0;
+    if (!escaped && char === '[') depth += 1;
+    if (!escaped && char === ']') {
+      depth -= 1;
+      if (depth === 0) return viteConfigSource.slice(open + 1, i);
+    }
+  }
+  return null;
+};
+
+// The `(?:\\?|$)` suffix some entries carry so a query string still matches
+// (Workbox tests pathname + search), as it reads in the file text.
+const QUERY_SUFFIX = /\(\?:\\\\\?\|\$\)$/;
+
+// The entries of the denylist, as they read after `escapeRegex(base)}`, minus
+// the query-string suffix. Only the denylist array is read, because
+// `escapeRegex(base)` is used elsewhere in vite.config.mjs. Every entry must
+// be written as `new RegExp(`^${escapeRegex(base)}<path>`)` to be seen:
+// `foreign` is true when the array holds a `new RegExp(` that is not built
+// that way, or an entry with a group other than that suffix (a group can
+// narrow what it matches, so it is not an exact match for a path). A regex
+// literal (`/^\/feeds\//`) is not counted at all, so don't write one there.
+const getDenylistEntries = viteConfigSource => {
+  const source = getDenylistSource(viteConfigSource);
+  if (source === null) return { found: false, entries: [], foreign: false };
+  const entries = [...source.matchAll(/escapeRegex\(base\)\}([^`]*)`/g)].map(
+    ([, entry]) => entry.replace(QUERY_SUFFIX, '')
   );
-  if (!denylist) return ['navigateFallbackDenylist not found'];
+  const regexCount = (source.match(/new RegExp\(/g) || []).length;
+  return {
+    found: true,
+    entries,
+    foreign: regexCount !== entries.length || entries.some(e => e.includes('('))
+  };
+};
+
+const getExclusionsToDeny = staticWebAppConfig =>
+  JSON.parse(staticWebAppConfig).navigationFallback.exclude.filter(
+    path => !SERVED_BY_SW.includes(path)
+  );
+
+// An exclusion the service worker does not deny (exact entry, not a substring:
+// an exclusion `/sitemap` is not covered by `sitemap-`).
+const getMissingDenylistEntries = (staticWebAppConfig, viteConfigSource) => {
+  const { entries } = getDenylistEntries(viteConfigSource);
+  return getExclusionsToDeny(staticWebAppConfig).filter(
+    path => !entries.includes(denylistSourceOf(path))
+  );
+};
+
+// The reverse: a denylist entry that no exclusion asks for (typically left
+// behind when an exclusion is removed). Reports a denylist it cannot read
+// instead of passing with nothing checked.
+const getStaleDenylistEntries = (staticWebAppConfig, viteConfigSource) => {
+  const { found, entries, foreign } = getDenylistEntries(viteConfigSource);
+  if (!found) return ['navigateFallbackDenylist not found'];
+  if (foreign) {
+    return [
+      'navigateFallbackDenylist has an entry not built from escapeRegex(base)'
+    ];
+  }
   const expected = [
-    ...JSON.parse(staticWebAppConfig)
-      .navigationFallback.exclude.filter(path => !SERVED_BY_SW.includes(path))
-      .map(denylistSourceOf),
+    ...getExclusionsToDeny(staticWebAppConfig).map(denylistSourceOf),
     ...DENIED_WITHOUT_EXCLUSION
   ];
-  return [...denylist[1].matchAll(/escapeRegex\(base\)\}([^`(]*)/g)]
-    .map(([, entry]) => entry)
-    .filter(entry => !expected.includes(entry));
+  return entries.filter(entry => !expected.includes(entry));
 };
 
 describe('crawl posture: the SPA stays blocked', () => {
@@ -383,7 +436,9 @@ describe('crawl posture: the service worker does not shadow the edge', () => {
   it('detects a denylist entry when its exclusion is removed', () => {
     const config = JSON.stringify({
       navigationFallback: {
-        exclude: ['/.well-known/*', '/robots.txt', '/sitemap.xml']
+        exclude: JSON.parse(
+          staticWebAppConfig()
+        ).navigationFallback.exclude.filter(path => path !== '/sitemap-*')
       }
     });
     expect(
@@ -398,6 +453,81 @@ describe('crawl posture: the service worker does not shadow the edge', () => {
     expect(
       getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
     ).toEqual([]);
+  });
+
+  it('keeps reading after a bracket inside the denylist', () => {
+    const source = [
+      'navigateFallbackDenylist: [',
+      denylistLine('feeds/[^/]+'),
+      '// see [#1500]',
+      denylistLine('old/'),
+      ']'
+    ].join('\n');
+    expect(
+      getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
+    ).toEqual(['feeds/[^/]+', 'old/']);
+  });
+
+  it('keeps reading after an escaped bracket in an entry', () => {
+    const source = [
+      'navigateFallbackDenylist: [',
+      denylistLine('x[^\\\\]]'),
+      denylistLine('old/'),
+      ']'
+    ].join('\n');
+    expect(
+      getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
+    ).toEqual(['x[^\\\\]]', 'old/']);
+  });
+
+  it('counts a bracket after an escaped backslash', () => {
+    // File text `x[\\\\]` is the regex `x[\\]`: the class closes. `y\\[` is the
+    // regex `y\[`: an escaped bracket that opens nothing.
+    const source = [
+      'navigateFallbackDenylist: [',
+      denylistLine('x[\\\\\\\\]'),
+      denylistLine('y\\\\['),
+      ']',
+      'other: [',
+      denylistLine('outside'),
+      ']'
+    ].join('\n');
+    expect(
+      getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
+    ).toEqual(['x[\\\\\\\\]', 'y\\\\[']);
+  });
+
+  it('reports an entry with a group other than the query suffix', () => {
+    const source = `navigateFallbackDenylist: [${denylistLine('sitemap(?:\\\\.xml|-)')}]`;
+    expect(
+      getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
+    ).toEqual([
+      'navigateFallbackDenylist has an entry not built from escapeRegex(base)'
+    ]);
+    expect(
+      getMissingDenylistEntries(
+        JSON.stringify({ navigationFallback: { exclude: ['/sitemap'] } }),
+        source
+      )
+    ).toEqual(['/sitemap']);
+  });
+
+  it('reports a denylist entry not built from escapeRegex(base)', () => {
+    const source = `navigateFallbackDenylist: [${denylistLine('api')}, new RegExp('^/feeds/')]`;
+    expect(
+      getStaleDenylistEntries('{"navigationFallback":{"exclude":[]}}', source)
+    ).toEqual([
+      'navigateFallbackDenylist has an entry not built from escapeRegex(base)'
+    ]);
+  });
+
+  it('does not count a longer entry as denying a shorter exclusion', () => {
+    const config = JSON.stringify({
+      navigationFallback: { exclude: ['/sitemap'] }
+    });
+    expect(
+      getMissingDenylistEntries(config, readWebAppFile('vite.config.mjs'))
+    ).toEqual(['/sitemap']);
   });
 
   it('fails when the denylist cannot be found', () => {

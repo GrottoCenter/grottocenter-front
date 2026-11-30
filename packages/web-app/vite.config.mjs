@@ -360,6 +360,8 @@ export default defineConfig(({ mode }) => {
           // Keep in step with navigationFallback.exclude in
           // public/staticwebapp.config.json: the edge Worker serves these, and
           // the service worker must not answer them with the app shell.
+          // Write every entry as new RegExp(`^${escapeRegex(base)}<path>`):
+          // src/crawlPosture.test.js reads them that way, in both directions.
           navigateFallbackDenylist: [
             new RegExp(`^${escapeRegex(base)}api`),
             new RegExp(`^${escapeRegex(base)}\\.well-known`),
