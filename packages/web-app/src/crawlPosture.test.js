@@ -42,6 +42,12 @@ const ALLOWED_PATHS = [
   '/ui/countries'
 ];
 
+// The sitemap files sit at the site root, outside `/ui/`, so `Disallow: /`
+// blocks them too (Search Console: "blocked by robots.txt"). They are served by
+// the edge Worker to everyone: `/sitemap.xml` (the index) and the shards
+// `/sitemap-<type>-<n>.xml.gz`. Allowed from the first stage that has one.
+const SITEMAP_ALLOWS = ['/sitemap.xml', '/sitemap-'];
+
 const ISSUE_URL =
   'https://github.com/GrottoCenter/grottocenter-front/issues/1500';
 const DELIBERATE = `The SPA crawl block is deliberate, see ${ISSUE_URL}.`;
@@ -121,7 +127,7 @@ const getUnexpectedAllows = robotsTxt =>
     .flatMap(({ rules }) => rules)
     .filter(({ field }) => field === 'allow')
     .map(({ value }) => value)
-    .filter(value => !ALLOWED_PATHS.includes(value));
+    .filter(value => ![...ALLOWED_PATHS, ...SITEMAP_ALLOWS].includes(value));
 
 const hasRootDisallow = robotsTxt =>
   hasWildcardGroup(robotsTxt) &&
@@ -277,10 +283,13 @@ describe('crawl posture: the guard detects loosening', () => {
     ]);
   });
 
-  it('accepts exactly the four hub allows', () => {
-    const robots = `User-agent: *\nDisallow: /\n${ALLOWED_PATHS.map(
-      path => `Allow: ${path}`
-    ).join('\n')}\nSitemap: https://grottocenter.org/sitemap.xml\n`;
+  it('accepts exactly the four hub allows and the sitemap allows', () => {
+    const robots = `User-agent: *\nDisallow: /\n${[
+      ...ALLOWED_PATHS,
+      ...SITEMAP_ALLOWS
+    ]
+      .map(path => `Allow: ${path}`)
+      .join('\n')}\nSitemap: https://grottocenter.org/sitemap.xml\n`;
     expect(getUnexpectedAllows(robots)).toEqual([]);
     expect(hasRootDisallow(robots)).toBe(true);
   });
