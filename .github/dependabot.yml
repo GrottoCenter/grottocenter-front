@@ -1,59 +1,52 @@
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
+# https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
 
 version: 2
 updates:
   - package-ecosystem: 'npm'
+    # Yarn workspaces share the root lockfile.
     directory: '/'
     schedule:
       interval: 'monthly'
+    # Give newly published versions time to be reported or withdrawn.
+    # Dependabot applies this delay only to regular version updates.
+    cooldown:
+      default-days: 4
+    open-pull-requests-limit: 2
     groups:
-      root-minor-patch:
+      minor-patch:
         patterns:
           - '*'
         update-types: ['minor', 'patch']
-      root-major:
+      major:
         patterns:
           - '*'
         update-types: ['major']
     ignore:
-      # Pinned at v8 — eslint-config-airbnb does not support ESLint v9+ flat config
+      # Handle major lint toolchain and TypeScript upgrades in dedicated PRs.
       - dependency-name: 'eslint'
         update-types: ['version-update:semver-major']
-      # v6 targets ESLint v10 (flat config); incompatible with our v8 setup
       - dependency-name: 'eslint-plugin-cypress'
         update-types: ['version-update:semver-major']
-      # Tied to Storybook v10 major upgrade
       - dependency-name: 'eslint-plugin-storybook'
         update-types: ['version-update:semver-major']
-      # Breaking changes: strict:true by default, types defaults to []; needs dedicated migration
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
-
-  - package-ecosystem: 'npm'
-    directory: '/packages/web-app/'
-    schedule:
-      interval: 'monthly'
-    groups:
-      webapp-minor-patch:
-        patterns:
-          - '*'
-        update-types: ['minor', 'patch']
-      webapp-major:
-        patterns:
-          - '*'
-        update-types: ['major']
-    ignore:
-      # Requires coordinated ecosystem upgrade (separate PR)
+      # Upgrade Storybook packages together in a dedicated PR.
       - dependency-name: '@storybook/*'
         update-types: ['version-update:semver-major']
       - dependency-name: 'storybook'
         update-types: ['version-update:semver-major']
-      # v9/v10 require migration guide; keeping at ^8
+      # Handle React Intl major upgrades in dedicated PRs.
       - dependency-name: 'react-intl'
         update-types: ['version-update:semver-major']
-      # v4.6.0 uses pure-rand subpath exports that Jest 27 (CRA 5.x) cannot resolve;
-      # all versions suppressed (not just major) because the breaking change is in a minor
-      - dependency-name: 'fast-check'
-      # Pre-1.0 package, no changelog available; conservative skip —
-      # all versions suppressed until upstream stabilizes with a 1.0 release
-      - dependency-name: 'leaflet.locatecontrol'
+      # Review minor and major updates to both packages together.
+      # model-viewer 4.4.0 supports the 0.183.x line.
+      - dependency-name: 'three'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: '@google/model-viewer'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+      # Pre-1.0 minor updates can break map rotation and pitch.
+      - dependency-name: 'leaflet-rotate'
+        update-types: ['version-update:semver-minor']

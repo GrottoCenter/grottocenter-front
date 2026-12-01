@@ -1,6 +1,7 @@
 import { Box } from '@mui/material';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
+import AppLink from '@/components/common/AppLink';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import { DocumentValidationStatusPropType } from '@/types/document.type';
 import { Property } from '../../../../common/Properties';
@@ -197,12 +198,12 @@ const DocumentSnapshots = ({ document, previous }) => {
           label={formatMessage({ id: 'Parent document' })}
           value={
             parentId ? (
-              <a href={`/ui/documents/${parentId}`}>
+              <AppLink to={`/ui/documents/${parentId}`}>
                 <HighLightsLine
                   newText={parentId.toString()}
                   oldText={prevParentId?.toString()}
                 />
-              </a>
+              </AppLink>
             ) : (
               <HighLightsLine
                 newText={undefined}

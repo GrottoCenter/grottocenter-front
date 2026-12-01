@@ -1,0 +1,30 @@
+diff --git a/lib/png-js.browser.cjs b/lib/png-js.browser.cjs
+index 4361f1f369d4f203867257589dcb13bea8e586ae..4b0841ce00cb40d3898833eec76a421d695d6f8c 100644
+--- a/lib/png-js.browser.cjs
++++ b/lib/png-js.browser.cjs
+@@ -385,4 +385,10 @@ class PNG {
+   async decodePixels() {
++    // PDF generation already runs off the UI thread. Avoid a nested fflate worker.
++    if (typeof WorkerGlobalScope !== 'undefined' &&
++        globalThis instanceof WorkerGlobalScope) {
++      return this.decodePixelsSync();
++    }
++
+     // fflate's async unzlib transfers its input buffer to a worker,
+     // detaching it, so the browser build must hand over a throwaway copy.
+     // Node's zlib.inflate only reads the buffer.
+diff --git a/lib/png-js.browser.js b/lib/png-js.browser.js
+index b024494a9a113743367235b65e2d5fdaa33c6fee..562c87d2678e7ce250bbda53c97ee1907d261b06 100644
+--- a/lib/png-js.browser.js
++++ b/lib/png-js.browser.js
+@@ -383,4 +383,10 @@ class PNG {
+   async decodePixels() {
++    // PDF generation already runs off the UI thread. Avoid a nested fflate worker.
++    if (typeof WorkerGlobalScope !== 'undefined' &&
++        globalThis instanceof WorkerGlobalScope) {
++      return this.decodePixelsSync();
++    }
++
+     // fflate's async unzlib transfers its input buffer to a worker,
+     // detaching it, so the browser build must hand over a throwaway copy.
+     // Node's zlib.inflate only reads the buffer.

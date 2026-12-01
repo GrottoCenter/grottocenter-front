@@ -1,49 +1,56 @@
 # Publishes a release on every merge into develop — no release PR, no version
 # bump commit. The tag is the source of truth for the version; the deployed
-# bundle carries the same number because the Azure workflow derives it from the
-# same cliff.toml, on the same commit.
+# bundle carries the same number because Azure uses the same cliff.toml and
+# lockfile-pinned git-cliff on the same commit.
 #
-# This job never blocks a deployment: it runs alongside the Azure one, so a
-# failure here leaves production untouched and is fixed by re-running the job.
+# This workflow runs alongside Azure, so a release failure can be retried
+# independently of the deployment.
 name: Release
 
 on:
   push:
     branches: [develop]
 
+# Preparing the release runs dependency code with read-only repository access.
+# The publishing job alone can create tags and releases.
 permissions:
-  contents: write
+  contents: read
 
 # Two quick merges must not race for the same tag
 concurrency:
   group: release
   cancel-in-progress: false
 
-env:
-  # Pinned to a major so a git-cliff release cannot silently change how versions
-  # are computed between two deployments.
-  GIT_CLIFF: git-cliff@2
-
 jobs:
-  release:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      release: ${{ steps.next.outputs.release }}
     steps:
       - uses: actions/checkout@v5
         with:
           # Tags and full history: the version is derived from the commits since
           # the last release, neither of which exist in a shallow clone.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Use the project Node.js version
         uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
+          cache: 'yarn'
+
+      # Dependabot updates git-cliff through the root manifest and lockfile.
+      # The CLI ships as a platform package, so preparation can skip install scripts.
+      - name: Install dependencies for git-cliff
+        run: yarn install --immutable --mode=skip-build
 
       - name: Compute the version
         id: next
         run: |
           set -euo pipefail
-          VERSION="$(npx --yes "$GIT_CLIFF" --bumped-version)"
+          VERSION="$(yarn run -B git-cliff --bumped-version)"
           if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "::error::git-cliff returned an unusable version ('$VERSION')"
             exit 1
@@ -70,21 +77,41 @@ jobs:
             printf '## Grottocenter %s is rolling out\n\n' "$VERSION"
             printf 'Live shortly on <https://grottocenter.org> — already have the app open? '
             printf 'Use the update button to load this version.\n\n'
-            npx --yes "$GIT_CLIFF" --bump --unreleased
+            yarn run -B git-cliff --bump --unreleased
             printf '\n---\n\n'
             printf '📰 The story behind this release, in French, on the [blog](https://blog-fr.grottocenter.org)\n'
             printf '🐛 Something wrong? [Open an issue](https://github.com/%s/issues/new/choose)\n' "$GITHUB_REPOSITORY"
             printf '❤️ Thanks to everyone contributing to the worldwide caving database\n'
           } > release-body.md
 
-      - name: Tag and publish the GitHub Release
+      - name: Share the release body
         if: ${{ steps.next.outputs.release == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-body
+          path: release-body.md
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: prepare
+    if: ${{ needs.prepare.outputs.release == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Restore the release body
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-body
+
+      - name: Tag and publish the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           # Plain semver, no `v`. The app- namespace belongs to the Android build
           # (see twa/README.md), so this tag never triggers a TWA build.
-          tag_name: ${{ steps.next.outputs.version }}
+          tag_name: ${{ needs.prepare.outputs.version }}
           target_commitish: ${{ github.sha }}
-          name: Grottocenter ${{ steps.next.outputs.version }}
+          name: Grottocenter ${{ needs.prepare.outputs.version }}
           body_path: release-body.md
           make_latest: true
