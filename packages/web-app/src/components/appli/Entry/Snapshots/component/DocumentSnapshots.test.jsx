@@ -1,8 +1,25 @@
 import { screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 
 import renderWithProviders from '@/test/renderWithProviders';
 import messages from '@/../public/lang/en.json';
 import DocumentSnapshots from './DocumentSnapshots';
+
+it('preserves the preview prefix in the parent document link', () => {
+  renderWithProviders(
+    <MemoryRouter
+      basename="/pr/1683"
+      initialEntries={['/pr/1683/ui/documents/1/snapshots']}>
+      <DocumentSnapshots document={{ parent: { id: 42 } }} />
+    </MemoryRouter>,
+    { messages }
+  );
+
+  expect(screen.getByRole('link', { name: '42' })).toHaveAttribute(
+    'href',
+    '/pr/1683/ui/documents/42'
+  );
+});
 
 it.each([
   ['pending', 'Awaiting validation'],

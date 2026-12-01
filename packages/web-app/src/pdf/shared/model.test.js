@@ -122,6 +122,23 @@ it('credits one document once and associates its selected files', () => {
   expect(result.references[0].files).toEqual(getPdfAttachments([document]));
 });
 
+it('keeps the preview prefix in exported document links', () => {
+  vi.stubEnv('BASE_URL', '/pr/1683/');
+  try {
+    const result = buildDocumentIndex({
+      documents: [document],
+      attachments: getPdfAttachments([document]),
+      includeReferences: true,
+      intl
+    });
+    expect(result.references[0].source).toBe(
+      `${window.location.origin}/pr/1683/ui/documents/1`
+    );
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it('includes only selected annex credits when all references are deselected', () => {
   const result = buildDocumentIndex({
     documents: [document, { id: 2, title: 'Unselected source' }],

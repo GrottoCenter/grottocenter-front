@@ -3,6 +3,7 @@ import { styled } from '@mui/material/styles';
 import MapIcon from '@mui/icons-material/Map';
 import SearchIcon from '@mui/icons-material/Search';
 import { useIntl } from 'react-intl';
+import AppLink from '@/components/common/AppLink';
 import { withBase } from '@/utils/publicUrl';
 import { fseLinks, uisLinks } from '../../conf/externalLinks';
 import InternationalizedLink from '../../components/common/InternationalizedLink';
@@ -109,16 +110,18 @@ const Header = () => {
             <AttractiveButton
               variant="contained"
               color="secondary"
-              component="a"
-              href="/ui/map"
+              component={AppLink}
+              nativeButton={false}
+              to="/ui/map"
               startIcon={<MapIcon />}
               sx={{ fontWeight: 600 }}>
               {formatMessage({ id: 'Explore the map' })}
             </AttractiveButton>
             <AttractiveButton
               color="primary"
-              component="a"
-              href="/ui/entrances"
+              component={AppLink}
+              nativeButton={false}
+              to="/ui/entrances"
               startIcon={<SearchIcon />}
               sx={{ fontWeight: 600 }}>
               {formatMessage({ id: 'Find an entrance' })}

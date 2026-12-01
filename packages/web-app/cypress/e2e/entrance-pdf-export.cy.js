@@ -4,6 +4,8 @@ const originalUrl = new URL(
   '/__pdf-fixtures/survey.pdf',
   Cypress.config('baseUrl')
 ).href;
+const appPageUrl = path =>
+  `${Cypress.config('baseUrl').replace(/\/$/, '')}${path}`;
 // Transitions are disabled below; frame sampling can stall in headless Firefox.
 const PDF_EXPORT_TEST_OPTIONS = { waitForAnimations: false };
 const readDownloadedPdf = (name, timeout = 60000) => {
@@ -193,9 +195,7 @@ describe('entrance PDF download', PDF_EXPORT_TEST_OPTIONS, () => {
       cy.get('[data-testid="pdf-download"]').click();
       readDownloadedPdf(name).then(output => {
         expect(output.getTitle()).to.equal(name);
-        expect(output.getSubject()).to.equal(
-          new URL(`/ui${path}`, Cypress.config('baseUrl')).href
-        );
+        expect(output.getSubject()).to.equal(appPageUrl(path));
         expect(output.getPageCount()).to.be.greaterThan(0);
       });
       cy.get('@browserPrint').should('not.have.been.called');
@@ -241,9 +241,7 @@ describe('entrance PDF download', PDF_EXPORT_TEST_OPTIONS, () => {
       cy.get('[data-testid="pdf-download"]').click();
       readDownloadedPdf(name).then(output => {
         expect(output.getTitle()).to.equal(name);
-        expect(output.getSubject()).to.equal(
-          new URL(`/ui${path}`, Cypress.config('baseUrl')).href
-        );
+        expect(output.getSubject()).to.equal(appPageUrl(path));
         cy.fixture('entrance-pdf-survey.pdf', 'base64').then(encoded =>
           expectFramedAppendix(output, encoded)
         );

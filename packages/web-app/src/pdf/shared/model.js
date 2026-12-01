@@ -2,6 +2,7 @@ import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import { formatDocumentReference } from '@/utils/documentReference';
 import { findDocumentPdfUrl, isPdfUrl } from '@/utils/pdfUrl';
 import { getMediaThumbnailSources, isGalleryFile } from '@/utils/mediaUtils';
+import { withBase } from '@/utils/publicUrl';
 import {
   decodeFileName,
   isImageFile,
@@ -13,7 +14,7 @@ export const entityUrl = (
   route,
   id,
   origin = globalThis.location?.origin ?? 'https://grottocenter.org'
-) => new URL(`/ui/${route}/${id}`, origin).href;
+) => new URL(withBase(`/ui/${route}/${id}`), origin).href;
 export const makePdfLinksBlock = (key, label, items, intl) => ({
   key,
   title: intl.formatMessage({ id: label }),
