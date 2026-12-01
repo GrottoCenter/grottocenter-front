@@ -149,6 +149,18 @@ describe('Document image viewer', () => {
     expectImageFit();
     cy.get('[data-testid="lightbox-image"]').trigger('wheel', { deltaY: -100 });
     expectImageFit(1.2);
+    cy.viewport(320, 640);
+    cy.get('[aria-label="Reset zoom"]').should(([zoomButton]) => {
+      const zoom = zoomButton.getBoundingClientRect();
+      const close = zoomButton
+        .closest('[role="dialog"]')
+        .querySelector('[aria-label="Close"]')
+        .getBoundingClientRect();
+      expect(zoom.top + zoom.height / 2).to.be.closeTo(
+        close.top + close.height / 2,
+        1
+      );
+    });
     cy.get('[aria-label="Reset zoom"]').click();
     expectImageFit();
   });
