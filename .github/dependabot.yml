@@ -39,8 +39,14 @@ updates:
       # Handle React Intl major upgrades in dedicated PRs.
       - dependency-name: 'react-intl'
         update-types: ['version-update:semver-major']
-      # Coordinate Three.js minor and major updates with model-viewer.
+      # Review minor and major updates to both packages together.
       # model-viewer 4.4.0 supports the 0.183.x line.
       - dependency-name: 'three'
         update-types:
           ['version-update:semver-minor', 'version-update:semver-major']
+      - dependency-name: '@google/model-viewer'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
+      # Pre-1.0 minor updates can break map rotation and pitch.
+      - dependency-name: 'leaflet-rotate'
+        update-types: ['version-update:semver-minor']

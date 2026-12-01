@@ -2188,7 +2188,7 @@ __metadata:
     jsdom: "npm:^31.0.1"
     leaflet: "npm:^1.9.4"
     leaflet-draw: "npm:^1.0.4"
-    leaflet-rotate: "npm:^0.6.2"
+    leaflet-rotate: "npm:^0.5.2"
     leaflet.fullscreen: "npm:^5.3.3"
     linkify-react: "npm:^4.4.0"
     linkifyjs: "npm:^4.4.0"
@@ -10975,12 +10975,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"leaflet-rotate@npm:^0.6.2":
-  version: 0.6.2
-  resolution: "leaflet-rotate@npm:0.6.2"
+"leaflet-rotate@npm:^0.5.2":
+  version: 0.5.2
+  resolution: "leaflet-rotate@npm:0.5.2"
   peerDependencies:
-    leaflet: ^1.9.3 || ^2.0.0-beta.3
-  checksum: 10/d97f8c86e8d0fb99d3cec7840f143c48aa51b67654810ee27967a6ad1de3dd0d951bbf0a0e1078669fe4f03d15004f5a89bac143a134eb8f68c55f454c02d892
+    leaflet: ^1.9.3 || ^2.0.0-alpha.1
+  checksum: 10/3c2486073884899e7f5d3df540404c9d4cd5467da8ff2af573ebff5a7b047145d664fbeb6a1c104e4c21641e9efa0a754850350cccdc8a29ffaebf02e489ccdd
   languageName: node
   linkType: hard
 
