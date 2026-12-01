@@ -24,7 +24,9 @@ import ErrorHandler from '../components/appli/ErrorHandler';
 import NetworkStatusNotifier from '../components/common/NetworkStatusNotifier';
 import SessionExpiryNotifier from '../components/common/SessionExpiryNotifier';
 import ErrorBoundary from '../components/appli/PageErrorBoundary';
-import UpdatePrompt from '../components/appli/UpdatePrompt';
+import UpdatePrompt, {
+  UpdatePromptProvider
+} from '../components/appli/UpdatePrompt';
 import SideMenu from '../components/common/SideMenu';
 import AppSnackbar from '../components/common/AppSnackbar';
 
@@ -216,22 +218,24 @@ const ApplicationShell = () => {
             the store, and its toasts are rendered by the SnackbarProvider below. */}
         <QueryClientProvider client={queryClient}>
           <HydratedIntlProvider onError={customOnIntlError}>
-            <SnackbarProvider
-              maxSnack={5}
-              dense={isCompact}
-              anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-              Components={SNACKBAR_COMPONENTS}>
-              <ErrorHandler />
-              {/* Outside the boundary on purpose: when a stale build crashes the
-                  app, offering the update is exactly what fixes it. */}
-              <UpdatePrompt />
-              <NetworkStatusNotifier />
-              <MapRateLimitNotifier />
-              <SessionExpiryNotifier />
-              <ErrorBoundary>
-                <ApplicationLayout />
-              </ErrorBoundary>
-            </SnackbarProvider>
+            <UpdatePromptProvider>
+              <SnackbarProvider
+                maxSnack={5}
+                dense={isCompact}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+                Components={SNACKBAR_COMPONENTS}>
+                <ErrorHandler />
+                {/* Outside the boundary on purpose: when a stale build crashes the
+                    app, offering the update is exactly what fixes it. */}
+                <UpdatePrompt />
+                <NetworkStatusNotifier />
+                <MapRateLimitNotifier />
+                <SessionExpiryNotifier />
+                <ErrorBoundary>
+                  <ApplicationLayout />
+                </ErrorBoundary>
+              </SnackbarProvider>
+            </UpdatePromptProvider>
           </HydratedIntlProvider>
           {ReactQueryDevtools && (
             <Suspense fallback={null}>

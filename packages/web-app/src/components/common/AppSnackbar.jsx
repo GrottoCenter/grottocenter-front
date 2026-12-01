@@ -14,6 +14,7 @@ const AppSnackbar = ({
   variant,
   action,
   icon,
+  role,
   ref,
   className,
   style
@@ -28,6 +29,7 @@ const AppSnackbar = ({
       data-testid="app-snackbar">
       <Alert
         severity={severity}
+        role={role}
         action={resolvedAction}
         icon={icon}
         sx={{
@@ -51,6 +53,7 @@ AppSnackbar.propTypes = {
   variant: PropTypes.string,
   action: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
   icon: PropTypes.node,
+  role: PropTypes.string,
   ref: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
   className: PropTypes.string,
   style: PropTypes.shape({})
