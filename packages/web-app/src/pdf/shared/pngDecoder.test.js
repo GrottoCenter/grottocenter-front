@@ -31,22 +31,21 @@ describe('PNG decoding in the PDF worker', () => {
       throw new Error('Nested workers must not be needed to finish the PDF');
     });
     vi.stubGlobal('Worker', worker);
-    const expected = await new Promise(resolve => {
-      new PNG(image).decodePixels(resolve);
-    });
-    const actual = await new Promise(resolve => {
-      new BrowserPNG(image).decodePixels(resolve);
-    });
+    const decoder = new BrowserPNG(image);
+    const decodePixelsSync = vi.spyOn(decoder, 'decodePixelsSync');
+    const expected = await new PNG(image).decodePixels();
+    const actual = await decoder.decodePixels();
 
     expect(actual).toEqual(expected);
+    expect(decodePixelsSync).toHaveBeenCalledOnce();
     expect(worker).not.toHaveBeenCalled();
   });
 
-  it('propagates invalid compressed image data rather than hanging', () => {
+  it('rejects invalid compressed image data', async () => {
     vi.stubGlobal('WorkerGlobalScope', WorkerScope);
     const decoder = new BrowserPNG(image);
-    decoder.imgData = [0];
+    decoder.imgData = new Uint8Array([0]);
 
-    expect(() => decoder.decodePixels(vi.fn())).toThrow();
+    await expect(decoder.decodePixels()).rejects.toThrow();
   });
 });

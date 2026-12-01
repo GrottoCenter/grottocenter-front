@@ -46,12 +46,26 @@ const viewer = (open = true) => (
 
 const renderLightbox = () => render(viewer());
 
+// CSSOM can serialize a zero translation with one or two arguments.
+const resetTransform = /^scale\(1\) translate\(0px(?:, 0px)?\)$/;
+
 const loadImage = (image, width, height) => {
   Object.defineProperties(image, {
     naturalWidth: { configurable: true, value: width },
     naturalHeight: { configurable: true, value: height }
   });
   fireEvent.load(image);
+};
+
+const expectImageSize = (image, width, height) => {
+  // CSSOM can serialize math functions differently. Compare the specified
+  // values because container-relative sizes need browser layout to resolve.
+  const expected = document.createElement('img').style;
+  expected.width = width;
+  expected.height = height;
+  expect([expected.width, expected.height]).not.toContain('');
+  expect(image.style.width).toBe(expected.width);
+  expect(image.style.height).toBe(expected.height);
 };
 
 afterEach(() => vi.restoreAllMocks());
@@ -130,18 +144,18 @@ describe('MediaLightbox original images', () => {
       key: 'ArrowLeft'
     });
     const restored = screen.getByTestId('lightbox-image');
-    expect(restored.style.transform).toContain('scale(1) translate(0px, 0px)');
+    expect(restored.style.transform).toMatch(resetTransform);
     fireEvent.mouseMove(screen.getByTestId('lightbox-image-stage'), {
       clientX: 200,
       clientY: 200
     });
-    expect(restored.style.transform).toContain('translate(0px, 0px)');
+    expect(restored.style.transform).toMatch(resetTransform);
 
     fireEvent.wheel(restored, { deltaY: -100 });
     rerender(viewer(false));
     rerender(viewer());
-    expect(screen.getByTestId('lightbox-image').style.transform).toContain(
-      'scale(1) translate(0px, 0px)'
+    expect(screen.getByTestId('lightbox-image').style.transform).toMatch(
+      resetTransform
     );
   });
 
@@ -185,7 +199,7 @@ describe('MediaLightbox original images', () => {
       touches: [{ clientX: 140, clientY: 120 }]
     });
     fireEvent.touchEnd(stage, { changedTouches: [{}], touches: [] });
-    expect(image.style.transform).toContain('scale(1) translate(0px, 0px)');
+    expect(image.style.transform).toMatch(resetTransform);
   });
 });
 
@@ -194,22 +208,16 @@ describe('MediaLightbox image backing', () => {
     renderLightbox();
     const firstImage = screen.getByTestId('lightbox-image');
     loadImage(firstImage, 800, 400);
-    expect(firstImage).toHaveStyle({
-      backgroundColor: '#fff',
-      width: 'min(100cqw, 200cqh)',
-      height: 'min(100cqh, 50cqw)'
-    });
+    expect(firstImage).toHaveStyle({ backgroundColor: '#fff' });
+    expectImageSize(firstImage, 'min(100cqw, 200cqh)', 'min(100cqh, 50cqw)');
     fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
     const image = screen.getByTestId('lightbox-image');
 
     expect(image).toHaveAttribute('src', '/second.jpg');
     expect(image).toHaveStyle({ backgroundColor: 'rgba(0, 0, 0, 0)' });
     loadImage(image, 400, 800);
-    expect(image).toHaveStyle({
-      backgroundColor: '#fff',
-      width: 'min(100cqw, 50cqh)',
-      height: 'min(100cqh, 200cqw)'
-    });
+    expect(image).toHaveStyle({ backgroundColor: '#fff' });
+    expectImageSize(image, 'min(100cqw, 50cqh)', 'min(100cqh, 200cqw)');
   });
 });
 

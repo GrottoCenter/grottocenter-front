@@ -39,3 +39,8 @@ updates:
       # Handle React Intl major upgrades in dedicated PRs.
       - dependency-name: 'react-intl'
         update-types: ['version-update:semver-major']
+      # Coordinate Three.js minor and major updates with model-viewer.
+      # model-viewer 4.4.0 supports the 0.183.x line.
+      - dependency-name: 'three'
+        update-types:
+          ['version-update:semver-minor', 'version-update:semver-major']
