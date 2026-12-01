@@ -10,6 +10,7 @@ import { StaticRouter } from 'react-router-dom';
 import { ThemeProvider, StyledEngineProvider } from '@mui/material/styles';
 import { IntlProvider } from 'react-intl';
 import { useSelector } from 'react-redux';
+import getRouterBasename from '@/utils/getRouterBasename';
 import grottoTheme from '../../../../../conf/grottoTheme';
 
 /**
@@ -29,9 +30,11 @@ const useRenderPopup = () => {
   return useCallback(content => {
     const loc = localeRef.current;
     const msgs = messagesRef.current;
+    // Leaflet receives detached HTML, so the static router needs the app's base.
+    const basename = getRouterBasename(window.location.pathname);
     return renderToString(
       <IntlProvider locale={loc} messages={msgs[loc]}>
-        <StaticRouter location="/">
+        <StaticRouter basename={basename} location={`${basename}/`}>
           <StyledEngineProvider injectFirst>
             <ThemeProvider theme={grottoTheme}>{content}</ThemeProvider>
           </StyledEngineProvider>
