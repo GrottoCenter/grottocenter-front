@@ -50,6 +50,7 @@
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-storybook": "10.6.5",
+    "git-cliff": "2.14.2",
     "glob": "^14.0.3",
     "globals": "17.13.0",
     "html-entities": "^2.6.0",
