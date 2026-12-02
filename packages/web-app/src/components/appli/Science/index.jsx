@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
+import { Divider } from '@mui/material';
 
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
@@ -24,12 +25,15 @@ const ScienceSection = ({ caveId }) => {
         />
       }
       content={
-        <Alert
-          severity="info"
-          content={formatMessage({
-            id: 'Science data integration in progress.'
-          })}
-        />
+        <>
+          <Divider aria-hidden sx={{ mb: 1 }} />
+          <Alert
+            severity="info"
+            content={formatMessage({
+              id: 'Science data integration in progress.'
+            })}
+          />
+        </>
       }
     />
   );

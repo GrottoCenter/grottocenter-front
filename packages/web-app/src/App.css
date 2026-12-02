@@ -178,6 +178,14 @@ code {
   font-size: 0.5rem;
 }
 
+@media screen and (width < 600px) {
+  .leaflet-container .leaflet-control-attribution {
+    font-size: 0.4375rem;
+    line-height: 1.1;
+    padding-inline: 3px;
+  }
+}
+
 @media print {
   /* Preserve backgrounds only for elements that actually need it.
      Avoid * { print-color-adjust: exact } — it slows print rendering on

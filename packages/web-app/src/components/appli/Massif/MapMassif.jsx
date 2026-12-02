@@ -5,6 +5,7 @@ import PropTypes from 'prop-types';
 import L from 'leaflet';
 import { fetchWithTrace } from '@/api/transport';
 
+import InfoPanel from '@/components/common/InfoPanel';
 import CustomMapContainer from '../../common/Maps/common/MapContainer';
 import ClusterLayer, {
   ClusterGlobalCss
@@ -251,37 +252,41 @@ const prepareGeometry = geogPolygon => {
   }
 };
 
-const MapMassif = ({ massifId, geogPolygon }) => {
+const MapMassif = ({ massifId, geogPolygon, title }) => {
   const geometry = useMemo(() => prepareGeometry(geogPolygon), [geogPolygon]);
   if (!geometry) return null;
   const { displayGeoJson, massifBounds } = geometry;
 
   return (
-    <CustomMapContainer
-      wholePage={false}
-      dragging={!isMobile} // For usability only use two fingers drag/zoom on mobile
-      scrollWheelZoom={false}>
-      {/* MassifPolygonPane must render before GeoJSON so its useEffect (pane
-          creation) runs first and the pane exists when the layer is added. */}
-      <MassifPolygonPane />
-      {/* pane zIndex 350 keeps the polygon below overlayPane (400) where
-          entrance circle markers live — fixes polygon covering entrances.
-          SVG renderer in the same pane avoids the 0×0 canvas tab-hidden bug. */}
-      <GeoJSON
-        data={displayGeoJson}
-        style={MASSIF_POLYGON_STYLE}
-        interactive={false}
-        pane={MASSIF_POLYGON_PANE}
-        renderer={L.svg({ pane: MASSIF_POLYGON_PANE })}
-      />
-      <MapInternals massifBounds={massifBounds} massifId={massifId} />
-    </CustomMapContainer>
+    <InfoPanel framed={false} title={title} titleVariant="h4">
+      <CustomMapContainer
+        wholePage={false}
+        rounded
+        dragging={!isMobile} // For usability only use two fingers drag/zoom on mobile
+        scrollWheelZoom={false}>
+        {/* MassifPolygonPane must render before GeoJSON so its useEffect (pane
+            creation) runs first and the pane exists when the layer is added. */}
+        <MassifPolygonPane />
+        {/* pane zIndex 350 keeps the polygon below overlayPane (400) where
+            entrance circle markers live — fixes polygon covering entrances.
+            SVG renderer in the same pane avoids the 0×0 canvas tab-hidden bug. */}
+        <GeoJSON
+          data={displayGeoJson}
+          style={MASSIF_POLYGON_STYLE}
+          interactive={false}
+          pane={MASSIF_POLYGON_PANE}
+          renderer={L.svg({ pane: MASSIF_POLYGON_PANE })}
+        />
+        <MapInternals massifBounds={massifBounds} massifId={massifId} />
+      </CustomMapContainer>
+    </InfoPanel>
   );
 };
 
 MapMassif.propTypes = {
   geogPolygon: PropTypes.string.isRequired,
-  massifId: PropTypes.number.isRequired
+  massifId: PropTypes.number.isRequired,
+  title: PropTypes.string
 };
 
 export default MapMassif;

@@ -76,7 +76,28 @@ it('retains conditional panels on deleted and minimally described entrances', ()
   renderProperties(<Properties entrance={{ id: 42, isDeleted: true }} />);
   expect(screen.getAllByRole('heading')).toHaveLength(1);
   expect(screen.getByRole('heading', { name: 'Location' })).toBeVisible();
+  expect(
+    screen.queryByRole('link', { name: 'Open map' })
+  ).not.toBeInTheDocument();
   expect(screen.queryByText('Not rated')).toBeNull();
+});
+
+it('links to an entrance at zero latitude only when its location can be viewed', () => {
+  const entrance = { id: 42, latitude: 0, longitude: 6, isSensitive: true };
+  const linkName = 'Open map';
+  const { rerender } = renderProperties(<Properties entrance={entrance} />);
+  expect(
+    screen.queryByRole('link', { name: linkName })
+  ).not.toBeInTheDocument();
+
+  rerender(
+    <MemoryRouter>
+      <Properties entrance={entrance} canViewLocation />
+    </MemoryRouter>
+  );
+  const mapLink = screen.getByRole('link', { name: linkName });
+  expect(mapLink).toBeVisible();
+  expect(mapLink).toHaveAttribute('href', '/ui/map/0,6,16?entity=entrance:42');
 });
 
 it('shows help beside the data-quality heading and keeps the category details interactive', async () => {

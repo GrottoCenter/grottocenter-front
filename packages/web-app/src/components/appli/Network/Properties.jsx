@@ -1,9 +1,10 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { styled } from '@mui/material/styles';
 import { Box } from '@mui/material';
 
-import InfoPanel from '@/components/common/InfoPanel';
+import InfoPanel, {
+  INFO_SECTION_DIVIDER_SX
+} from '@/components/common/InfoPanel';
 import {
   DepthProperty,
   LengthProperty,
@@ -12,23 +13,60 @@ import {
   OrganizationProperty
 } from '../../common/CaveProperties';
 
-const GlobalWrapper = styled('div')`
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(1)};
-`;
-
-const Properties = ({ isLoading, cave }) => {
+export const ExploringOrganizations = ({ organizations }) => {
   const { formatMessage } = useIntl();
-
-  const hasCharacteristics =
-    cave?.depth || cave?.length || cave?.isDiving || cave?.temperature;
+  if (!organizations?.length) return null;
 
   return (
-    <GlobalWrapper>
+    <InfoPanel
+      framed={false}
+      title={formatMessage({ id: 'Exploring organizations' })}
+      titleVariant="h4">
+      <Box
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: {
+            xs: '1fr',
+            sm: 'repeat(2, 1fr)',
+            md: 'repeat(3, 1fr)',
+            lg: 'repeat(4, 1fr)'
+          }
+        }}>
+        {organizations.map(org => (
+          <OrganizationProperty key={org.id} organization={org} />
+        ))}
+      </Box>
+    </InfoPanel>
+  );
+};
+
+ExploringOrganizations.propTypes = {
+  organizations: PropTypes.arrayOf(OrganizationProperty.propTypes.organization)
+};
+
+const Properties = ({ isLoading, cave, showOrganizations = true }) => {
+  const { formatMessage } = useIntl();
+
+  const hasCharacteristics = Boolean(
+    cave?.depth || cave?.length || cave?.isDiving || cave?.temperature
+  );
+  const hasOrganizations =
+    showOrganizations && cave?.exploringOrganizations?.length > 0;
+  if (!hasCharacteristics && !hasOrganizations) return null;
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+        '& > * + *': INFO_SECTION_DIVIDER_SX
+      }}>
       {hasCharacteristics && (
-        <InfoPanel title={formatMessage({ id: 'Characteristics' })}>
+        <InfoPanel
+          framed={false}
+          title={formatMessage({ id: 'Characteristics' })}
+          titleVariant="h4">
           <Box
             sx={{
               display: 'grid',
@@ -45,43 +83,23 @@ const Properties = ({ isLoading, cave }) => {
           </Box>
         </InfoPanel>
       )}
-      {cave?.exploringOrganizations?.length > 0 && (
-        <InfoPanel title={formatMessage({ id: 'Exploring organizations' })}>
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: '1fr',
-                sm: 'repeat(2, 1fr)',
-                md: 'repeat(3, 1fr)',
-                lg: 'repeat(4, 1fr)'
-              }
-            }}>
-            {cave.exploringOrganizations.map(org => (
-              <OrganizationProperty key={org.id} organization={org} />
-            ))}
-          </Box>
-        </InfoPanel>
+      {hasOrganizations && (
+        <ExploringOrganizations organizations={cave.exploringOrganizations} />
       )}
-    </GlobalWrapper>
+    </Box>
   );
 };
 
 Properties.propTypes = {
   isLoading: PropTypes.bool.isRequired,
+  showOrganizations: PropTypes.bool,
   cave: PropTypes.shape({
     id: PropTypes.number.isRequired,
     depth: PropTypes.number,
     length: PropTypes.number,
     temperature: PropTypes.number,
     isDiving: PropTypes.bool,
-    exploringOrganizations: PropTypes.arrayOf(
-      PropTypes.shape({
-        id: PropTypes.number.isRequired,
-        name: PropTypes.string.isRequired,
-        language: PropTypes.string
-      })
-    )
+    exploringOrganizations: ExploringOrganizations.propTypes.organizations
   })
 };
 

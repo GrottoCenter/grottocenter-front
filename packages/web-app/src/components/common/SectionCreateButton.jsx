@@ -6,7 +6,10 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import { useOnlineStatus, useIsDesktopLayout } from '../../hooks';
 import OfflineDisabled from './OfflineDisabled';
 import AppLink from './AppLink';
-import { MOBILE_SECTION_ACTION_BUTTON_SX } from './sectionActionButtonStyles';
+import {
+  MOBILE_SECTION_ACTION_BUTTON_SX,
+  TOUCH_SECTION_ACTION_BUTTON_SX
+} from './sectionActionButtonStyles';
 
 /**
  * The trigger a section header uses to open its own create / associate panel,
@@ -39,16 +42,18 @@ const SectionCreateButton = ({
   openTooltip,
   icon = <AddCircleIcon />,
   color = 'secondary',
+  iconOnly = false,
   showLabelOnMobile = false,
   variant = 'outlined',
   size = 'small',
   disabled = false,
-  testId = undefined
+  testId = undefined,
+  sx = []
 }) => {
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const isDesktop = useIsDesktopLayout();
-  const showLabel = isDesktop || showLabelOnMobile;
+  const showLabel = !iconOnly && (isDesktop || showLabelOnMobile);
   const isBlocked = !isOnline && !isOpen;
 
   const cancelLabel = formatMessage({ id: 'Cancel' });
@@ -83,7 +88,8 @@ const SectionCreateButton = ({
           aria-label={showLabel ? undefined : currentLabel}
           sx={[
             !showLabel && size === 'small' && MOBILE_SECTION_ACTION_BUTTON_SX,
-            { '@media (pointer: coarse)': { minHeight: 44 } }
+            TOUCH_SECTION_ACTION_BUTTON_SX,
+            ...(Array.isArray(sx) ? sx : [sx])
           ]}>
           {showLabel ? currentLabel : currentIcon}
         </Button>
@@ -106,11 +112,13 @@ SectionCreateButton.propTypes = {
   openTooltip: PropTypes.string,
   icon: PropTypes.node,
   color: PropTypes.oneOf(['primary', 'secondary', 'success']),
+  iconOnly: PropTypes.bool,
   showLabelOnMobile: PropTypes.bool,
   variant: PropTypes.oneOf(['outlined', 'contained']),
   size: PropTypes.oneOf(['small', 'medium', 'large']),
   disabled: PropTypes.bool,
-  testId: PropTypes.string
+  testId: PropTypes.string,
+  sx: PropTypes.oneOfType([PropTypes.object, PropTypes.array, PropTypes.func])
 };
 
 export default SectionCreateButton;

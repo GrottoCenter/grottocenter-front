@@ -122,6 +122,7 @@ const FullscreenOnlyControls = () => {
 
 const CustomMapContainer = ({
   wholePage = true,
+  rounded = false,
   center,
   zoom,
   dragging = true,
@@ -199,7 +200,17 @@ const CustomMapContainer = ({
   );
 
   return (
-    <Wrapper $wholePage={wholePage} sx={sx} data-testid="map-container">
+    <Wrapper
+      $wholePage={wholePage}
+      sx={{
+        ...(rounded && {
+          '& .leaflet-container:not(:fullscreen, .leaflet-pseudo-fullscreen)': {
+            borderRadius: 2
+          }
+        }),
+        ...sx
+      }}
+      data-testid="map-container">
       {/* Reserve right-click for the context menu: leaflet-rotate otherwise
           enables right-button pitch dragging by default. */}
       <MapContainer
@@ -252,6 +263,7 @@ const CustomMapContainer = ({
 
 CustomMapContainer.propTypes = {
   wholePage: PropTypes.bool,
+  rounded: PropTypes.bool,
   center: PropTypes.arrayOf(PropTypes.number),
   zoom: PropTypes.number,
   dragging: PropTypes.bool,

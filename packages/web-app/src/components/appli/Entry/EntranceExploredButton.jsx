@@ -6,10 +6,9 @@ import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import ReplayIcon from '@mui/icons-material/Replay';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { createRetryAction } from '@/components/common/snackbarActions';
-import { useExplored } from '@/hooks/useExplored';
 import { useNotification } from '@/hooks/useNotification';
 
-const EntranceExploredButton = ({ entranceId, userId }) => {
+const EntranceExploredButton = ({ entranceId, userId, exploration }) => {
   const { formatMessage } = useIntl();
   const { onSuccess, onClose } = useNotification();
   const {
@@ -18,7 +17,7 @@ const EntranceExploredButton = ({ entranceId, userId }) => {
     isProfileError,
     retryProfile,
     updateExplored
-  } = useExplored({ entranceId, userId });
+  } = exploration;
   const undoKey = `entrance-explored-${userId}-${entranceId}`;
 
   const toggleExplored = async () => {
@@ -81,13 +80,21 @@ const EntranceExploredButton = ({ entranceId, userId }) => {
       onToggle={toggleExplored}
       disabled={isBusy}
       testId="entrance-explored"
+      sx={{ transitionProperty: 'box-shadow' }}
     />
   );
 };
 
 EntranceExploredButton.propTypes = {
   entranceId: PropTypes.number.isRequired,
-  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired
+  userId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
+  exploration: PropTypes.shape({
+    isExplored: PropTypes.bool,
+    isExploredLoading: PropTypes.bool.isRequired,
+    isProfileError: PropTypes.bool.isRequired,
+    retryProfile: PropTypes.func.isRequired,
+    updateExplored: PropTypes.func.isRequired
+  }).isRequired
 };
 
 export default EntranceExploredButton;

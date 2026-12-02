@@ -10,6 +10,7 @@ import {
 import Skeleton from '@mui/material/Skeleton';
 import { Box, Breadcrumbs, Card, CircularProgress } from '@mui/material';
 import { NavigateNext, Download } from '@mui/icons-material';
+import CheckIcon from '@mui/icons-material/Check';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
 import HistoryIcon from '@mui/icons-material/History';
@@ -19,6 +20,7 @@ import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
 import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
+import { useExplored } from '@/hooks/useExplored';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import { getDocumentMedia } from '@/utils/mediaUtils';
@@ -101,9 +103,14 @@ export const Entry = ({
   };
   const userId = useUserProperties()?.id ?? null;
   const mapPositions = useMemo(() => (entrance ? [entrance] : []), [entrance]);
+  const canViewLocation = !entrance?.isSensitive || isAdmin;
   const canContribute =
     !!entrance && isAuth && !isPreview && !entrance.isDeleted;
   const canToggleExplored = canContribute && !!userId && !!entrance.cave?.id;
+  const exploration = useExplored({
+    entranceId: canToggleExplored ? entrance.id : null,
+    userId: canToggleExplored ? userId : null
+  });
   const commentFormRequest =
     canContribute &&
     searchParams.get('tab') === 'comments' &&
@@ -316,11 +323,38 @@ export const Entry = ({
     }
   ];
 
+  const entranceTitle = entrance?.name ?? (isLoading ? undefined : '');
+  const titleEnd = exploration.isExplored && entranceTitle?.match(/\S+\s*$/);
+
   return (
     <PageContainer>
       <div>
         <PageHeader
-          title={entrance?.name ?? (isLoading ? undefined : '')}
+          title={
+            titleEnd ? (
+              <>
+                {entranceTitle.slice(0, titleEnd.index)}
+                <Box
+                  component="span"
+                  sx={{ display: 'inline-block', maxWidth: '100%' }}>
+                  {titleEnd[0]}
+                  <CheckIcon
+                    titleAccess={formatMessage({ id: 'entrance.explored' })}
+                    sx={{
+                      marginInlineStart: 0.5,
+                      verticalAlign: 'middle',
+                      bgcolor: 'success.main',
+                      color: 'success.contrastText',
+                      borderRadius: '50%',
+                      fontSize: '0.875rem'
+                    }}
+                  />
+                </Box>
+              </>
+            ) : (
+              entranceTitle
+            )
+          }
           icon={<CustomIcon type="entrance" />}
           subheader={breadcrumb}
           actions={isPreview ? null : actions}
@@ -402,18 +436,20 @@ export const Entry = ({
                         dataQuality={entrance.dataQuality}
                         onComment={canContribute ? openCommentForm : undefined}
                         canAddImage={canContribute}
+                        canViewLocation={canViewLocation}
                         exploredAction={
                           canToggleExplored ? (
                             <EntranceExploredButton
                               key={`${userId}-${entrance.id}`}
                               entranceId={entrance.id}
                               userId={userId}
+                              exploration={exploration}
                             />
                           ) : null
                         }
                         featuredImage={featuredImage}
                         map={
-                          entrance.isSensitive && !isAdmin ? (
+                          !canViewLocation ? (
                             <SensitiveLocationPlaceholder />
                           ) : (
                             <>
@@ -425,9 +461,7 @@ export const Entry = ({
                               <Map
                                 positions={mapPositions}
                                 sx={{
-                                  minHeight: 'var(--entrance-map-min-height)',
-                                  '& .leaflet-container:not(:fullscreen, .leaflet-pseudo-fullscreen)':
-                                    { borderRadius: 2 }
+                                  minHeight: 'var(--entrance-map-min-height)'
                                 }}
                               />
                             </>

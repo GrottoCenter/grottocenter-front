@@ -1,6 +1,12 @@
 import PropTypes from 'prop-types';
-import { Paper } from '@mui/material';
+import { Box, Paper } from '@mui/material';
 import InfoSection from './InfoSection';
+
+export const INFO_SECTION_DIVIDER_SX = {
+  borderTop: 1,
+  borderColor: 'divider',
+  pt: 1.5
+};
 
 const InfoPanel = ({
   title,
@@ -8,31 +14,38 @@ const InfoPanel = ({
   icon,
   titleAction,
   titleColor,
+  titleVariant,
   children,
   testId,
+  framed = true,
   sx = []
-}) => (
-  <Paper
-    variant="outlined"
-    data-testid={testId}
-    sx={[
-      { p: 1, borderRadius: 2, bgcolor: 'grey.50' },
-      ...(Array.isArray(sx) ? sx : [sx])
-    ]}>
-    {title ? (
-      <InfoSection
-        title={title}
-        component={component}
-        icon={icon}
-        titleAction={titleAction}
-        titleColor={titleColor}>
-        {children}
-      </InfoSection>
-    ) : (
-      children
-    )}
-  </Paper>
-);
+}) => {
+  const Surface = framed ? Paper : Box;
+
+  return (
+    <Surface
+      variant={framed ? 'outlined' : undefined}
+      data-testid={testId}
+      sx={[
+        framed && { p: 1, borderRadius: 2, bgcolor: 'grey.50' },
+        ...(Array.isArray(sx) ? sx : [sx])
+      ]}>
+      {title ? (
+        <InfoSection
+          title={title}
+          component={component}
+          icon={icon}
+          titleAction={titleAction}
+          titleColor={titleColor}
+          titleVariant={titleVariant}>
+          {children}
+        </InfoSection>
+      ) : (
+        children
+      )}
+    </Surface>
+  );
+};
 
 InfoPanel.propTypes = {
   title: InfoSection.propTypes.title,
@@ -40,8 +53,10 @@ InfoPanel.propTypes = {
   icon: PropTypes.node,
   titleAction: InfoSection.propTypes.titleAction,
   titleColor: InfoSection.propTypes.titleColor,
+  titleVariant: InfoSection.propTypes.titleVariant,
   children: PropTypes.node.isRequired,
   testId: PropTypes.string,
+  framed: PropTypes.bool,
   sx: PropTypes.oneOfType([PropTypes.object, PropTypes.array, PropTypes.func])
 };
 

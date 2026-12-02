@@ -61,6 +61,7 @@ const EntrancePhotoButton = ({ entranceId }) => {
         />
       )}
       <SectionCreateButton
+        iconOnly
         to={prefersCamera ? undefined : documentUrl}
         onToggle={
           prefersCamera

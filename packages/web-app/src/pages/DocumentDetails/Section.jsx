@@ -9,6 +9,8 @@ import Linkify from 'linkify-react';
 import PdfPreview from '@/components/common/PdfPreview';
 import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
+import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
+import InfoSection from '@/components/common/InfoSection';
 import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import MediaThumbnail, {
@@ -63,44 +65,28 @@ export const DetailsList = ({
   const items = Children.toArray(children).filter(Boolean);
   if (items.length === 0 && !reference) return null;
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: 1, borderRadius: 2, bgcolor: 'grey.50' }}>
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 1.5,
+        '& > * + *': INFO_SECTION_DIVIDER_SX
+      }}>
       {reference && (
-        <Box
-          component="section"
-          sx={{
-            mb: items.length > 0 ? 1.5 : 0
-          }}>
-          {referenceTitle && (
-            <Typography
-              variant="h5"
-              component="h2"
-              sx={{
-                mb: 0.5
-              }}>
-              {referenceTitle}
-            </Typography>
-          )}
-          {reference}
+        <Box component="section">
+          <InfoSection title={referenceTitle} component="h2" titleVariant="h4">
+            {reference}
+          </InfoSection>
         </Box>
       )}
       {items.length > 0 && (
         <Box component={title ? 'section' : 'div'}>
-          {title && (
-            <Typography
-              variant="h5"
-              component="h2"
-              sx={{
-                mb: 1
-              }}>
-              {title}
-            </Typography>
-          )}
-          <PropertiesGrid>{items}</PropertiesGrid>
+          <InfoSection title={title} component="h2" titleVariant="h4">
+            <PropertiesGrid>{items}</PropertiesGrid>
+          </InfoSection>
         </Box>
       )}
-    </Paper>
+    </Box>
   );
 };
 DetailsList.propTypes = {

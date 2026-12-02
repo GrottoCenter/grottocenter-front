@@ -64,6 +64,7 @@ const MapMultipleMarkers = ({ style, sx, zoom, positions }) => {
   return (
     <CustomMapContainer
       wholePage={false}
+      rounded
       dragging={!isMobile} // For usability only use two fingers drag/zoom on mobile
       scrollWheelZoom={false}
       style={style}

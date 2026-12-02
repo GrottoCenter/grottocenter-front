@@ -11,6 +11,14 @@ import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { CommentPropTypes } from '@/types/entrance.type';
 import { getEntranceInterest } from '@/utils/entranceInterest';
 
+const linkFocus = {
+  '&:focus-visible': {
+    outline: '2px solid',
+    outlineColor: 'primary.main',
+    outlineOffset: 2
+  }
+};
+
 const InterestSummary = ({ entranceId, comments = [], onComment }) => {
   const { formatMessage, formatNumber, formatNumberToParts } = useIntl();
   const isOnline = useOnlineStatus();
@@ -28,14 +36,12 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
           alignItems: 'center',
           flexWrap: 'wrap',
           columnGap: 1,
-          rowGap: 0.25
+          rowGap: 0.25,
+          overflowWrap: 'anywhere'
         }}>
         {average === null ? (
           <>
-            <Typography
-              sx={{
-                color: 'text.secondary'
-              }}>
+            <Typography color="text.secondary">
               {formatMessage({ id: 'Interest not rated yet' })}
             </Typography>
             {onComment && (
@@ -43,14 +49,18 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
                 <Link
                   component="button"
                   type="button"
+                  variant="body1"
                   onClick={onComment}
                   disabled={!isOnline}
                   sx={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: 0.5,
+                    fontWeight: 600,
                     textAlign: 'start',
                     '@media (pointer: coarse)': { minHeight: 44 },
+                    ...linkFocus,
+                    '& svg': { flexShrink: 0 },
                     '&:disabled': {
                       color: 'text.disabled',
                       pointerEvents: 'none'
@@ -64,7 +74,14 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
           </>
         ) : (
           <>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+            <Box
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 0.75,
+                minWidth: 0
+              }}>
               <Rating
                 readOnly
                 precision={0.1}
@@ -91,7 +108,7 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
                 )}
               </Typography>
             </Box>
-            <AppLink to={commentsUrl}>
+            <AppLink to={commentsUrl} sx={linkFocus}>
               {formatMessage(
                 { id: '{count, plural, one {# rating} other {# ratings}}' },
                 { count: ratingCount }
@@ -102,15 +119,23 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
       </Box>
       {(approachTime || undergroundTime) && (
         <Box
+          data-testid="entrance-visit-times"
           sx={{
-            display: 'grid',
-            gridTemplateColumns:
-              'repeat(auto-fit, minmax(min(100%, 8rem), 1fr))',
-            gap: 0.5,
-            mt: 1
+            display: 'flex',
+            flexWrap: 'wrap',
+            columnGap: 1.5,
+            rowGap: 0.5,
+            mt: 1,
+            overflowWrap: 'anywhere',
+            '& > *': {
+              flexGrow: 1,
+              minWidth: 0,
+              maxWidth: '100%'
+            }
           }}>
           {approachTime && (
             <Property
+              flexBasis="auto"
               label={formatMessage({ id: 'Time to go' })}
               value={approachTime}
               icon={<CustomIcon type="time_to_go" alt="" />}
@@ -118,6 +143,7 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
           )}
           {undergroundTime && (
             <Property
+              flexBasis="auto"
               label={formatMessage({ id: 'Underground time (short)' })}
               value={undergroundTime}
               icon={

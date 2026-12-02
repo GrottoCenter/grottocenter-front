@@ -18,7 +18,8 @@ import { usePerson } from './queries/usePerson';
  */
 const useExplored = ({ entranceId, userId }) => {
   const [confirmed, setConfirmed] = useState(null);
-  const requestInFlight = useRef(false);
+  const requestsInFlight = useRef(new Set());
+  const explorationKey = `${userId}-${entranceId}`;
   const queryClient = useQueryClient();
   const personQuery = usePerson(userId);
   const { data: person } = personQuery;
@@ -28,31 +29,39 @@ const useExplored = ({ entranceId, userId }) => {
   // Show the confirmed write while the invalidated profile is being fetched.
   // A new profile also reflects changes made elsewhere, such as via comments.
   const isExplored =
-    confirmed && confirmed.person === person
+    confirmed?.key === explorationKey && confirmed.person === person
       ? confirmed.isExplored
       : (person?.exploredEntrances ?? []).some(
           entrance => String(entrance?.id) === String(entranceId)
         );
 
   const updateExplored = async shouldBeExplored => {
-    if (requestInFlight.current) return false;
-    requestInFlight.current = true;
+    if (requestsInFlight.current.has(explorationKey)) return false;
+    requestsInFlight.current.add(explorationKey);
     try {
       const mutation = shouldBeExplored ? linkMutation : unlinkMutation;
       await mutation.mutateAsync({ entranceId, caverId: userId });
       setConfirmed({
+        key: explorationKey,
         person: queryClient.getQueryData(personKeys.detail(userId)),
         isExplored: shouldBeExplored
       });
       return true;
     } finally {
-      requestInFlight.current = false;
+      requestsInFlight.current.delete(explorationKey);
     }
   };
 
+  const isExploredLoading = [linkMutation, unlinkMutation].some(
+    ({ isPending, variables }) =>
+      isPending &&
+      variables?.entranceId === entranceId &&
+      variables?.caverId === userId
+  );
+
   return {
     isExplored: person ? isExplored : null,
-    isExploredLoading: linkMutation.isPending || unlinkMutation.isPending,
+    isExploredLoading,
     isProfileError: !person && personQuery.isError && !personQuery.isFetching,
     retryProfile: personQuery.refetch,
     updateExplored

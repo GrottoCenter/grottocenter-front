@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { Box, Divider, Paper } from '@mui/material';
+import { Box, Divider, List } from '@mui/material';
 
+import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { createRetryAction } from '@/components/common/snackbarActions';
 import { useNotification } from '@/hooks/useNotification';
@@ -151,6 +152,7 @@ const Comments = ({
       }
       content={
         <>
+          {comments.length > 0 && <Divider aria-hidden sx={{ mb: 1 }} />}
           {canComment && isFormVisible && (
             <>
               <Box
@@ -177,31 +179,34 @@ const Comments = ({
           )}
 
           {comments.length > 0 ? (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <List
+              disablePadding
+              sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 1.5,
+                '& > li + li': INFO_SECTION_DIVIDER_SX
+              }}>
               {(() => {
                 const sorted = sortByRelevance(comments);
                 const activeIds = sorted
                   .filter(c => !c.isDeleted)
                   .map(c => c.id);
                 return sorted.map(comment => (
-                  <Paper
+                  <Comment
                     key={comment.id}
-                    variant="outlined"
-                    sx={{ p: 1, borderRadius: 2, bgcolor: 'grey.50' }}>
-                    <Comment
-                      comment={comment}
-                      entranceId={entranceId}
-                      isEditAllowed={isEditAllowed}
-                      isMoving={movingId === comment.id}
-                      onMoveUp={() => handleMove(comment.id, -1)}
-                      onMoveDown={() => handleMove(comment.id, 1)}
-                      isFirst={comment.id === activeIds[0]}
-                      isLast={comment.id === activeIds[activeIds.length - 1]}
-                    />
-                  </Paper>
+                    comment={comment}
+                    entranceId={entranceId}
+                    isEditAllowed={isEditAllowed}
+                    isMoving={movingId === comment.id}
+                    onMoveUp={() => handleMove(comment.id, -1)}
+                    onMoveDown={() => handleMove(comment.id, 1)}
+                    isFirst={comment.id === activeIds[0]}
+                    isLast={comment.id === activeIds[activeIds.length - 1]}
+                  />
                 ));
               })()}
-            </Box>
+            </List>
           ) : (
             <Alert
               severity="info"

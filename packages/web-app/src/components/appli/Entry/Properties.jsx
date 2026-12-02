@@ -10,7 +10,15 @@ import {
   Typography
 } from '@mui/material';
 import { ExpandLess, ExpandMore, WarningAmber } from '@mui/icons-material';
-import InfoPanel from '@/components/common/InfoPanel';
+import MapIcon from '@mui/icons-material/Map';
+import AppLink from '@/components/common/AppLink';
+import InfoPanel, {
+  INFO_SECTION_DIVIDER_SX
+} from '@/components/common/InfoPanel';
+import {
+  SECTION_TITLE_ACTION_BUTTON_SX,
+  TOUCH_SECTION_ACTION_BUTTON_SX
+} from '@/components/common/sectionActionButtonStyles';
 import { useAnchorScroll, useCoordinatePreference, getCRSLabel } from '@/hooks';
 import CoordinateDisplay from '../../common/CoordinateDisplay';
 
@@ -48,11 +56,14 @@ const GlobalWrapper = styled('div')`
   container-type: inline-size;
   display: flex;
   flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(1)};
+  gap: ${({ theme }) => theme.spacing(1.5)};
 `;
 
 const WIDE_OVERVIEW = '@container (min-width: 42rem)';
 const LOCATION_ANCHOR = 'entrance-location';
+const LOCATION_SECTION = `#${LOCATION_ANCHOR}`;
+const HAZARDS_SECTION = '[data-testid="entrance-hazards"]';
+const GROTTOCENTER_LINK_ZOOM = 16;
 
 const CATEGORY_KEYS = [
   { key: 'general', label: 'General data' },
@@ -80,6 +91,7 @@ const Properties = ({
   dataQuality,
   onComment,
   canAddImage = false,
+  canViewLocation = !entrance.isSensitive,
   exploredAction = null,
   featuredImage = null,
   map = null
@@ -94,7 +106,14 @@ const Properties = ({
   const cityValue = [entrance?.city, entrance?.region]
     .flatMap(f => (f ? [f] : []))
     .join(', ');
-  const hasCoordinates = Boolean(entrance.latitude && entrance.longitude);
+  const { id, latitude, longitude } = entrance;
+  const hasCoordinates =
+    Number.isFinite(latitude) && Number.isFinite(longitude);
+  const mapPopup = id ? `?entity=entrance:${id}` : '';
+  const mapUrl =
+    canViewLocation && hasCoordinates
+      ? `/ui/map/${latitude},${longitude},${GROTTOCENTER_LINK_ZOOM}${mapPopup}`
+      : null;
   const hasLocationDetails = Boolean(cityValue || entrance.altitude);
   const hasVisit = !entrance.isDeleted || Boolean(featuredImage);
   const hasVisitActions = canAddImage || Boolean(exploredAction);
@@ -138,12 +157,10 @@ const Properties = ({
           label={`${formatMessage({ id: 'Coordinates' })} (${getCRSLabel(preferredCRS)})`}
           value={
             <CoordinateDisplay
-              latitude={entrance.latitude}
-              longitude={entrance.longitude}
+              latitude={latitude}
+              longitude={longitude}
               precision={entrance.precision}
               showMapLinks
-              entityType="entrance"
-              entityId={entrance.id}
             />
           }
           icon={<CustomIcon type="coordinates" />}
@@ -192,8 +209,15 @@ const Properties = ({
           display: 'grid',
           gridTemplateColumns: 'minmax(0, 1fr)',
           alignItems: 'start',
-          gap: 1,
+          rowGap: 1.5,
+          '@container (width < 42rem)': {
+            [`& > :not(${HAZARDS_SECTION}) + :not(${HAZARDS_SECTION})`]:
+              INFO_SECTION_DIVIDER_SX
+          },
           [WIDE_OVERVIEW]: {
+            columnGap: 3,
+            [`& > :not(${LOCATION_SECTION}) ~ :not(${LOCATION_SECTION}, ${HAZARDS_SECTION}, ${HAZARDS_SECTION} + *)`]:
+              INFO_SECTION_DIVIDER_SX,
             '--entrance-map-min-height': hasExpandedOverview
               ? '400px'
               : '320px',
@@ -213,8 +237,10 @@ const Properties = ({
         }}>
         {hasVisit && (
           <InfoPanel
+            framed={false}
             testId="entrance-visit"
             title={formatMessage({ id: 'Visit' })}
+            titleVariant="h4"
             titleAction={
               hasVisitActions && (
                 <Box
@@ -225,12 +251,7 @@ const Properties = ({
                     gap: 0.75,
                     minWidth: 0,
                     marginInlineStart: 'auto',
-                    '& .MuiButton-root': { textTransform: 'none' },
-                    '& .MuiButton-root.Mui-focusVisible': {
-                      outline: theme =>
-                        `2px solid ${theme.palette.primary.main}`,
-                      outlineOffset: 2
-                    }
+                    '& .MuiButton-root': SECTION_TITLE_ACTION_BUTTON_SX
                   }}>
                   {exploredAction}
                   {canAddImage && (
@@ -247,7 +268,7 @@ const Properties = ({
                 display: 'grid',
                 gridTemplateColumns: 'minmax(0, 1fr)',
                 alignItems: 'start',
-                gap: 1,
+                gap: 1.25,
                 pt: hasVisitActions ? 0.5 : 0,
                 '@container (min-width: 20rem)': {
                   '&:has(> [data-photo-orientation="portrait"]:not(:first-child))':
@@ -259,7 +280,9 @@ const Properties = ({
                   '--featured-portrait-width': '132px',
                   '--featured-portrait-height': '176px',
                   '&:has(> [data-photo-orientation="landscape"]:not(:first-child))':
-                    { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+                    {
+                      gridTemplateColumns: 'minmax(0, 1fr) minmax(0, .8fr)'
+                    },
                   '& > [data-photo-orientation]:not(:first-child)': {
                     justifySelf: 'end'
                   }
@@ -287,8 +310,32 @@ const Properties = ({
             }
           }}>
           <InfoPanel
+            framed={false}
             testId="entrance-location"
-            title={formatMessage({ id: 'Location' })}>
+            title={formatMessage({ id: 'Location' })}
+            titleVariant="h4"
+            titleAction={
+              mapUrl && (
+                <Button
+                  component={AppLink}
+                  nativeButton={false}
+                  to={mapUrl}
+                  openInNewTabDesktop
+                  variant="outlined"
+                  size="small"
+                  startIcon={<MapIcon />}
+                  sx={[
+                    SECTION_TITLE_ACTION_BUTTON_SX,
+                    {
+                      marginInlineStart: 'auto',
+                      minWidth: 0,
+                      textAlign: 'start'
+                    }
+                  ]}>
+                  {formatMessage({ id: 'Open map' })}
+                </Button>
+              )
+            }>
             {locationDetails}
             {map}
           </InfoPanel>
@@ -347,8 +394,10 @@ const Properties = ({
         )}
         {hasCharacteristics && (
           <InfoPanel
+            framed={false}
             testId="entrance-characteristics"
             title={formatMessage({ id: 'Characteristics' })}
+            titleVariant="h4"
             sx={{ [WIDE_OVERVIEW]: { gridArea: 'characteristics' } }}>
             <Box
               sx={{
@@ -400,8 +449,10 @@ const Properties = ({
         )}
         {hasQuality && (
           <InfoPanel
+            framed={false}
             testId="entrance-data-quality"
             title={formatMessage({ id: 'Data quality' })}
+            titleVariant="h4"
             titleAction={<DataQualityHelpButton />}
             sx={{ [WIDE_OVERVIEW]: { gridArea: 'quality' } }}>
             <Box
@@ -437,14 +488,16 @@ const Properties = ({
                         <ExpandMore fontSize="small" />
                       )
                     }
-                    sx={{
-                      color: 'text.secondary',
-                      typography: 'caption',
-                      ml: 'auto',
-                      minHeight: 32,
-                      textTransform: 'none',
-                      '@media (pointer: coarse)': { minHeight: 44 }
-                    }}>
+                    sx={[
+                      {
+                        color: 'text.secondary',
+                        typography: 'caption',
+                        ml: 'auto',
+                        minHeight: 32,
+                        textTransform: 'none'
+                      },
+                      TOUCH_SECTION_ACTION_BUTTON_SX
+                    ]}>
                     {formatMessage({ id: 'Details by category' })}
                   </Button>
                 )}
@@ -508,7 +561,10 @@ const Properties = ({
         )}
       </Box>
       {entrance.cave?.exploringOrganizations?.length > 0 && (
-        <InfoPanel title={formatMessage({ id: 'Exploring organizations' })}>
+        <InfoPanel
+          framed={false}
+          title={formatMessage({ id: 'Exploring organizations' })}
+          sx={INFO_SECTION_DIVIDER_SX}>
           <Box
             sx={{
               display: 'grid',
@@ -535,6 +591,7 @@ Properties.propTypes = {
   dataQuality: DataQualityPropTypes,
   onComment: PropTypes.func,
   canAddImage: PropTypes.bool,
+  canViewLocation: PropTypes.bool,
   exploredAction: PropTypes.node,
   featuredImage: PropTypes.node,
   map: PropTypes.node
