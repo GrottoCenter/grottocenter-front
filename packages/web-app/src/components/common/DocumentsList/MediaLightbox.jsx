@@ -354,6 +354,7 @@ const MediaLightbox = ({
           <Tooltip title={captionToggleLabel}>
             <OverlayButton
               onClick={() => setIsCaptionVisible(visible => !visible)}
+              data-testid="lightbox-caption-toggle"
               aria-label={captionToggleLabel}
               aria-expanded={isCaptionVisible}
               aria-controls={captionId}>
