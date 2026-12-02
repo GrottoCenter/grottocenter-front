@@ -32,12 +32,15 @@ const AuthorAndSharing = ({ disabled = false }) => {
     hasStoredAuthorization,
     isResolvingParentAuthorization,
     parentAuthorizationError,
+    prefilledPhotoAuthor,
     invalidField,
     updateAttribute
   } = useContext(DocumentFormContext);
   const { id, nickname } = useUserProperties();
-  const [authorChoice, setAuthorChoice] = useState('');
-  const addedMeByChoice = useRef(null);
+  const [authorChoice, setAuthorChoice] = useState(
+    prefilledPhotoAuthor ? 'me' : ''
+  );
+  const addedMeByChoice = useRef(prefilledPhotoAuthor);
   const authorQuestionId = useId();
   const rules = getDocumentTypeRules(document.type);
   const hasFiles = rules.allowsFiles && document.files.some(isRetainedFile);

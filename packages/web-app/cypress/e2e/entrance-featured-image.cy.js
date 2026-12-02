@@ -51,10 +51,10 @@ const featuredImage = {
 };
 const imageBody =
   '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="640"><rect width="320" height="640" fill="#7c9a6c"/></svg>';
-const visit = path =>
+const visit = (path, { camera = false, language = 'en' } = {}) =>
   cy.visit(path, {
     onBeforeLoad: win => {
-      win.localStorage.setItem('selectedLanguage', 'en');
+      win.localStorage.setItem('selectedLanguage', language);
       win.localStorage.setItem('mapTourSeen_v2', 'true');
       win.localStorage.setItem(
         'grottocenter_selectedLayers',
@@ -68,6 +68,16 @@ const visit = path =>
       win.localStorage.removeItem('grottocenter_activeEntranceFilters');
       win.localStorage.removeItem('grottocenter_activeQualityFilters');
       win.localStorage.setItem('grottocenter_minInterest', '0');
+      if (camera) {
+        const matchMedia = win.matchMedia.bind(win);
+        cy.stub(win, 'matchMedia').callsFake(query => {
+          const result = matchMedia(query);
+          if (query === '(pointer: coarse)') {
+            Object.defineProperty(result, 'matches', { value: true });
+          }
+          return result;
+        });
+      }
     }
   });
 
@@ -638,7 +648,78 @@ describe('Entrance featured image', () => {
     });
   });
 
-  it('creates and links an image document from a visit without a featured photo', () => {
+  it('shows and updates my explored status beside the photo action', () => {
+    cy.viewport(1280, 720);
+    cy.loginAs({ groups: ['User'] });
+    let isExplored = false;
+    let releaseProfile;
+    const profileReady = new Cypress.Promise(resolve => {
+      releaseProfile = resolve;
+    });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/cavers/1' }, request =>
+      profileReady.then(() =>
+        request.reply({
+          body: {
+            id: 1,
+            exploredEntrances: isExplored ? [{ id: 1 }] : []
+          }
+        })
+      )
+    );
+    const endpoint = '/api/v1/entrances/1/cavers/1';
+    cy.intercept({ method: 'PUT', pathname: endpoint }, request => {
+      isExplored = true;
+      request.reply({ statusCode: 204 });
+    }).as('markExplored');
+    cy.intercept({ method: 'DELETE', pathname: endpoint }, request => {
+      isExplored = false;
+      request.reply({ statusCode: 204 });
+    }).as('removeExplored');
+
+    visit('/entrances/1', { language: 'fr' });
+    const visitPanel = '[data-testid="entrance-visit"]';
+    const explored = '[data-testid="entrance-explored"]';
+    const photo = '[data-testid="entrance-add-photo"]';
+    const checkActionAlignment = () => {
+      cy.get(visitPanel).should(([panel]) => {
+        const photoBounds = panel.querySelector(photo).getBoundingClientRect();
+        const exploredBounds = panel
+          .querySelector(explored)
+          .getBoundingClientRect();
+        expect(exploredBounds.height).to.equal(photoBounds.height);
+        expect(exploredBounds.top).to.equal(photoBounds.top);
+        expect(exploredBounds.right).to.be.at.most(photoBounds.left);
+      });
+    };
+
+    cy.get(explored, { timeout: 20000 }).should('be.disabled');
+    cy.get(explored).find('[role="progressbar"]').should('be.visible');
+    cy.then(() => releaseProfile());
+    cy.get(explored).should('have.text', 'J’ai exploré');
+    checkActionAlignment();
+
+    cy.viewport(320, 900);
+    cy.get(explored).should('have.text', 'J’ai exploré');
+    checkActionAlignment();
+    cy.get(explored).click();
+    cy.wait('@markExplored');
+    cy.get(explored)
+      .should('have.text', 'Explorée')
+      .and('have.class', 'MuiButton-contained')
+      .and('have.class', 'MuiButton-colorSuccess');
+    checkActionAlignment();
+    cy.get(explored)
+      .find('[data-testid="CheckCircleIcon"]')
+      .should('be.visible');
+    cy.get(explored).click();
+    cy.wait('@removeExplored');
+    cy.get(explored).should('have.text', 'J’ai exploré');
+    cy.contains('button', 'Annuler').click();
+    cy.wait('@markExplored');
+    cy.get(explored).should('have.text', 'Explorée');
+  });
+
+  it('captures, prefills and links an entrance photo from the visit overview', () => {
     cy.viewport(1440, 900);
     cy.loginAs({ groups: ['User'] });
     const newDocument = {
@@ -686,28 +767,56 @@ describe('Entrance featured image', () => {
     ).as('linkImage');
 
     visit('/entrances/1');
-    cy.get('[data-testid="entrance-location"] .leaflet-container').should(
-      'have.prop',
-      'clientHeight',
-      320
-    );
+    cy.get('[data-testid="entrance-location"] .leaflet-container', {
+      timeout: 20000
+    }).should('have.prop', 'clientHeight', 320);
     const photoButton = '[data-testid="entrance-add-photo"]';
+    cy.get(photoButton).should(
+      'have.attr',
+      'href',
+      '/ui/entity/add/document?entranceId=1&type=Image'
+    );
     cy.contains('#location button', 'New').then(newLocation => {
       cy.get(photoButton)
-        .should('have.text', 'Photo')
+        .should('have.text', 'Image')
         .and(photo =>
           expect(photo.outerHeight()).to.equal(newLocation.outerHeight())
         );
     });
 
     cy.viewport(390, 900);
+    visit('/entrances/1', { camera: true });
+    const cameraInput = '[data-testid="entrance-camera-input"]';
+    cy.get(cameraInput, { timeout: 20000 })
+      .should('have.attr', 'capture', 'environment')
+      .then(([input]) => cy.stub(input, 'click').as('openCamera'));
     cy.get(photoButton)
       .should(photo => {
-        expect(photo).to.have.attr('aria-label', 'Photo');
+        expect(photo).to.have.attr('aria-label', 'Take a photo');
         expect(photo).to.have.text('');
         expect(photo).to.have.css('width', '44px');
       })
       .click();
+    cy.get('@openCamera').should('have.been.calledOnce');
+    cy.get(cameraInput).trigger('cancel', { force: true });
+    cy.location('pathname').should('eq', '/ui/entrances/1');
+    cy.get(photoButton).click();
+    cy.get('@openCamera').should('have.been.calledTwice');
+    cy.get(cameraInput).selectFile(
+      {
+        contents: Cypress.Buffer.from('Not an image'),
+        fileName: 'rejected.txt'
+      },
+      { force: true }
+    );
+    cy.contains('The file type is not accepted: rejected.txt.').should(
+      'be.visible'
+    );
+    cy.location('pathname').should('eq', '/ui/entrances/1');
+    cy.get(photoButton).click();
+    cy.get(cameraInput).selectFile('cypress/fixtures/photo-dates/capture.jpg', {
+      force: true
+    });
     cy.location('search').should('eq', '?entranceId=1&type=Image');
     cy.get('[data-testid="document-type-1"]', { timeout: 20000 }).should(
       'have.attr',
@@ -715,12 +824,26 @@ describe('Entrance featured image', () => {
       'true'
     );
     cy.contains('[role="alert"]', entrance.name).should('be.visible');
-    cy.get('[data-testid="document-title"] input').type(newDocument.title);
-    cy.get('[data-testid="file-input"]').selectFile(
-      'cypress/fixtures/photo-dates/capture.jpg',
-      { force: true }
+    cy.get('[data-testid="selected-file-capture.jpg"]').should('be.visible');
+    cy.get('[data-testid="document-publication-date"] input').should(
+      'have.value',
+      '2012-02-29'
     );
-    cy.get('[data-testid="publication-author-rights"]').check();
+    cy.get('[data-testid="document-author-me"]').should('be.checked');
+    cy.get('[data-testid="document-authors"]').should(
+      'contain.text',
+      'TestCaver'
+    );
+    cy.get('[data-testid="document-author-other"]').check();
+    cy.get('[data-testid="document-authors"]').should(
+      'not.contain.text',
+      'TestCaver'
+    );
+    cy.get('[data-testid="document-author-me"]').check();
+    cy.get('[data-testid="document-license"] img[alt="CC-BY-SA"]').should(
+      'be.visible'
+    );
+    cy.get('[data-testid="document-title"] input').type(newDocument.title);
     cy.get('[data-testid="document-submit"]').should('be.enabled').click();
     cy.wait('@createImage')
       .its('request.body')

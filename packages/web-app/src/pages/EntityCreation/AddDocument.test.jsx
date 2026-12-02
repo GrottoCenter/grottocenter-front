@@ -15,8 +15,15 @@ import {
   getEntranceUrl
 } from '@/conf/apiRoutes';
 import { renderWithProviders } from '@/test/renderWithProviders';
+import {
+  getPendingEntrancePhoto,
+  stageEntrancePhoto
+} from '@/utils/pendingEntrancePhoto';
 import { DocumentFormContext } from '@/components/appli/EntitiesForm/Document/Provider';
-import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
+import {
+  DOCUMENT_AUTHORIZE_TO_PUBLISH,
+  IS_NEW
+} from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
 import messages from '@/../public/lang/en.json';
 import AddDocument from './AddDocument';
 
@@ -158,7 +165,8 @@ beforeEach(() => {
         { id: 1, name: 'Collection' },
         { id: 2, name: 'Issue' },
         { id: 3, name: 'Article' },
-        { id: 4, name: 'Report' }
+        { id: 4, name: 'Report' },
+        { id: 5, name: 'Image' }
       ],
       fileFormats: [],
       identifierTypes: [],
@@ -178,6 +186,38 @@ beforeEach(() => {
         ]
       : [parent, replacement]
   }));
+});
+
+it('opens a captured photo draft once and lets the user change its author', async () => {
+  const originalGet = apiGet.getMockImplementation();
+  apiGet.mockImplementation(url =>
+    url === `${getEntranceUrl}30`
+      ? Promise.resolve({ id: 30, name: 'Test entrance' })
+      : originalGet(url)
+  );
+  const file = new File(['image'], 'entrance.jpg', { type: 'image/jpeg' });
+  const token = stageEntrancePhoto(30, {
+    file,
+    fileName: file.name,
+    state: IS_NEW
+  });
+  renderPage({
+    pathname: '/ui/entity/add/document',
+    search: '?entranceId=30&type=Image',
+    state: { entrancePhotoToken: token }
+  });
+
+  expect(await screen.findByTestId('selected-file-entrance.jpg')).toBeVisible();
+  expect(screen.getByTestId('document-author-me')).toBeChecked();
+  expect(state()).toMatchObject({
+    type: 'Image',
+    authors: [{ id: 1, nickname: 'Caver' }],
+    datePublication: ''
+  });
+  expect(getPendingEntrancePhoto(token, 30)).toBeNull();
+  await userEvent.click(screen.getByTestId('document-author-other'));
+  expect(state().authors).toEqual([]);
+  expect(screen.getByTestId('selected-file-entrance.jpg')).toBeVisible();
 });
 
 it('protects the draft on navigation and reload', async () => {

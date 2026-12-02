@@ -41,7 +41,7 @@ it('groups the photo and contribution with visit information and the map with lo
   expect(visit).toContainElement(
     screen.getByRole('link', { name: 'Featured image' })
   );
-  const addImage = screen.getByRole('link', { name: 'Photo' });
+  const addImage = screen.getByRole('link', { name: 'Image' });
   expect(visit).toContainElement(addImage);
   expect(addImage).toHaveAttribute(
     'href',

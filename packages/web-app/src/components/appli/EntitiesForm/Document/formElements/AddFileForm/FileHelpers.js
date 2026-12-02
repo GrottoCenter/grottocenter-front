@@ -1,3 +1,4 @@
+import { MAX_SIZE_OF_UPLOADED_FILES } from '@/conf/config';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 
 // Those constants represent the state of the file.
@@ -17,9 +18,19 @@ export const isPublicationAuthorizationOption = option =>
   typeof option === 'string' &&
   option.toLowerCase() === DOCUMENT_AUTHORIZE_TO_PUBLISH.toLowerCase();
 
+export const getFileSizeError = (fileName, formatMessage) =>
+  formatMessage(
+    {
+      id: 'error on file size',
+      defaultMessage:
+        'The following file is too big: {file}. Max accepted size: {maxSize}'
+    },
+    { file: fileName, maxSize: `${MAX_SIZE_OF_UPLOADED_FILES / 1000000} Mo` }
+  );
+
 /**
  * Validates and converts a File[] into the internal file entry format.
- * FileSelectorInput handles size and MIME acceptance. A per-type extension
+ * FileSelectorInput also filters by size and MIME. A per-type extension
  * restriction is also enforced here because unrelated binary formats can share
  * application/octet-stream. Other domain rules cover missing extensions,
  * oversized filenames and same-name collisions with a pending entry.
@@ -37,6 +48,10 @@ export const validateAndBuildFileEntries = (
   );
   const entries = filesArray
     .filter(file => {
+      if (file.size > MAX_SIZE_OF_UPLOADED_FILES) {
+        errors.push(getFileSizeError(file.name, formatMessage));
+        return false;
+      }
       if (file.name) {
         if (file.name.length > TEXT_LENGTH_LIMITS.FILE_NAME) {
           errors.push(

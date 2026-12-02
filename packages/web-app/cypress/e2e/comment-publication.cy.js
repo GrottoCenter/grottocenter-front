@@ -7,8 +7,12 @@ const COMMENT = {
   isDeleted: false
 };
 
-const visitComments = ({ isExplored = false, comments = [] } = {}) => {
-  cy.viewport(1280, 900);
+const visitEntrance = ({
+  isExplored = false,
+  comments = [],
+  width = 1280
+} = {}) => {
+  cy.viewport(width, 900);
   cy.mockApiCatchAll();
   cy.intercept(
     { method: 'GET', pathname: '/api/v1/account' },
@@ -46,6 +50,10 @@ const visitComments = ({ isExplored = false, comments = [] } = {}) => {
   cy.visit('/entrances/42', {
     onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
   });
+};
+
+const visitComments = options => {
+  visitEntrance(options);
   cy.contains('[role="tab"]', 'Comments', { timeout: 20000 }).click();
 };
 
@@ -58,6 +66,26 @@ const submitComment = () =>
   cy.get('[data-testid="comment-form"] button[type="submit"]').click();
 
 describe('Comment publication and explored entrances', () => {
+  it('opens the comment form from the overview and keeps it closed after cancellation', () => {
+    visitEntrance({ width: 390 });
+    const shortcut = 'Comment and rate';
+    const form = '[data-testid="comment-form"]';
+    cy.contains('button', shortcut, { timeout: 20000 }).click();
+    cy.location('search').should('eq', '?tab=comments');
+    cy.get(form).should('be.visible');
+    cy.focused().should('have.attr', 'aria-label', shortcut);
+    cy.get('[data-testid="create-comment"]').click();
+    cy.get(form).should('not.exist');
+
+    cy.get('[data-testid="page-tab-information"]').click();
+    cy.get('[data-testid="page-tab-comments"]').click();
+    cy.get(form).should('not.exist');
+
+    cy.get('[data-testid="page-tab-information"]').click();
+    cy.contains('button', shortcut).click();
+    cy.get(form).should('be.visible');
+  });
+
   it('preserves a failed publication and retries exploration without publishing twice', () => {
     visitComments();
     let publications = 0;

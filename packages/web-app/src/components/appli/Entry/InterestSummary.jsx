@@ -1,16 +1,19 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Rating, Typography } from '@mui/material';
+import { Box, Link, Rating, Typography } from '@mui/material';
 import AddCircleIcon from '@mui/icons-material/AddCircle';
 
 import AppLink from '@/components/common/AppLink';
 import CustomIcon from '@/components/common/CustomIcon';
+import OfflineDisabled from '@/components/common/OfflineDisabled';
 import { Property } from '@/components/common/Properties';
+import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { CommentPropTypes } from '@/types/entrance.type';
 import { getEntranceInterest } from '@/utils/entranceInterest';
 
-const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
+const InterestSummary = ({ entranceId, comments = [], onComment }) => {
   const { formatMessage, formatNumber, formatNumberToParts } = useIntl();
+  const isOnline = useOnlineStatus();
   const { average, ratingCount, approachTime, undergroundTime } =
     getEntranceInterest(comments, formatNumberToParts);
   const commentsUrl = `/ui/entrances/${entranceId}?tab=comments`;
@@ -24,7 +27,7 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
           display: 'flex',
           alignItems: 'center',
           flexWrap: 'wrap',
-          columnGap: 0.75,
+          columnGap: 1,
           rowGap: 0.25
         }}>
         {average === null ? (
@@ -35,17 +38,28 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
               }}>
               {formatMessage({ id: 'Interest not rated yet' })}
             </Typography>
-            {canComment && (
-              <AppLink
-                to={commentsUrl}
-                sx={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 0.5
-                }}>
-                <AddCircleIcon fontSize="small" aria-hidden="true" />
-                {formatMessage({ id: 'Comment and rate' })}
-              </AppLink>
+            {onComment && (
+              <OfflineDisabled>
+                <Link
+                  component="button"
+                  type="button"
+                  onClick={onComment}
+                  disabled={!isOnline}
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                    textAlign: 'start',
+                    '@media (pointer: coarse)': { minHeight: 44 },
+                    '&:disabled': {
+                      color: 'text.disabled',
+                      pointerEvents: 'none'
+                    }
+                  }}>
+                  <AddCircleIcon fontSize="small" aria-hidden="true" />
+                  {formatMessage({ id: 'Comment and rate' })}
+                </Link>
+              </OfflineDisabled>
             )}
           </>
         ) : (
@@ -123,7 +137,7 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
 InterestSummary.propTypes = {
   entranceId: PropTypes.number.isRequired,
   comments: PropTypes.arrayOf(CommentPropTypes),
-  canComment: PropTypes.bool
+  onComment: PropTypes.func
 };
 
 export default InterestSummary;

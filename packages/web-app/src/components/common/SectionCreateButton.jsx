@@ -27,8 +27,8 @@ import { MOBILE_SECTION_ACTION_BUTTON_SX } from './sectionActionButtonStyles';
  * in place because a disabled <button> emits no hover — MUI warns about it, and
  * OfflineDisabled's own tooltip is the one that shows.
  *
- * Below `md` the outlined button only shows its icon. A `to` destination uses
- * the same appearance for navigation to a creation page.
+ * By default, the outlined button only shows its icon below `md`. A `to`
+ * destination uses the same appearance for navigation to a creation page.
  */
 const SectionCreateButton = ({
   isOpen = false,
@@ -38,6 +38,9 @@ const SectionCreateButton = ({
   tooltip,
   openTooltip,
   icon = <AddCircleIcon />,
+  color = 'secondary',
+  showLabelOnMobile = false,
+  variant = 'outlined',
   size = 'small',
   disabled = false,
   testId = undefined
@@ -45,12 +48,13 @@ const SectionCreateButton = ({
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const isDesktop = useIsDesktopLayout();
+  const showLabel = isDesktop || showLabelOnMobile;
   const isBlocked = !isOnline && !isOpen;
 
   const cancelLabel = formatMessage({ id: 'Cancel' });
   const currentLabel = isOpen ? cancelLabel : label;
   const currentIcon = isOpen ? <CancelIcon /> : icon;
-  const currentColor = isOpen ? 'error' : 'secondary';
+  const currentColor = isOpen ? 'error' : color;
   // A section that has nothing verbose to say falls back to the visible label —
   // saves callers from repeating themselves, and matters more since the label
   // is now hidden on mobile and the tooltip is the only affordance left.
@@ -58,13 +62,16 @@ const SectionCreateButton = ({
 
   return (
     <OfflineDisabled disabled={isBlocked}>
-      <Tooltip title={isBlocked ? '' : currentTooltip} describeChild={!!to}>
+      <Tooltip
+        title={isBlocked || disabled ? '' : currentTooltip}
+        describeChild={!!to || showLabelOnMobile}>
         <Button
           component={to ? AppLink : undefined}
           to={to}
           color={currentColor}
           size={size}
-          variant="outlined"
+          variant={variant}
+          disableElevation={variant === 'contained'}
           disabled={isBlocked || disabled}
           onClick={event => {
             // Navigation must not expand the enclosing collapsible section.
@@ -72,13 +79,13 @@ const SectionCreateButton = ({
             onToggle?.(event);
           }}
           data-testid={testId}
-          startIcon={isDesktop ? currentIcon : undefined}
-          aria-label={isDesktop ? undefined : currentLabel}
+          startIcon={showLabel ? currentIcon : undefined}
+          aria-label={showLabel ? undefined : currentLabel}
           sx={[
-            !isDesktop && size === 'small' && MOBILE_SECTION_ACTION_BUTTON_SX,
+            !showLabel && size === 'small' && MOBILE_SECTION_ACTION_BUTTON_SX,
             { '@media (pointer: coarse)': { minHeight: 44 } }
           ]}>
-          {isDesktop ? currentLabel : currentIcon}
+          {showLabel ? currentLabel : currentIcon}
         </Button>
       </Tooltip>
     </OfflineDisabled>
@@ -98,6 +105,9 @@ SectionCreateButton.propTypes = {
   // Falls back to `tooltip` when a section has nothing better to say once open.
   openTooltip: PropTypes.string,
   icon: PropTypes.node,
+  color: PropTypes.oneOf(['primary', 'secondary', 'success']),
+  showLabelOnMobile: PropTypes.bool,
+  variant: PropTypes.oneOf(['outlined', 'contained']),
   size: PropTypes.oneOf(['small', 'medium', 'large']),
   disabled: PropTypes.bool,
   testId: PropTypes.string

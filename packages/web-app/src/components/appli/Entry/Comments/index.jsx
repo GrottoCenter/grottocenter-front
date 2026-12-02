@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { Box, Divider, Paper } from '@mui/material';
@@ -22,11 +22,35 @@ import { useMoveRelevanceWithUndo } from '../../../../hooks/useMoveRelevanceWith
 import { sortByRelevance } from '../../../../helpers/sortByRelevance';
 import Alert from '../../../common/Alert';
 
-const Comments = ({ entranceId, comments, isEditAllowed }) => {
+const Comments = ({
+  entranceId,
+  comments,
+  isEditAllowed,
+  openFormRequest,
+  onFormRequestHandled
+}) => {
   const { formatMessage } = useIntl();
   const permissions = usePermissions();
   const { onSuccess, onWarning, onClose } = useNotification();
   const [isFormVisible, setIsFormVisible] = useState(false);
+  const [handledOpenRequest, setHandledOpenRequest] = useState(null);
+  const formContainerRef = useRef(null);
+  const canComment = permissions.isAuth && isEditAllowed;
+  if (canComment && openFormRequest && openFormRequest !== handledOpenRequest) {
+    setHandledOpenRequest(openFormRequest);
+    setIsFormVisible(true);
+  }
+  useEffect(() => {
+    if (!openFormRequest) return undefined;
+    // Let PageTabs reveal the panel and finish its scroll first.
+    const frame = requestAnimationFrame(() => {
+      const container = formContainerRef.current;
+      container?.scrollIntoView({ block: 'start' });
+      container?.focus({ preventScroll: true });
+      onFormRequestHandled?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [openFormRequest, onFormRequestHandled]);
   const createMutation = useCreateComment({ isInline: true });
   const userId = useUserProperties()?.id;
   const personQuery = usePerson(userId);
@@ -111,8 +135,7 @@ const Comments = ({ entranceId, comments, isEditAllowed }) => {
       anchorId="comments"
       title={formatMessage({ id: 'Comments' })}
       icon={
-        permissions.isAuth &&
-        isEditAllowed && (
+        canComment && (
           <SectionCreateButton
             testId="create-comment"
             isOpen={isFormVisible}
@@ -128,15 +151,27 @@ const Comments = ({ entranceId, comments, isEditAllowed }) => {
       }
       content={
         <>
-          {isFormVisible && (
+          {canComment && isFormVisible && (
             <>
-              <CreateCommentForm
-                isNewComment
-                onSubmit={onSubmitForm}
-                closeForm={handleToggleForm}
-                error={createMutation.error}
-                explorationStatus={explorationStatus}
-              />
+              <Box
+                ref={formContainerRef}
+                tabIndex={-1}
+                role="region"
+                aria-label={formatMessage({ id: 'Comment and rate' })}
+                sx={{
+                  scrollMarginTop: theme => ({
+                    xs: `calc(${theme.appBarHeight}px + ${theme.spacing(1)})`,
+                    sm: `calc(${theme.appBarHeight}px + ${theme.spacing(7)})`
+                  })
+                }}>
+                <CreateCommentForm
+                  isNewComment
+                  onSubmit={onSubmitForm}
+                  closeForm={handleToggleForm}
+                  error={createMutation.error}
+                  explorationStatus={explorationStatus}
+                />
+              </Box>
               <Divider sx={{ mb: 2 }} />
             </>
           )}
@@ -184,7 +219,9 @@ const Comments = ({ entranceId, comments, isEditAllowed }) => {
 Comments.propTypes = {
   entranceId: PropTypes.number.isRequired,
   comments: PropTypes.arrayOf(CommentPropTypes),
-  isEditAllowed: PropTypes.bool
+  isEditAllowed: PropTypes.bool,
+  openFormRequest: PropTypes.string,
+  onFormRequestHandled: PropTypes.func
 };
 
 export default Comments;

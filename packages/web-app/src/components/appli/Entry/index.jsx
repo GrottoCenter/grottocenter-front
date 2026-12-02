@@ -1,7 +1,12 @@
-import React, { lazy, Suspense, useState, useMemo } from 'react';
+import React, { lazy, Suspense, useCallback, useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { useParams, useNavigate } from 'react-router-dom';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams
+} from 'react-router-dom';
 import Skeleton from '@mui/material/Skeleton';
 import { Box, Breadcrumbs, Card, CircularProgress } from '@mui/material';
 import { NavigateNext, Download } from '@mui/icons-material';
@@ -9,8 +14,6 @@ import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
 import HistoryIcon from '@mui/icons-material/History';
 import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
-import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ShareIcon from '@mui/icons-material/Share';
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
@@ -20,6 +23,7 @@ import { usePostDeletion } from '@/hooks/usePostDeletion';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import { getDocumentMedia } from '@/utils/mediaUtils';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
+import EntranceExploredButton from './EntranceExploredButton';
 import FeaturedImage from './FeaturedImage';
 import AppLink from '../../common/AppLink';
 
@@ -45,7 +49,6 @@ import {
   useRestoreEntrance,
   usePermissions,
   useUserProperties,
-  useExplored,
   useSharePage
 } from '../../../hooks';
 import useOpenLink from '../../../hooks/useOpenLink';
@@ -74,6 +77,8 @@ export const Entry = ({
 }) => {
   const { formatMessage, locale } = useIntl();
   const navigate = useNavigate();
+  const { key: navigationKey, state: navigationState } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const openLink = useOpenLink();
   const { entranceId: routeEntranceId } = useParams();
   const entranceId = routeEntranceId ?? entrance?.id;
@@ -95,13 +100,30 @@ export const Entry = ({
     onDeleted(entityId, isPermanent);
   };
   const userId = useUserProperties()?.id ?? null;
-  const { isExplored, isExploredLoading, handleToggleExplored } = useExplored({
-    entranceId: entrance?.id,
-    userId: isPreview ? null : userId
-  });
   const mapPositions = useMemo(() => (entrance ? [entrance] : []), [entrance]);
   const canContribute =
     !!entrance && isAuth && !isPreview && !entrance.isDeleted;
+  const canToggleExplored = canContribute && !!userId && !!entrance.cave?.id;
+  const commentFormRequest =
+    canContribute &&
+    searchParams.get('tab') === 'comments' &&
+    navigationState?.openCommentFormFor === entrance.id
+      ? navigationKey
+      : null;
+  const clearCommentFormRequest = useCallback(() => {
+    setSearchParams(searchParams, {
+      replace: true,
+      preventScrollReset: true,
+      state: { ...navigationState, openCommentFormFor: null }
+    });
+  }, [navigationState, searchParams, setSearchParams]);
+  const openCommentForm = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', 'comments');
+    setSearchParams(nextParams, {
+      state: { ...navigationState, openCommentFormFor: entrance.id }
+    });
+  };
   const [gallery, setGallery] = useState(null);
   const [unavailableFeaturedImage, setUnavailableFeaturedImage] =
     useState(null);
@@ -145,17 +167,6 @@ export const Entry = ({
     restoreMutation.mutate({ id: entranceId });
   };
 
-  let ExploredIcon = <CircularProgress size={20} />;
-  if (!isExploredLoading) {
-    ExploredIcon = isExplored ? (
-      <CheckCircleIcon />
-    ) : (
-      <CheckCircleOutlinedIcon />
-    );
-  }
-
-  const canToggleExplored =
-    isAuth && entrance?.cave?.id && !entrance?.isDeleted;
   const canEdit = !isPreview && isAuth && entrance && !entrance.isDeleted;
 
   const isNetwork = entrance?.cave?.entrances?.length > 1;
@@ -168,30 +179,13 @@ export const Entry = ({
     <ResponsiveActions
       items={[
         {
-          key: 'explored',
-          icon: ExploredIcon,
-          label: formatMessage({
-            id: isExplored
-              ? 'Remove from my explored entrances'
-              : 'Add to my explored entrances'
-          }),
-          onClick: handleToggleExplored,
-          color: isExplored ? 'success' : 'primary',
-          hidden: !canToggleExplored
-        },
-        {
           key: 'pdf',
           icon: <Download />,
           label: formatMessage({ id: 'pdf.download' }),
           onClick: () => {
             setHasOpenedPdfExport(true);
             setIsPdfExportOpen(true);
-          },
-          // Splits the user-scoped "Add to my explored entrances" (which
-          // renders just above when visible) from the page-level routine
-          // actions. Harmless when explored is hidden: `startsGroup` on the
-          // first visible item is a no-op.
-          startsGroup: true
+          }
         },
         {
           key: 'share',
@@ -406,8 +400,17 @@ export const Entry = ({
                       <Properties
                         entrance={entrance}
                         dataQuality={entrance.dataQuality}
-                        canComment={canContribute}
+                        onComment={canContribute ? openCommentForm : undefined}
                         canAddImage={canContribute}
+                        exploredAction={
+                          canToggleExplored ? (
+                            <EntranceExploredButton
+                              key={`${userId}-${entrance.id}`}
+                              entranceId={entrance.id}
+                              userId={userId}
+                            />
+                          ) : null
+                        }
                         featuredImage={featuredImage}
                         map={
                           entrance.isSensitive && !isAdmin ? (
@@ -522,9 +525,12 @@ export const Entry = ({
             {entrance && (
               <SectionStack>
                 <Comments
+                  key={entrance.id}
                   comments={entrance.comments}
                   entranceId={entrance.id}
                   isEditAllowed={!isPreview && !entrance.isDeleted}
+                  openFormRequest={commentFormRequest}
+                  onFormRequestHandled={clearCommentFormRequest}
                 />
               </SectionStack>
             )}

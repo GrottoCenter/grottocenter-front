@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import messages from '../../../../public/lang/en.json';
 import frMessages from '../../../../public/lang/fr.json';
 import InterestSummary from './InterestSummary';
 
-const renderSummary = (comments, canComment = false, locale = 'en') =>
+const renderSummary = (comments, onComment, locale = 'en') =>
   render(
     <MemoryRouter>
       <IntlProvider
@@ -16,7 +16,7 @@ const renderSummary = (comments, canComment = false, locale = 'en') =>
         <InterestSummary
           entranceId={42}
           comments={comments}
-          canComment={canComment}
+          onComment={onComment}
         />
       </IntlProvider>
     </MemoryRouter>
@@ -41,24 +41,23 @@ describe('InterestSummary', () => {
     );
   });
 
-  it('shows an unrated state with a comment link for signed-in users', () => {
-    renderSummary([{ aestheticism: 0, isDeleted: false }], true, 'fr');
+  it('offers to open the comment form for an unrated entrance', () => {
+    const onComment = vi.fn();
+    renderSummary([{ aestheticism: 0, isDeleted: false }], onComment, 'fr');
 
     expect(screen.getByText('Non évalué')).toBeInTheDocument();
-    const commentLink = screen.getByRole('link', {
+    const commentButton = screen.getByRole('button', {
       name: 'Commenter et évaluer'
     });
-    expect(commentLink).toHaveAttribute(
-      'href',
-      '/ui/entrances/42?tab=comments'
-    );
     expect(
-      commentLink.querySelector('[data-testid="AddCircleIcon"]')
+      commentButton.querySelector('[data-testid="AddCircleIcon"]')
     ).toBeInTheDocument();
+    fireEvent.click(commentButton);
+    expect(onComment).toHaveBeenCalledOnce();
   });
 
   it('shows a compact rating in French', () => {
-    renderSummary([{ aestheticism: 6, isDeleted: false }], false, 'fr');
+    renderSummary([{ aestheticism: 6, isDeleted: false }], undefined, 'fr');
 
     expect(screen.getByText('3/5')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '1 évaluation' })).toBeVisible();
@@ -83,7 +82,7 @@ describe('InterestSummary', () => {
           eTUnderground: '5:00:00'
         }
       ],
-      false,
+      undefined,
       'fr'
     );
 
@@ -118,7 +117,7 @@ describe('InterestSummary', () => {
   });
 
   it('labels the summary icon with the full French underground time', () => {
-    renderSummary([{ eTUnderground: '1:00:00' }], false, 'fr');
+    renderSummary([{ eTUnderground: '1:00:00' }], undefined, 'fr');
 
     expect(screen.getByText('TPST')).toBeVisible();
     expect(
@@ -132,7 +131,7 @@ describe('InterestSummary', () => {
   it('keeps the range dash with the lower bound', () => {
     renderSummary(
       [{ eTTrail: '5:00:00' }, { eTTrail: '10:00:00' }],
-      false,
+      undefined,
       'fr'
     );
 

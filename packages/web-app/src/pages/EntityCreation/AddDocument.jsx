@@ -1,4 +1,4 @@
-import { useContext, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { useIntl } from 'react-intl';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
@@ -6,7 +6,12 @@ import { DocumentSubmission } from '@/components/appli/EntitiesForm/Document';
 import DocumentFormProvider, {
   DocumentFormContext
 } from '@/components/appli/EntitiesForm/Document/Provider';
+import { useUserProperties } from '@/hooks/useUserProperties';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
+import {
+  clearPendingEntrancePhoto,
+  getPendingEntrancePhoto
+} from '@/utils/pendingEntrancePhoto';
 import { EntityIcon } from './entityConfig';
 
 const DocumentCreationPage = () => {
@@ -37,19 +42,32 @@ const DocumentCreationPage = () => {
 };
 
 const AddDocument = () => {
-  const { key } = useLocation();
+  const { key, state } = useLocation();
   const [searchParams] = useSearchParams();
+  const { id, nickname } = useUserProperties();
   const type = searchParams.get('type');
   const parentId = Number(searchParams.get('parentId'));
+  const entranceId = Number(searchParams.get('entranceId'));
+  const photoToken = state?.entrancePhotoToken;
   const creationContext = useMemo(() => {
-    if (type === DocumentTypes.IMAGE) return { type };
+    if (type === DocumentTypes.IMAGE) {
+      const photo = getPendingEntrancePhoto(photoToken, entranceId);
+      return {
+        type,
+        ...(photo && { photo, photoAuthor: id ? { id, nickname } : null })
+      };
+    }
 
     return [DocumentTypes.ARTICLE, DocumentTypes.ISSUE].includes(type) &&
       Number.isSafeInteger(parentId) &&
       parentId > 0
       ? { type, parent: { id: parentId } }
       : null;
-  }, [type, parentId]);
+  }, [type, parentId, entranceId, photoToken, id, nickname]);
+
+  useEffect(() => {
+    clearPendingEntrancePhoto(photoToken);
+  }, [photoToken]);
 
   return (
     <DocumentFormProvider key={key} creationContext={creationContext}>

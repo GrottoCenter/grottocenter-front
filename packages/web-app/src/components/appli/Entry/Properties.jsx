@@ -9,16 +9,9 @@ import {
   LinearProgress,
   Typography
 } from '@mui/material';
-import {
-  AddPhotoAlternateOutlined,
-  ExpandLess,
-  ExpandMore,
-  WarningAmber
-} from '@mui/icons-material';
+import { ExpandLess, ExpandMore, WarningAmber } from '@mui/icons-material';
 import InfoPanel from '@/components/common/InfoPanel';
-import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { useAnchorScroll, useCoordinatePreference, getCRSLabel } from '@/hooks';
-import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import CoordinateDisplay from '../../common/CoordinateDisplay';
 
 import DataQualityBadge from '../../common/DataQualityBadge';
@@ -28,6 +21,7 @@ import { getDataQualityLabelKey } from '../../../utils/dataQuality';
 import CustomIcon from '../../common/CustomIcon';
 import { Property } from '../../common/Properties';
 import InterestSummary from './InterestSummary';
+import EntrancePhotoButton from './EntrancePhotoButton';
 import {
   EntrancePropTypes,
   DataQualityPropTypes
@@ -84,8 +78,9 @@ const Properties = ({
   isLoading = false,
   entrance,
   dataQuality,
-  canComment,
+  onComment,
   canAddImage = false,
+  exploredAction = null,
   featuredImage = null,
   map = null
 }) => {
@@ -102,6 +97,7 @@ const Properties = ({
   const hasCoordinates = Boolean(entrance.latitude && entrance.longitude);
   const hasLocationDetails = Boolean(cityValue || entrance.altitude);
   const hasVisit = !entrance.isDeleted || Boolean(featuredImage);
+  const hasVisitActions = canAddImage || Boolean(exploredAction);
   const hasHazards = Boolean(
     entrance.hasBat ||
     entrance.dangerFlooding ||
@@ -220,15 +216,26 @@ const Properties = ({
             testId="entrance-visit"
             title={formatMessage({ id: 'Visit' })}
             titleAction={
-              canAddImage && (
-                <Box sx={{ marginInlineStart: 'auto' }}>
-                  <SectionCreateButton
-                    to={`/ui/entity/add/document?entranceId=${entrance.id}&type=${DocumentTypes.IMAGE}`}
-                    label={formatMessage({ id: 'Photo' })}
-                    tooltip={formatMessage({ id: 'Add an image' })}
-                    icon={<AddPhotoAlternateOutlined />}
-                    testId="entrance-add-photo"
-                  />
+              hasVisitActions && (
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'flex-end',
+                    gap: 0.75,
+                    minWidth: 0,
+                    marginInlineStart: 'auto',
+                    '& .MuiButton-root': { textTransform: 'none' },
+                    '& .MuiButton-root.Mui-focusVisible': {
+                      outline: theme =>
+                        `2px solid ${theme.palette.primary.main}`,
+                      outlineOffset: 2
+                    }
+                  }}>
+                  {exploredAction}
+                  {canAddImage && (
+                    <EntrancePhotoButton entranceId={entrance.id} />
+                  )}
                 </Box>
               )
             }
@@ -241,6 +248,7 @@ const Properties = ({
                 gridTemplateColumns: 'minmax(0, 1fr)',
                 alignItems: 'start',
                 gap: 1,
+                pt: hasVisitActions ? 0.5 : 0,
                 '@container (min-width: 20rem)': {
                   '&:has(> [data-photo-orientation="portrait"]:not(:first-child))':
                     { gridTemplateColumns: 'minmax(0, 1fr) max-content' }
@@ -261,7 +269,7 @@ const Properties = ({
                 <InterestSummary
                   entranceId={entrance.id}
                   comments={entrance.comments}
-                  canComment={canComment}
+                  onComment={onComment}
                 />
               )}
               {featuredImage}
@@ -525,8 +533,9 @@ Properties.propTypes = {
   isLoading: PropTypes.bool,
   entrance: EntrancePropTypes,
   dataQuality: DataQualityPropTypes,
-  canComment: PropTypes.bool,
+  onComment: PropTypes.func,
   canAddImage: PropTypes.bool,
+  exploredAction: PropTypes.node,
   featuredImage: PropTypes.node,
   map: PropTypes.node
 };
