@@ -20,6 +20,16 @@ const UPDATE_TIMEOUT_MS = 15_000;
 const UPDATE_SNACKBAR_KEY = 'sw-update';
 const UpdatePromptContext = createContext(null);
 
+const useUpdatePrompt = () => {
+  const prompt = useContext(UpdatePromptContext);
+  if (!prompt) {
+    throw new Error(
+      'UpdatePrompt must be rendered inside UpdatePromptProvider'
+    );
+  }
+  return prompt;
+};
+
 const updateFailedMessage = <FormattedMessage id="Update failed" />;
 const messagesByPhase = {
   available: <FormattedMessage id="A new version is available" />,
@@ -30,12 +40,11 @@ const messagesByPhase = {
   reload: <FormattedMessage id="New version ready" />
 };
 
-const reloadAction = <FormattedMessage id="Reload" />;
 const actionsByPhase = {
-  available: reloadAction,
+  available: <FormattedMessage id="Update" />,
   slow: <FormattedMessage id="Try again" />,
   failed: <FormattedMessage id="Try again" />,
-  reload: reloadAction
+  reload: <FormattedMessage id="Reload" />
 };
 
 const reloadCurrentPage = () => window.location.reload();
@@ -72,6 +81,9 @@ export const UpdatePromptProvider = ({
     updateTimer.current = null;
   }, []);
 
+  // Keep the activation timer running if the listener is replaced.
+  useEffect(() => clearUpdateTimer, [clearUpdateTimer]);
+
   const reload = useCallback(() => {
     if (isReloading.current) return;
     isReloading.current = true;
@@ -104,7 +116,6 @@ export const UpdatePromptProvider = ({
         'controllerchange',
         handleControllerChange
       );
-      clearUpdateTimer();
     };
   }, [clearUpdateTimer, reload]);
 
@@ -187,13 +198,12 @@ UpdatePromptProvider.propTypes = {
 };
 
 const UpdateSnackbarMessage = () => {
-  const { phase } = useContext(UpdatePromptContext);
+  const { phase } = useUpdatePrompt();
   return messagesByPhase[phase];
 };
 
 const UpdateSnackbarActions = () => {
-  const { phase, handleUpdate, handleDismiss } =
-    useContext(UpdatePromptContext);
+  const { phase, handleUpdate, handleDismiss } = useUpdatePrompt();
   const { onClose } = useNotification();
   const { formatMessage } = useIntl();
   const isUpdating = phase === 'updating';
@@ -202,6 +212,7 @@ const UpdateSnackbarActions = () => {
   return (
     <>
       {(action || isUpdating) && (
+        // Override the theme's contained button and keep long labels on one line.
         <Button
           color="inherit"
           size="small"
@@ -247,7 +258,7 @@ const UpdateSnackbarActions = () => {
 };
 
 const UpdatePrompt = () => {
-  const { shouldShow, handleExited } = useContext(UpdatePromptContext);
+  const { shouldShow, handleExited } = useUpdatePrompt();
   const { onInfo } = useNotification();
 
   useEffect(() => {

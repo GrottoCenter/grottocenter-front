@@ -39,21 +39,21 @@ const messages = {
   'Update delayed': 'Update delayed',
   'Update failed': 'Update failed',
   'New version ready': 'New version ready',
+  Update: 'Update',
   Reload: 'Reload',
   'Try again': 'Try again',
   Later: 'Later'
 };
 
-const renderUpdatePrompt = () =>
-  render(
-    <IntlProvider locale="en" messages={messages}>
-      <UpdatePromptProvider reloadPage={reloadPage}>
-        <SnackbarProvider Components={{ info: AppSnackbar }}>
-          <UpdatePrompt />
-        </SnackbarProvider>
-      </UpdatePromptProvider>
-    </IntlProvider>
-  );
+const updatePromptTree = (reload = reloadPage) => (
+  <IntlProvider locale="en" messages={messages}>
+    <UpdatePromptProvider reloadPage={reload}>
+      <SnackbarProvider Components={{ info: AppSnackbar }}>
+        <UpdatePrompt />
+      </SnackbarProvider>
+    </UpdatePromptProvider>
+  </IntlProvider>
+);
 
 const changeController = controller =>
   act(() => {
@@ -83,7 +83,7 @@ describe('UpdatePrompt', () => {
   it('ignores first installation and shows no prompt when no update is available', () => {
     hasUpdate = false;
     serviceWorker.controller = null;
-    renderUpdatePrompt();
+    render(updatePromptTree());
     changeController({});
 
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
@@ -91,9 +91,9 @@ describe('UpdatePrompt', () => {
   });
 
   it('shows progress in place and activates and reloads only once', () => {
-    renderUpdatePrompt();
+    render(updatePromptTree());
     const status = screen.getByRole('status');
-    const updateButton = within(status).getByRole('button', { name: 'Reload' });
+    const updateButton = within(status).getByRole('button', { name: 'Update' });
     const laterButton = within(status).getByRole('button', { name: 'Later' });
     expect(status).toHaveTextContent('A new version is available');
 
@@ -127,9 +127,9 @@ describe('UpdatePrompt', () => {
     registration.waiting.postMessage.mockImplementationOnce(() => {
       throw new Error('Worker replaced');
     });
-    renderUpdatePrompt();
+    render(updatePromptTree());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
     expect(screen.getByRole('status')).toHaveTextContent('Update failed');
 
     const replacement = { postMessage: vi.fn() };
@@ -144,8 +144,8 @@ describe('UpdatePrompt', () => {
 
   it('reports an unavailable update instead of starting an indefinite wait', () => {
     registration.waiting = null;
-    renderUpdatePrompt();
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    render(updatePromptTree());
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
 
     expect(screen.getByRole('status')).toHaveTextContent('Update failed');
     expect(
@@ -157,10 +157,12 @@ describe('UpdatePrompt', () => {
     expect(reloadPage).not.toHaveBeenCalled();
   });
 
-  it('allows a retry after a long wait and asks before reloading if activation arrives late', () => {
+  it('keeps the timeout after the reload callback changes and asks before a late reload', () => {
     vi.useFakeTimers();
-    renderUpdatePrompt();
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    const { rerender } = render(updatePromptTree());
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    const nextReload = vi.fn();
+    rerender(updatePromptTree(nextReload));
     act(() => vi.advanceTimersByTime(15_000));
 
     const status = screen.getByRole('status');
@@ -171,13 +173,14 @@ describe('UpdatePrompt', () => {
 
     changeController(registration.waiting);
     expect(status).toHaveTextContent('New version ready');
-    expect(reloadPage).not.toHaveBeenCalled();
+    expect(nextReload).not.toHaveBeenCalled();
     fireEvent.click(within(status).getByRole('button', { name: 'Reload' }));
-    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(nextReload).toHaveBeenCalledTimes(1);
+    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it('offers a manual reload when another tab activates after choosing Later', async () => {
-    renderUpdatePrompt();
+    render(updatePromptTree());
     const dismissedStatus = screen.getByRole('status');
     fireEvent.click(screen.getByRole('button', { name: 'Later' }));
     changeController(registration.waiting);
