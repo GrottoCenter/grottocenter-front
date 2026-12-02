@@ -867,7 +867,7 @@ describe('Document moderation preview', () => {
         cy.get('[data-testid="document-diff"]').should('not.exist');
       cy.get('[data-testid="preview-edit"]').click();
       cy.contains('[role="dialog"]', 'Edit document')
-        .find('input[name="Title"]')
+        .find('[data-testid="document-title"] input')
         .should(
           'have.value',
           isNewDocument ? 'Original document' : 'Proposed document'

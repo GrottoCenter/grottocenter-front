@@ -10,8 +10,12 @@ const DocumentValidationBadge = ({ validationStatus }) => {
   const { formatMessage } = useIntl();
   const badge = getDocumentValidationBadge(validationStatus);
   if (!badge) return null;
-  const StatusIcon =
-    validationStatus === 'rejected' ? CloseIcon : HourglassEmptyIcon;
+  const icon =
+    validationStatus === 'rejected' ? (
+      <CloseIcon data-testid="document-validation-rejected-icon" />
+    ) : (
+      <HourglassEmptyIcon data-testid="document-validation-pending-icon" />
+    );
 
   return (
     <Chip
@@ -20,7 +24,7 @@ const DocumentValidationBadge = ({ validationStatus }) => {
       size="small"
       variant="outlined"
       color={badge.color}
-      icon={<StatusIcon />}
+      icon={icon}
       label={formatMessage({ id: badge.label })}
       sx={{
         borderColor: 'currentColor',

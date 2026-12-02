@@ -430,7 +430,7 @@ describe('Editing a document with publication authorization', () => {
     cy.contains('a', 'See the full license').as('licenseDeed');
     cy.get('@licenseDeed').should('have.attr', 'target', '_blank');
     cy.get('@licenseDeed')
-      .find('[data-testid="OpenInNewIcon"]')
+      .find('[data-testid="document-license-external-icon"]')
       .should('be.visible');
     cy.get('[data-testid="document-submit"]').should('be.enabled').click();
     cy.contains('[role="dialog"] button', 'Submit anyway').click();

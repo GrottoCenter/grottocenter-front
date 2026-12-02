@@ -70,7 +70,7 @@ describe('Document validation badges in ordinary search', () => {
         expect(styles.borderTopColor).to.equal(styles.color);
       });
       cy.get('[data-testid="document-validation-badge"]')
-        .find('[data-testid="HourglassEmptyIcon"]')
+        .find('[data-testid="document-validation-pending-icon"]')
         .should('be.visible');
       cy.get('[data-testid="document-validation-badge"]')
         .parents('h1,h2,h3,h4,h5,h6')

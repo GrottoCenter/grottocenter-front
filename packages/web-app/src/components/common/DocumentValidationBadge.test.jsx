@@ -7,14 +7,19 @@ import messages from '@/../public/lang/fr.json';
 import DocumentValidationBadge from './DocumentValidationBadge';
 
 it.each([
-  ['pending', 'En attente de validation', 'warning', 'HourglassEmptyIcon'],
+  [
+    'pending',
+    'En attente de validation',
+    'warning',
+    'document-validation-pending-icon'
+  ],
   [
     'modificationPending',
     'En attente de re-validation',
     'info',
-    'HourglassEmptyIcon'
+    'document-validation-pending-icon'
   ],
-  ['rejected', 'Refusé', 'error', 'CloseIcon']
+  ['rejected', 'Refusé', 'error', 'document-validation-rejected-icon']
 ])(
   'renders %s as an outlined badge with its French label',
   (validationStatus, label, color, icon) => {

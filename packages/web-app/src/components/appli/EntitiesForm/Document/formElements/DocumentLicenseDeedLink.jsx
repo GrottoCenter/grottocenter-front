@@ -20,7 +20,10 @@ const DocumentLicenseDeedLink = ({ url }) => {
         gap: 0.5
       }}>
       {label}
-      <OpenInNewIcon fontSize="inherit" />
+      <OpenInNewIcon
+        fontSize="inherit"
+        data-testid="document-license-external-icon"
+      />
     </AppLink>
   );
 };
