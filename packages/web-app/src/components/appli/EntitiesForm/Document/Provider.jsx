@@ -486,9 +486,12 @@ Provider.propTypes = {
   initialValues: defaultDocumentValuesTypes,
   persistedDocument: defaultDocumentValuesTypes,
   creationContext: PropTypes.shape({
-    type: PropTypes.oneOf([DocumentTypes.ARTICLE, DocumentTypes.ISSUE])
-      .isRequired,
-    parent: PropTypes.shape({ id: PropTypes.number.isRequired }).isRequired
+    type: PropTypes.oneOf([
+      DocumentTypes.ARTICLE,
+      DocumentTypes.ISSUE,
+      DocumentTypes.IMAGE
+    ]).isRequired,
+    parent: PropTypes.shape({ id: PropTypes.number.isRequired })
   }),
   allowEntityCreation: PropTypes.bool
 };

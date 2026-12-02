@@ -2,16 +2,8 @@ import React, { lazy, Suspense, useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useParams, useNavigate } from 'react-router-dom';
-import { styled } from '@mui/material/styles';
 import Skeleton from '@mui/material/Skeleton';
-import {
-  Box,
-  Breadcrumbs,
-  Card,
-  CircularProgress,
-  useMediaQuery,
-  useTheme
-} from '@mui/material';
+import { Box, Breadcrumbs, Card, CircularProgress } from '@mui/material';
 import { NavigateNext, Download } from '@mui/icons-material';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -71,18 +63,6 @@ import {
 
 const PdfExport = lazy(() => import('@/components/appli/PdfExport'));
 
-const HalfSplitContainer = styled('div')`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: ${({ theme }) => theme.spacing(1)};
-
-  ${({ theme }) => theme.breakpoints.up('sm')} {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: ${({ theme }) => theme.spacing(2)};
-  }
-`;
-
 export const Entry = ({
   isLoading,
   error,
@@ -93,8 +73,6 @@ export const Entry = ({
   isPreview = false
 }) => {
   const { formatMessage, locale } = useIntl();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
   const openLink = useOpenLink();
   const { entranceId: routeEntranceId } = useParams();
@@ -122,6 +100,8 @@ export const Entry = ({
     userId: isPreview ? null : userId
   });
   const mapPositions = useMemo(() => (entrance ? [entrance] : []), [entrance]);
+  const canContribute =
+    !!entrance && isAuth && !isPreview && !entrance.isDeleted;
   const [gallery, setGallery] = useState(null);
   const [unavailableFeaturedImage, setUnavailableFeaturedImage] =
     useState(null);
@@ -423,61 +403,34 @@ export const Entry = ({
                 <ScrollableContent
                   content={
                     <>
-                      <HalfSplitContainer
-                        sx={{
-                          gridTemplateAreas: {
-                            xs:
-                              hasFeaturedImage && isMobile
-                                ? '"photo" "map" "properties"'
-                                : '"map" "properties"',
-                            sm: '"map properties"'
-                          }
-                        }}>
-                        {isMobile && featuredImage}
-                        <Box
-                          sx={{
-                            gridArea: 'map',
-                            flex: 1,
-                            minHeight: 200,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 1
-                          }}>
-                          {/* Non-admins see SensitiveLocationPlaceholder below,
-                              so only admins reach this lock indicator. */}
-                          {entrance.isSensitive && isAdmin && (
-                            <SensitiveCaveWarning
-                              isLocked={!!entrance.isSensitiveLocked}
-                            />
-                          )}
-                          {!entrance.isSensitive || isAdmin ? (
-                            <Box sx={{ flex: 1, display: 'flex' }}>
+                      <Properties
+                        entrance={entrance}
+                        dataQuality={entrance.dataQuality}
+                        canComment={canContribute}
+                        canAddImage={canContribute}
+                        featuredImage={featuredImage}
+                        map={
+                          entrance.isSensitive && !isAdmin ? (
+                            <SensitiveLocationPlaceholder />
+                          ) : (
+                            <>
+                              {entrance.isSensitive && (
+                                <SensitiveCaveWarning
+                                  isLocked={!!entrance.isSensitiveLocked}
+                                />
+                              )}
                               <Map
                                 positions={mapPositions}
-                                loading={isLoading}
+                                sx={{
+                                  minHeight: 'var(--entrance-map-min-height)',
+                                  '& .leaflet-container:not(:fullscreen, .leaflet-pseudo-fullscreen)':
+                                    { borderRadius: 2 }
+                                }}
                               />
-                            </Box>
-                          ) : (
-                            <SensitiveLocationPlaceholder />
-                          )}
-                        </Box>
-                        <Box
-                          data-testid="entrance-properties"
-                          sx={{
-                            gridArea: 'properties',
-                            minWidth: 0,
-                            overflow: 'auto'
-                          }}>
-                          <Properties
-                            entrance={entrance}
-                            featuredImage={isMobile ? null : featuredImage}
-                            dataQuality={entrance.dataQuality}
-                            canComment={
-                              !isPreview && isAuth && !entrance.isDeleted
-                            }
-                          />
-                        </Box>
-                      </HalfSplitContainer>
+                            </>
+                          )
+                        }
+                      />
                       <ContributionMetadata
                         createdBy={entrance.author}
                         createdAt={entrance.dateInscription}

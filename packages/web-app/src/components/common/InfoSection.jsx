@@ -29,6 +29,7 @@ const TitleRow = styled(Box)`
 const InfoSection = ({
   title,
   icon = null,
+  titleAction = null,
   titleColor = undefined,
   component = 'h3',
   children
@@ -40,6 +41,7 @@ const InfoSection = ({
         <Typography variant="h5" component={component} color={titleColor}>
           {title}
         </Typography>
+        {titleAction}
       </TitleRow>
     )}
     {children}
@@ -49,6 +51,7 @@ const InfoSection = ({
 InfoSection.propTypes = {
   title: PropTypes.string,
   icon: PropTypes.node,
+  titleAction: PropTypes.node,
   titleColor: PropTypes.string,
   component: PropTypes.elementType,
   children: PropTypes.node.isRequired

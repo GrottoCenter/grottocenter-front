@@ -32,7 +32,7 @@ describe('InterestSummary', () => {
     ]);
 
     expect(
-      screen.getByRole('heading', { name: 'Interest of the visit' })
+      screen.getByRole('group', { name: 'Interest of the visit' })
     ).toBeInTheDocument();
     expect(screen.getByText('4.2/5')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '3 ratings' })).toHaveAttribute(

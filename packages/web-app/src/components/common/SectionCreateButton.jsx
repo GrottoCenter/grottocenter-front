@@ -74,11 +74,10 @@ const SectionCreateButton = ({
           data-testid={testId}
           startIcon={isDesktop ? currentIcon : undefined}
           aria-label={isDesktop ? undefined : currentLabel}
-          sx={
-            !isDesktop && size === 'small'
-              ? MOBILE_SECTION_ACTION_BUTTON_SX
-              : undefined
-          }>
+          sx={[
+            !isDesktop && size === 'small' && MOBILE_SECTION_ACTION_BUTTON_SX,
+            { '@media (pointer: coarse)': { minHeight: 44 } }
+          ]}>
           {isDesktop ? currentLabel : currentIcon}
         </Button>
       </Tooltip>

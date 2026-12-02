@@ -41,15 +41,15 @@ const AddDocument = () => {
   const [searchParams] = useSearchParams();
   const type = searchParams.get('type');
   const parentId = Number(searchParams.get('parentId'));
-  const creationContext = useMemo(
-    () =>
-      [DocumentTypes.ARTICLE, DocumentTypes.ISSUE].includes(type) &&
+  const creationContext = useMemo(() => {
+    if (type === DocumentTypes.IMAGE) return { type };
+
+    return [DocumentTypes.ARTICLE, DocumentTypes.ISSUE].includes(type) &&
       Number.isSafeInteger(parentId) &&
       parentId > 0
-        ? { type, parent: { id: parentId } }
-        : null,
-    [type, parentId]
-  );
+      ? { type, parent: { id: parentId } }
+      : null;
+  }, [type, parentId]);
 
   return (
     <DocumentFormProvider key={key} creationContext={creationContext}>

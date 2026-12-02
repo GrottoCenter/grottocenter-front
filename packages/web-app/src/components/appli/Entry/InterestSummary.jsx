@@ -5,7 +5,6 @@ import AddCircleIcon from '@mui/icons-material/AddCircle';
 
 import AppLink from '@/components/common/AppLink';
 import CustomIcon from '@/components/common/CustomIcon';
-import InfoPanel from '@/components/common/InfoPanel';
 import { Property } from '@/components/common/Properties';
 import { CommentPropTypes } from '@/types/entrance.type';
 import { getEntranceInterest } from '@/utils/entranceInterest';
@@ -17,13 +16,16 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
   const commentsUrl = `/ui/entrances/${entranceId}?tab=comments`;
 
   return (
-    <InfoPanel title={formatMessage({ id: 'Interest of the visit' })}>
+    <Box sx={{ minWidth: 0 }}>
       <Box
+        role="group"
+        aria-label={formatMessage({ id: 'Interest of the visit' })}
         sx={{
           display: 'flex',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 1
+          columnGap: 0.75,
+          rowGap: 0.25
         }}>
         {average === null ? (
           <>
@@ -48,33 +50,33 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
           </>
         ) : (
           <>
-            <Rating
-              readOnly
-              precision={0.1}
-              value={average}
-              getLabelText={() =>
-                formatMessage(
-                  { id: 'Average interest: {rating} out of 5' },
-                  {
-                    rating: formatNumber(average, {
-                      maximumFractionDigits: 1
-                    })
-                  }
-                )
-              }
-            />
-            <Typography
-              component="span"
-              sx={{
-                fontWeight: 600
-              }}>
-              {formatMessage(
-                { id: '{rating} / 5' },
-                {
-                  rating: formatNumber(average, { maximumFractionDigits: 1 })
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+              <Rating
+                readOnly
+                precision={0.1}
+                value={average}
+                getLabelText={() =>
+                  formatMessage(
+                    { id: 'Average interest: {rating} out of 5' },
+                    {
+                      rating: formatNumber(average, {
+                        maximumFractionDigits: 1
+                      })
+                    }
+                  )
                 }
-              )}
-            </Typography>
+              />
+              <Typography
+                component="span"
+                sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                {formatMessage(
+                  { id: '{rating} / 5' },
+                  {
+                    rating: formatNumber(average, { maximumFractionDigits: 1 })
+                  }
+                )}
+              </Typography>
+            </Box>
             <AppLink to={commentsUrl}>
               {formatMessage(
                 { id: '{count, plural, one {# rating} other {# ratings}}' },
@@ -88,7 +90,8 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
         <Box
           sx={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gridTemplateColumns:
+              'repeat(auto-fit, minmax(min(100%, 8rem), 1fr))',
             gap: 0.5,
             mt: 1
           }}>
@@ -113,7 +116,7 @@ const InterestSummary = ({ entranceId, comments = [], canComment = false }) => {
           )}
         </Box>
       )}
-    </InfoPanel>
+    </Box>
   );
 };
 

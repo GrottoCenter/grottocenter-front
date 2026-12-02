@@ -6,6 +6,7 @@ const InfoPanel = ({
   title,
   component = 'h2',
   icon,
+  titleAction,
   titleColor,
   children,
   testId,
@@ -23,6 +24,7 @@ const InfoPanel = ({
         title={title}
         component={component}
         icon={icon}
+        titleAction={titleAction}
         titleColor={titleColor}>
         {children}
       </InfoSection>
@@ -36,6 +38,7 @@ InfoPanel.propTypes = {
   title: InfoSection.propTypes.title,
   component: InfoSection.propTypes.component,
   icon: PropTypes.node,
+  titleAction: InfoSection.propTypes.titleAction,
   titleColor: InfoSection.propTypes.titleColor,
   children: PropTypes.node.isRequired,
   testId: PropTypes.string,

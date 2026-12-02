@@ -173,7 +173,7 @@ const nextPaint = () =>
         )
     );
 
-const expectPopupLayout = layout => {
+const expectPopupLayout = (layout, croppedRatio = null) => {
   cy.get('[data-testid="entrance-popup"]')
     .should('have.attr', 'data-photo-layout', layout)
     .and(popup => {
@@ -202,34 +202,32 @@ const expectPopupLayout = layout => {
     });
   cy.get('[data-testid="entrance-popup-photo"] img')
     .should('be.visible')
-    .and('have.css', 'object-fit', 'contain')
+    .and('have.css', 'object-fit', croppedRatio ? 'cover' : 'contain')
     .and('have.css', 'border-top-left-radius', '8px')
     .and(image => {
-      const bounds = image[0].getBoundingClientRect();
+      const [img] = image;
+      const imageRatio = img.naturalWidth / img.naturalHeight;
+      const frameRatio = croppedRatio ?? imageRatio;
+      const bounds = img.getBoundingClientRect();
+      const maxHeight = parseFloat(
+        img
+          .closest('.leaflet-popup')
+          .style.getPropertyValue('--map-popup-photo-height')
+      );
       // Leaflet's transforms can add subpixel rounding to the measured size.
-      expect(bounds.height).to.be.at.most(160.5);
-      const popupWidth = image[0]
+      expect(bounds.height).to.be.at.most(maxHeight + 0.5);
+      if (frameRatio <= 1) expect(bounds.height).to.be.at.most(160.5);
+      const popupWidth = img
         .closest('[data-testid="entrance-popup"]')
         .getBoundingClientRect().width;
       expect(bounds.width).to.be.at.most(popupWidth + 0.5);
-      if (image[0].naturalWidth > image[0].naturalHeight) {
-        const maxHeight = parseFloat(
-          image[0]
-            .closest('.leaflet-popup')
-            .style.getPropertyValue('--map-popup-photo-height')
-        );
+      if (frameRatio >= 1) {
         expect(bounds.width).to.be.closeTo(
-          Math.min(
-            popupWidth,
-            (maxHeight * image[0].naturalWidth) / image[0].naturalHeight
-          ),
+          Math.min(popupWidth, maxHeight * frameRatio),
           1
         );
       }
-      expect(bounds.width / bounds.height).to.be.closeTo(
-        image[0].naturalWidth / image[0].naturalHeight,
-        0.01
-      );
+      expect(bounds.width / bounds.height).to.be.closeTo(frameRatio, 0.01);
     });
   cy.get('[aria-label="Close popup"]').should('be.visible');
 };
@@ -268,7 +266,7 @@ describe('Entrance featured image', () => {
     }).as('original');
   });
 
-  [1280, 768, 390].forEach(width => {
+  [1440, 768, 390].forEach(width => {
     it(`shows the image section and its preview without changing the selection at width ${width}`, () => {
       cy.viewport(width, 900);
       cy.loginAs();
@@ -324,14 +322,7 @@ describe('Entrance featured image', () => {
       visit('/entrances/1');
       cy.get('[data-testid="entrance-featured-image"]', { timeout: 20000 })
         .should('be.visible')
-        .and(element =>
-          expect(element.height()).to.be.at.most(width < 600 ? 240 : 144)
-        );
-      cy.get('[data-testid="entrance-featured-image"]').should(image => {
-        const location = image.closest('[data-testid="entrance-location"]');
-        expect(location).to.have.length(width < 600 ? 0 : 1);
-        if (width >= 600) expect(image.outerWidth()).to.be.at.most(128);
-      });
+        .and('have.attr', 'data-photo-orientation', 'portrait');
       cy.get('[data-testid="entrance-featured-image"] img')
         .should('be.visible')
         .and('have.css', 'object-fit', 'contain')
@@ -341,7 +332,25 @@ describe('Entrance featured image', () => {
             image[0].naturalWidth
           );
           const photo = image[0].getBoundingClientRect();
-          const frame = image[0].closest('button').getBoundingClientRect();
+          const button = image[0].closest('button');
+          const frame = button.getBoundingClientRect();
+          const visitPanel = button.closest('[data-testid="entrance-visit"]');
+          const summary = button.previousElementSibling.getBoundingClientRect();
+          const location = visitPanel.ownerDocument.querySelector(
+            '[data-testid="entrance-location"]'
+          );
+          const map = location.querySelector('.leaflet-container');
+          const visitBounds = visitPanel.getBoundingClientRect();
+          const locationBounds = location.getBoundingClientRect();
+          expect(summary.right).to.be.at.most(frame.left);
+          expect(frame.height).to.be.at.most(176);
+          if (width === 1440) {
+            expect(locationBounds.right).to.be.at.most(visitBounds.left);
+            expect(map.clientHeight).to.be.at.least(400);
+          } else if (width === 390) {
+            expect(visitBounds.bottom).to.be.at.most(locationBounds.top);
+            expect(map.clientHeight).to.be.closeTo(248, 1);
+          }
           expect(photo.width / photo.height).to.be.closeTo(
             image[0].naturalWidth / image[0].naturalHeight,
             0.01
@@ -352,6 +361,8 @@ describe('Entrance featured image', () => {
       cy.get('[data-testid="entrance-location"]').should(location => {
         expect(location[0].scrollWidth).to.be.at.most(location[0].clientWidth);
       });
+      cy.get('[data-testid="entrance-add-photo"]').should('not.exist');
+      cy.contains('a', 'Map and access').should('not.exist');
       cy.get('@original.all').should('have.length', 0);
       cy.get('[data-testid="entrance-featured-image"]').click();
       cy.get('[data-testid="lightbox-image"]').should(
@@ -375,7 +386,7 @@ describe('Entrance featured image', () => {
         headers: { 'content-type': 'image/svg+xml' },
         body: imageBody.replaceAll(
           'width="320" height="640"',
-          'width="640" height="320"'
+          'width="640" height="480"'
         )
       });
       visit('/entrances/1');
@@ -386,28 +397,91 @@ describe('Entrance featured image', () => {
         .and(image => {
           expect(image[0].naturalWidth).to.be.greaterThan(0);
           const photo = image[0].getBoundingClientRect();
-          const frame = image[0].closest('button').getBoundingClientRect();
+          const button = image[0].closest('button');
+          const frame = button.getBoundingClientRect();
+          const visitPanel = button.closest('[data-testid="entrance-visit"]');
+          const summary = button.previousElementSibling.getBoundingClientRect();
+          const container = button.parentElement.getBoundingClientRect();
+          expect(button.dataset.photoOrientation).to.equal('landscape');
+          expect(visitPanel.getBoundingClientRect().right).to.be.at.least(
+            frame.right
+          );
           // Density-corrected intrinsic sizes and layout can round independently.
-          expect(photo.height).to.be.closeTo(photo.width / 2, 1);
+          expect(photo.height).to.be.closeTo((photo.width * 3) / 4, 1);
           expect(frame.width).to.be.closeTo(photo.width, 1);
           expect(frame.height).to.be.closeTo(photo.height, 1);
-          expect(frame.height).to.be.at.most(width < 600 ? 240 : 144);
-          if (width < 600) {
-            const container = image[0]
-              .closest('button')
-              .parentElement.getBoundingClientRect();
-            expect(frame.left - container.left).to.be.closeTo(
-              container.right - frame.right,
-              1
-            );
+          if (width === 1440) {
+            expect(frame.height).to.be.at.most(176);
+            expect(summary.right).to.be.at.most(frame.left);
+          } else if (width === 390) {
+            expect(summary.bottom).to.be.at.most(frame.top);
+            expect(frame.width).to.be.closeTo(container.width, 1);
           }
         });
     });
   });
 
+  it('uses a lightly cropped photo and groups the desktop details beside the map', () => {
+    cy.viewport(1280, 900);
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/entrances/1' },
+      {
+        body: {
+          ...entrance,
+          dangerFlooding: true,
+          cave: { ...entrance.cave, depth: 40 },
+          dataQuality: { total: 72 }
+        }
+      }
+    );
+    cy.intercept('https://images.example.org/thumbnails/**', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: imageBody.replaceAll(
+        'width="320" height="640"',
+        'width="600" height="400"'
+      )
+    });
+    visit('/entrances/1');
+    cy.get('[data-testid="entrance-featured-image"] img', { timeout: 20000 })
+      .should('have.css', 'object-fit', 'cover')
+      .and(([img]) => {
+        expect(img.naturalWidth / img.naturalHeight).to.be.closeTo(3 / 2, 0.01);
+        const frame = img.getBoundingClientRect();
+        expect(frame.width / frame.height).to.be.closeTo(4 / 3, 0.01);
+      });
+    cy.get('[data-testid="entrance-location"]').should(([location]) => {
+      const mapBounds = location
+        .querySelector('.leaflet-container')
+        .getBoundingClientRect();
+      const coordinates = location.querySelector(
+        '[aria-label="Copy coordinates"]'
+      );
+      expect(coordinates.getBoundingClientRect().bottom).to.be.at.most(
+        mapBounds.top
+      );
+    });
+    cy.get('[data-testid="entrance-visit"]').should(([visitPanel]) => {
+      const [hazards, characteristics, quality] = [
+        'entrance-hazards',
+        'entrance-characteristics',
+        'entrance-data-quality'
+      ].map(testId =>
+        visitPanel.ownerDocument
+          .querySelector(`[data-testid="${testId}"]`)
+          .getBoundingClientRect()
+      );
+      expect(hazards.top).to.be.at.least(
+        visitPanel.getBoundingClientRect().bottom
+      );
+      expect(characteristics.top).to.be.at.least(hazards.bottom);
+      expect(quality.top).to.be.at.least(characteristics.bottom);
+      expect(quality.left).to.be.closeTo(hazards.left, 1);
+    });
+  });
+
   [390, 768].forEach(width => {
     it(
-      `reserves the previous loading footprint before the image loads at width ${width}`,
+      `reserves a compact portrait footprint before the image loads at width ${width}`,
       { defaultCommandTimeout: 20000 },
       () => {
         cy.viewport(width, 900);
@@ -464,19 +538,19 @@ describe('Entrance featured image', () => {
             expect(badge.left).to.be.at.least(bounds.left);
             expect(badge.bottom).to.be.at.most(bounds.bottom);
             expect(badge.right).to.be.at.most(bounds.right);
-            expect(bounds.height).to.be.closeTo(width < 600 ? 180 : 144, 1);
-            if (width < 600) {
-              expect(bounds.width).to.be.greaterThan(240);
-            } else {
-              expect(bounds.width).to.be.closeTo(96, 1);
-            }
+            const style = frame[0].ownerDocument.defaultView.getComputedStyle(
+              frame[0]
+            );
+            expect(bounds.height).to.be.closeTo(parseFloat(style.maxHeight), 1);
+            expect(bounds.width / bounds.height).to.be.closeTo(3 / 4, 0.01);
           })
           .then(() => releaseImage());
         cy.wait('@loadingThumbnail');
         cy.get('[data-testid="entrance-featured-image"] img').should(image => {
           expect(image[0].naturalWidth).to.be.greaterThan(0);
           const photo = image[0].getBoundingClientRect();
-          const frame = image[0].closest('button').getBoundingClientRect();
+          const button = image[0].closest('button');
+          const frame = button.getBoundingClientRect();
           expect(photo.height).to.be.closeTo(photo.width / 2, 1);
           expect(frame.height).to.be.closeTo(photo.height, 1);
           expect(frame.width).to.be.closeTo(photo.width, 1);
@@ -510,17 +584,32 @@ describe('Entrance featured image', () => {
         .and(image => {
           expect(image[0].naturalWidth).to.be.greaterThan(0);
           const photo = image[0].getBoundingClientRect();
-          const frame = image[0].closest('button').getBoundingClientRect();
+          const button = image[0].closest('button');
+          const frame = button.getBoundingClientRect();
           expect(frame.width).to.be.at.least(24);
           expect(frame.height).to.be.at.least(24);
+          const { maxHeight } =
+            button.ownerDocument.defaultView.getComputedStyle(button);
           if (aspectRatio >= 1) {
-            expect(frame.width).to.be.closeTo(96, 1);
+            expect(frame.width).to.be.closeTo(
+              Math.min(
+                320,
+                parseFloat(
+                  button.ownerDocument.defaultView
+                    .getComputedStyle(button.parentElement)
+                    .gridTemplateColumns.split(' ')
+                    .at(-1)
+                ),
+                parseFloat(maxHeight) * aspectRatio
+              ),
+              1
+            );
             expect(frame.height).to.be.closeTo(
               Math.max(24, frame.width / aspectRatio),
               1
             );
           } else {
-            expect(frame.height).to.be.closeTo(144, 1);
+            expect(frame.height).to.be.closeTo(parseFloat(maxHeight), 1);
             expect(frame.width).to.be.closeTo(
               Math.max(24, frame.height * aspectRatio),
               1
@@ -547,6 +636,98 @@ describe('Entrance featured image', () => {
         files[1].completePath
       );
     });
+  });
+
+  it('creates and links an image document from a visit without a featured photo', () => {
+    cy.viewport(1440, 900);
+    cy.loginAs({ groups: ['User'] });
+    const newDocument = {
+      ...entrance.documents[0],
+      id: 99,
+      title: 'New entrance photo',
+      files: []
+    };
+    let isLinked = false;
+    const responses = [
+      ['account', { id: 1, nickname: 'TestCaver', language: 'eng' }],
+      ['documents/types', { documentTypes: [{ id: 1, name: 'Image' }] }],
+      [
+        'file-formats',
+        { fileFormats: [{ extension: 'jpg', mimeType: 'image/jpeg' }] }
+      ],
+      ['licenses', { licenses: [{ id: 1, name: 'CC-BY-SA' }] }],
+      ['documents/subjects', { subjects: [] }],
+      ['documents/identifierTypes', { identifierTypes: [] }]
+    ];
+    responses.forEach(([path, body]) => {
+      cy.intercept({ method: 'GET', pathname: `/api/v1/${path}` }, { body });
+    });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/entrances/1' }, request =>
+      request.reply({
+        body: {
+          ...entrance,
+          featuredFile: null,
+          documents: isLinked
+            ? [...entrance.documents, newDocument]
+            : entrance.documents
+        }
+      })
+    );
+    cy.intercept(
+      { method: 'POST', pathname: '/api/v1/documents' },
+      { body: { document: newDocument } }
+    ).as('createImage');
+    cy.intercept(
+      { method: 'PUT', pathname: '/api/v1/entrances/1/documents/99' },
+      request => {
+        isLinked = true;
+        request.reply({ statusCode: 204 });
+      }
+    ).as('linkImage');
+
+    visit('/entrances/1');
+    cy.get('[data-testid="entrance-location"] .leaflet-container').should(
+      'have.prop',
+      'clientHeight',
+      320
+    );
+    const photoButton = '[data-testid="entrance-add-photo"]';
+    cy.contains('#location button', 'New').then(newLocation => {
+      cy.get(photoButton)
+        .should('have.text', 'Photo')
+        .and(photo =>
+          expect(photo.outerHeight()).to.equal(newLocation.outerHeight())
+        );
+    });
+
+    cy.viewport(390, 900);
+    cy.get(photoButton)
+      .should(photo => {
+        expect(photo).to.have.attr('aria-label', 'Photo');
+        expect(photo).to.have.text('');
+        expect(photo).to.have.css('width', '44px');
+      })
+      .click();
+    cy.location('search').should('eq', '?entranceId=1&type=Image');
+    cy.get('[data-testid="document-type-1"]', { timeout: 20000 }).should(
+      'have.attr',
+      'aria-pressed',
+      'true'
+    );
+    cy.contains('[role="alert"]', entrance.name).should('be.visible');
+    cy.get('[data-testid="document-title"] input').type(newDocument.title);
+    cy.get('[data-testid="file-input"]').selectFile(
+      'cypress/fixtures/photo-dates/capture.jpg',
+      { force: true }
+    );
+    cy.get('[data-testid="publication-author-rights"]').check();
+    cy.get('[data-testid="document-submit"]').should('be.enabled').click();
+    cy.wait('@createImage')
+      .its('request.body')
+      .should('include', 'filename="capture.jpg"');
+    cy.wait('@linkImage');
+    visit('/entrances/1?tab=documents');
+    cy.contains(newDocument.title).should('be.visible');
   });
 
   it('shows compact image cards, cancels locally, then saves a replacement and removal', () => {
@@ -602,16 +783,10 @@ describe('Entrance featured image', () => {
     cy.wait('@entrance', { requestTimeout: 20000 });
     cy.get('[data-testid="entrance-featured-image"]').should('not.exist');
     cy.get('h1').should('contain.text', entrance.name);
-    cy.get('[data-testid="entrance-properties"]').then(properties => {
-      cy.get('.leaflet-container').should(map => {
-        expect(
-          Math.abs(
-            map[0].getBoundingClientRect().top -
-              properties[0].getBoundingClientRect().top
-          )
-        ).to.be.lessThan(4);
-      });
-    });
+    cy.get('[data-testid="entrance-location"] .leaflet-container').should(
+      'be.visible'
+    );
+    cy.get('[data-testid="entrance-visit"]').should('be.visible');
   });
 
   it('keeps the edited values when the selected file becomes ineligible', () => {
@@ -1056,15 +1231,66 @@ describe('Entrance featured image', () => {
     });
   });
 
-  it('adapts an open portrait popup when the map becomes narrower', () => {
-    cy.viewport(1280, 900);
+  it('fills the popup width with a standard landscape frame and shrinks it on a short map', () => {
+    cy.viewport(390, 844);
+    cy.intercept('https://images.example.org/thumbnails/**', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: imageBody.replaceAll(
+        'width="320" height="640"',
+        'width="600" height="400"'
+      )
+    });
     visitMap();
     clickEntranceMarker();
-    expectPopupLayout('side');
+    expectPopupLayout('top', 4 / 3);
+    cy.get('[data-testid="entrance-popup-photo"] img').should(([img]) => {
+      expect(img.getBoundingClientRect().width).to.be.closeTo(
+        img.closest('[data-testid="entrance-popup"]').getBoundingClientRect()
+          .width,
+        1
+      );
+    });
+    cy.get('.leaflet-map-pane').should('not.have.class', 'leaflet-pan-anim');
+    cy.get('[data-testid="entrance-popup"]').should(([content]) => {
+      const map = content.closest('.leaflet-container');
+      const leftControls = map.querySelector('.leaflet-top.leaflet-left');
+      const rightControls = map.querySelector('.leaflet-top.leaflet-right');
+      const search = map.querySelector('input[role="combobox"]');
+      const popup = content.closest('.leaflet-popup').getBoundingClientRect();
+      expect(popup.left).to.be.at.least(
+        leftControls.getBoundingClientRect().right - 1
+      );
+      expect(popup.right).to.be.at.most(
+        rightControls.getBoundingClientRect().left + 1
+      );
+      expect(popup.top).to.be.at.least(search.getBoundingClientRect().bottom);
+    });
+    cy.viewport(844, 390);
+    expectPopupLayout('top', 4 / 3);
+    cy.get('[data-testid="entrance-popup-photo"] img').should(([img]) => {
+      expect(img.getBoundingClientRect().width).to.be.lessThan(
+        img.closest('[data-testid="entrance-popup"]').getBoundingClientRect()
+          .width
+      );
+    });
+  });
+
+  it('adapts an open cropped portrait popup when the map becomes narrower', () => {
+    cy.viewport(1280, 900);
+    cy.intercept('https://images.example.org/thumbnails/**', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: imageBody.replaceAll(
+        'width="320" height="640"',
+        'width="512" height="640"'
+      )
+    });
+    visitMap();
+    clickEntranceMarker();
+    expectPopupLayout('side', 3 / 4);
     cy.viewport(320, 568);
-    expectPopupLayout('top');
+    expectPopupLayout('top', 3 / 4);
     cy.viewport(480, 844);
-    expectPopupLayout('side');
+    expectPopupLayout('side', 3 / 4);
     cy.get('@featuredImage.all').should('have.length', 1);
     cy.get('@entrance.all').should('have.length', 0);
   });

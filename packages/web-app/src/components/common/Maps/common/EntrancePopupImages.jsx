@@ -7,6 +7,7 @@ import { useEntranceFeaturedImage } from '@/hooks';
 import FileImage from '@/components/common/DocumentsList/FileImage';
 import AppLink from '@/components/common/AppLink';
 import { FilePropTypes } from '@/types/document.type';
+import { getEntranceThumbnailFrame } from '@/utils/entranceThumbnail';
 import { registerPopupImageMap } from '@/utils/mapPopup';
 
 const pointPropType = PropTypes.oneOfType([
@@ -39,7 +40,7 @@ const EntrancePopupContent = ({
       () =>
         setPresentation(
           previous =>
-            previous ?? { file: null, imageSize: null, isFallback: true }
+            previous ?? { file: null, photoFrame: null, isFallback: true }
         ),
       PREPARATION_TIMEOUT
     );
@@ -48,12 +49,12 @@ const EntrancePopupContent = ({
 
   useLayoutEffect(() => {
     if (!presentation && !isPending && !file)
-      setPresentation({ file: null, imageSize: null });
+      setPresentation({ file: null, photoFrame: null });
   }, [file, isPending, presentation]);
 
   const isWaitingForPhoto = !presentation || presentation.isFallback;
   const displayedFile = isWaitingForPhoto ? file : presentation.file;
-  const displayedSize = presentation?.imageSize;
+  const photoFrame = presentation?.photoFrame;
   const hasPhoto = Boolean(presentation?.file);
 
   // Size against the map itself, including embedded maps and short screens.
@@ -116,6 +117,13 @@ const EntrancePopupContent = ({
         : 0;
       const availableHeight =
         height - clippedTopLeft.y - clippedBottomRight.y - topControlsHeight;
+      const photoRatio = presentation.photoFrame?.ratio;
+      const leftControlsWidth =
+        photoRatio > 1
+          ? (mapContainer
+              .querySelector('.leaflet-top.leaflet-left')
+              ?.getBoundingClientRect().width ?? 0)
+          : 0;
       // Keep the close button clear of the map's right-hand controls too.
       const controlsWidth =
         mapContainer
@@ -124,25 +132,30 @@ const EntrancePopupContent = ({
       // Leave room for content margins, the wrapper and autopan padding.
       const contentWidth = Math.max(
         0,
-        Math.min(300, availableWidth - controlsWidth - 48)
+        Math.min(300, availableWidth - leftControlsWidth - controlsWidth - 48)
       );
+      const maxHeight = Math.max(80, availableHeight - 60);
+      let photoHeight = Math.min(160, Math.max(0, availableHeight * 0.3));
       element.style.setProperty('--map-popup-width', `${contentWidth}px`);
-      element.style.setProperty(
-        '--map-popup-photo-height',
-        `${Math.min(160, Math.max(0, availableHeight * 0.3))}px`
-      );
       if (layout) {
         layout.dataset.photoLayout =
-          presentation.imageSize?.height > presentation.imageSize?.width &&
-          contentWidth >= 288
-            ? 'side'
-            : 'top';
+          photoRatio < 1 && contentWidth >= 288 ? 'side' : 'top';
+        if (photoRatio > 1) {
+          // Give landscape photos the full row whenever the details fit too.
+          const detailsHeight =
+            layout.querySelector('.map-popup-details')?.getBoundingClientRect()
+              .height ?? 0;
+          const rowGap =
+            parseFloat(window.getComputedStyle(layout).rowGap) || 0;
+          photoHeight = Math.max(0, maxHeight - detailsHeight - rowGap);
+        }
       }
+      element.style.setProperty('--map-popup-photo-height', `${photoHeight}px`);
       setOptions(popup, {
-        maxHeight: Math.max(80, availableHeight - 60),
+        maxHeight,
         autoPanPaddingTopLeft: point(
           originalPaddingTopLeft || popup.options.autoPanPadding
-        ).add(clippedTopLeft.add([0, topControlsHeight])),
+        ).add(clippedTopLeft.add([leftControlsWidth, topControlsHeight])),
         autoPanPaddingBottomRight: point(
           originalPaddingBottomRight || popup.options.autoPanPadding
         ).add(clippedBottomRight.add([controlsWidth, 0]))
@@ -178,10 +191,9 @@ const EntrancePopupContent = ({
         if (previous && !previous.isFallback) return previous;
         return {
           file: displayedFile,
-          imageSize: {
-            width: image.naturalWidth,
-            height: image.naturalHeight
-          }
+          photoFrame: getEntranceThumbnailFrame(
+            image.naturalWidth / image.naturalHeight
+          )
         };
       });
     };
@@ -208,18 +220,20 @@ const EntrancePopupContent = ({
         sizes="300px"
         loading="eager"
         onLoad={handleLoad}
-        onUnavailable={() => setPresentation({ file: null, imageSize: null })}
+        onUnavailable={() => setPresentation({ file: null, photoFrame: null })}
         sx={{
-          width:
-            displayedSize?.width && displayedSize?.height
-              ? `min(100%, calc(var(--map-popup-photo-height, 160px) * ${displayedSize.width / displayedSize.height}))`
-              : 'auto',
+          width: photoFrame
+            ? `min(100%, calc(var(--map-popup-photo-height, 160px) * ${photoFrame.ratio}))`
+            : 'auto',
           height: 'auto',
+          aspectRatio: photoFrame?.ratio,
           maxWidth: '100%',
           maxHeight: 'var(--map-popup-photo-height, 160px)',
           borderRadius: 2,
-          boxShadow: '0 0 0 1px rgba(0,0,0,0.12)',
-          objectFit: 'contain',
+          outline: '1px solid',
+          outlineColor: 'divider',
+          outlineOffset: -1,
+          objectFit: photoFrame?.objectFit ?? 'contain',
           display: 'block'
         }}
       />
