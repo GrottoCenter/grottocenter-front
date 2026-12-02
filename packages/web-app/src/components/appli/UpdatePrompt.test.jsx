@@ -179,6 +179,18 @@ describe('UpdatePrompt', () => {
     expect(reloadPage).not.toHaveBeenCalled();
   });
 
+  it('reloads with the latest callback when activation completes before the timeout', () => {
+    const { rerender } = render(updatePromptTree());
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    const nextReload = vi.fn();
+    rerender(updatePromptTree(nextReload));
+
+    changeController(registration.waiting);
+
+    expect(nextReload).toHaveBeenCalledTimes(1);
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
   it('offers a manual reload when another tab activates after choosing Later', async () => {
     render(updatePromptTree());
     const dismissedStatus = screen.getByRole('status');
