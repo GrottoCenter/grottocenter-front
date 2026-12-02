@@ -1,9 +1,17 @@
-import { useContext, useEffect, useId, useState } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutlineOutlined';
 import {
   Alert,
+  Button,
   FormControl,
   FormControlLabel,
   FormLabel,
@@ -33,7 +41,7 @@ import {
   DOCUMENT_AUTHORIZE_TO_PUBLISH,
   LICENSE_IN_FILE,
   IS_NEW,
-  IS_DELETED
+  isRetainedFile
 } from './AddFileForm/FileHelpers';
 
 const thirdPartyChoices = [
@@ -64,11 +72,12 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     document,
     isNewDocument,
     hasStoredAuthorization,
-    grantedPublicationLicense,
     invalidField,
     updateAttribute
   } = useContext(DocumentFormContext);
   const [helpAnchor, setHelpAnchor] = useState(null);
+  const sharingFields = useRef(null);
+  const shouldFocusSharing = useRef(false);
   const groupId = useId();
   const helpId = useId();
   const helpLabel = formatMessage({ id: 'documentForm.sharingHelp' });
@@ -79,12 +88,9 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
   const inherited =
     hasAuthorization &&
     authorization?.id &&
-    document.inheritedPublicationRights &&
-    (grantedPublicationLicense?.license ||
-      grantedPublicationLicense?.isLoading);
+    document.inheritedPublicationRights;
   const isArticle = document.type === DocumentTypes.ARTICLE;
-  const shouldVerifyInheritedAuthorization =
-    isArticle && document.files.some(file => file.state !== IS_DELETED);
+  const fileCount = document.files.filter(isRetainedFile).length;
   const {
     data: licenses,
     isLoading,
@@ -105,20 +111,23 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
   useEffect(() => {
     if (hasAuthorization || document.isParentPending) return;
     if (isNewDocument && !isOwnWork && isRightsHolder) {
-      updateAttribute('selectOptionAuthorizationDocument', null);
-      updateAttribute('license', null);
+      updateAttribute('selectOptionAuthorizationDocument', null, {
+        isAutomatic: true
+      });
+      updateAttribute('license', null, { isAutomatic: true });
       return;
     }
     if (isOwnWork && !isRightsHolder) {
       updateAttribute(
         'selectOptionAuthorizationDocument',
-        AUTHORIZATION_FROM_AUTHOR
+        AUTHORIZATION_FROM_AUTHOR,
+        { isAutomatic: true }
       );
     }
     const selected =
       resolvedLicense ?? (isOwnWork && !licenseName ? defaultLicense : null);
     if (selected && selected.id !== document.license?.id) {
-      updateAttribute('license', selected);
+      updateAttribute('license', selected, { isAutomatic: true });
     }
   }, [
     defaultLicense,
@@ -132,6 +141,14 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     resolvedLicense,
     updateAttribute
   ]);
+
+  useLayoutEffect(() => {
+    if (inherited || !shouldFocusSharing.current) return;
+    shouldFocusSharing.current = false;
+    sharingFields.current
+      ?.querySelector('input[type="radio"], [role="combobox"]')
+      ?.focus();
+  }, [inherited]);
 
   const selectOption = value => {
     updateAttribute('selectOptionAuthorizationDocument', value || null);
@@ -166,14 +183,18 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
 
   if (inherited) {
     return (
-      <Alert severity="info" data-testid="document-inherited-sharing">
+      <Alert
+        severity="info"
+        data-testid="document-inherited-sharing"
+        data-document-field="authorization">
         <Stack spacing={0.5}>
           <Typography variant="body2">
             {formatMessage(
               {
-                id: shouldVerifyInheritedAuthorization
-                  ? 'documentForm.inheritedArticleAuthorization'
-                  : 'documentForm.inheritedSharing'
+                id:
+                  isArticle && fileCount > 0
+                    ? 'documentForm.inheritedArticleAuthorization'
+                    : 'documentForm.inheritedSharing'
               },
               { parent: document.parent?.title }
             )}
@@ -188,13 +209,31 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
               formatMessage({ id: 'Authorization To Publish' })}
           </AppLink>
           <AuthorizationGrantedLicense />
+          {fileCount > 0 && (
+            <Button
+              type="button"
+              size="small"
+              variant="text"
+              disabled={disabled}
+              onClick={() => {
+                shouldFocusSharing.current = true;
+                selectOption('');
+              }}
+              sx={{
+                alignSelf: 'flex-start',
+                minHeight: { xs: 44, sm: 32 },
+                textTransform: 'none'
+              }}>
+              {formatMessage({ id: 'documentForm.chooseOtherSharing' })}
+            </Button>
+          )}
         </Stack>
       </Alert>
     );
   }
 
   return (
-    <Stack spacing={1.25} data-document-field="sharing">
+    <Stack ref={sharingFields} spacing={1.25} data-document-field="sharing">
       {!isNewDocument && document.files.some(file => file.state === IS_NEW) && (
         <Alert severity="info">
           {formatMessage({ id: 'documentForm.newFileSharing' })}
@@ -322,15 +361,14 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
             disabled={disabled}
           />
         )}
-      {!ownWork &&
-        document.files.filter(file => file.state !== IS_DELETED).length > 1 && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ maxWidth: '70ch' }}>
-            {formatMessage({ id: 'documentForm.allFiles' })}
-          </Typography>
-        )}
+      {!ownWork && fileCount > 1 && (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ maxWidth: '70ch' }}>
+          {formatMessage({ id: 'documentForm.allFiles' })}
+        </Typography>
+      )}
       {isError && !hasAuthorization && (
         <Alert severity="error">
           {formatMessage({ id: 'entityCreation.searchFailed' })}

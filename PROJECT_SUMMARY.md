@@ -112,7 +112,7 @@ src/
 ### File Handling & CSV
 - `react-dropzone-uploader` (2.11.0) - File upload component
 - `react-csv` (2.2.2) - CSV export functionality
-- `react-papaparse` (4.4.0) - CSV parsing
+- `papaparse` - CSV parsing
 
 ## Available Tools & APIs
 

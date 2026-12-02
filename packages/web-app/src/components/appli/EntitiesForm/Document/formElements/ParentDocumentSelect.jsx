@@ -1,7 +1,14 @@
 import { useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Autocomplete, Box } from '@mui/material';
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Stack,
+  Typography
+} from '@mui/material';
 import FieldHelperText from '@/components/common/Form/FieldHelperText';
 import EntityAutocompleteInput from '@/components/common/AutoCompleteSearch/EntityAutocompleteInput';
 import { entityOptionForSelector } from '@/helpers/Entity';
@@ -27,6 +34,7 @@ const ParentDocumentSelect = ({
   const { document, invalidField, selectParent } =
     useContext(DocumentFormContext);
   const value = document.parent;
+  const { parentSelectionError, isParentPending } = document;
   const parentType = getParentDocumentType(document.type);
   const filter = useMemo(
     () => (parentType ? { type: parentType } : {}),
@@ -109,6 +117,33 @@ const ParentDocumentSelect = ({
           />
         )}
       />
+      {isParentPending && (
+        <Alert role="status" severity="info" sx={{ mt: 1 }}>
+          {formatMessage({ id: 'documentForm.loadingParent' })}
+        </Alert>
+      )}
+      {parentSelectionError && (
+        <Alert severity="warning" sx={{ mt: 1 }}>
+          <Stack spacing={0.5}>
+            <Typography variant="body2">
+              {formatMessage({ id: parentSelectionError.message })}
+            </Typography>
+            {parentSelectionError.retrySelection && (
+              <Button
+                type="button"
+                size="small"
+                sx={{ alignSelf: 'flex-start', minHeight: { xs: 44, sm: 32 } }}
+                onClick={() =>
+                  selectParent(parentSelectionError.retrySelection, {
+                    isAutomatic: true
+                  })
+                }>
+                {formatMessage({ id: 'Retry' })}
+              </Button>
+            )}
+          </Stack>
+        </Alert>
+      )}
     </Box>
   );
 };

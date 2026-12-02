@@ -56,7 +56,7 @@ const usePhotoDatePrefill = ({
           )
         )
           return current;
-        return { ...current, datePublication: date };
+        return { ...current, datePublication: date, photoDateSource: file };
       });
     };
     prefill();

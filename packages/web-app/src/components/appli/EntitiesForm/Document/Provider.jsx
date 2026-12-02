@@ -1,22 +1,16 @@
 import { useState, createContext, useCallback, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
-import { isDocumentDateValid } from '@/utils/documentDate';
-import { isPdfPageOffsetValid } from '@/utils/pdfUrl';
 import {
   DocumentTypes,
-  filterDocumentPayload,
-  getDocumentTypeRules,
-  isDocumentSelfParent
+  getDocumentTypeRules
 } from '@/utils/documentTypeHelpers';
 import {
   IS_INTACT,
-  IS_DELETED,
   IS_NEW,
-  AUTHORIZATION_FROM_AUTHOR,
-  LICENSE_IN_FILE,
   DOCUMENT_AUTHORIZE_TO_PUBLISH
 } from './formElements/AddFileForm/FileHelpers';
+import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
+import { validateDocumentForm } from './documentFormValidation';
 import { defaultDocumentValuesTypes } from './types';
 import useGrantedPublicationLicense from './useGrantedPublicationLicense';
 import useParentDocumentSelection from './useParentDocumentSelection';
@@ -44,137 +38,10 @@ export const defaultDocAttributes = {
   mainLanguage: '000',
   mainLanguageName: '',
   iso3166: [],
-  parent: null,
-  parentPublicationDate: null,
+  ...EMPTY_PARENT_SELECTION,
   files: [],
   authorizationDocument: null,
   selectOptionAuthorizationDocument: null
-};
-
-export function isDocumentPagesFormatValid(pages) {
-  if (!pages || !pages.includes('-')) return true;
-  if (pages.endsWith('-')) return false;
-
-  const [start, end] = pages.split('-').map(e => parseInt(e, 10));
-  if (start > 0 && end > 0 && end > start) return true;
-  return false;
-}
-
-export const getDocumentLengthErrors = document => {
-  const payload = filterDocumentPayload(document);
-  return [
-    ['title', 'Title', TEXT_LENGTH_LIMITS.TITLE],
-    ['identifier', 'Identifier', TEXT_LENGTH_LIMITS.DOCUMENT_IDENTIFIER],
-    ['pages', 'Pages', TEXT_LENGTH_LIMITS.DOCUMENT_PAGES],
-    ['issue', 'Periodical issue', TEXT_LENGTH_LIMITS.DOCUMENT_ISSUE],
-    ['creatorComment', 'Comment', TEXT_LENGTH_LIMITS.DOCUMENT_COMMENT]
-  ]
-    .filter(([field, , limit]) => (payload[field]?.length ?? 0) > limit)
-    .map(([field, label, limit]) => ({
-      field,
-      label,
-      limit,
-      count: payload[field].length
-    }));
-};
-
-const hasAuthors = document =>
-  document.authors.length > 0 || document.authorsOrganization.length > 0;
-
-export const getIncompatibleFiles = document => {
-  const { allowsFiles, accept } = getDocumentTypeRules(document.type);
-  return document.files.filter(file => {
-    if (file.state === IS_DELETED) return false;
-    if (!allowsFiles) return true;
-    if (file.state !== IS_NEW || !accept) return false;
-    const extension = (file.fileName ?? file.file?.name)?.split('.').at(-1);
-    return !accept.extensions.includes(extension?.toLowerCase());
-  });
-};
-
-const sharingOptions = [
-  AUTHORIZATION_FROM_AUTHOR,
-  LICENSE_IN_FILE,
-  DOCUMENT_AUTHORIZE_TO_PUBLISH
-];
-
-const getBlockingField = (
-  document,
-  { isNewDocument, hasStoredAuthorization, initialType, lengthErrors }
-) => {
-  const rules = getDocumentTypeRules(document.type);
-  const payload = filterDocumentPayload(document);
-  if (!rules.hasType) return 'type';
-  if (!document.title?.trim()) return 'title';
-  if (rules.requiresDate && !document.datePublication) return 'date';
-  if (
-    rules.hasDate &&
-    !isDocumentDateValid(document.datePublication, rules.requiresDate)
-  )
-    return 'date';
-  if (
-    rules.parentType &&
-    (!document.parent?.id ||
-      (isNewDocument && !document.parent.title) ||
-      (document.parent.type && document.parent.type !== rules.parentType) ||
-      isDocumentSelfParent(document))
-  )
-    return 'parent';
-  if (document.isParentPending) return 'parent';
-  if (rules.requiresAuthor && !hasAuthors(document)) return 'authors';
-  if (lengthErrors.length > 0) return lengthErrors[0].field;
-  if (!isDocumentPagesFormatValid(payload.pages)) return 'pages';
-  if (Boolean(payload.identifier) !== Boolean(payload.identifierType))
-    return 'identifier';
-  if (
-    payload.identifierType?.regexp &&
-    !new RegExp(payload.identifierType.regexp).test(payload.identifier)
-  )
-    return 'identifier';
-  if (!isPdfPageOffsetValid(payload.identifierPdfPageOffset))
-    return 'identifier';
-  if (getIncompatibleFiles(document).length > 0) return 'files';
-  if (
-    rules.allowsFiles &&
-    document.files.some(
-      file =>
-        (file.state !== IS_DELETED &&
-          !isPdfPageOffsetValid(file.pdfPageOffset)) ||
-        (file.state === IS_NEW &&
-          Math.max(file.fileName?.length ?? 0, file.file?.name?.length ?? 0) >
-            TEXT_LENGTH_LIMITS.FILE_NAME)
-    )
-  )
-    return 'files';
-
-  const hasFiles =
-    rules.allowsFiles && document.files.some(file => file.state !== IS_DELETED);
-  const option = document.selectOptionAuthorizationDocument;
-  const hasAuthorization = !!document.authorizationDocument?.id;
-  if (
-    hasStoredAuthorization &&
-    document.type !== initialType &&
-    !rules.hasCollectionSharing &&
-    !rules.hasFileSharing
-  )
-    return 'type';
-  if (rules.hasCollectionSharing) {
-    if (!(hasStoredAuthorization || document.authorizationDocument))
-      return null;
-    return hasAuthorization &&
-      document.license?.id &&
-      option === DOCUMENT_AUTHORIZE_TO_PUBLISH
-      ? null
-      : 'authorization';
-  }
-  if (rules.hasGrantedLicense) return document.license?.id ? null : 'license';
-  if (rules.hasFileSharing && (hasAuthorization || hasStoredAuthorization)) {
-    return hasAuthorization && document.license?.id ? null : 'authorization';
-  }
-  if (!rules.hasFileSharing || !hasFiles) return null;
-  if (!sharingOptions.includes(option)) return 'sharing';
-  if (option === DOCUMENT_AUTHORIZE_TO_PUBLISH) return 'authorization';
-  return document.license?.id ? null : 'license';
 };
 
 export const DocumentFormContext = createContext({
@@ -182,8 +49,10 @@ export const DocumentFormContext = createContext({
   isNewDocument: true,
   hasStoredAuthorization: false,
   grantedPublicationLicense: null,
-  initialType: null,
+  blocksTypeChange: false,
+  incompatibleFiles: [],
   allowEntityCreation: true,
+  isDirty: false,
   isFormValid: true,
   blockingField: null,
   validationAttempt: null,
@@ -192,19 +61,7 @@ export const DocumentFormContext = createContext({
   lengthErrors: [],
   updateAttribute: (_attributeName, _newValue) => {},
   selectParent: () => {},
-  resetContext: () => {},
-  linkedEntrance: null,
-  setLinkedEntrance: () => {}
-});
-
-const getPublicationRights = ({
-  license = null,
-  authorizationDocument = null,
-  selectOptionAuthorizationDocument = null
-}) => ({
-  license,
-  authorizationDocument,
-  selectOptionAuthorizationDocument
+  resetContext: () => {}
 });
 
 const getCollectionPublicationRights = document => {
@@ -245,6 +102,7 @@ const createFormState = document => {
         ? { ...document, ...collectionRights }
         : document,
     collectionRights,
+    isDirty: false,
     preCollectionDraft: null
   };
 };
@@ -275,11 +133,8 @@ const changeDocumentType = (state, type, isNewDocument) => {
       document: {
         ...document,
         ...collectionRights,
-        inheritedPublicationRights: null,
-        isParentPending: false,
+        ...EMPTY_PARENT_SELECTION,
         type,
-        parent: null,
-        parentPublicationDate: null,
         ...(hasPrefilledTitle && { title: '' })
       }
     };
@@ -290,10 +145,9 @@ const changeDocumentType = (state, type, isNewDocument) => {
       ...state,
       document: {
         ...document,
-        ...getPublicationRights(draft ?? {}),
-        inheritedPublicationRights: null,
+        ...getPublicationRights(),
+        ...EMPTY_PARENT_SELECTION,
         ...draft,
-        isParentPending: false,
         type,
         title: document.title || draft?.title || ''
       },
@@ -309,11 +163,8 @@ const changeDocumentType = (state, type, isNewDocument) => {
         ? {}
         : {
             ...document.inheritedPublicationRights?.previous,
-            parent: null,
-            parentPublicationDate: null,
-            ...(hasPrefilledTitle && { title: '' }),
-            isParentPending: false,
-            inheritedPublicationRights: null
+            ...EMPTY_PARENT_SELECTION,
+            ...(hasPrefilledTitle && { title: '' })
           }),
       type
     }
@@ -388,26 +239,31 @@ const Provider = ({
     setDocument,
     attributeVersionsRef
   });
-  const selectParent = useParentDocumentSelection({
+  const loadParent = useParentDocumentSelection({
     document: draft,
     setDocument,
     attributeVersionsRef,
     isNewDocument,
     initialParent: isNewDocument ? creationContext?.parent : null
   });
-
-  const lengthErrors = useMemo(
-    () => getDocumentLengthErrors(document),
-    [document]
+  const selectParent = useCallback(
+    (parent, { isAutomatic = false, ...options } = {}) => {
+      if (!isAutomatic) setFormState(state => ({ ...state, isDirty: true }));
+      return loadParent(parent, options);
+    },
+    [loadParent]
   );
-  const blockingField = getBlockingField(document, {
-    isNewDocument,
-    hasStoredAuthorization,
-    initialType,
-    lengthErrors
-  });
-  const isFormValid = !blockingField;
-  const [linkedEntrance, setLinkedEntrance] = useState(null);
+
+  const validation = useMemo(
+    () =>
+      validateDocumentForm(document, {
+        isNewDocument,
+        hasStoredAuthorization,
+        initialType
+      }),
+    [document, isNewDocument, hasStoredAuthorization, initialType]
+  );
+  const { blockingField } = validation;
   const [validationAttempt, setValidationAttempt] = useState(null);
   const invalidField =
     validationAttempt?.field === blockingField ? blockingField : null;
@@ -416,7 +272,7 @@ const Provider = ({
   }, [blockingField]);
 
   const updateAttribute = useCallback(
-    (attributeName, newValue) => {
+    (attributeName, newValue, { isAutomatic = false } = {}) => {
       attributeVersionsRef.current[attributeName] =
         (attributeVersionsRef.current[attributeName] ?? 0) + 1;
       setFormState(state => {
@@ -424,25 +280,43 @@ const Provider = ({
         if (attributeName === 'type') {
           if (newValue === current.type) return state;
           const next = changeDocumentType(state, newValue, isNewDocument);
-          if (
+          const clearsRights =
             getDocumentTypeRules(newValue).hasGrantedLicense ||
             (getDocumentTypeRules(current.type).hasGrantedLicense &&
-              !getDocumentTypeRules(newValue).hasCollectionSharing)
-          ) {
-            return {
-              ...next,
-              document: { ...next.document, ...getPublicationRights({}) }
-            };
-          }
-          return next;
+              !getDocumentTypeRules(newValue).hasCollectionSharing);
+          return {
+            ...next,
+            isDirty: true,
+            document: {
+              ...next.document,
+              ...(current.photoDateSource && {
+                datePublication: '',
+                photoDateSource: null
+              }),
+              ...(clearsRights && getPublicationRights())
+            }
+          };
         }
 
         const updatesCollectionAuthorization =
           attributeName === 'authorizationDocument' &&
           current.type === DocumentTypes.COLLECTION;
         const nextDocument = { ...current, [attributeName]: newValue };
-        if (attributeName === 'datePublication')
+        if (attributeName === 'datePublication') {
           nextDocument.hasEditedPublicationDate = true;
+          nextDocument.photoDateSource = null;
+        }
+        if (
+          attributeName === 'files' &&
+          current.photoDateSource &&
+          !newValue.some(
+            file =>
+              file.file === current.photoDateSource && file.state === IS_NEW
+          )
+        ) {
+          nextDocument.datePublication = '';
+          nextDocument.photoDateSource = null;
+        }
         if (
           attributeName === 'authorizationDocument' &&
           newValue?.id !== current.authorizationDocument?.id
@@ -451,6 +325,9 @@ const Provider = ({
         }
         return {
           ...state,
+          isDirty:
+            state.isDirty ||
+            (!isAutomatic && newValue !== current[attributeName]),
           document: updatesCollectionAuthorization
             ? {
                 ...nextDocument,
@@ -478,39 +355,33 @@ const Provider = ({
       isNewDocument,
       hasStoredAuthorization,
       grantedPublicationLicense,
-      initialType,
       storedLicense,
       allowEntityCreation,
-      isFormValid,
-      blockingField,
+      isDirty: formState.isDirty,
+      isFormValid: !validation.blockingField,
+      ...validation,
       validationAttempt,
       invalidField,
       flagValidationError,
-      lengthErrors,
       updateAttribute,
       selectParent,
-      resetContext,
-      linkedEntrance,
-      setLinkedEntrance
+      resetContext
     }),
     [
       document,
       isNewDocument,
       hasStoredAuthorization,
       grantedPublicationLicense,
-      initialType,
       storedLicense,
       allowEntityCreation,
-      isFormValid,
-      blockingField,
+      formState.isDirty,
+      validation,
       validationAttempt,
       invalidField,
       flagValidationError,
-      lengthErrors,
       updateAttribute,
       selectParent,
-      resetContext,
-      linkedEntrance
+      resetContext
     ]
   );
 

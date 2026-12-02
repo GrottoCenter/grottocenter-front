@@ -8,6 +8,7 @@ import {
   getParentDocumentType
 } from '@/utils/documentTypeHelpers';
 import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from './formElements/AddFileForm/FileHelpers';
+import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
 
 // Only an explicit parent selection inherits metadata. Merely displaying an
 // existing document's parent must not overwrite its edited fields.
@@ -33,7 +34,7 @@ const useParentDocumentSelection = ({
   }, []);
 
   const selectParent = useCallback(
-    async selection => {
+    async (selection, { inheritOrganizations = true } = {}) => {
       const version = ++selectionVersionRef.current;
       const attributeVersions = { ...attributeVersionsRef.current };
       // Only replace an empty title or the untouched collection-name prefill.
@@ -44,36 +45,44 @@ const useParentDocumentSelection = ({
         (!document.title || document.title === document.parent?.title);
       setDocument(current => ({
         ...current,
-        parent: selection,
-        parentPublicationDate: null,
-        ...(!selection && shouldPrefillTitle ? { title: '' } : {}),
+        ...EMPTY_PARENT_SELECTION,
         ...current.inheritedPublicationRights?.previous,
-        inheritedPublicationRights: null,
+        ...(!selection && shouldPrefillTitle ? { title: '' } : {}),
+        parent: selection,
         isParentPending: !!selection
       }));
       if (!selection) return;
 
-      const isCurrent = () =>
-        isMountedRef.current &&
-        version === selectionVersionRef.current &&
-        attributeVersions.type === attributeVersionsRef.current.type &&
-        attributeVersions.parent === attributeVersionsRef.current.parent;
-      // A late inheritance response must not overwrite fields edited meanwhile.
-      const applyAttributes = attributes => {
+      const isUnchanged = field =>
+        attributeVersions[field] === attributeVersionsRef.current[field];
+      // Resolve the selection and its inherited metadata in one draft update.
+      const finishSelection = (attributes, authorization) => {
         setDocument(current => {
           if (
-            !isCurrent() ||
+            !isMountedRef.current ||
+            version !== selectionVersionRef.current ||
+            !isUnchanged('type') ||
+            !isUnchanged('parent') ||
             current.type !== type ||
             current.parent?.id !== selection.id
           )
             return current;
-          const unchanged = Object.fromEntries(
-            Object.entries(attributes).filter(
-              ([field]) =>
-                attributeVersions[field] === attributeVersionsRef.current[field]
-            )
+          const inheritedAttributes = Object.fromEntries(
+            Object.entries(attributes).filter(([field]) => isUnchanged(field))
           );
-          return { ...current, ...unchanged };
+          const previousRights = getPublicationRights(current);
+          const inheritRights =
+            authorization && Object.keys(previousRights).every(isUnchanged);
+          return {
+            ...current,
+            ...inheritedAttributes,
+            ...(inheritRights && {
+              authorizationDocument: authorization,
+              selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH,
+              inheritedPublicationRights: { previous: previousRights }
+            }),
+            isParentPending: false
+          };
         });
       };
 
@@ -82,14 +91,15 @@ const useParentDocumentSelection = ({
           queryClient.fetchQuery(documentQueryOptions(selection.id)),
           languages ? { data: languages } : fetchLanguages()
         ]);
-        if (!isCurrent()) return;
-
         const expectedParentType = getParentDocumentType(type);
         if (
           details.isDeleted ||
           (expectedParentType && details.type !== expectedParentType)
         ) {
-          applyAttributes({ parent: null });
+          finishSelection({
+            parent: null,
+            parentSelectionError: { message: 'documentForm.invalidParent' }
+          });
           return;
         }
 
@@ -111,66 +121,35 @@ const useParentDocumentSelection = ({
               language => language.id === details.mainLanguage
             )?.refName ?? details.mainLanguage;
         }
-        if (isNewDocument) {
+        if (isNewDocument && inheritOrganizations) {
           attributes.editor = details.editor ?? null;
           attributes.library = details.library ?? null;
-          if (type === DocumentTypes.ARTICLE)
-            attributes.parentPublicationDate = normalizePublicationDate(
-              details.datePublication
-            );
         }
-        applyAttributes(attributes);
-
-        // Copy the link only. The form resolves the granted license from the
-        // authorization, which can have changed since the parent was saved.
-        if (
-          !isNewDocument ||
-          !details.authorizationDocument?.id ||
-          details.option !== DOCUMENT_AUTHORIZE_TO_PUBLISH
-        )
-          return;
-
-        setDocument(current => {
-          if (
-            !isCurrent() ||
-            current.type !== type ||
-            current.parent?.id !== selection.id ||
-            [
-              'license',
-              'authorizationDocument',
-              'selectOptionAuthorizationDocument'
-            ].some(
-              field =>
-                attributeVersions[field] !== attributeVersionsRef.current[field]
-            )
-          )
-            return current;
-          return {
-            ...current,
-            authorizationDocument: details.authorizationDocument,
-            selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH,
-            inheritedPublicationRights: {
-              previous: {
-                license: current.license,
-                authorizationDocument: current.authorizationDocument,
-                selectOptionAuthorizationDocument:
-                  current.selectOptionAuthorizationDocument
-              }
-            }
-          };
-        });
-      } catch (error) {
-        if (!isCurrent()) return;
-        console.error('Error fetching parent document details:', error);
-        if (!selection.title) applyAttributes({ parent: null });
-      } finally {
-        if (isCurrent()) {
-          setDocument(current =>
-            current.type === type
-              ? { ...current, isParentPending: false }
-              : current
+        if (isNewDocument && type === DocumentTypes.ARTICLE) {
+          attributes.parentPublicationDate = normalizePublicationDate(
+            details.datePublication
           );
         }
+        // Resolve the granted license from the authorization itself.
+        const authorization =
+          isNewDocument &&
+          details.authorizationDocument?.id &&
+          details.option === DOCUMENT_AUTHORIZE_TO_PUBLISH
+            ? details.authorizationDocument
+            : null;
+        finishSelection(attributes, authorization);
+      } catch (error) {
+        const unavailable = [403, 404].includes(error.status);
+        const canKeepSelection = !unavailable && !!selection.title;
+        finishSelection({
+          parent: canKeepSelection ? selection : null,
+          parentSelectionError: {
+            message: unavailable
+              ? 'documentForm.invalidParent'
+              : 'documentForm.parentLoadFailed',
+            retrySelection: unavailable ? null : selection
+          }
+        });
       }
     },
     [

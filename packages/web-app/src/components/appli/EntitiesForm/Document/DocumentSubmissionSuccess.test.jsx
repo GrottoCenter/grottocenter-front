@@ -6,8 +6,8 @@ import DocumentSubmissionSuccess from './DocumentSubmissionSuccess';
 const messages = {
   'Add another article': 'Add another article',
   'Add another document': 'Add another document',
-  'Adding another article will preserve the parent document, publication date, editor and library.':
-    'Adding another article will preserve the parent document, publication date, editor and library.',
+  'documentForm.anotherArticlePrefill':
+    'The next article will keep the issue, publisher and library and start with the issue’s publication date.',
   Finish: 'Finish',
   'It will be verified by one of ours moderators.':
     'It will be verified by a moderator.',
@@ -38,9 +38,7 @@ it('presents repeat actions as secondary and finishing as primary', () => {
     )
   ).toBeVisible();
   expect(
-    screen.getByText(
-      'Adding another article will preserve the parent document, publication date, editor and library.'
-    )
+    screen.getByText(messages['documentForm.anotherArticlePrefill'])
   ).toBeVisible();
 
   const anotherArticle = screen.getByRole('button', {
@@ -83,9 +81,7 @@ it('hides article-only actions for a non-article document', () => {
     screen.queryByRole('button', { name: 'Add another article' })
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByText(
-      'Adding another article will preserve the parent document, publication date, editor and library.'
-    )
+    screen.queryByText(messages['documentForm.anotherArticlePrefill'])
   ).not.toBeInTheDocument();
   expect(onSubmitAnotherArticle).not.toHaveBeenCalled();
 });

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getDocumentPanoramaError } from '@/utils/documentPanorama';
+import { normalizeDocumentPages } from '@/utils/documentPages';
 import {
   filterDocumentPayload,
   getDocumentTypeRules
@@ -17,7 +18,8 @@ import {
   DOCUMENT_AUTHORIZE_TO_PUBLISH,
   IS_DELETED,
   IS_MODIFIED,
-  IS_NEW
+  IS_NEW,
+  isRetainedFile
 } from '../../components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
 
 // Map an HTTP error to the same message strings the legacy reducer produced,
@@ -54,7 +56,7 @@ const buildDocumentFormData = docAttributes => {
     authorizationDocument,
     ...attributes
   } = filtered;
-  const hasRetainedFile = files.some(file => file.state !== IS_DELETED);
+  const hasRetainedFile = files.some(isRetainedFile);
   const includesSharing =
     rules.hasCollectionSharing ||
     (rules.hasFileSharing && (hasRetainedFile || authorizationDocument?.id));
@@ -72,6 +74,9 @@ const buildDocumentFormData = docAttributes => {
   }
   if (Object.hasOwn(attributes, 'identifierPdfPageOffset')) {
     attributes.identifierPdfPageOffset ??= '';
+  }
+  if (attributes.pages != null) {
+    attributes.pages = normalizeDocumentPages(attributes.pages);
   }
   const formData = new FormData();
   buildFormData(formData, attributes);
@@ -118,10 +123,7 @@ export const useCreateDocument = () => {
   return useMutation({
     mutationFn: async docAttributes => {
       const { formData, files } = buildDocumentFormData(docAttributes);
-      appendNewFiles(
-        formData,
-        files.filter(file => file.state !== IS_DELETED)
-      );
+      appendNewFiles(formData, files.filter(isRetainedFile));
       try {
         const body = await apiPostForm(postDocumentUrl, formData);
         return {

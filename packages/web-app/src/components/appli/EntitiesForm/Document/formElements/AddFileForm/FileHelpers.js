@@ -7,6 +7,8 @@ export const IS_MODIFIED = 'IS_MODIFIED';
 export const IS_DELETED = 'IS_DELETED';
 export const IS_INTACT = 'IS_INTACT';
 
+export const isRetainedFile = file => file.state !== IS_DELETED;
+
 export const AUTHORIZATION_FROM_AUTHOR = 'Author created this document';
 export const LICENSE_IN_FILE = 'License in files';
 export const DOCUMENT_AUTHORIZE_TO_PUBLISH =
@@ -28,9 +30,7 @@ export const validateAndBuildFileEntries = (
   const filesArray = Array.from(newFiles);
   const errors = [];
   const names = new Set(
-    existingFiles
-      .filter(file => file.state !== IS_DELETED)
-      .map(file => file.fileName)
+    existingFiles.filter(isRetainedFile).map(file => file.fileName)
   );
   const entries = filesArray
     .filter(file => {

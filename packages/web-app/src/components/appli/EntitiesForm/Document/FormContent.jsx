@@ -29,7 +29,7 @@ import {
 import AdvancedDocumentMetadata from './AdvancedDocumentMetadata';
 import ArticleIssueSection from './ArticleIssueSection';
 import DocumentFieldError from './DocumentFieldError';
-import { DocumentFormContext, getIncompatibleFiles } from './Provider';
+import { DocumentFormContext } from './Provider';
 import AddFileForm from './formElements/AddFileForm';
 import AuthorAndSharing from './formElements/AuthorAndSharing';
 import DocumentRegions from './formElements/DocumentRegions';
@@ -67,6 +67,8 @@ const FormContent = ({
   onCancel,
   isSubmitting = false,
   isSubmissionBlocked = false,
+  linkedEntrance,
+  entranceNotice,
   submissionNotice,
   fileError
 }) => {
@@ -77,9 +79,8 @@ const FormContent = ({
     lengthErrors,
     isNewDocument,
     updateAttribute,
-    linkedEntrance,
-    hasStoredAuthorization,
-    initialType
+    incompatibleFiles,
+    blocksTypeChange
   } = useContext(DocumentFormContext);
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
@@ -126,13 +127,6 @@ const FormContent = ({
       behavior: 'instant'
     });
   }, [invalidField, validationAttempt]);
-  const incompatibleFiles = getIncompatibleFiles(document);
-  const blockedByStoredRights =
-    hasStoredAuthorization &&
-    document.type !== initialType &&
-    !rules.hasFileSharing &&
-    !rules.hasCollectionSharing;
-
   const renderFileFields = (showUploader = true) => (
     <Stack spacing={1.5}>
       {incompatibleFiles.length > 0 && (
@@ -187,7 +181,7 @@ const FormContent = ({
       document.mainLanguage === '000' &&
       userLanguageId !== '000'
     ) {
-      updateAttribute('mainLanguage', userLanguageId);
+      updateAttribute('mainLanguage', userLanguageId, { isAutomatic: true });
     }
   }, [document.mainLanguage, isNewDocument, userLanguageId, updateAttribute]);
 
@@ -209,6 +203,7 @@ const FormContent = ({
             paddingInlineEnd: { xs: 12.5 }
           }
       }}>
+      {entranceNotice}
       {linkedEntrance && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {formatMessage(
@@ -350,7 +345,7 @@ const FormContent = ({
                 {rules.hasGrantedLicense && (
                   <GrantedLicenseField disabled={isSubmitting} />
                 )}
-                {blockedByStoredRights && (
+                {blocksTypeChange && (
                   <Alert severity="warning">
                     {formatMessage({
                       id: 'documentForm.incompatibleAuthorization'
@@ -387,6 +382,8 @@ FormContent.propTypes = {
   fileError: DocumentFileErrorPropTypes,
   isSubmissionBlocked: PropTypes.bool,
   submissionNotice: PropTypes.node,
+  linkedEntrance: PropTypes.shape({ name: PropTypes.string }),
+  entranceNotice: PropTypes.node,
   onCancel: PropTypes.func,
   isSubmitting: PropTypes.bool
 };

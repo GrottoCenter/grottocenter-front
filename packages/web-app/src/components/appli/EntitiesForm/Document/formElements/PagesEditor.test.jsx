@@ -30,37 +30,42 @@ describe('PagesEditor', () => {
     }
   );
 
-  it('preserves numeric range filtering', () => {
+  it('keeps pasted page ranges and invalid text available for correction', () => {
     const updateAttribute = renderPages('10-12');
     const input = screen.getByRole('textbox', { name: PAGES_LABEL });
-    fireEvent.change(input, { target: { value: '10-15' } });
-    expect(updateAttribute).toHaveBeenCalledWith('pages', '10-15');
+    fireEvent.change(input, { target: { value: '10 – 15, 20' } });
+    expect(updateAttribute).toHaveBeenCalledWith('pages', '10 – 15, 20');
     fireEvent.change(input, { target: { value: 'text' } });
-    expect(updateAttribute).toHaveBeenCalledTimes(1);
+    expect(updateAttribute).toHaveBeenCalledWith('pages', 'text');
   });
 
-  it.each(['12-10', '10-'])('flags an invalid prefilled range (%s)', pages => {
+  it.each(['0', '12-10', '10-', 'text', '1'.repeat(20)])(
+    'flags invalid prefilled pages (%s)',
+    pages => {
+      renderPages(pages);
+      expect(
+        screen.getByRole('textbox', { name: PAGES_LABEL })
+      ).toHaveAttribute('aria-invalid', 'true');
+    }
+  );
+
+  it.each([
+    `${'1'.repeat(9)}-${'2'.repeat(9)}`,
+    `${'1'.repeat(9)}- ${'2'.repeat(9)}`
+  ])('accepts a long valid range (%s)', pages => {
     renderPages(pages);
-    expect(screen.getByRole('textbox', { name: PAGES_LABEL })).toHaveAttribute(
-      'aria-invalid',
-      'true'
-    );
-  });
-
-  it.each([19, 20])('accepts %i characters', count => {
-    renderPages('1'.repeat(count));
     expect(screen.getByRole('textbox', { name: PAGES_LABEL })).toHaveAttribute(
       'aria-invalid',
       'false'
     );
-    expect(screen.getByText(`${count} / 20`)).toBeInTheDocument();
+    expect(screen.getByText(`${pages.length} / 20`)).toBeInTheDocument();
   });
 
   it('flags oversized API pages', () => {
     renderPages('1'.repeat(21));
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Maximum 20 characters (21 entered).'
-    );
+    expect(
+      screen.getByText('Maximum 20 characters (21 entered).')
+    ).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('textbox', { name: PAGES_LABEL })).toHaveAttribute(
       'aria-invalid',
       'true'

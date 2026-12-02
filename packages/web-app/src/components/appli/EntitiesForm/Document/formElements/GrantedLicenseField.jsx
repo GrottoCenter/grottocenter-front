@@ -16,7 +16,7 @@ const GrantedLicenseField = ({ disabled = false }) => {
 
   useEffect(() => {
     if (resolved && resolved.id !== document.license?.id) {
-      updateAttribute('license', resolved);
+      updateAttribute('license', resolved, { isAutomatic: true });
     }
   }, [resolved, document.license?.id, updateAttribute]);
 

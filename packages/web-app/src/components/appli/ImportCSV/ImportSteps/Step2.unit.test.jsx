@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   act,
   render,
@@ -37,19 +38,36 @@ const messages = {
 };
 
 const makeCtx = overrides => ({
-  updateAttribute: vi.fn(),
+  updateFileSelection: vi.fn(),
   selectedType: ENTRANCE,
-  importSession: { reset: vi.fn() },
   ...overrides
 });
+
+const TestImport = ({ ctx }) => {
+  const [fileSelection, setFileSelection] = useState(ctx.fileSelection);
+  const contextValue = useMemo(
+    () => ({
+      ...ctx,
+      fileSelection,
+      updateFileSelection: selection => {
+        ctx.updateFileSelection(selection);
+        setFileSelection(selection);
+      }
+    }),
+    [ctx, fileSelection]
+  );
+  return (
+    <ImportPageContentContext.Provider value={contextValue}>
+      <Step2 />
+    </ImportPageContentContext.Provider>
+  );
+};
 
 const renderStep = ctx =>
   render(
     <IntlProvider locale="en" messages={messages}>
       <ThemeProvider theme={grottoTheme}>
-        <ImportPageContentContext.Provider value={ctx}>
-          <Step2 />
-        </ImportPageContentContext.Provider>
+        <TestImport ctx={ctx} />
       </ThemeProvider>
     </IntlProvider>
   );
@@ -88,15 +106,13 @@ describe('Step2 (CSV import)', () => {
     const file = makeCsvFile('good.csv', VALID_CSV);
     fireEvent.drop(dropzone, createDataTransfer([file]));
 
-    await waitFor(() => {
-      expect(ctx.updateAttribute).toHaveBeenCalledWith('fileImported', true);
+    expect(await screen.findByText('good.csv')).toBeInTheDocument();
+    expect(ctx.updateFileSelection).toHaveBeenLastCalledWith({
+      file,
+      rows: [expect.objectContaining({ id: 'test-1' })],
+      sourceLines: [2],
+      rowErrors: []
     });
-    const importDataCalls = ctx.updateAttribute.mock.calls.filter(
-      call => call[0] === 'importData' && Array.isArray(call[1])
-    );
-    expect(importDataCalls.length).toBeGreaterThan(0);
-    expect(importDataCalls[0][1][0].id).toBe('test-1');
-    expect(screen.getByText('good.csv')).toBeInTheDocument();
   });
 
   test('rejects a non-CSV file with a translated message', async () => {
@@ -114,8 +130,66 @@ describe('Step2 (CSV import)', () => {
         screen.getByText('Only CSV files are accepted.')
       ).toBeInTheDocument();
     });
-    expect(ctx.updateAttribute).not.toHaveBeenCalledWith('fileImported', true);
+    expect(ctx.updateFileSelection).toHaveBeenLastCalledWith(null);
   });
+
+  test('records the source lines through empty lines and quoted line breaks', async () => {
+    const ctx = makeCtx();
+    renderStep(ctx);
+    const [header, row] = VALID_CSV.trim().split('\n');
+    const csv = [
+      `${header},description`,
+      '',
+      `${row},"First line`,
+      'Second line"',
+      '',
+      `${row.replace('test-1', 'test-2')},Other`
+    ].join('\r\n');
+    fireEvent.drop(
+      screen.getByRole('button', {
+        name: /Drop a file here or click to select/i
+      }),
+      createDataTransfer([makeCsvFile('multiline.csv', csv)])
+    );
+    await waitFor(() =>
+      expect(ctx.updateFileSelection).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sourceLines: [3, 6] })
+      )
+    );
+  });
+
+  test.each([',', ';'])(
+    'uses the header to identify the %s delimiter when a row has an extra field',
+    async delimiter => {
+      const ctx = makeCtx();
+      renderStep(ctx);
+      const [header, row] = VALID_CSV.trim().split('\n');
+      const csv = [
+        `${header.replaceAll(',', delimiter)}${delimiter}notes | format`,
+        `${row.replaceAll(',', delimiter)}${delimiter}A|B`,
+        `${row.replace('test-1', 'test-2').replaceAll(',', delimiter)}${delimiter}A|B${delimiter}`
+      ].join('\n');
+      const file = makeCsvFile('extra-column.csv', csv);
+      fireEvent.drop(
+        screen.getByRole('button', {
+          name: /Drop a file here or click to select/i
+        }),
+        createDataTransfer([file])
+      );
+
+      const errorMessage =
+        'Import error Too many fields: expected 8 fields but parsed 9';
+      expect(
+        await screen.findByText(`Row 3 : ${errorMessage}`)
+      ).toBeInTheDocument();
+      expect(ctx.updateFileSelection).toHaveBeenLastCalledWith({
+        file,
+        rows: [],
+        sourceLines: [],
+        rowErrors: [{ errorMessage, row: 3 }]
+      });
+    }
+  );
 
   test('clears previous row errors when a replacement file is rejected', async () => {
     const ctx = makeCtx();
@@ -174,9 +248,9 @@ describe('Step2 (CSV import)', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('first.csv')).not.toBeInTheDocument();
-    const importedRows = ctx.updateAttribute.mock.calls
-      .filter(call => call[0] === 'importData' && Array.isArray(call[1]))
-      .map(call => call[1][0].id);
+    const importedRows = ctx.updateFileSelection.mock.calls.flatMap(
+      ([selection]) => selection?.rows.map(row => row.id) ?? []
+    );
     expect(importedRows).toEqual(['test-2']);
   });
 
@@ -186,18 +260,16 @@ describe('Step2 (CSV import)', () => {
     const dropzone = screen.getByRole('button', {
       name: /Drop a file here or click to select/i
     });
-    // Missing required columns — checkData will surface errors and
-    // fileImported must stay false.
+    // Invalid rows must leave no rows available for import.
     const badCsv = makeCsvFile('bad.csv', 'id\nfoo\n');
     fireEvent.drop(dropzone, createDataTransfer([badCsv]));
 
     await waitFor(() => {
       expect(screen.getByText('bad.csv')).toBeInTheDocument();
     });
-    const importedTrueCalls = ctx.updateAttribute.mock.calls.filter(
-      call => call[0] === 'fileImported' && call[1] === true
+    expect(ctx.updateFileSelection).toHaveBeenLastCalledWith(
+      expect.objectContaining({ rows: [], sourceLines: [] })
     );
-    expect(importedTrueCalls).toHaveLength(0);
   });
 
   test('removing the file clears the imported state', async () => {
@@ -212,8 +284,6 @@ describe('Step2 (CSV import)', () => {
     await waitFor(() =>
       expect(screen.getByText('good.csv')).toBeInTheDocument()
     );
-    ctx.updateAttribute.mockClear();
-    ctx.importSession.reset.mockClear();
 
     const row = screen.getByTestId('selected-file-good.csv');
     const removeButton = within(row).getByRole('button', {
@@ -221,28 +291,16 @@ describe('Step2 (CSV import)', () => {
     });
     await userEvent.click(removeButton);
 
-    expect(ctx.updateAttribute).toHaveBeenCalledWith('importData', undefined);
-    expect(ctx.updateAttribute).toHaveBeenCalledWith('fileImported', false);
-    expect(ctx.importSession.reset).toHaveBeenCalledOnce();
+    expect(ctx.updateFileSelection).toHaveBeenLastCalledWith(null);
+    expect(screen.queryByText('good.csv')).not.toBeInTheDocument();
   });
 
-  test('returning to the step resets the previous import session', async () => {
-    const ctx = makeCtx();
-    const firstRender = renderStep(ctx);
-
-    await waitFor(() => {
-      expect(ctx.updateAttribute).toHaveBeenCalledWith('fileImported', false);
+  test('returning to the step restores the file without resetting the session', () => {
+    const ctx = makeCtx({
+      fileSelection: { file: makeCsvFile('good.csv', VALID_CSV) }
     });
-
-    firstRender.unmount();
-    ctx.updateAttribute.mockClear();
-    ctx.importSession.reset.mockClear();
     renderStep(ctx);
-
-    await waitFor(() => {
-      expect(ctx.updateAttribute).toHaveBeenCalledWith('importData', undefined);
-      expect(ctx.updateAttribute).toHaveBeenCalledWith('fileImported', false);
-    });
-    expect(ctx.importSession.reset).toHaveBeenCalledOnce();
+    expect(screen.getByText('good.csv')).toBeInTheDocument();
+    expect(ctx.updateFileSelection).not.toHaveBeenCalled();
   });
 });

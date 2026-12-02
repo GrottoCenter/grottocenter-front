@@ -9,7 +9,7 @@ import { parseAnalysisPageRanges } from '@/utils/documentAnalysis';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
 import { FormSection } from '../utils/FormContainers';
 import { DocumentFormContext } from './Provider';
-import { IS_DELETED } from './formElements/AddFileForm/FileHelpers';
+import { isRetainedFile } from './formElements/AddFileForm/FileHelpers';
 import DocumentPdfAnalysis from './formElements/DocumentPdfAnalysis';
 import PagesEditor from './formElements/PagesEditor';
 import ParentDocumentSelect from './formElements/ParentDocumentSelect';
@@ -47,7 +47,7 @@ const ArticleIssueSection = ({ ref, renderFileFields, disabled = false }) => {
   const articlePages = String(document.pages ?? '');
   const canAnalyze = analysisFile && parseAnalysisPageRanges(articlePages);
   const hasNoPdf = !!issueId && isSuccess && !!issue?.id && !hasPdf;
-  const hasFiles = document.files.some(file => file.state !== IS_DELETED);
+  const hasFiles = document.files.some(isRetainedFile);
   const isExpanded =
     disclosure && disclosure.issueId === issueId
       ? disclosure.isExpanded

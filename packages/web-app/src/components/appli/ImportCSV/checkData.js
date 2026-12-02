@@ -2,7 +2,6 @@ import { keys, includes } from 'ramda';
 import {
   ATTRIBUTION_NAME,
   COUNTRY_CODE,
-  DOCUMENT,
   DOCUMENT_KARSTLINK,
   ENTRANCE,
   ENTRANCE_KARSTLINK,
@@ -22,25 +21,18 @@ const requiredColumnsDocument = [
 ];
 
 const requiredColumnsEntrance = [
-  ID,
-  TYPE,
-  ATTRIBUTION_NAME,
-  LICENSE,
-  COUNTRY_CODE,
+  ...requiredColumnsDocument,
   LATITUDE,
   LONGITUDE
 ];
 
+export const getRequiredColumns = selectedType =>
+  selectedType === ENTRANCE ? requiredColumnsEntrance : requiredColumnsDocument;
+
 const checkData = (data, selectedType, formatMessage) => {
-  let requiredColumns;
-  let rowType;
-  if (selectedType === ENTRANCE) {
-    requiredColumns = requiredColumnsEntrance;
-    rowType = ENTRANCE_KARSTLINK;
-  } else if (selectedType === DOCUMENT) {
-    requiredColumns = requiredColumnsDocument;
-    rowType = DOCUMENT_KARSTLINK;
-  }
+  const requiredColumns = getRequiredColumns(selectedType);
+  const rowType =
+    selectedType === ENTRANCE ? ENTRANCE_KARSTLINK : DOCUMENT_KARSTLINK;
 
   const errors = [];
   for (let i = 0; i < data.length; i += 1) {

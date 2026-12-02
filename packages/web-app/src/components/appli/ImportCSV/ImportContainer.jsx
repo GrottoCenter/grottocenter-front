@@ -1,5 +1,4 @@
-import { useContext, useEffect, useCallback, useMemo } from 'react';
-import { includes } from 'ramda';
+import { useContext } from 'react';
 import { Box, Button, Divider, LinearProgress } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import PublishIcon from '@mui/icons-material/Publish';
@@ -10,14 +9,18 @@ import WizardProgress from '@/components/common/Form/WizardProgress';
 
 import ImportTabs from './ImportTabs';
 import Provider, { ImportPageContentContext } from './Provider';
-import ImportPageContent from './ImportPageContent';
+import Step1 from './ImportSteps/Step1';
+import Step2 from './ImportSteps/Step2';
+import Step3 from './ImportSteps/Step3';
+import Step4 from './ImportSteps/Step4';
+import Step5 from './ImportSteps/Step5';
 import FixedContent from '../../common/Layouts/Fixed/FixedContent';
 import Translate from '../../common/Translate';
-import { useBoolean } from '../../../hooks';
 import {
-  ENTRANCE,
   DOCUMENT,
   STEP_GENERAL,
+  STEP_FILE,
+  STEP_REVIEW,
   STEP_CONFIRM,
   STEP_IMPORT
 } from './constants';
@@ -32,57 +35,35 @@ const StyledDivider = styled(Divider)`
   margin: ${({ theme }) => theme.spacing(2)};
 `;
 
+const progressSteps = [
+  {
+    id: STEP_GENERAL,
+    Component: Step1,
+    label: <Translate>General Information</Translate>
+  },
+  { id: STEP_FILE, Component: Step2, label: <Translate>File input</Translate> },
+  { id: STEP_REVIEW, Component: Step3, label: <Translate>Review</Translate> },
+  {
+    id: STEP_CONFIRM,
+    Component: Step4,
+    label: <Translate>Confirm or Rollback</Translate>
+  },
+  { id: STEP_IMPORT, Component: Step5, label: <Translate>Import</Translate> }
+];
+
 const ImportContainer = () => {
   const {
-    isTrue: isNextStepDisabled,
-    true: enableNextStep,
-    false: disableNextStep
-  } = useBoolean(true);
-  const {
     currentStep: currentFormStep,
-    validatedSteps,
     updateCurrentStep,
     selectedType,
-    importAttributes: { formSteps },
+    fileSelection,
     importSession
   } = useContext(ImportPageContentContext);
-  const { isLoading } = importSession;
-
-  const handleStepNext = useCallback(() => {
-    updateCurrentStep(prevFormStep => prevFormStep + 1);
-  }, [updateCurrentStep]);
-
-  const handleStepBack = useCallback(() => {
-    updateCurrentStep(prevFormStep => prevFormStep - 1);
-  }, [updateCurrentStep]);
-
-  useEffect(() => {
-    if (
-      currentFormStep === formSteps.length ||
-      !includes(currentFormStep, validatedSteps)
-    ) {
-      enableNextStep();
-    } else {
-      disableNextStep();
-    }
-  }, [
-    validatedSteps,
-    currentFormStep,
-    formSteps,
-    enableNextStep,
-    disableNextStep
-  ]);
-  let title = '';
-  switch (selectedType) {
-    case ENTRANCE:
-      title = 'Entrances import';
-      break;
-    case DOCUMENT:
-      title = 'Documents import';
-      break;
-    default:
-      break;
-  }
+  const { isLoading, isImporting } = importSession;
+  const title =
+    selectedType === DOCUMENT ? 'Documents import' : 'Entrances import';
+  const isNextStepDisabled =
+    currentFormStep === STEP_FILE && !fileSelection?.rows.length;
 
   // Steps 1–3 navigate with the generic Next; the Confirm step (4) moves
   // forward only through its own "Import" button (which advances to step 5
@@ -92,15 +73,11 @@ const ImportContainer = () => {
   const showNextButton = currentFormStep < STEP_CONFIRM;
   const showBackButton =
     currentFormStep !== STEP_GENERAL && currentFormStep !== STEP_IMPORT;
-  const progressSteps = useMemo(
-    () =>
-      formSteps.map(step => ({
-        id: step.id,
-        label: <Translate>{step.name}</Translate>
-      })),
-    [formSteps]
+  const activeStep = progressSteps.findIndex(
+    step => step.id === currentFormStep
   );
-  const activeStep = formSteps.findIndex(step => step.id === currentFormStep);
+
+  const ActiveStep = progressSteps[activeStep]?.Component;
 
   return (
     <FixedContent
@@ -124,8 +101,8 @@ const ImportContainer = () => {
                 }}>
                 {showBackButton && (
                   <Button
-                    disabled={currentFormStep === STEP_GENERAL}
-                    onClick={handleStepBack}
+                    disabled={isImporting}
+                    onClick={() => updateCurrentStep(step => step - 1)}
                     variant="outlined"
                     color="primary"
                     startIcon={<NavigateBeforeIcon />}>
@@ -135,7 +112,7 @@ const ImportContainer = () => {
                 {showNextButton && (
                   <Button
                     disabled={isNextStepDisabled}
-                    onClick={handleStepNext}
+                    onClick={() => updateCurrentStep(step => step + 1)}
                     variant="contained"
                     color="primary"
                     endIcon={<NavigateNextIcon />}
@@ -146,7 +123,7 @@ const ImportContainer = () => {
               </Box>
             )}
             <StyledDivider />
-            <ImportPageContent currentFormStepId={currentFormStep} />
+            {ActiveStep && <ActiveStep />}
           </div>
         </>
       }

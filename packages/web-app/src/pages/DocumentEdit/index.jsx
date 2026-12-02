@@ -11,6 +11,7 @@ import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 const DocumentEdit = ({
   onSuccessfulUpdate,
   onCancel,
+  onDraftStateChange,
   id,
   requireUpdate = false,
   allowEntityCreation = true
@@ -26,7 +27,7 @@ const DocumentEdit = ({
     isPaused,
     refetch
   } = useDocument(documentId, { requireUpdate });
-  const currentQuery = useDocument(documentId);
+  const currentQuery = useDocument(requireUpdate ? documentId : null);
 
   // Either the parent (DocumentValidation modal) handles the success — closing
   // the modal — or we navigate to the freshly saved document. DocumentSubmission
@@ -38,9 +39,10 @@ const DocumentEdit = ({
 
   let content;
   if (
-    error ||
-    isPaused ||
-    (requireUpdate && (currentQuery.error || currentQuery.isPaused))
+    (!details?.id && (error || isPaused)) ||
+    (requireUpdate &&
+      !currentQuery.data?.id &&
+      (currentQuery.error || currentQuery.isPaused))
   ) {
     content = (
       <FetchErrorState
@@ -49,7 +51,7 @@ const DocumentEdit = ({
         messageId="Error, the document data you are looking for is not available."
         onRetry={() => {
           refetch();
-          currentQuery.refetch();
+          if (requireUpdate) currentQuery.refetch();
         }}
       />
     );
@@ -78,6 +80,7 @@ const DocumentEdit = ({
   } else {
     content = (
       <DocumentSubmission
+        key={documentId}
         allowEntityCreation={allowEntityCreation}
         persistedDocument={requireUpdate ? currentQuery.data : undefined}
         initialValues={
@@ -86,6 +89,7 @@ const DocumentEdit = ({
             : details
         }
         onCancel={onCancel}
+        onDraftStateChange={onDraftStateChange}
         onSuccess={handleSuccess}
       />
     );
@@ -101,6 +105,7 @@ const DocumentEdit = ({
 DocumentEdit.propTypes = {
   onSuccessfulUpdate: PropTypes.func,
   onCancel: PropTypes.func,
+  onDraftStateChange: PropTypes.func,
   id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   requireUpdate: PropTypes.bool,
   allowEntityCreation: PropTypes.bool

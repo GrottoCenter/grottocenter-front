@@ -9,10 +9,8 @@ import {
   IS_NEW,
   LICENSE_IN_FILE
 } from './formElements/AddFileForm/FileHelpers';
-import DocumentFormProvider, {
-  DocumentFormContext,
-  getDocumentLengthErrors
-} from './Provider';
+import DocumentFormProvider, { DocumentFormContext } from './Provider';
+import { validateDocumentForm } from './documentFormValidation';
 
 // Validation is independent of the server-backed parent selection mechanism.
 vi.mock('./useParentDocumentSelection', () => ({ default: () => vi.fn() }));
@@ -203,15 +201,20 @@ describe('DocumentFormProvider length validation', () => {
     await waitFor(() => expect(screen.getByText('valid')).toBeInTheDocument());
   });
 
-  it.each([19, 20])('accepts pages of %i characters', async length => {
-    renderValidation({
-      ...validDocument,
-      type: DocumentTypes.ARTICLE,
-      pages: '1'.repeat(length)
-    });
+  it.each(['123456789-234567890', '123456789-2345678901'])(
+    'accepts a long valid page range (%s)',
+    async pages => {
+      renderValidation({
+        ...validDocument,
+        type: DocumentTypes.ARTICLE,
+        pages
+      });
 
-    await waitFor(() => expect(screen.getByText('valid')).toBeInTheDocument());
-  });
+      await waitFor(() =>
+        expect(screen.getByText('valid')).toBeInTheDocument()
+      );
+    }
+  );
 
   it('rejects an oversized new file even when its display name is empty', async () => {
     renderValidation({
@@ -232,10 +235,10 @@ describe('DocumentFormProvider length validation', () => {
 
   it('identifies the oversized field so the form can explain the blocked save', () => {
     expect(
-      getDocumentLengthErrors({
-        ...validDocument,
-        identifier: 'x'.repeat(251)
-      })
+      validateDocumentForm(
+        { ...validDocument, files: [], identifier: 'x'.repeat(251) },
+        { isNewDocument: false, hasStoredAuthorization: false }
+      ).lengthErrors
     ).toEqual([
       {
         field: 'identifier',

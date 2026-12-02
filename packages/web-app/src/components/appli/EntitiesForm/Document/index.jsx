@@ -1,10 +1,6 @@
-import { useContext, useState, useEffect, useRef } from 'react';
+import { useCallback, useContext, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import {
-  useNavigate,
-  unstable_usePrompt as usePrompt,
-  useSearchParams
-} from 'react-router-dom';
+import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, Stack } from '@mui/material';
 import Alert from '@mui/material/Alert';
 import { useIntl } from 'react-intl';
@@ -12,6 +8,7 @@ import { useDispatch } from 'react-redux';
 
 import AppLink from '@/components/common/AppLink';
 import ConfirmationDialog from '@/components/common/ConfirmationDialog';
+import DiscardChangesDialog from '@/components/common/DiscardChangesDialog';
 import { getLicenseName } from '@/components/common/LicenseTag/helpers';
 import ResponsiveActionRow from '@/components/common/ResponsiveActionRow';
 import {
@@ -34,13 +31,14 @@ import { defaultDocumentValuesTypes } from './types';
 import FormContent from './FormContent';
 import DocumentSubmissionDialog from './DocumentSubmissionDialog';
 import DocumentSubmissionSuccess from './DocumentSubmissionSuccess';
-import { IS_DELETED } from './formElements/AddFileForm/FileHelpers';
+import { isRetainedFile } from './formElements/AddFileForm/FileHelpers';
 import Translate from '../../../common/Translate';
 
-const DONT_LEAVE_MESSAGE =
-  'If you leave now, some data would be lost. Are you sure you want to leave this page?';
-
-export const DocumentSubmission = ({ onCancel, onSuccess }) => {
+export const DocumentSubmission = ({
+  onCancel,
+  onSuccess,
+  onDraftStateChange
+}) => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const permissions = usePermissions();
@@ -53,24 +51,22 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
     blockingField,
     flagValidationError,
     grantedPublicationLicense,
+    isDirty,
     isNewDocument,
     resetContext,
     selectParent,
-    storedLicense,
-    setLinkedEntrance,
-    linkedEntrance
+    storedLicense
   } = useContext(DocumentFormContext);
 
-  const [isDocSubmittedWithSuccess, setDocSubmittedWithSuccess] =
-    useState(false);
   const [isMissingFileDialogOpen, setMissingFileDialogOpen] = useState(false);
-  const hasLinked = useRef(false);
+  const [skipEntranceLink, setSkipEntranceLink] = useState(false);
 
   const createMutation = useCreateDocument();
   const updateMutation = useUpdateDocument();
   const activeMutation = isNewDocument ? createMutation : updateMutation;
+  const isDocSubmittedWithSuccess = activeMutation.isSuccess;
   const rules = getDocumentTypeRules(document.type);
-  const hasFile = document.files.some(file => file.state !== IS_DELETED);
+  const hasFile = document.files.some(isRetainedFile);
   const preservesStoredLicense =
     !isNewDocument &&
     rules.hasFileSharing &&
@@ -89,42 +85,74 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
     preservesStoredLicense && !resolvedStoredLicense;
   const isWaitingForGrant =
     blockingField === 'authorization' && grantedPublicationLicense?.isLoading;
-  const isResolvingDocument =
-    isWaitingForStoredLicense || isWaitingForGrant || document.isParentPending;
-  const canSubmit = isFormValid && !isResolvingDocument;
   const isSubmitting = activeMutation.isPending;
   const submissionError = activeMutation.error;
   const errorMessages = submissionError?.errorMessages?.length
     ? submissionError.errorMessages
     : submissionError && ['genericError'];
 
-  const entranceIdParam = searchParams.get('entranceId')
-    ? parseInt(searchParams.get('entranceId'), 10)
-    : null;
-  const { data: linkedEntranceData } = useEntrance(entranceIdParam);
+  const entranceIdParam = isNewDocument && searchParams.get('entranceId');
+  const wantsEntranceLink = Boolean(entranceIdParam) && !skipEntranceLink;
+  const entranceId = Number(entranceIdParam);
+  const canLoadEntrance =
+    wantsEntranceLink &&
+    permissions.isAuth &&
+    Number.isSafeInteger(entranceId) &&
+    entranceId > 0;
+  const entranceQuery = useEntrance(canLoadEntrance ? entranceId : null);
+  const linkedEntrance =
+    wantsEntranceLink && entranceQuery.data?.id ? entranceQuery.data : null;
+  const isLoadingEntrance =
+    canLoadEntrance && entranceQuery.isPending && !entranceQuery.isPaused;
+  const isResolvingDocument =
+    isWaitingForStoredLicense ||
+    isWaitingForGrant ||
+    document.isParentPending ||
+    (wantsEntranceLink && !linkedEntrance);
+  const canSubmit = isFormValid && !isResolvingDocument;
   const linkEntranceMutation = useLinkDocumentToEntrance();
+  const createdDocument = createMutation.data?.document;
+  const isLinking = linkEntranceMutation.isPending;
+  const hasUnsavedChanges =
+    permissions.isAuth &&
+    ((!isDocSubmittedWithSuccess && (isDirty || isSubmitting)) || isLinking);
 
   useEffect(() => {
-    if (
-      entranceIdParam &&
-      linkedEntranceData?.id === entranceIdParam &&
-      !linkedEntrance
-    ) {
-      setLinkedEntrance({
-        id: entranceIdParam,
-        name: linkedEntranceData.name
-      });
-    }
-  }, [linkedEntranceData, entranceIdParam, linkedEntrance, setLinkedEntrance]);
+    onDraftStateChange?.({ hasUnsavedChanges, isSubmitting });
+  }, [hasUnsavedChanges, isSubmitting, onDraftStateChange]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return undefined;
+    const handleBeforeUnload = event => {
+      event.preventDefault();
+      Object.assign(event, { returnValue: '' });
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
+  const linkCreatedDocument = savedDocument => {
+    linkEntranceMutation.mutate({
+      entranceId: linkedEntrance.id,
+      document: savedDocument
+    });
+  };
 
   const submitDocument = () => {
-    if (!canSubmit) return;
-    if (isNewDocument) createMutation.mutate(document);
-    else
+    if (!canSubmit || isSubmitting) return;
+    if (isNewDocument) {
+      createMutation.mutate(document, {
+        onSuccess: ({ document: savedDocument }) => {
+          if (linkedEntrance && savedDocument?.id)
+            linkCreatedDocument(savedDocument);
+        }
+      });
+    } else {
       updateMutation.mutate({
         ...document,
         storedLicense: resolvedStoredLicense
       });
+    }
   };
 
   const onFormSubmit = event => {
@@ -153,9 +181,8 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
 
   const resetSubmissionState = () => {
     createMutation.reset();
-    updateMutation.reset();
-    setDocSubmittedWithSuccess(false);
-    hasLinked.current = false;
+    linkEntranceMutation.reset();
+    setSkipEntranceLink(false);
   };
 
   const onSubmitAnotherDocument = () => {
@@ -171,55 +198,51 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
       library: document.library,
       parent: document.parent
     });
-    if (document.parent) selectParent(document.parent);
-  };
-
-  const createdDocument = createMutation.data?.document;
-  useEffect(() => {
-    if (!activeMutation.isSuccess) return;
-    setDocSubmittedWithSuccess(true);
-    if (
-      isNewDocument &&
-      linkedEntrance &&
-      createdDocument &&
-      !hasLinked.current
-    ) {
-      hasLinked.current = true;
-      linkEntranceMutation.mutate({
-        entranceId: linkedEntrance.id,
-        document: createdDocument
+    if (document.parent) {
+      selectParent(document.parent, {
+        isAutomatic: true,
+        inheritOrganizations: false
       });
     }
-    // In the edit flow the parent (DocumentEdit or DocumentValidation modal)
-    // handles success — close the modal or navigate away — so the inline
-    // "another document" buttons never render. In the create flow onSuccess
-    // is undefined and DocumentSubmission owns the post-success UI itself.
-    if (!isNewDocument && onSuccess) onSuccess();
-  }, [
-    activeMutation.isSuccess,
-    createdDocument,
-    isNewDocument,
-    linkedEntrance,
-    linkEntranceMutation,
-    onSuccess
-  ]);
+  };
 
-  usePrompt({
-    message: formatMessage({ id: DONT_LEAVE_MESSAGE }),
-    when: ({ currentLocation, nextLocation }) =>
-      permissions.isAuth &&
-      !isDocSubmittedWithSuccess &&
-      isSubmitting &&
-      currentLocation.pathname !== nextLocation.pathname
-  });
+  useEffect(() => {
+    if (!isNewDocument && isDocSubmittedWithSuccess) onSuccess?.();
+  }, [isDocSubmittedWithSuccess, isNewDocument, onSuccess]);
+
+  const blocker = useBlocker(
+    useCallback(
+      ({ currentLocation, nextLocation }) =>
+        hasUnsavedChanges && currentLocation.key !== nextLocation.key,
+      [hasUnsavedChanges]
+    )
+  );
 
   return (
     <div>
+      {blocker.state === 'blocked' && (
+        <DiscardChangesDialog
+          open
+          onKeepEditing={blocker.reset}
+          onDiscard={blocker.proceed}
+        />
+      )}
       {isDocSubmittedWithSuccess && (
         <DocumentSubmissionSuccess
           isArticle={isArticle(document.type)}
           isNewDocument={isNewDocument}
           failedFiles={createMutation.data?.failedFiles}
+          isLinking={isLinking}
+          entranceLinkFailed={Boolean(
+            linkedEntrance &&
+            (!createdDocument?.id || linkEntranceMutation.isError)
+          )}
+          createdDocumentId={createdDocument?.id}
+          onRetryEntranceLink={
+            linkedEntrance && createdDocument?.id
+              ? () => linkCreatedDocument(createdDocument)
+              : undefined
+          }
           onSubmitAnotherArticle={onSubmitAnotherArticle}
           onSubmitAnotherDocument={onSubmitAnotherDocument}
           onFinish={() => navigate(-1)}
@@ -254,6 +277,39 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
           <form noValidate onSubmit={onFormSubmit} aria-busy={isSubmitting}>
             <FormContent
               onCancel={onCancel}
+              linkedEntrance={linkedEntrance}
+              entranceNotice={
+                wantsEntranceLink &&
+                !linkedEntrance && (
+                  <Alert
+                    severity={isLoadingEntrance ? 'info' : 'error'}
+                    sx={{ mb: 2 }}>
+                    {formatMessage({
+                      id: isLoadingEntrance
+                        ? 'Loading the entrance data...'
+                        : 'documentForm.entranceUnavailable'
+                    })}
+                    {!isLoadingEntrance && (
+                      <ResponsiveActionRow>
+                        {canLoadEntrance && (
+                          <Button
+                            type="button"
+                            onClick={() => entranceQuery.refetch()}>
+                            {formatMessage({ id: 'Retry' })}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          onClick={() => setSkipEntranceLink(true)}>
+                          {formatMessage({
+                            id: 'documentForm.continueWithoutEntrance'
+                          })}
+                        </Button>
+                      </ResponsiveActionRow>
+                    )}
+                  </Alert>
+                )
+              }
               isSubmitting={isSubmitting}
               isSubmissionBlocked={isResolvingDocument}
               submissionNotice={
@@ -311,7 +367,8 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
 
 DocumentSubmission.propTypes = {
   onCancel: PropTypes.func,
-  onSuccess: PropTypes.func
+  onSuccess: PropTypes.func,
+  onDraftStateChange: PropTypes.func
 };
 
 // Used from:
@@ -322,13 +379,18 @@ const HydratedDocumentSubmission = ({
   persistedDocument,
   onCancel,
   onSuccess,
+  onDraftStateChange,
   allowEntityCreation = true
 }) => (
   <DocumentFormProvider
     initialValues={initialValues}
     persistedDocument={persistedDocument}
     allowEntityCreation={allowEntityCreation}>
-    <DocumentSubmission onCancel={onCancel} onSuccess={onSuccess} />
+    <DocumentSubmission
+      onCancel={onCancel}
+      onSuccess={onSuccess}
+      onDraftStateChange={onDraftStateChange}
+    />
   </DocumentFormProvider>
 );
 
@@ -337,7 +399,8 @@ HydratedDocumentSubmission.propTypes = {
   initialValues: defaultDocumentValuesTypes,
   persistedDocument: defaultDocumentValuesTypes,
   onCancel: PropTypes.func,
-  onSuccess: PropTypes.func
+  onSuccess: PropTypes.func,
+  onDraftStateChange: PropTypes.func
 };
 
 export default HydratedDocumentSubmission;

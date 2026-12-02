@@ -3,7 +3,7 @@ import { styled } from '@mui/material/styles';
 import { Tab, Tabs } from '@mui/material';
 import Translate from '../../common/Translate';
 import { ImportPageContentContext } from './Provider';
-import { DOCUMENT, ENTRANCE } from './constants';
+import { DOCUMENT, ENTRANCE, STEP_GENERAL } from './constants';
 import { entranceIcon, bibliographyIcon } from '../../../assets/icons';
 
 const TabIcon = styled('img')`
@@ -14,18 +14,16 @@ const TabIcon = styled('img')`
 `;
 
 const ImportTabs = () => {
-  const { currentStep, selectedType, updateAttribute } = useContext(
+  const { currentStep, selectedType, selectType } = useContext(
     ImportPageContentContext
   );
-
-  const handleSelectType = (_event, value) => {
-    updateAttribute('selectedType', value);
-    updateAttribute('importData', []);
-    updateAttribute('validatedSteps', [currentStep]);
-  };
+  const isTypeLocked = currentStep !== STEP_GENERAL;
 
   return (
-    <Tabs variant="standard" value={selectedType} onChange={handleSelectType}>
+    <Tabs
+      variant="standard"
+      value={selectedType}
+      onChange={(_event, value) => selectType(value)}>
       <Tab
         label={
           <>
@@ -33,7 +31,7 @@ const ImportTabs = () => {
             <Translate>Entrances</Translate>
           </>
         }
-        disabled={currentStep > 1 && selectedType === DOCUMENT}
+        disabled={isTypeLocked && selectedType === DOCUMENT}
       />
       <Tab
         label={
@@ -42,7 +40,7 @@ const ImportTabs = () => {
             <Translate>Documents</Translate>
           </>
         }
-        disabled={currentStep > 1 && selectedType === ENTRANCE}
+        disabled={isTypeLocked && selectedType === ENTRANCE}
       />
     </Tabs>
   );

@@ -21,7 +21,7 @@ import CollectionPublicationRights from './CollectionPublicationRights';
 import DocumentSharing from './DocumentSharing';
 import {
   AUTHORIZATION_FROM_AUTHOR,
-  IS_DELETED
+  isRetainedFile
 } from './AddFileForm/FileHelpers';
 
 const AuthorAndSharing = ({ disabled = false }) => {
@@ -38,8 +38,7 @@ const AuthorAndSharing = ({ disabled = false }) => {
   const addedMeByChoice = useRef(null);
   const authorQuestionId = useId();
   const rules = getDocumentTypeRules(document.type);
-  const hasFiles =
-    rules.allowsFiles && document.files.some(file => file.state !== IS_DELETED);
+  const hasFiles = rules.allowsFiles && document.files.some(isRetainedFile);
   const showSharing =
     rules.hasFileSharing &&
     (hasFiles ||

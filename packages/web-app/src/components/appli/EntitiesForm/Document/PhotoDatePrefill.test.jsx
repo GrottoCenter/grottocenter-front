@@ -111,6 +111,21 @@ it('does not overwrite an automatic prefill when another image is added', async 
   await expectDate('2012-02-29');
 });
 
+it('replaces the inferred date when its source is removed', async () => {
+  readPhotoDate
+    .mockResolvedValueOnce('2012-02-29')
+    .mockResolvedValueOnce('2015-05-10');
+  renderForm();
+  const first = photo('first.jpg');
+  const second = photo('second.jpg');
+  setFiles([first, second]);
+  await expectDate('2012-02-29');
+  setFiles([second]);
+  await expectDate('2015-05-10');
+  setFiles([]);
+  await expectDate('');
+});
+
 it.each(['2018-07-10', ''])(
   'preserves an explicit date edit while extraction is pending: %j',
   async date => {

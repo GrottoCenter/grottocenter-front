@@ -2214,7 +2214,6 @@ __metadata:
     react-ios-pwa-prompt: "npm:^2.0.6"
     react-leaflet: "npm:^5.0.0"
     react-leaflet-draw: "npm:^0.21.0"
-    react-papaparse: "npm:^4.4.0"
     react-redux: "npm:^9.3.1"
     react-router-dom: "npm:^7.18.7"
     react-select-country-list: "npm:^2.2.4"
@@ -5816,15 +5815,6 @@ __metadata:
   dependencies:
     undici-types: "npm:~8.3.0"
   checksum: 10/df6555a94c6b4cf74e6238373e2881e72dc91058cf2ba173be77ea3974aaa8f459c2f10fbb7eb644fb1e5189dd8407097f5d39506fad39c89bde18acb3b90316
-  languageName: node
-  linkType: hard
-
-"@types/papaparse@npm:^5.3.9":
-  version: 5.5.2
-  resolution: "@types/papaparse@npm:5.5.2"
-  dependencies:
-    "@types/node": "npm:*"
-  checksum: 10/35c38d8c789a0512465665fa6472e8eda7a20413227aafc25b55955a0ced8a061dfbeb0c75658393ebe61670cb95064cc3753ce1a0bac93a12c53ff569d15170
   languageName: node
   linkType: hard
 
@@ -12097,13 +12087,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"papaparse@npm:^5.4.1":
-  version: 5.5.4
-  resolution: "papaparse@npm:5.5.4"
-  checksum: 10/929466b2acb464b2ac4ad5542d58097967a5c0ef0ca8d9e05e0e8effadbb4077692f19c7601bb32dc56bd982941b38a8e83d7db9e5025483ca859abf7e9a5031
-  languageName: node
-  linkType: hard
-
 "papaparse@npm:^5.7.1":
   version: 5.7.1
   resolution: "papaparse@npm:5.7.1"
@@ -12894,16 +12877,6 @@ __metadata:
     react: ^19.0.0
     react-dom: ^19.0.0
   checksum: 10/170bf8d83141c8406fddc8cab41608ec6938efaafa5ae08c2060f9c0739370b84ed61d809c092d9f9ea79461399519f18f1cdf06dcb0e26d61d89eda46fb30be
-  languageName: node
-  linkType: hard
-
-"react-papaparse@npm:^4.4.0":
-  version: 4.4.0
-  resolution: "react-papaparse@npm:4.4.0"
-  dependencies:
-    "@types/papaparse": "npm:^5.3.9"
-    papaparse: "npm:^5.4.1"
-  checksum: 10/6ed7ca142c5d0687f2ef776cdd52626371b95207ed3b12802a7d1e6fc8b0a9bc6f8bacbe78d52f578cbfaa3cf252103f0b244bbdc6e0a8ccf1c37d704fb6cd99
   languageName: node
   linkType: hard
 

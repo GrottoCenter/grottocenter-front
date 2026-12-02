@@ -4,7 +4,7 @@ import PublishIcon from '@mui/icons-material/Publish';
 import { useIntl } from 'react-intl';
 import { ImportPageContentContext } from '../Provider';
 import ActionButton from '../../../common/ActionButton';
-import { STEP_IMPORT } from '../constants';
+import { DOCUMENT, STEP_IMPORT } from '../constants';
 import Alert from '../../../common/Alert';
 
 // Step 4 — Confirmation: shows the dry-run review (what will / won't be
@@ -14,8 +14,9 @@ import Alert from '../../../common/Alert';
 // retried.
 const Step4 = () => {
   const { formatMessage } = useIntl();
-  const { importData, selectedType, updateCurrentStep, importSession } =
+  const { fileSelection, selectedType, updateCurrentStep, importSession } =
     useContext(ImportPageContentContext);
+  const { rows: importData, sourceLines } = fileSelection;
 
   const {
     resultCheck,
@@ -37,6 +38,23 @@ const Step4 = () => {
   } = resultCheck;
 
   const handleOnClick = () => {
+    if (selectedType === DOCUMENT) {
+      // The dry run identifies excluded rows by their position in importData.
+      // Keep the remaining rows in file order and remember their source lines.
+      const excludedLines = new Set(wontBeCreateData?.map(row => row.line));
+      const rows = [];
+      const importedSourceLines = [];
+      importData.forEach((row, index) => {
+        const line = index + 2;
+        if (!excludedLines.has(line)) {
+          rows.push(row);
+          importedSourceLines.push(sourceLines[index] ?? line);
+        }
+      });
+      importRows(selectedType, rows, importedSourceLines);
+      return;
+    }
+
     const rows = [
       ...(willBeCreatedData ?? []),
       ...(willBeCreatedAsDuplicatesData ?? [])
@@ -58,14 +76,13 @@ const Step4 = () => {
   // import is already ongoing or completed (batchId/resultImport set), the
   // effect above forwards to step 5 instead of re-running a check-rows POST for
   // thousands of rows. Captured once so the guard does not flip mid-render.
-  const skipInitialCheck = useRef(batchId !== null || resultImport !== null);
+  const hasStartedCheck = useRef(Boolean(batchId || resultImport));
 
   useEffect(() => {
-    if (!skipInitialCheck.current) {
-      checkRows(selectedType, importData);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedType, importData]);
+    if (hasStartedCheck.current) return;
+    hasStartedCheck.current = true;
+    checkRows(selectedType, importData);
+  }, [selectedType, importData, checkRows]);
 
   const somethingWillBeCreated =
     (willBeCreatedData && willBeCreatedData.length > 0) ||
@@ -98,16 +115,25 @@ const Step4 = () => {
           title={formatMessage(
             {
               id: 'csvImport.willNotBeImported',
-              defaultMessage:
-                "{number} entities are already present in Grottocenter and won't be imported."
+              defaultMessage: "{number} rows won't be imported."
             },
             {
               number: wontBeCreateData.length
             }
           )}
-          content={`${formatMessage({
-            id: wontBeCreateData.length === 1 ? 'Row:' : 'Rows:'
-          })} ${wontBeCreateData.map(row => `${row.line}`).join(',')}`}
+          content={
+            <Box
+              component="ul"
+              sx={{ my: 0.5, ps: 2.5, overflowWrap: 'anywhere' }}>
+              {wontBeCreateData.map(row => (
+                <li key={row.line}>
+                  {formatMessage({ id: 'Row' })}{' '}
+                  {sourceLines[row.line - 2] ?? row.line}
+                  {row.message && ` — ${row.message}`}
+                </li>
+              ))}
+            </Box>
+          }
         />
       )}
 

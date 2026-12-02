@@ -8,6 +8,7 @@ import { useFileFormats } from '@/hooks';
 import ErrorsList from './ErrorsList';
 import {
   IS_DELETED,
+  isRetainedFile,
   IS_NEW,
   IS_MODIFIED,
   validateAndBuildFileEntries
@@ -51,7 +52,7 @@ const AddFileForm = ({
   ]
     .filter(Boolean)
     .join(',');
-  const visibleFiles = files.filter(file => file.state !== IS_DELETED);
+  const visibleFiles = files.filter(isRetainedFile);
   const canAddFiles = allowFileAdd && showUploader;
 
   // react-dropzone dispatches accepted and rejected files through two separate

@@ -8,10 +8,15 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { apiGet, apiPost, apiPostForm } from '@/api/client';
-import { getDocumentDetailsUrl } from '@/conf/apiRoutes';
+import { apiGet, apiPost, apiPostForm, apiPut } from '@/api/client';
+import {
+  associateDocumentToEntranceUrl,
+  getDocumentDetailsUrl,
+  getEntranceUrl
+} from '@/conf/apiRoutes';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { DocumentFormContext } from '@/components/appli/EntitiesForm/Document/Provider';
+import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
 import messages from '@/../public/lang/en.json';
 import AddDocument from './AddDocument';
 
@@ -70,8 +75,8 @@ vi.mock('@mui/icons-material', () => {
   };
 });
 
-const permission = { id: 90, title: 'Publication permission' };
 const license = { id: 2, name: 'CC-BY' };
+const permission = { id: 90, title: 'Publication permission' };
 const parent = {
   id: 10,
   type: 'Issue',
@@ -81,7 +86,8 @@ const parent = {
   datePublication: '2025-03-01',
   editor: { id: 20, name: 'Publisher' },
   library: { id: 21, name: 'Library' },
-  authorizationDocument: permission
+  authorizationDocument: permission,
+  option: DOCUMENT_AUTHORIZE_TO_PUBLISH
 };
 const replacement = {
   id: 11,
@@ -134,7 +140,14 @@ beforeEach(() => {
   apiGet.mockImplementation(async url => {
     if (url === `${getDocumentDetailsUrl}10`) return parent;
     if (url === `${getDocumentDetailsUrl}11`) return replacement;
-    if (url === `${getDocumentDetailsUrl}90`) return permission;
+    if (url === `${getDocumentDetailsUrl}90`) {
+      return {
+        ...permission,
+        type: 'Authorization To Publish',
+        isValidated: true,
+        license: license.name
+      };
+    }
     return {
       languages: [
         { id: 'fra', part1: 'fr', refName: 'French' },
@@ -152,7 +165,87 @@ beforeEach(() => {
       subjects: []
     };
   });
-  apiPost.mockResolvedValue({ results: [parent, replacement] });
+  apiPost.mockImplementation(async (_url, body) => ({
+    results: body?.entities?.includes('persons')
+      ? [
+          {
+            id: 2,
+            name: 'Test author',
+            nickname: 'Test author',
+            _type: 'persons',
+            type: 'AUTHOR'
+          }
+        ]
+      : [parent, replacement]
+  }));
+});
+
+it('protects the draft on navigation and reload', async () => {
+  const { router } = renderPage();
+  await screen.findByRole('heading', {
+    name: 'Add an article to Test journal'
+  });
+  const title = screen.getByTestId('document-title').querySelector('input');
+  fireEvent.change(title, { target: { value: 'My draft' } });
+  const unload = new Event('beforeunload', { cancelable: true });
+  expect(window.dispatchEvent(unload)).toBe(false);
+
+  await act(async () => router.navigate('/ui/entity/add/document'));
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Keep editing' })
+  );
+  expect(title).toHaveValue('My draft');
+});
+
+it('retries a failed entrance association without creating another document', async () => {
+  const originalGet = apiGet.getMockImplementation();
+  apiGet.mockImplementation(url =>
+    url === `${getEntranceUrl}30`
+      ? Promise.resolve({ id: 30, name: 'Test entrance' })
+      : originalGet(url)
+  );
+  apiPostForm.mockResolvedValueOnce({ document: { id: 42 } });
+  apiPut.mockRejectedValueOnce(
+    Object.assign(new Error('Unavailable'), { status: 503 })
+  );
+  apiPut.mockResolvedValueOnce({});
+
+  renderPage('/ui/entity/add/document?entranceId=30');
+  const user = userEvent.setup();
+  await screen.findByText(/This document will be linked to entrance/);
+  await user.click(screen.getByTestId('document-other-types-toggle'));
+  await user.click(screen.getByTestId('document-type-1'));
+  fireEvent.change(
+    screen.getByTestId('document-title').querySelector('input'),
+    {
+      target: { value: 'Collection for test entrance' }
+    }
+  );
+  await user.click(screen.getByTestId('document-submit'));
+  expect(
+    await screen.findByText(
+      'The document was submitted, but it could not be linked to the entrance.'
+    )
+  ).toBeVisible();
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  expect(retry).toHaveClass('MuiButton-contained');
+  expect(
+    screen.getByRole('link', { name: 'Open submitted document' })
+  ).toHaveClass('MuiButton-outlined');
+  expect(screen.getByRole('button', { name: 'Finish' })).toHaveClass(
+    'MuiButton-outlined'
+  );
+  await user.click(retry);
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Finish' })).toHaveClass(
+      'MuiButton-contained'
+    )
+  );
+  expect(apiPostForm).toHaveBeenCalledOnce();
+  expect(apiPut.mock.calls.map(([url]) => url)).toEqual([
+    associateDocumentToEntranceUrl(30, 42),
+    associateDocumentToEntranceUrl(30, 42)
+  ]);
 });
 
 it.each([
@@ -178,9 +271,8 @@ it.each([
     await screen.findByRole('heading', {
       name: `Add an ${label} to Test journal`
     });
-    await waitFor(() =>
-      expect(state().authorizationDocument).toEqual(permission)
-    );
+    await waitFor(() => expect(state().license).toEqual(license));
+    expect(state().authorizationDocument).toEqual(permission);
     const inherited = state();
     expect(inherited).toMatchObject({
       type,
@@ -188,7 +280,7 @@ it.each([
       isNewDocument: true,
       title: type === 'Issue' ? parent.title : '',
       description: '',
-      datePublication: '',
+      datePublication: type === 'Article' ? parent.datePublication : '',
       mainLanguage: 'fra',
       mainLanguageName: 'French',
       license,
@@ -201,6 +293,7 @@ it.each([
     await user.click(screen.getByRole('button', { name: 'Change publisher' }));
     expect(state().editor.name).toBe('My publisher');
     await act(async () => router.navigate('/ui/entity/add/document'));
+    await user.click(await screen.findByRole('button', { name: 'Discard' }));
     expect(state()).toMatchObject({
       type: -1,
       parent: null,
@@ -214,9 +307,7 @@ it.each([
     await user.click(
       await screen.findByRole('option', { name: /Test journal/ })
     );
-    await waitFor(() =>
-      expect(state().authorizationDocument).toEqual(permission)
-    );
+    await waitFor(() => expect(state().license).toEqual(license));
     expect(state()).toMatchObject(inherited);
   }
 );
@@ -376,12 +467,13 @@ it('resolves reference data before inheriting and never replays initialization o
   await act(async () => resolveLicenses({ licenses: [license] }));
   await waitFor(() => expect(state().license).toEqual(license));
   expect(state().editor.name).toBe('My publisher');
-  apiGet.mockImplementation(originalGet);
-  await act(async () => queryClient.invalidateQueries());
-  expect(state().editor.name).toBe('My publisher');
   expect(
     apiGet.mock.calls.filter(([url]) => url === `${getDocumentDetailsUrl}10`)
   ).toHaveLength(1);
+  apiGet.mockImplementation(originalGet);
+  await act(async () => queryClient.invalidateQueries());
+  expect(state().editor.name).toBe('My publisher');
+  expect(state().parent).toMatchObject({ id: 10, title: parent.title });
 });
 
 it('ignores a late authorization response after clearing the contextual parent', async () => {
@@ -410,9 +502,6 @@ const fillRequiredFields = async user => {
   fireEvent.change(document.querySelector('textarea'), {
     target: { value: 'An article summary' }
   });
-  apiPost.mockResolvedValueOnce({
-    results: [{ id: 2, nickname: 'Test author', _type: 'persons' }]
-  });
   await user.type(
     screen.getByTestId('document-authors').querySelector('input'),
     'Test'
@@ -428,35 +517,38 @@ it.each([404, 403, 'network'])(
     apiGet.mockImplementation(url =>
       url === `${getDocumentDetailsUrl}10` ? pending.promise : originalGet(url)
     );
-    const loggedError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      renderPage();
-      const user = userEvent.setup();
-      await waitFor(() => expect(state().parent?.id).toBe(10));
-      await fillRequiredFields(user);
-      // An invisible URL ID must not enable submission while still loading.
-      expect(screen.getByTestId('document-submit')).toBeDisabled();
-      await act(async () => pending.reject(new Error(String(status))));
-      await waitFor(() => expect(state().parent).toBeNull());
-      expect(parentInput()).toHaveValue('');
-      expect(parentInput()).toBeRequired();
-      expect(screen.getByTestId('document-submit')).toBeDisabled();
-      expect(apiPostForm).not.toHaveBeenCalled();
+    renderPage();
+    const user = userEvent.setup();
+    await waitFor(() => expect(state().parent?.id).toBe(10));
+    await fillRequiredFields(user);
+    // An invisible URL ID must not enable submission while still loading.
+    const submit = screen.getByTestId('document-submit');
+    expect(submit).toBeDisabled();
+    await act(async () =>
+      pending.reject(Object.assign(new Error(String(status)), { status }))
+    );
+    await waitFor(() => expect(state().parent).toBeNull());
+    expect(parentInput()).toHaveValue('');
+    expect(parentInput()).toBeRequired();
+    expect(
+      screen.getByText(
+        status === 'network'
+          ? 'Could not load the parent document. Retry or select another one.'
+          : 'This parent document is unavailable. Select another one.'
+      )
+    ).toBeVisible();
+    await user.click(submit);
+    expect(apiPostForm).not.toHaveBeenCalled();
 
-      await user.type(parentInput(), 'Replacement');
-      await user.click(
-        await screen.findByRole('option', { name: /Replacement issue/ })
-      );
-      await waitFor(() =>
-        expect(screen.getByTestId('document-submit')).toBeEnabled()
-      );
-      expect(state().parent).toMatchObject({
-        id: 11,
-        title: replacement.title
-      });
-    } finally {
-      loggedError.mockRestore();
-    }
+    await user.type(parentInput(), 'Replacement');
+    await user.click(
+      await screen.findByRole('option', { name: /Replacement issue/ })
+    );
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(state().parent).toMatchObject({
+      id: 11,
+      title: replacement.title
+    });
   }
 );
 
@@ -476,12 +568,15 @@ it.each([
         : originalGet(url)
     );
     renderPage(`/ui/entity/add/document?type=${type}&parentId=10`);
-    await waitFor(() => expect(state().parent).toBeNull());
+    await screen.findByText(
+      'This parent document is unavailable. Select another one.'
+    );
+    expect(state().parent).toBeNull();
     expect(parentInput()).toHaveValue('');
     expect(parentInput()).toBeRequired();
     expect(state().editor).toBeNull();
     expect(state().authorizationDocument).toBeNull();
-    expect(screen.getByTestId('document-submit')).toBeDisabled();
+    await userEvent.setup().click(screen.getByTestId('document-submit'));
     expect(apiPostForm).not.toHaveBeenCalled();
     expect(
       apiGet.mock.calls.some(([url]) => url === `${getDocumentDetailsUrl}90`)
@@ -496,15 +591,10 @@ it('preserves the resolved parent when its authorization cannot be loaded', asyn
       ? Promise.reject(new Error('Permission unavailable'))
       : originalGet(url)
   );
-  const loggedError = vi.spyOn(console, 'error').mockImplementation(() => {});
-  try {
-    renderPage();
-    await waitFor(() => expect(loggedError).toHaveBeenCalled());
-    expect(state().parent).toMatchObject({ id: 10, title: parent.title });
-    expect(parentInput()).toHaveValue(parent.title);
-  } finally {
-    loggedError.mockRestore();
-  }
+  renderPage();
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
+  expect(state().parent).toMatchObject({ id: 10, title: parent.title });
+  expect(parentInput()).toHaveValue(parent.title);
 });
 
 it('ignores a contextual failure after a replacement was selected', async () => {

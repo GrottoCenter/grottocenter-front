@@ -33,6 +33,7 @@ import {
 import { getIssuesYearRange } from '@/utils/documentChildrenLabel';
 import { formatDocumentReference } from '@/utils/documentReference';
 import { findDocumentPdfUrl, withPdfPage } from '@/utils/pdfUrl';
+import { getDocumentPageRanges } from '@/utils/documentPages';
 import { getFileExtension } from '@/components/common/DocumentsList/utils/imageUtils';
 import {
   getDocumentModerationStatus,
@@ -305,21 +306,10 @@ const Document = ({
     });
   }, [documentData]);
 
-  const pageRanges = useMemo(() => {
-    const pageRegex = /^(\d+)(?:-(\d+))?$/;
-    return String(documentData?.pages ?? '')
-      .split(',')
-      .flatMap(segment => {
-        const match = segment.trim().match(pageRegex);
-        if (!match) return [];
-        const start = parseInt(match[1], 10);
-        const end = match[2] ? parseInt(match[2], 10) : null;
-        if (!Number.isSafeInteger(start) || start < 1) return [];
-        if (end !== null && (!Number.isSafeInteger(end) || end < start))
-          return [];
-        return [{ start, end }];
-      });
-  }, [documentData?.pages]);
+  const pageRanges = useMemo(
+    () => getDocumentPageRanges(documentData?.pages).filter(Boolean),
+    [documentData?.pages]
+  );
 
   const pageFiles = useMemo(() => {
     if (!documentData?.parent?.files?.length) return [];
