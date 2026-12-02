@@ -144,6 +144,39 @@ describe('Document type descriptions', () => {
     cy.get('[data-testid="selected-file-article.pdf"]').should('be.visible');
   });
 
+  it('labels and validates a report page count in the form and displays it in its metadata', () => {
+    cy.viewport(1280, 900);
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      id: 42,
+      type: 'Report',
+      title: 'Expedition report',
+      isValidated: true,
+      mainLanguage: 'fra',
+      pages: '24',
+      files: []
+    });
+    const language = {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    };
+    cy.visit('/documents/42', language);
+    cy.contains(messages['Number of pages']).should('be.visible');
+    cy.contains(/^24$/).should('be.visible');
+
+    cy.visit('/entity/add/document', language);
+    cy.get('[data-testid="document-type-21"]').click();
+    cy.get('[data-document-field="pages"]').within(() => {
+      cy.contains('label', messages['Number of pages']).should('be.visible');
+      cy.get('input').type('10-12');
+      cy.get('input').should('have.attr', 'aria-invalid', 'true');
+      cy.contains(messages['documentForm.invalidPageCount']).should(
+        'be.visible'
+      );
+      cy.get('input').clear();
+      cy.get('input').type('24');
+      cy.get('input').should('have.attr', 'aria-invalid', 'false');
+    });
+  });
+
   it('shows all types in one disclosure when editing on mobile', () => {
     cy.viewport(390, 844);
     cy.intercept('GET', '**/api/v1/documents/7', {

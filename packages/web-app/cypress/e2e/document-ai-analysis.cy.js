@@ -119,7 +119,8 @@ describe('PDF analysis during document creation and editing', () => {
               title: 'Suggested title',
               languages: ['cat'],
               descriptions: ['Suggested summary'],
-              publication_date: '2010'
+              publication_date: '2010',
+              pages: '24'
             },
             { parent: 'Issue', descriptions: ['Inherited article summary'] }
           ]
@@ -211,7 +212,7 @@ describe('PDF analysis during document creation and editing', () => {
   });
 
   [1280, 390].forEach(width => {
-    it(`reviews, applies and saves title, language, summary and date at ${width}px`, () => {
+    it(`reviews, applies and saves the suggested report metadata at ${width}px`, () => {
       cy.viewport(width, 1000);
       openForm();
       cy.get('@sso.all').should('have.length', 0);
@@ -222,6 +223,9 @@ describe('PDF analysis during document creation and editing', () => {
       cy.get('[data-testid="document-ai-suggestions"]')
         .should('contain.text', 'Suggested summary')
         .and('not.contain.text', 'Inherited article summary');
+      cy.get('[data-testid="document-ai-field-pages"]')
+        .should('contain.text', 'Number of pages')
+        .and('contain.text', '24');
       cy.get(summary).first().should('have.value', 'Manual summary');
       cy.get(
         '[data-testid="document-ai-suggestions"] input[type="checkbox"]'
@@ -244,6 +248,7 @@ describe('PDF analysis during document creation and editing', () => {
           'name="title"\r\n\r\nSuggested title\r\n'
         );
         expect(request.body).to.include('name="mainLanguage"\r\n\r\ncat\r\n');
+        expect(request.body).to.include('name="pages"\r\n\r\n24\r\n');
         expect(request.body).to.include('filename="article-pages.pdf"');
       });
     });
@@ -339,7 +344,7 @@ describe('PDF analysis during document creation and editing', () => {
         cy.wrap(checkbox).should('not.be.checked').check();
       });
       cy.get('[data-testid="document-ai-selection"]')
-        .should('contain.text', '4 fields selected')
+        .should('contain.text', '5 fields selected')
         .and('contain.text', '4 replacements');
       cy.get('[data-testid="document-ai-apply"]').click();
       cy.get(summary).first().should('have.value', 'Suggested summary');

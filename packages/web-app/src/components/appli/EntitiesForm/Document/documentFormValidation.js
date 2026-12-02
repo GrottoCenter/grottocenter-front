@@ -1,6 +1,9 @@
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import { isDocumentDateValid } from '@/utils/documentDate';
-import { isDocumentPagesFormatValid } from '@/utils/documentPages';
+import {
+  isDocumentPageCountValid,
+  isDocumentPagesFormatValid
+} from '@/utils/documentPages';
 import { isPdfPageOffsetValid } from '@/utils/pdfUrl';
 import {
   filterDocumentPayload,
@@ -23,10 +26,13 @@ const lengthLimits = [
   ['creatorComment', 'Comment', TEXT_LENGTH_LIMITS.DOCUMENT_COMMENT]
 ];
 
-const getLengthErrors = payload =>
+const getLengthErrors = (payload, hasPageCount) =>
   lengthLimits.flatMap(([field, label, limit]) => {
     const count = payload[field]?.length ?? 0;
-    return count > limit ? [{ field, label, limit, count }] : [];
+    if (count <= limit) return [];
+    const fieldLabel =
+      field === 'pages' && hasPageCount ? 'Number of pages' : label;
+    return [{ field, label: fieldLabel, limit, count }];
   });
 
 const getIncompatibleFiles = (files, { allowsFiles, accept }) => {
@@ -42,7 +48,7 @@ const getIncompatibleFiles = (files, { allowsFiles, accept }) => {
 const getBlockingField = (
   document,
   { rules, payload, files, incompatibleFiles, lengthErrors, blocksTypeChange },
-  { isNewDocument, hasStoredAuthorization }
+  { isNewDocument, hasStoredAuthorization, initialReportPages }
 ) => {
   if (!rules.hasType) return 'type';
   if (!document.title?.trim()) return 'title';
@@ -68,7 +74,10 @@ const getBlockingField = (
   )
     return 'authors';
   if (lengthErrors.length > 0) return lengthErrors[0].field;
-  if (!isDocumentPagesFormatValid(payload.pages)) return 'pages';
+  const hasValidPages = rules.hasPageCount
+    ? isDocumentPageCountValid(payload.pages, initialReportPages)
+    : isDocumentPagesFormatValid(payload.pages);
+  if (!hasValidPages) return 'pages';
   if (Boolean(payload.identifier) !== Boolean(payload.identifierType))
     return 'identifier';
   if (
@@ -119,7 +128,7 @@ export const validateDocumentForm = (document, options) => {
   const payload = filterDocumentPayload(document);
   const files = document.files.filter(isRetainedFile);
   const incompatibleFiles = getIncompatibleFiles(files, rules);
-  const lengthErrors = getLengthErrors(payload);
+  const lengthErrors = getLengthErrors(payload, rules.hasPageCount);
   const blocksTypeChange =
     options.hasStoredAuthorization &&
     document.type !== options.initialType &&

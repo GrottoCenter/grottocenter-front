@@ -232,7 +232,15 @@ const Provider = ({
   const hasStoredAuthorization = !!(persistedDocument ?? initialValues)
     ?.authorizationDocument?.id;
   const initialType = (persistedDocument ?? initialValues)?.type ?? null;
-  const storedLicense = initialValues?.license ?? persistedDocument?.license;
+  const storedLicense =
+    document.type === initialType ||
+    getDocumentTypeRules(document.type).hasFileSharing
+      ? (initialValues?.license ?? persistedDocument?.license)
+      : null;
+  const initialReportPages =
+    initialValues?.type === DocumentTypes.REPORT
+      ? initialValues.pages
+      : undefined;
   const attributeVersionsRef = useRef({});
   usePhotoDatePrefill({
     document: draft,
@@ -259,9 +267,16 @@ const Provider = ({
       validateDocumentForm(document, {
         isNewDocument,
         hasStoredAuthorization,
-        initialType
+        initialType,
+        initialReportPages
       }),
-    [document, isNewDocument, hasStoredAuthorization, initialType]
+    [
+      document,
+      isNewDocument,
+      hasStoredAuthorization,
+      initialType,
+      initialReportPages
+    ]
   );
   const { blockingField } = validation;
   const [validationAttempt, setValidationAttempt] = useState(null);
@@ -356,6 +371,7 @@ const Provider = ({
       hasStoredAuthorization,
       grantedPublicationLicense,
       storedLicense,
+      initialReportPages,
       allowEntityCreation,
       isDirty: formState.isDirty,
       isFormValid: !validation.blockingField,
@@ -373,6 +389,7 @@ const Provider = ({
       hasStoredAuthorization,
       grantedPublicationLicense,
       storedLicense,
+      initialReportPages,
       allowEntityCreation,
       formState.isDirty,
       validation,

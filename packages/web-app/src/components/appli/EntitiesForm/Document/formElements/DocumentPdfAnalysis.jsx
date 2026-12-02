@@ -55,7 +55,8 @@ const EMPTY_SELECTION = {
   title: false,
   mainLanguage: false,
   description: false,
-  datePublication: false
+  datePublication: false,
+  pages: false
 };
 
 const getFileIdentity = file =>
@@ -123,8 +124,12 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
     proposedLanguages.length > 0 && areLanguagesPending;
   const description = suggestions?.descriptions[descriptionIndex] ?? '';
   const datePublication = suggestions?.datePublication ?? '';
+  const pages =
+    document.type === DocumentTypes.REPORT && !isArticleExcerpt
+      ? (suggestions?.pages ?? '')
+      : '';
   const hasResult = suggestions !== undefined;
-  const values = { title, mainLanguage, description, datePublication };
+  const values = { title, mainLanguage, description, datePublication, pages };
   const hasSuggestions = Object.values(values).some(Boolean);
   const shouldApply = field =>
     selection[field] && !!values[field] && values[field] !== document[field];
@@ -154,7 +159,8 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
       document.type === DocumentTypes.ARTICLE
         ? 'documentForm.articleSummary'
         : 'Summary of document content',
-    datePublication: 'Publication Date'
+    datePublication: 'Publication Date',
+    pages: 'Number of pages'
   };
   const currentValues = {
     title: document.title ?? '',
@@ -163,7 +169,8 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
         ? languageName(currentLanguage) || document.mainLanguage
         : '',
     description: document.description ?? '',
-    datePublication: document.datePublication ?? ''
+    datePublication: document.datePublication ?? '',
+    pages: document.pages ?? ''
   };
   const displayValues = { ...values, mainLanguage: languageName(language) };
   const valueControls = {

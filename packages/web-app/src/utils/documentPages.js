@@ -22,3 +22,11 @@ export const getDocumentPageRanges = value => {
 
 export const isDocumentPagesFormatValid = value =>
   getDocumentPageRanges(value).every(Boolean);
+
+export const isDocumentPageCount = value =>
+  /^0*[1-9]\d*$/.test(String(value ?? '').trim());
+
+export const isDocumentPageCountValid = (value, initialValue) =>
+  value === initialValue ||
+  !String(value ?? '').trim() ||
+  isDocumentPageCount(value);

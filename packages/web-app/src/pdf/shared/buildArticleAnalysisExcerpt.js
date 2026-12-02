@@ -51,6 +51,7 @@ export const buildArticleAnalysisExcerpt = async (file, ranges, signal) => {
     let imageSize = 0;
     // Render only the selected pages. Copying PDF objects can import shared
     // resources or annotations that refer to other pages of the issue.
+    // Render sequentially to reuse the canvas and enforce the running size limit.
     /* eslint-disable no-await-in-loop */
     for (const pageNumber of pageNumbers) {
       signal.throwIfAborted();

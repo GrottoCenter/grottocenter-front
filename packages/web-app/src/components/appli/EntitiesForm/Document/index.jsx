@@ -69,9 +69,13 @@ export const DocumentSubmission = ({
   const hasFile = document.files.some(isRetainedFile);
   const preservesStoredLicense =
     !isNewDocument &&
-    rules.hasFileSharing &&
-    !hasFile &&
-    !document.authorizationDocument?.id &&
+    !rules.hasGrantedLicense &&
+    !(
+      document.selectOptionAuthorizationDocument &&
+      (rules.hasCollectionSharing ||
+        (rules.hasFileSharing &&
+          (hasFile || document.authorizationDocument?.id)))
+    ) &&
     !!storedLicense;
   const {
     data: licenses,

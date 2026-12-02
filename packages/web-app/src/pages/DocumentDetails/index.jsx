@@ -33,7 +33,10 @@ import {
 import { getIssuesYearRange } from '@/utils/documentChildrenLabel';
 import { formatDocumentReference } from '@/utils/documentReference';
 import { findDocumentPdfUrl, withPdfPage } from '@/utils/pdfUrl';
-import { getDocumentPageRanges } from '@/utils/documentPages';
+import {
+  getDocumentPageRanges,
+  isDocumentPageCount
+} from '@/utils/documentPages';
 import { getFileExtension } from '@/components/common/DocumentsList/utils/imageUtils';
 import {
   getDocumentModerationStatus,
@@ -848,7 +851,13 @@ const Document = ({
                           value={documentData.datePublication}
                         />
                         <DetailItem
-                          label={formatMessage({ id: 'Pages' })}
+                          label={formatMessage({
+                            id:
+                              documentData.type === DocumentTypes.REPORT &&
+                              isDocumentPageCount(documentData.pages)
+                                ? 'Number of pages'
+                                : 'Pages'
+                          })}
                           value={documentData.pages}
                         />
                         <DetailItem

@@ -74,6 +74,7 @@ export const useImportCsvSession = () => {
       const url = importUrlFor(selectedType);
       if (!url) throw new Error('Invalid type of rows.');
       const result = await apiPost(url, { data: rows });
+      // Only synchronous document imports supply the physical CSV line numbers.
       if (!result?.total || !sourceLines) return result;
       return {
         ...result,

@@ -67,17 +67,24 @@ const buildDocumentFormData = docAttributes => {
     attributes.option = option;
     if (option === DOCUMENT_AUTHORIZE_TO_PUBLISH)
       attributes.authorizationDocument = authorizationDocument;
-  } else if (rules.hasFileSharing && docAttributes.id) {
-    // The API substitutes CC BY-SA for an omitted license. Keep the stored
-    // license in file-free edits where the sharing controls are hidden.
+  } else if (docAttributes.id) {
+    // The multipart API defaults an omitted license to CC BY-SA.
     attributes.license = docAttributes.storedLicense ?? license;
+  }
+  if (docAttributes.id && !rules.hasDate) {
+    // The multipart API clears an omitted date, including on collections.
+    attributes.datePublication = docAttributes.datePublication;
+  }
+  if (docAttributes.id && !rules.parentType) {
+    attributes.library = docAttributes.library;
   }
   if (Object.hasOwn(attributes, 'identifierPdfPageOffset')) {
     attributes.identifierPdfPageOffset ??= '';
   }
-  if (attributes.pages != null) {
+  if (rules.hasArticlePages && attributes.pages != null) {
     attributes.pages = normalizeDocumentPages(attributes.pages);
   }
+  if (rules.hasPageCount) attributes.pages = attributes.pages?.trim();
   const formData = new FormData();
   buildFormData(formData, attributes);
   return {
@@ -217,7 +224,13 @@ export const useUpdateDocumentWithNewEntities = () => {
     mutationFn: async ({ document, newAuthors, newDescriptions }) => {
       try {
         return await apiPut(putDocumentyWithNewEntitiesUrl(document.id), {
-          document: filterDocumentPayload(document),
+          document: {
+            ...filterDocumentPayload(document),
+            datePublication: document.datePublication,
+            library: document.library,
+            parent: document.parent,
+            pages: document.pages
+          },
           newAuthors,
           newDescriptions
         });

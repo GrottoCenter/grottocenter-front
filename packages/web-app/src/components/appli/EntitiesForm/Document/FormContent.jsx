@@ -35,6 +35,7 @@ import AuthorAndSharing from './formElements/AuthorAndSharing';
 import DocumentRegions from './formElements/DocumentRegions';
 import DocumentTypeSelect from './formElements/DocumentTypeSelect';
 import GrantedLicenseField from './formElements/GrantedLicenseField';
+import PagesEditor from './formElements/PagesEditor';
 import ParentDocumentSelect from './formElements/ParentDocumentSelect';
 
 const PublicationDatePicker = lazy(
@@ -235,7 +236,7 @@ const FormContent = ({
       )}
       {rules.hasType && (
         <>
-          {rules.parentType && !rules.hasPages && (
+          {rules.parentType && !rules.hasArticlePages && (
             <FormSection>
               <Box
                 data-document-field="parent"
@@ -251,7 +252,7 @@ const FormContent = ({
               </Box>
             </FormSection>
           )}
-          {rules.hasPages ? (
+          {rules.hasArticlePages ? (
             <ArticleIssueSection
               ref={firstFieldRef}
               renderFileFields={renderFileFields}
@@ -326,6 +327,11 @@ const FormContent = ({
                     value={document.issue}
                     onValueChange={value => updateAttribute('issue', value)}
                   />
+                )}
+                {rules.hasPageCount && (
+                  <Box data-document-field="pages">
+                    <PagesEditor isPageCount />
+                  </Box>
                 )}
                 {rules.hasDate && (
                   <Suspense

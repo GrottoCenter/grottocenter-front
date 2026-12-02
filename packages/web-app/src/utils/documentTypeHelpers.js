@@ -326,7 +326,8 @@ export const getDocumentTypeRules = type => {
     accept: DOCUMENT_TYPE_ACCEPT[type] ?? null,
     requiresAuthor: requiresDocumentAuthor(type),
     parentType: getParentDocumentType(type),
-    hasPages: isArticle(type),
+    hasArticlePages: isArticle(type),
+    hasPageCount: type === DocumentTypes.REPORT,
     hasIssueNumber: isIssue(type),
     hasDate: hasType && !isCollection(type),
     requiresDate: isEvent(type),
@@ -378,7 +379,7 @@ export const filterDocumentPayload = docAttributes => {
     ...(rules.hasAdvancedMetadata ? ADVANCED_PAYLOAD_FIELDS : []),
     ...(rules.requiresDate ? ['iso3166'] : []),
     ...(rules.parentType ? ['library', 'parent'] : []),
-    ...(rules.hasPages ? ['pages'] : []),
+    ...(rules.hasArticlePages || rules.hasPageCount ? ['pages'] : []),
     ...(rules.hasIssueNumber ? ['issue'] : [])
   ]);
 
