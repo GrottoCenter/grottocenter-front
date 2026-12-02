@@ -363,9 +363,11 @@ describe('Editing a document with publication authorization', () => {
           'have.value',
           ''
         );
-        cy.get('[data-testid="document-parent"]')
-          .find(icon)
-          .should('not.exist');
+        cy.get('@parentIconPath').then(path => {
+          cy.get('[data-testid="document-parent"]')
+            .find(`${icon} path`)
+            .should('have.attr', 'd', path);
+        });
       });
     });
   });
