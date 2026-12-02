@@ -152,14 +152,18 @@ describe('Document image viewer', () => {
     cy.viewport(320, 640);
     cy.get('[aria-label="Reset zoom"]').should(([zoomButton]) => {
       const zoom = zoomButton.getBoundingClientRect();
-      const close = zoomButton
-        .closest('[role="dialog"]')
+      const dialog = zoomButton.closest('[role="dialog"]');
+      const close = dialog
         .querySelector('[aria-label="Close"]')
+        .getBoundingClientRect();
+      const captionToggle = dialog
+        .querySelector('[data-testid="lightbox-caption-toggle"]')
         .getBoundingClientRect();
       expect(zoom.top + zoom.height / 2).to.be.closeTo(
         close.top + close.height / 2,
         1
       );
+      expect(zoom.right).to.be.lessThan(captionToggle.left);
     });
     cy.get('[aria-label="Reset zoom"]').click();
     expectImageFit();

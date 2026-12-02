@@ -11,6 +11,8 @@ const MIN_ZOOM = 1;
 const MAX_ZOOM = 5;
 
 // The zoom readout also resets the view, using the lightbox overlay treatment.
+// MediaLightbox's TopBar has 1.5 spacing units of padding and 6-unit controls.
+// A 2-unit offset centers this 5-unit control on the same row.
 const ZoomResetButton = styled(ButtonBase)`
   position: absolute;
   top: ${({ theme }) => theme.spacing(2)};
