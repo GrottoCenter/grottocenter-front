@@ -28,6 +28,7 @@ export const defaultDocAttributes = {
   identifierType: null,
   identifierPdfPageOffset: null,
   datePublication: '',
+  hasEditedPublicationDate: false,
   creatorComment: '',
   authors: [],
   authorsOrganization: [],
@@ -44,6 +45,7 @@ export const defaultDocAttributes = {
   mainLanguageName: '',
   iso3166: [],
   parent: null,
+  parentPublicationDate: null,
   files: [],
   authorizationDocument: null,
   selectOptionAuthorizationDocument: null
@@ -266,6 +268,7 @@ const changeDocumentType = (state, type, isNewDocument) => {
         ...getPublicationRights(document),
         type: document.type,
         parent: document.isParentPending ? null : document.parent,
+        parentPublicationDate: document.parentPublicationDate,
         inheritedPublicationRights: document.inheritedPublicationRights,
         ...(hasPrefilledTitle && { title: document.title })
       },
@@ -276,6 +279,7 @@ const changeDocumentType = (state, type, isNewDocument) => {
         isParentPending: false,
         type,
         parent: null,
+        parentPublicationDate: null,
         ...(hasPrefilledTitle && { title: '' })
       }
     };
@@ -306,6 +310,7 @@ const changeDocumentType = (state, type, isNewDocument) => {
         : {
             ...document.inheritedPublicationRights?.previous,
             parent: null,
+            parentPublicationDate: null,
             ...(hasPrefilledTitle && { title: '' }),
             isParentPending: false,
             inheritedPublicationRights: null
@@ -332,6 +337,7 @@ const Provider = ({
     })
   );
   const { document: draft } = formState;
+  const isNewDocument = !initialValues;
   const rules = getDocumentTypeRules(draft.type);
   const authorizationId =
     rules.hasFileSharing || rules.hasCollectionSharing
@@ -339,17 +345,30 @@ const Provider = ({
       : undefined;
   const grantedPublicationLicense =
     useGrantedPublicationLicense(authorizationId);
-  const document = useMemo(
-    () =>
-      authorizationId
-        ? {
-            ...draft,
-            license: grantedPublicationLicense.license ?? null,
-            selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
-          }
-        : draft,
-    [authorizationId, draft, grantedPublicationLicense.license]
-  );
+  const document = useMemo(() => {
+    const inheritsIssueDate =
+      isNewDocument &&
+      draft.type === DocumentTypes.ARTICLE &&
+      draft.parent &&
+      !draft.datePublication &&
+      !draft.hasEditedPublicationDate &&
+      draft.parentPublicationDate;
+    const withDate = inheritsIssueDate
+      ? { ...draft, datePublication: draft.parentPublicationDate }
+      : draft;
+    return authorizationId
+      ? {
+          ...withDate,
+          license: grantedPublicationLicense.license ?? null,
+          selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
+        }
+      : withDate;
+  }, [
+    authorizationId,
+    draft,
+    grantedPublicationLicense.license,
+    isNewDocument
+  ]);
   const setDocument = useCallback(update => {
     setFormState(state => {
       const nextDocument = update(state.document);
@@ -362,15 +381,12 @@ const Provider = ({
   const hasStoredAuthorization = !!(persistedDocument ?? initialValues)
     ?.authorizationDocument?.id;
   const initialType = (persistedDocument ?? initialValues)?.type ?? null;
-  const isNewDocument = !initialValues;
   const storedLicense = initialValues?.license ?? persistedDocument?.license;
   const attributeVersionsRef = useRef({});
-  const allowPhotoDatePrefillRef = useRef(true);
   usePhotoDatePrefill({
     document: draft,
     setDocument,
-    attributeVersionsRef,
-    allowPrefillRef: allowPhotoDatePrefillRef
+    attributeVersionsRef
   });
   const selectParent = useParentDocumentSelection({
     document: draft,
@@ -401,10 +417,6 @@ const Provider = ({
 
   const updateAttribute = useCallback(
     (attributeName, newValue) => {
-      // An explicit date edit (including clearing it) wins over photo metadata
-      // for the rest of this document, even if extraction has not finished yet.
-      if (attributeName === 'datePublication')
-        allowPhotoDatePrefillRef.current = false;
       attributeVersionsRef.current[attributeName] =
         (attributeVersionsRef.current[attributeName] ?? 0) + 1;
       setFormState(state => {
@@ -429,6 +441,8 @@ const Provider = ({
           attributeName === 'authorizationDocument' &&
           current.type === DocumentTypes.COLLECTION;
         const nextDocument = { ...current, [attributeName]: newValue };
+        if (attributeName === 'datePublication')
+          nextDocument.hasEditedPublicationDate = true;
         if (
           attributeName === 'authorizationDocument' &&
           newValue?.id !== current.authorizationDocument?.id
@@ -451,7 +465,6 @@ const Provider = ({
 
   const resetContext = useCallback((overrides = {}) => {
     setValidationAttempt(null);
-    allowPhotoDatePrefillRef.current = true;
     attributeVersionsRef.current.datePublication =
       (attributeVersionsRef.current.datePublication ?? 0) + 1;
     attributeVersionsRef.current.parent =

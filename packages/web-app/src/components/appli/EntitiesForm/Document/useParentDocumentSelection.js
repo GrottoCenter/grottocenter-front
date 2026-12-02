@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { documentQueryOptions } from '@/api/documentQueryOptions';
 import { useLanguages } from '@/hooks';
+import { normalizePublicationDate } from '@/utils/documentDate';
 import {
   DocumentTypes,
   getParentDocumentType
@@ -44,6 +45,7 @@ const useParentDocumentSelection = ({
       setDocument(current => ({
         ...current,
         parent: selection,
+        parentPublicationDate: null,
         ...(!selection && shouldPrefillTitle ? { title: '' } : {}),
         ...current.inheritedPublicationRights?.previous,
         inheritedPublicationRights: null,
@@ -112,6 +114,10 @@ const useParentDocumentSelection = ({
         if (isNewDocument) {
           attributes.editor = details.editor ?? null;
           attributes.library = details.library ?? null;
+          if (type === DocumentTypes.ARTICLE)
+            attributes.parentPublicationDate = normalizePublicationDate(
+              details.datePublication
+            );
         }
         applyAttributes(attributes);
 

@@ -9,14 +9,13 @@ const { isImage } = documentTypeHelpers;
 const usePhotoDatePrefill = ({
   document,
   setDocument,
-  attributeVersionsRef,
-  allowPrefillRef
+  attributeVersionsRef
 }) => {
   const datesRef = useRef(new WeakMap());
-  const { files, type, datePublication } = document;
+  const { files, type, datePublication, hasEditedPublicationDate } = document;
 
   useEffect(() => {
-    if (!allowPrefillRef.current || datePublication || !isImage(type))
+    if (hasEditedPublicationDate || datePublication || !isImage(type))
       return undefined;
 
     let isCurrent = true;
@@ -47,7 +46,7 @@ const usePhotoDatePrefill = ({
       setDocument(current => {
         if (
           !isCurrent ||
-          !allowPrefillRef.current ||
+          current.hasEditedPublicationDate ||
           current.datePublication ||
           current.type !== type ||
           attributeVersionsRef.current.datePublication !== dateVersion ||
@@ -69,7 +68,7 @@ const usePhotoDatePrefill = ({
     files,
     type,
     datePublication,
-    allowPrefillRef,
+    hasEditedPublicationDate,
     setDocument,
     attributeVersionsRef
   ]);

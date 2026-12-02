@@ -11,7 +11,14 @@ const collection = {
   entrances: [],
   mainLanguage: 'eng'
 };
-const issue = { ...collection, id: 11, title: 'Test issue', type: 'Issue' };
+const issue = {
+  ...collection,
+  id: 11,
+  title: 'Test issue',
+  type: 'Issue',
+  datePublication: '2020-06'
+};
+const publicationDateField = '[data-testid="document-publication-date"] input';
 
 describe('Contextual document creation', () => {
   beforeEach(() => {
@@ -143,6 +150,12 @@ describe('Contextual document creation', () => {
       cy.get('[data-testid="document-title"] input')
         .should('have.value', type === 'Issue' ? parent.title : '')
         .type(type === 'Issue' ? ' - First issue' : `First ${label}`);
+      if (type === 'Article') {
+        cy.get(publicationDateField)
+          .should('have.value', parent.datePublication)
+          .clear();
+        cy.get(publicationDateField).type('2020-07');
+      }
       cy.get('textarea').first().type('A new contribution');
       cy.get('[data-testid="document-author-other"]').should('not.exist');
       cy.get('[data-testid="document-authors"] input[role="combobox"]').type(
@@ -167,7 +180,13 @@ describe('Contextual document creation', () => {
         )
         .and('include', 'name="parent[id]"')
         .and('include', `\r\n\r\n${parent.id}\r\n`)
-        .and('include', `\r\n\r\n${type}\r\n`);
+        .and('include', `\r\n\r\n${type}\r\n`)
+        .should(body => {
+          if (type === 'Article')
+            expect(body).to.include(
+              'name="datePublication"\r\n\r\n2020-07\r\n'
+            );
+        });
       ['licenses', 'fileFormats', 'identifierTypes', 'subjects'].forEach(
         key => {
           cy.get(`@${key}.all`).should('have.length', 1);
@@ -183,6 +202,10 @@ describe('Contextual document creation', () => {
           parent.title
         );
         cy.get('[data-testid="document-title"] input').should('have.value', '');
+        cy.get(publicationDateField).should(
+          'have.value',
+          parent.datePublication
+        );
         cy.contains('h1', `Add an article to ${parent.title}`).should(
           'be.visible'
         );

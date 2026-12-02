@@ -179,6 +179,8 @@ describe('PDF analysis during document creation and editing', () => {
       .should('have.attr', 'aria-label', 'Analyze with AI')
       .click();
     cy.get('[role="dialog"] input').should('have.value', '2');
+    cy.get('[role="dialog"] input').clear();
+    cy.get('[role="dialog"] input').type('2-3');
     cy.get('@issuePdf.all').should('have.length', 0);
     cy.get('[data-testid="document-ai-confirm"]').click();
     cy.wait('@articleAnalysis');
@@ -191,7 +193,7 @@ describe('PDF analysis during document creation and editing', () => {
       const excerpt = await PDFDocument.load(
         new Uint8Array(await file.arrayBuffer())
       );
-      expect(excerpt.getPageCount()).to.equal(1);
+      expect(excerpt.getPageCount()).to.equal(2);
     });
     cy.get('[data-testid="document-ai-suggestions"]').should(
       'contain.text',
@@ -203,6 +205,7 @@ describe('PDF analysis during document creation and editing', () => {
       .find('input[type="checkbox"]')
       .check();
     cy.get('[data-testid="document-ai-apply"]').click();
+    cy.get('[data-document-field="pages"] input').should('have.value', '1');
     cy.get(summary).first().should('have.value', 'Suggested article summary');
     cy.get('[data-testid="selected-files"]').should('not.exist');
   });

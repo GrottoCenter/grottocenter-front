@@ -169,8 +169,7 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
       type: document.type,
       editor: document.editor,
       library: document.library,
-      parent: document.parent,
-      datePublication: document.datePublication
+      parent: document.parent
     });
     if (document.parent) selectParent(document.parent);
   };

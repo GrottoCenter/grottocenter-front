@@ -12,6 +12,7 @@ import messages from '@/../public/lang/en.json';
 import DocumentFormProvider, { DocumentFormContext } from '../Provider';
 import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from './AddFileForm/FileHelpers';
 import ParentDocumentSelect from './ParentDocumentSelect';
+import PublicationDatePicker from './PublicationDatePicker';
 
 vi.mock('@/api/client', () => ({
   apiGet: vi.fn(),
@@ -40,6 +41,7 @@ const secondParent = {
 };
 const details = {
   ...firstParent,
+  datePublication: '2020-06',
   mainLanguage: 'fra',
   license: 'CC-BY',
   editor: { id: 20, name: 'Inherited publisher' },
@@ -136,7 +138,7 @@ beforeEach(() => {
     if (url === `${getDocumentDetailsUrl}90`)
       return { ...permission, license: license.name, isValidated: true };
     if (url === `${getDocumentDetailsUrl}11`)
-      return { ...secondParent, mainLanguage: 'eng' };
+      return { ...secondParent, mainLanguage: 'eng', datePublication: '2021' };
     return details;
   });
 });
@@ -150,6 +152,45 @@ it('displays an existing parent without inheriting its metadata again', async ()
   expect(
     apiGet.mock.calls.some(([url]) => url.startsWith(getDocumentDetailsUrl))
   ).toBe(false);
+});
+
+it('updates the default article date when the issue changes and preserves an explicitly cleared date', async () => {
+  renderWithProviders(
+    <DocumentFormProvider
+      creationContext={{ type: 'Article', parent: { id: 10 } }}>
+      <Form />
+      <PublicationDatePicker />
+    </DocumentFormProvider>,
+    { messages }
+  );
+  const date = screen.getByRole('textbox', { name: 'Publication date' });
+  await waitFor(() => expect(date).toHaveValue('2020-06'));
+
+  const user = await search('Second');
+  await user.click(
+    await screen.findByRole('option', { name: /Second journal/ })
+  );
+  await waitFor(() => expect(date).toHaveValue('2021'));
+  await user.clear(date);
+
+  await search('First');
+  await user.click(
+    await screen.findByRole('option', { name: /First journal/ })
+  );
+  await waitFor(() => expect(getDocument().isParentPending).toBe(false));
+  expect(getDocument().parent.id).toBe(10);
+  expect(date).toHaveValue('');
+});
+
+it('keeps an existing article date empty when an issue is selected in edit mode', async () => {
+  renderForm();
+  const user = await search('First');
+  await user.click(
+    await screen.findByRole('option', { name: /First journal/ })
+  );
+  await waitFor(() => expect(getDocument().isParentPending).toBe(false));
+  expect(getDocument().parent.id).toBe(10);
+  expect(getDocument().datePublication).toBe('');
 });
 
 it.each([undefined, null, ''])(

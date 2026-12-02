@@ -45,8 +45,7 @@ const ArticleIssueSection = ({ ref, renderFileFields, disabled = false }) => {
     ? hostedPdf.pdfPageOffset
     : issueSource?.identifierPdfPageOffset;
   const articlePages = String(document.pages ?? '');
-  const canAnalyze =
-    analysisFile && parseAnalysisPageRanges(articlePages, pageOffset ?? 0);
+  const canAnalyze = analysisFile && parseAnalysisPageRanges(articlePages);
   const hasNoPdf = !!issueId && isSuccess && !!issue?.id && !hasPdf;
   const hasFiles = document.files.some(file => file.state !== IS_DELETED);
   const isExpanded =

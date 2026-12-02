@@ -22,6 +22,10 @@ collection. Creation links from the parent preselect the appropriate document.
   icon visible throughout selection. Label the title field “Exact title of the
   article” and the description field “Article summary”. Use the same summary
   label in the AI suggestions.
+- When creating an article, prefill its publication date from the selected
+  issue at the same precision. Contributors can change or clear the date, and
+  their choice survives a change of issue. “Add another article” uses the issue
+  date again. Editing an existing article keeps its own date.
 - Keep the optional printed page number or range below the issue. Put a short
   example in the Pages field label. Use those numbers in the bibliographic
   reference. The article page uses the first printed page and the issue’s
@@ -36,10 +40,12 @@ collection. Creation links from the parent preselect the appropriate document.
   Keep the article’s existing files visible when the upload is hidden.
 - Offer “Analyze with AI” next to Pages when the issue has a PDF and the article
   has valid page numbers. Use only the icon on mobile. Map printed pages with
-  the issue PDF’s saved offset.
-  When no offset is recorded, ask for the actual PDF pages in the confirmation
-  dialog. Render only those pages into a temporary PDF in the browser and send
-  that file to the analysis service. If extraction fails, stop before upload.
+  the issue PDF’s saved offset. Prefill the actual PDF pages and let the
+  contributor correct them without changing the printed pages on the article.
+  When no offset is recorded or it gives an invalid range, ask for the actual
+  PDF pages in the confirmation dialog. Render only those pages into a
+  temporary PDF in the browser and send that file to the analysis service. If
+  extraction fails, stop before upload.
   Show suggestions in the standard review dialog. Do not attach the extract
   to the article.
 - A new issue or article may inherit its parent’s recorded authorization and

@@ -140,7 +140,7 @@ const renderArticleAnalysis = pageOffset =>
     { messages }
   );
 
-it('previews the mapped PDF pages before an article analysis is confirmed', () => {
+it('prefills the mapped PDF pages and lets the contributor correct them', () => {
   renderArticleAnalysis(4);
   fireEvent.click(
     screen.getByRole('button', { name: messages['documentAi.analyze'] })
@@ -148,33 +148,41 @@ it('previews the mapped PDF pages before an article analysis is confirmed', () =
   expect(
     screen.getByRole('dialog', { name: messages['documentAi.analyzeArticle'] })
   ).toBeVisible();
-  expect(
-    screen.getByRole('textbox', {
-      name: messages['documentAi.articlePdfPages']
-    })
-  ).toHaveValue('14-16');
-  expect(screen.getByText(messages['documentAi.articleConsent'])).toBeVisible();
-  expect(screen.getByTestId('document-ai-confirm')).toBeEnabled();
-  expect(fetch).not.toHaveBeenCalled();
-});
-
-it('requires valid actual PDF pages when the issue offset is unknown', () => {
-  renderArticleAnalysis(null);
-  fireEvent.click(
-    screen.getByRole('button', { name: messages['documentAi.analyze'] })
-  );
   const pages = screen.getByRole('textbox', {
     name: messages['documentAi.articlePdfPages']
   });
   const submit = screen.getByTestId('document-ai-confirm');
+  expect(pages).toHaveValue('14-16');
+  expect(screen.getByText(messages['documentAi.articleConsent'])).toBeVisible();
+  fireEvent.change(pages, { target: { value: '' } });
   expect(pages).toHaveValue('');
   expect(submit).toBeDisabled();
-  fireEvent.change(pages, { target: { value: '16-14' } });
-  expect(submit).toBeDisabled();
-  fireEvent.change(pages, { target: { value: '14-16' } });
+  fireEvent.change(pages, { target: { value: '15' } });
+  expect(pages).toHaveValue('15');
   expect(submit).toBeEnabled();
   expect(fetch).not.toHaveBeenCalled();
 });
+
+it.each([null, -20])(
+  'requires actual PDF pages when the offset %s gives no usable range',
+  pageOffset => {
+    renderArticleAnalysis(pageOffset);
+    fireEvent.click(
+      screen.getByRole('button', { name: messages['documentAi.analyze'] })
+    );
+    const pages = screen.getByRole('textbox', {
+      name: messages['documentAi.articlePdfPages']
+    });
+    const submit = screen.getByTestId('document-ai-confirm');
+    expect(pages).toHaveValue('');
+    expect(submit).toBeDisabled();
+    fireEvent.change(pages, { target: { value: '16-14' } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(pages, { target: { value: '14-16' } });
+    expect(submit).toBeEnabled();
+    expect(fetch).not.toHaveBeenCalled();
+  }
+);
 const answer = (descriptions, date = '2010', metadata = {}) =>
   new Response(
     JSON.stringify({
@@ -455,7 +463,7 @@ it('uses outlined relaunch and a short apply label with icons', async () => {
   const relaunch = screen.getByRole('button', {
     name: messages['documentAi.newAnalysis']
   });
-  expect(relaunch).toHaveClass('MuiButton-outlined');
+  expect(relaunch).toHaveClass('MuiButton-outlined', 'MuiButton-colorWarning');
   expect(relaunch.querySelector('svg')).not.toBeNull();
   expect(screen.getByTestId('document-ai-apply')).toHaveTextContent('Apply');
   expect(
@@ -508,7 +516,9 @@ it('stops waiting and ignores a late response', async () => {
   renderForm();
   startAnalysis();
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveClass('MuiButton-outlined', 'MuiButton-colorError');
+  fireEvent.click(cancel);
   expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
   await act(async () => resolve(answer(['Too late'])));
   await waitFor(() =>

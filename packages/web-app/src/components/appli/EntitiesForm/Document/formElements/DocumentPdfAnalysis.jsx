@@ -68,7 +68,7 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
   const controller = useRef(null);
   const session = useSelector(state => state.login.authToken);
   const [isOpen, setIsOpen] = useState(false);
-  const [pdfPages, setPdfPages] = useState('');
+  const [pdfPagesDraft, setPdfPagesDraft] = useState(null);
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [descriptionIndex, setDescriptionIndex] = useState(0);
   const [selectedLanguageId, setSelectedLanguageId] = useState('');
@@ -82,9 +82,14 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
   const fileIdentity = getFileIdentity(file);
   const isArticleExcerpt = articlePages !== undefined;
   const hasPageOffset = Number.isSafeInteger(pageOffset);
-  const confirmedRanges = hasPageOffset
-    ? parseAnalysisPageRanges(articlePages ?? '', pageOffset)
-    : parseAnalysisPageRanges(pdfPages);
+  const pdfPages =
+    pdfPagesDraft ??
+    (hasPageOffset
+      ? formatAnalysisPageRanges(
+          parseAnalysisPageRanges(articlePages ?? '', pageOffset)
+        )
+      : '');
+  const confirmedRanges = parseAnalysisPageRanges(pdfPages);
   const needsPdfPages = isArticleExcerpt && !confirmedRanges;
   const analysisTitle = isArticleExcerpt
     ? 'documentAi.analyzeArticle'
@@ -236,7 +241,7 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
       type="button"
       size="small"
       variant="outlined"
-      color="primary"
+      color={isPending ? 'error' : 'primary'}
       sx={{ flexShrink: 0 }}
       onClick={handleClose}>
       {formatMessage({ id: isPending ? 'Cancel' : 'Close' })}
@@ -253,6 +258,7 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
           type="button"
           size="small"
           variant="outlined"
+          color="warning"
           startIcon={<RefreshOutlined />}
           aria-label={formatMessage({ id: 'documentAi.newAnalysis' })}
           disabled={disabled}
@@ -439,15 +445,11 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
             {isArticleExcerpt && (
               <TextField
                 fullWidth
-                required={!hasPageOffset}
+                required
                 label={formatMessage({ id: 'documentAi.articlePdfPages' })}
-                value={
-                  hasPageOffset
-                    ? formatAnalysisPageRanges(confirmedRanges)
-                    : pdfPages
-                }
+                value={pdfPages}
                 onChange={event => {
-                  setPdfPages(event.target.value);
+                  setPdfPagesDraft(event.target.value);
                   if (error) analysis.reset();
                 }}
                 error={needsPdfPages && !!pdfPages}
@@ -455,10 +457,7 @@ const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
                   !hasPageOffset &&
                   formatMessage({ id: 'documentAi.articlePdfPagesHelp' })
                 }
-                slotProps={{
-                  input: { readOnly: hasPageOffset },
-                  htmlInput: { maxLength: 80 }
-                }}
+                slotProps={{ htmlInput: { maxLength: 80 } }}
               />
             )}
             <Box sx={{ bgcolor: 'background.default', p: 2, borderRadius: 1 }}>
