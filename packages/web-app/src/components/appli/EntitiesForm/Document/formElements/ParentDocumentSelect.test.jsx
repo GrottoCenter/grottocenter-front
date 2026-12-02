@@ -168,7 +168,7 @@ it.each([
   ['Article', 'Issue', NewspaperIcon],
   ['Issue', 'Collection', BookmarksIcon]
 ])(
-  'searches allowed parents for %s, excludes itself and uses the type icon',
+  'shows the parent type icon before selection, searches allowed parents for %s and excludes itself',
   async (type, parentType, icon) => {
     const defaultGet = apiGet.getMockImplementation();
     apiGet.mockImplementation(url =>
@@ -183,6 +183,7 @@ it.each([
       ]
     });
     renderForm({ type });
+    expectTypeIcon(screen.getByTestId('document-parent'), icon);
     const user = await search('Fi');
     const option = await screen.findByRole('option', { name: /First journal/ });
     expect(option).not.toHaveTextContent(`[${parentType}]`);

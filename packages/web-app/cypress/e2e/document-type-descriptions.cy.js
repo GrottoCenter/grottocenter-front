@@ -58,15 +58,28 @@ describe('Document type descriptions', () => {
 
   it('reveals the next field after a pointer selection and keeps featured types keyboard accessible', () => {
     cy.viewport(390, 667);
-    cy.visit('/entity/add/document');
+    cy.visit('/entity/add/document', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    });
+    cy.get('[data-testid="document-other-types-toggle"]')
+      .find('[data-testid="document-other-types-count"]')
+      .should('have.text', '16');
     cy.get('[data-testid="document-other-types-toggle"]').click();
+    cy.contains('h2', messages.Details).should('not.exist');
 
     cy.get('[data-testid="document-type-18"]').click();
-    cy.get('[data-testid="file-picker"]').should(expectFieldInView);
+    cy.get('[data-testid="document-parent-search"]').should(expectFieldInView);
+    cy.get('[data-testid="document-parent"]')
+      .find('[data-testid="document-type-icon"]')
+      .should('be.visible');
+    cy.get('[data-testid="file-picker"]').should('not.exist');
+    cy.contains('label', messages['documentForm.articleTitle']).should('exist');
 
     cy.get('[data-testid="document-other-types-toggle"]').click();
     cy.get('[data-testid="document-type-3"]').click();
     cy.get('[data-testid="document-title"] input').should(expectFieldInView);
+    cy.contains('h2', messages.Files).should('not.exist');
+    cy.contains('h2', messages.Details).should('exist');
     cy.get('[data-testid="document-other-types-toggle"]').should(
       'have.attr',
       'aria-expanded',
@@ -78,6 +91,57 @@ describe('Document type descriptions', () => {
     cy.press(Cypress.Keyboard.Keys.SPACE);
     cy.focused().should('have.attr', 'aria-pressed', 'true');
     cy.focused().should('have.attr', 'data-testid', 'document-type-4');
+
+    cy.get('[data-testid="document-submit"]').click();
+    cy.get('[data-testid="document-title"] input')
+      .should('be.focused')
+      .and('have.attr', 'aria-invalid', 'true');
+  });
+
+  it('accepts a file dropped on an article when the issue already has a PDF', () => {
+    cy.viewport(1280, 900);
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      id: 42,
+      title: 'Journal issue',
+      type: 'Issue',
+      identifierType: 'url',
+      identifier: 'https://example.test/issue.pdf'
+    });
+    cy.intercept('GET', '**/api/v1/file-formats', {
+      fileFormats: [{ mimeType: 'application/pdf', extension: 'pdf' }]
+    });
+    cy.visit('/entity/add/document?type=Article&parentId=42', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    });
+    cy.contains(messages['documentForm.articlePagesSuffice']).should(
+      'be.visible'
+    );
+    cy.get('[data-testid="file-dropzone"]').should('not.exist');
+    const disclosure = messages['documentForm.addArticleFiles'];
+    cy.contains('button', disclosure)
+      .should('have.attr', 'aria-expanded', 'false')
+      .click();
+    cy.contains('button', disclosure).should(
+      'have.attr',
+      'aria-expanded',
+      'true'
+    );
+    cy.get('[data-testid="file-dropzone"]')
+      .should(([zone]) => {
+        expect(zone.getAttribute('aria-label')).to.equal(
+          messages['Drop files here or click to select']
+        );
+        expect(zone.getAttribute('aria-disabled')).to.equal('false');
+      })
+      .selectFile(
+        {
+          contents: Cypress.Buffer.from('%PDF-1.4 test'),
+          fileName: 'article.pdf',
+          mimeType: 'application/pdf'
+        },
+        { action: 'drag-drop' }
+      );
+    cy.get('[data-testid="selected-file-article.pdf"]').should('be.visible');
   });
 
   it('shows all types in one disclosure when editing on mobile', () => {

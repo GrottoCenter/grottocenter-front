@@ -43,7 +43,17 @@ describe('Photo capture date during document creation', () => {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
       cy.get('[data-testid="document-type-1"]', { timeout: 30000 }).click();
-      cy.get(dateField).should('be.visible');
+      cy.get(dateField)
+        .should('be.visible')
+        .and(([field]) => {
+          const description = field.ownerDocument.querySelector(
+            '[data-testid="document-description"]'
+          );
+          expect(field.getBoundingClientRect().width).to.be.closeTo(
+            description.getBoundingClientRect().width,
+            1
+          );
+        });
       cy.get('[data-testid="document-authors"]').should('be.visible');
       cy.get('[data-testid="document-author-me"]').should('not.exist');
       cy.get('[data-testid="file-input"]').should($files => {
@@ -133,8 +143,12 @@ describe('Photo capture date during document creation', () => {
     cy.contains('Select a license').should('be.visible');
     cy.get('[data-testid="document-license"] [role="combobox"]').click();
     cy.get('[data-testid="document-license-option-1"]').click();
-    cy.contains('button', 'help me choose').click();
-    cy.contains('check with the rights holder').should('be.visible');
+    cy.get('[data-testid="document-sharing-help"]').click();
+    cy.contains('[role="dialog"]', 'check with the rights holder').should(
+      'be.visible'
+    );
+    cy.get('body').type('{esc}');
+    cy.get('[data-testid="document-sharing-help"]').should('be.focused');
     cy.get('[data-testid="document-submit"]').click();
     cy.wait('@createDocument')
       .its('request.body')

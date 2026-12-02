@@ -1,3 +1,5 @@
+import { PDFDocument } from 'pdf-lib';
+
 const summary = '[data-testid="document-description"] textarea';
 const traceId =
   '019abb54-1234-7000-8000-0123456789ab.019abb54-5678-7000-8000-0123456789ab';
@@ -128,6 +130,81 @@ describe('PDF analysis during document creation and editing', () => {
       body: { document: { id: 99, title: 'Exploration report' } }
     }).as('createDocument');
     cy.loginAs({ groups: ['User'] });
+  });
+
+  it('sends an excerpt of the issue PDF to analyze only the article pages', () => {
+    const issuePdf = 'https://documents.example.org/issue.pdf';
+    cy.intercept('GET', '**/api/v1/documents/types*', {
+      body: { documentTypes: [{ id: 18, name: 'Article' }] }
+    });
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      body: {
+        id: 42,
+        title: 'Journal issue',
+        type: 'Issue',
+        identifier: issuePdf,
+        identifierType: 'url',
+        identifierPdfPageOffset: 1
+      }
+    });
+    cy.intercept('GET', issuePdf, {
+      fixture: 'article-pages.pdf,null',
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Content-Type': 'application/pdf'
+      }
+    }).as('issuePdf');
+    cy.intercept('POST', '**/documents/analyze', {
+      headers: { 'Access-Control-Allow-Origin': '*' },
+      body: {
+        message: 'success',
+        document_metadata: [
+          {
+            title: 'Article title',
+            descriptions: ['Suggested article summary']
+          }
+        ]
+      }
+    }).as('articleAnalysis');
+
+    cy.visit('/entity/add/document?type=Article&parentId=42', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.window().then(win => {
+      cy.spy(win, 'fetch').as('analysisFetch');
+    });
+    cy.get('[data-document-field="pages"] input').type('1');
+    cy.get('[data-document-field="pages"]')
+      .find('[data-testid="document-ai-analyze"]')
+      .should('have.attr', 'aria-label', 'Analyze with AI')
+      .click();
+    cy.get('[role="dialog"] input').should('have.value', '2');
+    cy.get('@issuePdf.all').should('have.length', 0);
+    cy.get('[data-testid="document-ai-confirm"]').click();
+    cy.wait('@articleAnalysis');
+    cy.get('@analysisFetch').then(async fetchSpy => {
+      const request = fetchSpy
+        .getCalls()
+        .find(call => String(call.args[0]).endsWith('/documents/analyze'));
+      const file = request.args[1].body.get('file');
+      expect(file.name).to.equal('article.pdf');
+      const excerpt = await PDFDocument.load(
+        new Uint8Array(await file.arrayBuffer())
+      );
+      expect(excerpt.getPageCount()).to.equal(1);
+    });
+    cy.get('[data-testid="document-ai-suggestions"]').should(
+      'contain.text',
+      'Article title'
+    );
+    cy.get('[data-testid="document-ai-field-description"]')
+      .should('contain.text', 'Article summary')
+      .and('contain.text', 'Suggested article summary')
+      .find('input[type="checkbox"]')
+      .check();
+    cy.get('[data-testid="document-ai-apply"]').click();
+    cy.get(summary).first().should('have.value', 'Suggested article summary');
+    cy.get('[data-testid="selected-files"]').should('not.exist');
   });
 
   [1280, 390].forEach(width => {

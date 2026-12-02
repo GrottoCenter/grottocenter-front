@@ -126,10 +126,7 @@ const PublicationDatePicker = ({
     );
 
   return (
-    <Box
-      sx={{ maxWidth: '36rem' }}
-      data-testid="document-publication-date"
-      data-document-field="date">
+    <Box data-testid="document-publication-date" data-document-field="date">
       <StringInput
         valueName={dateLabel}
         value={draft ?? datePublication}

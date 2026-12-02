@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useId, useState } from 'react';
 import { useIntl } from 'react-intl';
 import {
   Accordion,
@@ -31,6 +31,7 @@ const AdvancedDocumentMetadata = () => {
     allowEntityCreation = true
   } = useContext(DocumentFormContext);
   const [isExpanded, setIsExpanded] = useState(false);
+  const summaryId = useId();
   const rules = getDocumentTypeRules(document.type);
   const hasLengthError = lengthErrors.some(({ field }) =>
     ['identifier', 'creatorComment'].includes(field)
@@ -48,18 +49,28 @@ const AdvancedDocumentMetadata = () => {
       onChange={(_event, expanded) => setIsExpanded(expanded)}
       disableGutters
       elevation={0}
+      slotProps={{ heading: { component: 'h2' } }}
       sx={{
-        mt: 2,
+        mt: { xs: 2, sm: 3 },
         border: '1px solid',
         borderColor: 'divider',
         borderRadius: 1,
         '&:before': { display: 'none' }
       }}>
-      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+      <AccordionSummary
+        id={summaryId}
+        aria-controls={`${summaryId}-content`}
+        expandIcon={<ExpandMoreIcon />}
+        sx={{
+          minHeight: 44,
+          px: 1.5,
+          '& .MuiAccordionSummary-content': { my: 1 }
+        }}>
         <Typography
           variant="body2"
+          component="span"
           sx={{
-            color: 'text.secondary'
+            fontWeight: 600
           }}>
           {formatMessage({ id: 'Advanced metadata' })}
         </Typography>
@@ -67,6 +78,7 @@ const AdvancedDocumentMetadata = () => {
       <AccordionDetails
         sx={{
           pt: 0.25,
+          px: 1.5,
           display: 'flex',
           flexDirection: 'column',
           gap: 1.5

@@ -243,6 +243,86 @@ describe('external PDF fallback', () => {
     identifierType: 'url'
   };
 
+  const hostedPdf = { fileName: 'issue.pdf', completePath: parentUrl };
+
+  it.each([
+    ['a hosted PDF', [hostedPdf], 'CC-BY-SA', true],
+    ['an external PDF and a cover', [{ fileName: 'cover.jpg' }], 'CC-BY', true],
+    ['an external PDF alone', [], 'CC-BY', false],
+    ['a hosted PDF without a license', [hostedPdf], null, false]
+  ])(
+    'uses the issue metadata license rule when the source has %s',
+    (_description, files, license, displaysLicense) => {
+      const issue = { ...parent, files };
+      useDocument.mockImplementation(id => ({
+        data:
+          String(id) === '456'
+            ? { ...issue, license }
+            : { ...document, parent: issue, pages: '12', license: 'CC-BY-SA' }
+      }));
+      renderPage();
+
+      expect(screen.getByTestId('pdf-preview')).toHaveAttribute(
+        'data-src',
+        `${parentUrl}#page=12`
+      );
+      const metadata = within(
+        screen.getByRole('heading', { name: 'Metadata' }).closest('section')
+      );
+      if (displaysLicense) {
+        expect(metadata.getByText('Issue license')).toBeVisible();
+        expect(metadata.getByRole('img', { name: license })).toBeVisible();
+      } else {
+        expect(metadata.queryByText('Issue license')).not.toBeInTheDocument();
+      }
+    }
+  );
+
+  it.each([
+    [
+      'License for attached files',
+      { files: [{ fileName: 'article.pdf', completePath: ownUrl }] }
+    ],
+    ['License', { option: 'License in files' }],
+    ['License', { license: 'CC-BY-NC' }]
+  ])(
+    'prefers the article license (%s) over the issue license',
+    (label, overrides) => {
+      const data = { ...document, parent, license: 'CC-BY-SA', ...overrides };
+      useDocument.mockImplementation(id => ({
+        data: String(id) === '456' ? { ...parent, license: 'CC-BY' } : data
+      }));
+      renderPage();
+
+      const metadata = within(
+        screen.getByRole('heading', { name: 'Metadata' }).closest('section')
+      );
+      expect(metadata.getByText(label)).toBeVisible();
+      expect(metadata.getByRole('img', { name: data.license })).toBeVisible();
+      expect(metadata.queryByText('Issue license')).toBeNull();
+      expect(useDocument).not.toHaveBeenCalledWith(456);
+    }
+  );
+
+  it('leaves the issue license out when the article links to its own PDF', () => {
+    useDocument.mockReturnValue({
+      data: {
+        ...document,
+        parent,
+        license: 'CC-BY-SA',
+        identifier: ownUrl,
+        identifierType: 'url'
+      }
+    });
+    renderPage();
+    expect(screen.getByTestId('pdf-preview')).toHaveAttribute(
+      'data-src',
+      ownUrl
+    );
+    expect(screen.queryByText('Issue license')).toBeNull();
+    expect(useDocument).not.toHaveBeenCalledWith(456);
+  });
+
   it.each([
     ['parent URL identifier', { parent }, parentUrl],
     [
@@ -340,6 +420,7 @@ describe('external PDF fallback', () => {
     renderPage();
 
     expect(screen.queryByTestId('pdf-preview')).not.toBeInTheDocument();
+    expect(screen.queryByText('Issue license')).not.toBeInTheDocument();
     expect(
       screen.getByText('No files attached to this document.')
     ).toBeVisible();

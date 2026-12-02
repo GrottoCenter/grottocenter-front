@@ -24,6 +24,7 @@ const InlineWrapper = styled('div')`
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing(1)};
 `;
 
 const IdentifierContainer = styled('div')`

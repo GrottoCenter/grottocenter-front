@@ -16,6 +16,31 @@ export const DOCUMENT_AI_LIMITS = {
 export const DOCUMENT_AI_MAX_FILE_SIZE =
   DOCUMENT_AI_LIMITS.sizeMb * 1024 * 1024;
 
+export const parseAnalysisPageRanges = (value, offset = 0) => {
+  if (!Number.isSafeInteger(offset)) return null;
+  const ranges = value.split(',').map(part => {
+    const match = /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(part.trim());
+    if (!match) return null;
+    const start = Number(match[1]) + offset;
+    const end = Number(match[2] ?? match[1]) + offset;
+    return Number.isSafeInteger(start) &&
+      Number.isSafeInteger(end) &&
+      start >= 1 &&
+      end >= start &&
+      end - start < DOCUMENT_AI_LIMITS.pages
+      ? { start, end }
+      : null;
+  });
+  return ranges.every(Boolean) ? ranges : null;
+};
+
+export const formatAnalysisPageRanges = ranges =>
+  ranges
+    ?.map(({ start, end }) =>
+      start === end ? String(start) : `${start}-${end}`
+    )
+    .join(', ') ?? '';
+
 export const normalizeDocumentAnalysis = result => {
   if (
     result?.message !== 'success' ||

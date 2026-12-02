@@ -25,6 +25,7 @@ const AddFileForm = ({
   acceptConfig = null,
   allowFileAdd = true,
   allowAiAnalysis = false,
+  showUploader = true,
   disabled = false,
   fileError
 }) => {
@@ -51,6 +52,7 @@ const AddFileForm = ({
     .filter(Boolean)
     .join(',');
   const visibleFiles = files.filter(file => file.state !== IS_DELETED);
+  const canAddFiles = allowFileAdd && showUploader;
 
   // react-dropzone dispatches accepted and rejected files through two separate
   // callbacks within a single onDrop event. React 18 batches the two setErrors
@@ -198,8 +200,8 @@ const AddFileForm = ({
         accept={accept}
         extensions={extensions}
         maxSize={MAX_SIZE_OF_UPLOADED_FILES}
-        allowFileAdd={allowFileAdd}
-        disabled={(allowFileAdd && isLoading) || disabled}
+        allowFileAdd={canAddFiles}
+        disabled={(canAddFiles && isLoading) || disabled}
         renderFileDetails={allowFileAdd ? renderFileDetails : undefined}
         renderFileActions={renderFileActions}
       />
@@ -211,6 +213,7 @@ const AddFileForm = ({
 AddFileForm.propTypes = {
   allowAiAnalysis: PropTypes.bool,
   allowFileAdd: PropTypes.bool,
+  showUploader: PropTypes.bool,
   disabled: PropTypes.bool,
   fileError: DocumentFileErrorPropTypes,
   acceptConfig: PropTypes.shape({

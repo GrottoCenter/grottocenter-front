@@ -5,14 +5,15 @@ import {
   unstable_usePrompt as usePrompt,
   useSearchParams
 } from 'react-router-dom';
-import { Button, Fade } from '@mui/material';
+import { Button, Stack } from '@mui/material';
 import Alert from '@mui/material/Alert';
 import { useIntl } from 'react-intl';
 import { useDispatch } from 'react-redux';
-import { styled } from '@mui/material/styles';
 
+import AppLink from '@/components/common/AppLink';
 import ConfirmationDialog from '@/components/common/ConfirmationDialog';
 import { getLicenseName } from '@/components/common/LicenseTag/helpers';
+import ResponsiveActionRow from '@/components/common/ResponsiveActionRow';
 import {
   documentTypeHelpers,
   getDocumentTypeRules
@@ -35,20 +36,6 @@ import DocumentSubmissionDialog from './DocumentSubmissionDialog';
 import DocumentSubmissionSuccess from './DocumentSubmissionSuccess';
 import { IS_DELETED } from './formElements/AddFileForm/FileHelpers';
 import Translate from '../../../common/Translate';
-
-const SpacedButton = styled(Button)`
-  ${({ theme }) => `
-    margin: ${theme.spacing(0.5)};
-`}
-`;
-
-const CenteredBlock = styled('div')`
-  text-align: center;
-`;
-
-const Spacer = styled('div')`
-  height: 20px;
-`;
 
 const DONT_LEAVE_MESSAGE =
   'If you leave now, some data would be lost. Are you sure you want to leave this page?';
@@ -106,7 +93,10 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
     isWaitingForStoredLicense || isWaitingForGrant || document.isParentPending;
   const canSubmit = isFormValid && !isResolvingDocument;
   const isSubmitting = activeMutation.isPending;
-  const errorMessages = activeMutation.error?.errorMessages ?? [];
+  const submissionError = activeMutation.error;
+  const errorMessages = submissionError?.errorMessages?.length
+    ? submissionError.errorMessages
+    : submissionError && ['genericError'];
 
   const entranceIdParam = searchParams.get('entranceId')
     ? parseInt(searchParams.get('entranceId'), 10)
@@ -237,23 +227,24 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
         />
       )}
       {!permissions.isAuth && (
-        <CenteredBlock>
+        <Stack spacing={2}>
           <Alert severity="error" variant="outlined">
             {formatMessage({
               id: 'You must be authenticated and an user to submit a document to Grottocenter.'
             })}
           </Alert>
 
-          <Spacer />
-          <SpacedButton
-            onClick={() => dispatch(displayLoginDialog())}
-            variant="contained">
-            <Translate>Log in</Translate>
-          </SpacedButton>
-          <SpacedButton onClick={() => navigate('/')} variant="contained">
-            <Translate>Go to home page</Translate>
-          </SpacedButton>
-        </CenteredBlock>
+          <ResponsiveActionRow>
+            <Button component={AppLink} to="/" variant="outlined">
+              <Translate>Go to home page</Translate>
+            </Button>
+            <Button
+              onClick={() => dispatch(displayLoginDialog())}
+              variant="contained">
+              <Translate>Log in</Translate>
+            </Button>
+          </ResponsiveActionRow>
+        </Stack>
       )}
       {permissions.isAuth && !isDocSubmittedWithSuccess && (
         <>
@@ -261,32 +252,39 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
             isLoading={isSubmitting}
             isNewDocument={isNewDocument}
           />
-          <form
-            noValidate
-            onSubmit={onFormSubmit}
-            style={isSubmitting ? { opacity: '0.6' } : undefined}>
+          <form noValidate onSubmit={onFormSubmit} aria-busy={isSubmitting}>
             <FormContent
               onCancel={onCancel}
               isSubmitting={isSubmitting}
               isSubmissionBlocked={isResolvingDocument}
               submissionNotice={
-                isWaitingForStoredLicense && (
-                  <Alert
-                    severity={isFetchingLicenses ? 'info' : 'error'}
-                    sx={{ mt: 2 }}
-                    action={
-                      !isFetchingLicenses && (
-                        <Button type="button" onClick={() => reloadLicenses()}>
-                          {formatMessage({ id: 'Retry' })}
-                        </Button>
-                      )
-                    }>
-                    {formatMessage({
-                      id: isFetchingLicenses
-                        ? 'Loading ...'
-                        : 'Error, the document data you are looking for is not available.'
-                    })}
-                  </Alert>
+                (isWaitingForStoredLicense || errorMessages) && (
+                  <Stack spacing={1} sx={{ mt: 2 }}>
+                    {isWaitingForStoredLicense && (
+                      <Alert
+                        severity={isFetchingLicenses ? 'info' : 'error'}
+                        action={
+                          !isFetchingLicenses && (
+                            <Button
+                              type="button"
+                              onClick={() => reloadLicenses()}>
+                              {formatMessage({ id: 'Retry' })}
+                            </Button>
+                          )
+                        }>
+                        {formatMessage({
+                          id: isFetchingLicenses
+                            ? 'Loading ...'
+                            : 'Error, the document data you are looking for is not available.'
+                        })}
+                      </Alert>
+                    )}
+                    {errorMessages?.map(error => (
+                      <Alert severity="error" key={error}>
+                        {formatMessage({ id: error })}
+                      </Alert>
+                    ))}
+                  </Stack>
                 )
               }
               fileError={activeMutation.error?.fileError}
@@ -306,18 +304,6 @@ export const DocumentSubmission = ({ onCancel, onSuccess }) => {
               })}
             </Alert>
           </ConfirmationDialog>
-
-          {errorMessages.length > 0 && (
-            <CenteredBlock>
-              {errorMessages.map(error => (
-                <Fade in={errorMessages.length > 0} key={error}>
-                  <Alert severity="error" sx={{ mt: 0.5 }}>
-                    {formatMessage({ id: error })}
-                  </Alert>
-                </Fade>
-              ))}
-            </CenteredBlock>
-          )}
         </>
       )}
     </div>

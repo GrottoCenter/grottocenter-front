@@ -128,6 +128,53 @@ const renderForm = initialValues =>
     </DocumentFormProvider>,
     { messages }
   );
+const renderArticleAnalysis = pageOffset =>
+  renderWithProviders(
+    <DocumentFormProvider>
+      <DocumentPdfAnalysis
+        file={hostedFile}
+        articlePages="10-12"
+        pageOffset={pageOffset}
+      />
+    </DocumentFormProvider>,
+    { messages }
+  );
+
+it('previews the mapped PDF pages before an article analysis is confirmed', () => {
+  renderArticleAnalysis(4);
+  fireEvent.click(
+    screen.getByRole('button', { name: messages['documentAi.analyze'] })
+  );
+  expect(
+    screen.getByRole('dialog', { name: messages['documentAi.analyzeArticle'] })
+  ).toBeVisible();
+  expect(
+    screen.getByRole('textbox', {
+      name: messages['documentAi.articlePdfPages']
+    })
+  ).toHaveValue('14-16');
+  expect(screen.getByText(messages['documentAi.articleConsent'])).toBeVisible();
+  expect(screen.getByTestId('document-ai-confirm')).toBeEnabled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it('requires valid actual PDF pages when the issue offset is unknown', () => {
+  renderArticleAnalysis(null);
+  fireEvent.click(
+    screen.getByRole('button', { name: messages['documentAi.analyze'] })
+  );
+  const pages = screen.getByRole('textbox', {
+    name: messages['documentAi.articlePdfPages']
+  });
+  const submit = screen.getByTestId('document-ai-confirm');
+  expect(pages).toHaveValue('');
+  expect(submit).toBeDisabled();
+  fireEvent.change(pages, { target: { value: '16-14' } });
+  expect(submit).toBeDisabled();
+  fireEvent.change(pages, { target: { value: '14-16' } });
+  expect(submit).toBeEnabled();
+  expect(fetch).not.toHaveBeenCalled();
+});
 const answer = (descriptions, date = '2010', metadata = {}) =>
   new Response(
     JSON.stringify({

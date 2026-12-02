@@ -103,10 +103,11 @@ describe('FileSelectorInput', () => {
     );
     expect(screen.queryByText('Accepted formats')).not.toBeInTheDocument();
     expect(screen.getByText('.jpg, .pdf, .png, .zip')).toBeVisible();
+    expect(screen.getByText('or')).toBeVisible();
     const dropzone = screen.getByRole('button', {
       name: /Drop files here or click to select/i
     });
-    const input = dropzone.querySelector('input[type="file"]');
+    const input = screen.getByTestId('file-input');
     const clickSpy = vi.spyOn(input, 'click');
     await userEvent.click(dropzone);
     expect(clickSpy).toHaveBeenCalled();
@@ -118,7 +119,7 @@ describe('FileSelectorInput', () => {
     const dropzone = screen.getByRole('button', {
       name: /Drop files here or click to select/i
     });
-    const input = dropzone.querySelector('input[type="file"]');
+    const input = screen.getByTestId('file-input');
     const clickSpy = vi.spyOn(input, 'click');
     dropzone.focus();
     fireEvent.keyDown(dropzone, { key: 'Enter' });
@@ -132,7 +133,7 @@ describe('FileSelectorInput', () => {
     const dropzone = screen.getByRole('button', {
       name: /Drop files here or click to select/i
     });
-    const input = dropzone.querySelector('input[type="file"]');
+    const input = screen.getByTestId('file-input');
     const clickSpy = vi.spyOn(input, 'click');
     await userEvent.click(dropzone);
     fireEvent.keyDown(dropzone, { key: 'Enter' });
@@ -381,7 +382,7 @@ describe('FileSelectorInput', () => {
         'Details for notes.pdf'
       )
     ).toBeVisible();
-    const input = screen.getByTestId('file-dropzone').querySelector('input');
+    const input = screen.getByTestId('file-input');
     const clickSpy = vi.spyOn(input, 'click');
     await userEvent.click(screen.getByText('Details for notes.pdf'));
     expect(clickSpy).not.toHaveBeenCalled();

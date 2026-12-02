@@ -91,9 +91,9 @@ const AuthorAndSharing = ({ disabled = false }) => {
       title={
         showSharing || rules.hasCollectionSharing
           ? 'documentForm.authorAndSharing'
-          : undefined
+          : 'Authors'
       }>
-      <Stack spacing={1.5} sx={{ maxWidth: '48rem' }}>
+      <Stack spacing={1.5}>
         <Stack spacing={1} data-document-field="authors">
           {showQuestion && (
             <FormControl
@@ -104,7 +104,7 @@ const AuthorAndSharing = ({ disabled = false }) => {
               <FormLabel
                 component="legend"
                 id={authorQuestionId}
-                sx={{ fontWeight: 600 }}>
+                sx={{ typography: 'body1', fontWeight: 'medium' }}>
                 {formatMessage({ id: 'documentForm.authorQuestion' })}
               </FormLabel>
               <RadioGroup
@@ -116,11 +116,12 @@ const AuthorAndSharing = ({ disabled = false }) => {
                 value={selectedAuthor}
                 sx={{
                   flexDirection: { xs: 'column', sm: 'row' },
-                  gap: { xs: 0, sm: 2 }
+                  gap: { xs: 0, sm: 1 }
                 }}
                 onChange={chooseAuthor}>
                 <FormControlLabel
                   value="me"
+                  sx={{ mx: 0 }}
                   control={
                     <Radio
                       sx={{ minWidth: 44, minHeight: 44 }}
@@ -134,6 +135,7 @@ const AuthorAndSharing = ({ disabled = false }) => {
                 />
                 <FormControlLabel
                   value="other"
+                  sx={{ mx: 0 }}
                   control={
                     <Radio
                       sx={{ minWidth: 44, minHeight: 44 }}

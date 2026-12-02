@@ -7,19 +7,22 @@ import {
   FormControl,
   FormControlLabel,
   FormLabel,
-  Link,
+  IconButton,
   MenuItem,
+  Popover,
   Radio,
   RadioGroup,
   Stack,
   TextField,
   Typography
 } from '@mui/material';
+import AppLink from '@/components/common/AppLink';
 import {
   DEFAULT_DOCUMENT_LICENSE,
   getLicenseName
 } from '@/components/common/LicenseTag/helpers';
 import { useLicenses, findLicenseByName } from '@/hooks';
+import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import DocumentFieldError from '../DocumentFieldError';
 import { DocumentFormContext } from '../Provider';
 import AuthorizationGrantedLicense from './AuthorizationGrantedLicense';
@@ -65,16 +68,23 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     invalidField,
     updateAttribute
   } = useContext(DocumentFormContext);
-  const [showHelp, setShowHelp] = useState(false);
+  const [helpAnchor, setHelpAnchor] = useState(null);
   const groupId = useId();
   const helpId = useId();
+  const helpLabel = formatMessage({ id: 'documentForm.sharingHelp' });
   const option = document.selectOptionAuthorizationDocument;
+  const isRightsHolder = option === AUTHORIZATION_FROM_AUTHOR;
+  const hasAuthorization = option === DOCUMENT_AUTHORIZE_TO_PUBLISH;
+  const authorization = document.authorizationDocument;
   const inherited =
+    hasAuthorization &&
+    authorization?.id &&
     document.inheritedPublicationRights &&
     (grantedPublicationLicense?.license ||
       grantedPublicationLicense?.isLoading);
-  const isRightsHolder = option === AUTHORIZATION_FROM_AUTHOR;
-  const hasAuthorization = option === DOCUMENT_AUTHORIZE_TO_PUBLISH;
+  const isArticle = document.type === DocumentTypes.ARTICLE;
+  const shouldVerifyInheritedAuthorization =
+    isArticle && document.files.some(file => file.state !== IS_DELETED);
   const {
     data: licenses,
     isLoading,
@@ -87,7 +97,9 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
   const showChoices = !ownWork && !hasStoredAuthorization;
   const licenseName = getLicenseName(document.license);
   const resolvedLicense = findLicenseByName(licenses, licenseName);
-  const defaultLicense = findLicenseByName(licenses, DEFAULT_DOCUMENT_LICENSE);
+  const defaultLicense = isArticle
+    ? null
+    : findLicenseByName(licenses, DEFAULT_DOCUMENT_LICENSE);
   const unknownLicense = !!licenses && !!licenseName && !resolvedLicense;
 
   useEffect(() => {
@@ -126,35 +138,30 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     updateAttribute('authorizationDocument', null);
     updateAttribute(
       'license',
-      value === AUTHORIZATION_FROM_AUTHOR
+      value === AUTHORIZATION_FROM_AUTHOR && !isArticle
         ? (defaultLicense ?? DEFAULT_DOCUMENT_LICENSE)
         : null
     );
   };
 
   const sharingHelp = (
-    <Link
-      component="button"
+    <IconButton
       type="button"
-      variant="body2"
-      aria-expanded={showHelp}
-      aria-controls={showHelp ? helpId : undefined}
+      aria-label={helpLabel}
+      aria-haspopup="dialog"
+      aria-expanded={Boolean(helpAnchor)}
+      aria-controls={helpAnchor ? helpId : undefined}
+      data-testid="document-sharing-help"
       sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 0.5,
-        minHeight: { xs: 44, sm: 32 },
-        textAlign: 'start'
+        flexShrink: 0,
+        width: 44,
+        height: 44,
+        color: 'text.secondary',
+        mt: isNewDocument ? 0 : 0.75
       }}
-      onClick={() => setShowHelp(value => !value)}>
+      onClick={event => setHelpAnchor(event.currentTarget)}>
       <HelpOutlineIcon fontSize="small" />
-      {formatMessage({ id: 'documentForm.sharingHelp' })}
-    </Link>
-  );
-  const sharingHelpContent = showHelp && (
-    <Alert id={helpId} severity="info">
-      {formatMessage({ id: 'documentForm.unknownRights' })}
-    </Alert>
+    </IconButton>
   );
 
   if (inherited) {
@@ -163,13 +170,23 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
         <Stack spacing={0.5}>
           <Typography variant="body2">
             {formatMessage(
-              { id: 'documentForm.inheritedSharing' },
+              {
+                id: shouldVerifyInheritedAuthorization
+                  ? 'documentForm.inheritedArticleAuthorization'
+                  : 'documentForm.inheritedSharing'
+              },
               { parent: document.parent?.title }
             )}
           </Typography>
-          <Typography variant="body2">
-            {document.authorizationDocument?.title}
-          </Typography>
+          <AppLink
+            to={`/ui/documents/${authorization.id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            variant="body2"
+            sx={{ alignSelf: 'flex-start', overflowWrap: 'anywhere' }}>
+            {authorization.title ||
+              formatMessage({ id: 'Authorization To Publish' })}
+          </AppLink>
           <AuthorizationGrantedLicense />
         </Stack>
       </Alert>
@@ -188,21 +205,15 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
           required
           disabled={disabled}
           error={invalidField === 'sharing'}>
-          <Stack
-            direction="row"
-            useFlexGap
-            spacing={{ xs: 0, sm: 2 }}
-            sx={{
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: { xs: 'flex-start', sm: 'space-between' }
-            }}>
-            <FormLabel component="span" id={groupId} sx={{ fontWeight: 600 }}>
+          <Stack direction="row" sx={{ alignItems: 'center' }}>
+            <FormLabel
+              component="span"
+              id={groupId}
+              sx={{ typography: 'body1', fontWeight: 'medium' }}>
               {formatMessage({ id: 'documentForm.sharingQuestion' })}
             </FormLabel>
             {sharingHelp}
           </Stack>
-          {sharingHelpContent}
           <RadioGroup
             aria-labelledby={groupId}
             aria-invalid={invalidField === 'sharing' || undefined}
@@ -211,7 +222,7 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
             }
             aria-required="true"
             value={option ?? ''}
-            sx={{ gap: 0.5, mt: 0.5 }}
+            sx={{ gap: 0.5 }}
             onChange={event => selectOption(event.target.value)}>
             {thirdPartyChoices.map(([value, label, testId]) => (
               <FormControlLabel
@@ -241,34 +252,58 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
           />
         </FormControl>
       )}
-      {!isNewDocument && showChoices && (
-        <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
-          {sharingHelp}
-          {sharingHelpContent}
+      {!isNewDocument && !hasStoredAuthorization && (
+        <Stack
+          direction="row"
+          useFlexGap
+          spacing={0.5}
+          sx={{ alignItems: 'flex-start' }}>
+          <TextField
+            select
+            fullWidth
+            required
+            error={invalidField === 'sharing'}
+            data-testid="document-sharing-basis"
+            disabled={disabled}
+            label={formatMessage({ id: 'documentForm.sharingBasis' })}
+            value={hasValidOption ? option : ''}
+            onChange={event => selectOption(event.target.value)}
+            helperText={
+              !hasValidOption &&
+              formatMessage({ id: 'documentForm.missingSharing' })
+            }>
+            {editChoices.map(([value, label, testId]) => (
+              <MenuItem key={value} value={value} data-testid={testId}>
+                {formatMessage({ id: label })}
+              </MenuItem>
+            ))}
+          </TextField>
+          {showChoices && sharingHelp}
         </Stack>
       )}
-      {!isNewDocument && !hasStoredAuthorization && (
-        <TextField
-          select
-          fullWidth
-          required
-          error={invalidField === 'sharing'}
-          data-testid="document-sharing-basis"
-          disabled={disabled}
-          label={formatMessage({ id: 'documentForm.sharingBasis' })}
-          value={hasValidOption ? option : ''}
-          onChange={event => selectOption(event.target.value)}
-          helperText={
-            !hasValidOption &&
-            formatMessage({ id: 'documentForm.missingSharing' })
-          }>
-          {editChoices.map(([value, label, testId]) => (
-            <MenuItem key={value} value={value} data-testid={testId}>
-              {formatMessage({ id: label })}
-            </MenuItem>
-          ))}
-        </TextField>
-      )}
+      <Popover
+        open={Boolean(helpAnchor)}
+        anchorEl={helpAnchor}
+        onClose={() => setHelpAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
+        slotProps={{
+          paper: {
+            id: helpId,
+            role: 'dialog',
+            'aria-modal': true,
+            'aria-label': helpLabel,
+            'aria-describedby': `${helpId}-text`,
+            sx: {
+              maxWidth: theme => `min(36ch, calc(100vw - ${theme.spacing(4)}))`,
+              p: 1.5
+            }
+          }
+        }}>
+        <Typography id={`${helpId}-text`} variant="body2">
+          {formatMessage({ id: 'documentForm.unknownRights' })}
+        </Typography>
+      </Popover>
       {(hasAuthorization || hasStoredAuthorization) && (
         <PublicationAuthorization disabled={disabled} />
       )}

@@ -126,6 +126,17 @@ describe('Contextual document creation', () => {
         'have.value',
         parent.title
       );
+      cy.get('[data-testid="document-parent"]')
+        .should(([field]) => {
+          const fileInput = field.ownerDocument.querySelector(
+            '[data-testid="file-input"]'
+          );
+          expect(field.compareDocumentPosition(fileInput)).to.equal(
+            Node.DOCUMENT_POSITION_FOLLOWING
+          );
+        })
+        .find('[data-testid="document-type-icon"]')
+        .should('be.visible');
       cy.wait(['@licenses', '@fileFormats', '@identifierTypes', '@subjects']);
       cy.get('@createDocument.all').should('have.length', 0);
       cy.get('[data-testid="document-submit"]').should('be.enabled');

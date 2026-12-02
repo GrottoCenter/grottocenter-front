@@ -24,6 +24,7 @@ import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import OrganizationIcon from '@/components/common/OrganizationIcon';
 import { LicenseBadge } from '@/components/common/LicenseTag';
+import { DEFAULT_DOCUMENT_LICENSE } from '@/components/common/LicenseTag/helpers';
 import {
   DEFAULT_COLLECTION_SORT_ORDER,
   DOCUMENT_SORT_ORDERS,
@@ -107,6 +108,11 @@ import {
 // `type` field to look it up from.
 const AuthorizationIcon =
   DOCUMENT_TYPE_ICONS[DocumentTypes.AUTHORIZATION_TO_PUBLISH];
+
+const getDocumentMetadataLicense = (document, files = document?.files) =>
+  files?.length || documentTypeHelpers.isAuthorizationToPublish(document?.type)
+    ? document?.license
+    : undefined;
 
 const InternalTextLink = ({ value, url, icon }) => (
   <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -238,19 +244,6 @@ const Document = ({
     permissions.isModerator && canAssociateEntrances;
   const isEntranceSearchOpen = canAssociateEntrances && isEntranceSearchVisible;
 
-  // The document detail only carries the license name; resolve the full license
-  // object (for its deed URL) from the licenses list.
-  //
-  // Stay `undefined` until the licenses list is loaded — otherwise the badge
-  // renders once with the bare name string (no deed URL), then re-renders as
-  // an object once the list arrives, causing a visible flicker where the
-  // link suddenly materialises.
-  const licenseObject = licenses
-    ? (findLicenseByName(licenses, documentData?.license) ??
-        documentData?.license) ||
-      undefined
-    : undefined;
-
   let onEdit = null;
   let onDelete = null;
   if (permissions.isAuth && !documentData?.isDeleted) {
@@ -358,19 +351,38 @@ const Document = ({
     [documentData, pageFiles]
   );
 
-  // Article page numbers apply only to the parent publication's PDF.
-  const externalPdfUrl = useMemo(() => {
-    const ownPdfUrl = findDocumentPdfUrl(documentData);
-    if (ownPdfUrl) return ownPdfUrl;
-
-    const parent = documentData?.parent;
-    const parentPdfUrl = findDocumentPdfUrl(parent);
-    const offset =
-      parent?.identifierType === 'url' && parentPdfUrl === parent.identifier
-        ? parent.identifierPdfPageOffset
-        : null;
-    return withPdfPage(parentPdfUrl, pageRanges[0]?.start, offset);
-  }, [documentData, pageRanges]);
+  const isArticle = documentTypeHelpers.isArticle(documentData?.type);
+  const parent = documentData?.parent;
+  const ownPdfUrl = findDocumentPdfUrl(documentData);
+  const parentPdfUrl = findDocumentPdfUrl(parent);
+  const parentPdfOffset =
+    parent?.identifierType === 'url' && parentPdfUrl === parent.identifier
+      ? parent.identifierPdfPageOffset
+      : null;
+  const externalPdfUrl =
+    ownPdfUrl ??
+    withPdfPage(parentPdfUrl, pageRanges[0]?.start, parentPdfOffset);
+  const hasArticleFiles = isArticle && !!documentData.files?.length;
+  const documentLicense = documentData?.license;
+  // The API also fills in CC BY-SA for file-free references saved without a license.
+  const hasArticleLicense =
+    isArticle &&
+    !!documentLicense &&
+    (hasArticleFiles ||
+      !!documentData.option ||
+      !!documentData.authorizationDocument?.id ||
+      documentLicense !== DEFAULT_DOCUMENT_LICENSE);
+  const showsIssuePdf =
+    pageFiles.length > 0 ||
+    (!!parentPdfUrl && !ownPdfUrl && allFiles.length === 0);
+  const issueId =
+    isArticle && !hasArticleLicense && showsIssuePdf ? parent?.id : null;
+  // The embedded parent identifies the PDF. Its full record carries the license.
+  const { data: issue } = useDocument(issueId);
+  const issueLicense =
+    issueId && issue?.id && String(issue.id) === String(issueId)
+      ? getDocumentMetadataLicense(issue)
+      : undefined;
 
   const childIssues = useMemo(
     () => (documentChildren ?? []).filter(d => d.type === 'Issue'),
@@ -455,6 +467,18 @@ const Document = ({
   const hasLinkedEntities = linkedEntities.length > 0;
   const docType = documentData?.type;
   const hasGrantedLicense = isAuthorizationToPublish(docType);
+  const metadataLicense = isArticle
+    ? (hasArticleLicense && documentLicense) || issueLicense
+    : getDocumentMetadataLicense(documentData, allFiles);
+  // Wait for the deed URL so the badge doesn't change into a link after rendering.
+  const licenseObject = licenses
+    ? (findLicenseByName(licenses, metadataLicense) ?? metadataLicense)
+    : undefined;
+  let licenseLabel = 'License';
+  if (hasGrantedLicense) licenseLabel = 'documentForm.grantedLicense';
+  else if (issueLicense) licenseLabel = 'documentDetails.issueLicense';
+  else if (hasArticleFiles)
+    licenseLabel = 'documentDetails.articleFilesLicense';
   const childType = isCollection(docType)
     ? DocumentTypes.ISSUE
     : DocumentTypes.ARTICLE;
@@ -841,36 +865,31 @@ const Document = ({
                           label={formatMessage({ id: 'Issue' })}
                           value={documentData.issue}
                         />
-                        {documentData.license &&
-                          (hasGrantedLicense || allFiles.length > 0) && (
-                            <DetailItem
-                              label={formatMessage({
-                                id: hasGrantedLicense
-                                  ? 'documentForm.grantedLicense'
-                                  : 'License'
-                              })}
-                              value={
-                                <Stack
-                                  spacing={0.5}
-                                  sx={{ alignItems: 'flex-start' }}>
-                                  <LicenseBadge
-                                    license={licenseObject}
-                                    linkToDeed
-                                    size={40}
-                                  />
-                                  {hasGrantedLicense && (
-                                    <Typography
-                                      variant="caption"
-                                      color="text.secondary">
-                                      {formatMessage({
-                                        id: 'documentForm.grantedLicenseScope'
-                                      })}
-                                    </Typography>
-                                  )}
-                                </Stack>
-                              }
-                            />
-                          )}
+                        {metadataLicense && (
+                          <DetailItem
+                            label={formatMessage({ id: licenseLabel })}
+                            value={
+                              <Stack
+                                spacing={0.5}
+                                sx={{ alignItems: 'flex-start' }}>
+                                <LicenseBadge
+                                  license={licenseObject}
+                                  linkToDeed
+                                  size={40}
+                                />
+                                {hasGrantedLicense && (
+                                  <Typography
+                                    variant="caption"
+                                    color="text.secondary">
+                                    {formatMessage({
+                                      id: 'documentForm.grantedLicenseScope'
+                                    })}
+                                  </Typography>
+                                )}
+                              </Stack>
+                            }
+                          />
+                        )}
                         <DetailItem
                           fullWidth
                           label={formatMessage({ id: 'Parent document' })}

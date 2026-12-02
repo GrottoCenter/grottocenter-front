@@ -21,15 +21,12 @@ const renderPages = pages => {
 
 describe('PagesEditor', () => {
   it.each([null, undefined])(
-    'renders missing pages (%s) with accessible help',
+    'renders missing pages (%s) with the example in the field label',
     pages => {
       renderPages(pages);
       const input = screen.getByRole('textbox', { name: PAGES_LABEL });
       expect(input).toHaveValue('');
       expect(input).toHaveAttribute('maxLength', '20');
-      expect(input).toHaveAccessibleDescription(
-        'Enter the page or page range where the article appears, using the page numbers printed in the document.'
-      );
     }
   );
 

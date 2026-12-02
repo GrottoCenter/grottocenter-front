@@ -37,11 +37,13 @@ const PublicationAuthorization = ({ disabled = false, required = true }) => {
     <Stack
       spacing={1.25}
       data-document-field="authorization"
-      sx={{
-        bgcolor: 'background.default',
-        borderRadius: 1,
-        p: { xs: 1.5, sm: 2 }
-      }}>
+      sx={
+        hasSelection && {
+          bgcolor: 'background.default',
+          borderRadius: 1,
+          p: { xs: 1.5, sm: 2 }
+        }
+      }>
       {showSearch ? (
         <>
           <AuthorizationDocumentSelect

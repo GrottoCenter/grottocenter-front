@@ -8,20 +8,14 @@ const PagesEditor = () => {
   const { formatMessage } = useIntl();
   const { document, updateAttribute } = useContext(DocumentFormContext);
   const pages = document.pages ?? '';
+  const label = formatMessage({ id: 'Pages (e.g. 10 or 10-12)' });
 
   return (
     <StringInput
-      helperText={formatMessage({
-        id: 'Enter the page or page range where the article appears, using the page numbers printed in the document.'
-      })}
-      valueName={formatMessage({ id: 'Pages (e.g. 10 or 10-12)' })}
+      valueName={label}
       value={pages}
       maxLength={TEXT_LENGTH_LIMITS.DOCUMENT_PAGES}
-      errorText={
-        !isDocumentPagesFormatValid(pages)
-          ? formatMessage({ id: 'Pages (e.g. 10 or 10-12)' })
-          : undefined
-      }
+      errorText={!isDocumentPagesFormatValid(pages) ? label : undefined}
       onValueChange={value => {
         if (/^(\d+-?\d*)?$/.test(value)) updateAttribute('pages', value);
       }}

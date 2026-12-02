@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Alert, Button, CircularProgress, Stack } from '@mui/material';
+import { Alert, Button, Skeleton, Stack } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import FetchErrorState from '@/components/common/FetchErrorState';
@@ -36,12 +36,13 @@ const DocumentEdit = ({
     else navigate(`/ui/documents/${documentId}`);
   };
 
+  let content;
   if (
     error ||
     isPaused ||
     (requireUpdate && (currentQuery.error || currentQuery.isPaused))
   ) {
-    return (
+    content = (
       <FetchErrorState
         error={error || currentQuery.error}
         isPaused={isPaused || currentQuery.isPaused}
@@ -52,15 +53,21 @@ const DocumentEdit = ({
         }}
       />
     );
-  }
-  if (isPending || !details?.id || (requireUpdate && currentQuery.isPending)) {
-    return <CircularProgress />;
-  }
-  // PUT replaces the entire pending snapshot and only accepts new files as
-  // uploads. Re-saving stored newFiles would silently drop them. Keep this
-  // exceptional case read-only rather than introducing download/reupload here.
-  if (requireUpdate && details.newFiles?.length) {
-    return (
+  } else if (
+    isPending ||
+    !details?.id ||
+    (requireUpdate && currentQuery.isPending)
+  ) {
+    content = (
+      <Stack spacing={2} aria-busy="true">
+        <Skeleton variant="rounded" height={48} />
+        <Skeleton variant="rounded" height={56} />
+        <Skeleton variant="rounded" height={104} />
+      </Stack>
+    );
+  } else if (requireUpdate && details.newFiles?.length) {
+    // Saving a pending snapshot with uploaded files would drop those files.
+    content = (
       <Stack spacing={1}>
         <Alert severity="info">
           {formatMessage({ id: 'documentModeration.pendingFilesEdit' })}
@@ -68,25 +75,26 @@ const DocumentEdit = ({
         <Button onClick={onCancel}>{formatMessage({ id: 'Cancel' })}</Button>
       </Stack>
     );
+  } else {
+    content = (
+      <DocumentSubmission
+        allowEntityCreation={allowEntityCreation}
+        persistedDocument={requireUpdate ? currentQuery.data : undefined}
+        initialValues={
+          requireUpdate
+            ? prepareDocumentEdit(currentQuery.data, details)
+            : details
+        }
+        onCancel={onCancel}
+        onSuccess={handleSuccess}
+      />
+    );
   }
 
-  return (
-    <Layout
-      title={formatMessage({ id: 'Edit document' })}
-      content={
-        <DocumentSubmission
-          allowEntityCreation={allowEntityCreation}
-          persistedDocument={requireUpdate ? currentQuery.data : undefined}
-          initialValues={
-            requireUpdate
-              ? prepareDocumentEdit(currentQuery.data, details)
-              : details
-          }
-          onCancel={onCancel}
-          onSuccess={handleSuccess}
-        />
-      }
-    />
+  return documentIdFromRoute ? (
+    <Layout title={formatMessage({ id: 'Edit document' })} content={content} />
+  ) : (
+    content
   );
 };
 

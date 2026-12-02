@@ -162,6 +162,21 @@ const enterTitle = value => {
   );
 };
 
+const selectArticleIssue = async issue => {
+  const defaultGet = apiGet.getMockImplementation();
+  apiGet.mockImplementation(url =>
+    url === `${getDocumentDetailsUrl}${issue.id}`
+      ? Promise.resolve(issue)
+      : defaultGet(url)
+  );
+  apiPost.mockResolvedValue({ results: [issue] });
+  fireEvent.click(await screen.findByTestId('document-other-types-toggle'));
+  fireEvent.click(screen.getByTestId('document-type-18'));
+  const user = userEvent.setup();
+  await user.type(screen.getByTestId('document-parent-search'), issue.title);
+  await user.click(await screen.findByRole('option', { name: /Issue 42/ }));
+};
+
 describe('editing document publication rights', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -177,6 +192,7 @@ describe('editing document publication rights', () => {
           { id: 4, name: 'Collection' },
           { id: 5, name: 'Image' },
           { id: 6, name: 'Book' },
+          { id: 18, name: 'Article' },
           { id: 20, name: 'Authorization To Publish' }
         ],
         fileFormats: [{ mimeType: 'application/pdf', extension: 'pdf' }],
@@ -264,6 +280,56 @@ describe('editing document publication rights', () => {
       fireEvent.click(submit);
       expect(apiPutForm).not.toHaveBeenCalled();
     });
+  });
+
+  it('links the inherited authorization and names its source issue for article attachments', async () => {
+    const { container } = renderSubmission({}, { isNewDocument: true });
+    await selectArticleIssue({
+      ...initialDocument,
+      option: DOCUMENT_AUTHORIZE_TO_PUBLISH
+    });
+    const inherited = await screen.findByTestId('document-inherited-sharing');
+    expect(inherited).toHaveTextContent(
+      'These sharing conditions come from Issue 42.'
+    );
+    await addFile(container);
+    fireEvent.click(screen.getByTestId('document-author-me'));
+    const sharing = await screen.findByTestId('document-inherited-sharing');
+    expect(sharing).toHaveTextContent(
+      'This publication authorization comes from the issue Issue 42.'
+    );
+    expect(sharing).toHaveTextContent(
+      'Check that it also covers the files added to the article.'
+    );
+    expect(
+      within(sharing).getByRole('link', { name: permission.title })
+    ).toHaveAttribute('href', '/ui/documents/99');
+    expect(
+      await within(sharing).findByRole('img', { name: 'CC-BY' })
+    ).toBeVisible();
+  });
+
+  it('requires an explicit license for an article attachment without inherited authorization', async () => {
+    const { container } = renderSubmission({}, { isNewDocument: true });
+    await selectArticleIssue({
+      ...initialDocument,
+      authorizationDocument: null
+    });
+    enterTitle('An article with an attachment');
+    expect(screen.queryByTestId('document-license')).not.toBeInTheDocument();
+    await addFile(container);
+    fireEvent.click(screen.getByTestId('document-author-me'));
+    const license = await screen.findByTestId('document-license');
+    expect(within(license).queryByRole('img')).not.toBeInTheDocument();
+    const submit = screen.getByTestId('document-submit');
+    fireEvent.click(submit);
+    expect(apiPostForm).not.toHaveBeenCalled();
+
+    await selectLicense(ccBySa.id);
+    fireEvent.click(submit);
+    await waitFor(() => expect(apiPostForm).toHaveBeenCalledOnce());
+    const [, body] = apiPostForm.mock.calls[0];
+    expect(body.get('license[id]')).toBe('1');
   });
 
   it('submits a new file with the granted license and inferred authorization without reselecting the parent', async () => {
@@ -914,9 +980,7 @@ describe('editing document publication rights', () => {
     fireEvent.click(await screen.findByTestId('document-type-6'));
     expect(screen.queryByTestId('document-author-me')).not.toBeInTheDocument();
     expect(screen.queryByTestId('document-license')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: 'Authors' })
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Authors' })).toBeVisible();
     expect(screen.getByTestId('document-authors')).toBeVisible();
     fireEvent.click(
       screen.getByRole('button', { name: 'Add me as an author' })
@@ -955,7 +1019,7 @@ describe('editing document publication rights', () => {
     ).toBeVisible();
   });
 
-  it('gives inline help and requires an explicit license for a file credited to someone else', async () => {
+  it('opens sharing help by keyboard and requires an explicit license for a third-party file', async () => {
     const { container } = renderSubmission({}, { isNewDocument: true });
     fireEvent.click(await screen.findByTestId('document-type-6'));
     await addFile(container);
@@ -982,17 +1046,24 @@ describe('editing document publication rights', () => {
       )
     ).toBeVisible();
     const helpButton = screen.getByRole('button', { name: /help me choose/ });
-    fireEvent.click(helpButton);
-    const guidance = screen.getByText(/check with the rights holder/);
-    expect(guidance).toBeVisible();
+    expect(helpButton).toHaveAttribute('aria-expanded', 'false');
+    const user = userEvent.setup();
+    helpButton.focus();
+    await user.keyboard('{Enter}');
+    const guidance = await screen.findByRole('dialog', {
+      name: /help me choose/
+    });
+    expect(guidance).toHaveTextContent(/check with the rights holder/);
+    expect(helpButton).toHaveAttribute('aria-expanded', 'true');
+    expect(apiPostForm).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(guidance).not.toBeInTheDocument());
+    expect(helpButton).toHaveFocus();
     fireEvent.click(screen.getByTestId('document-submit'));
     expect(apiPostForm).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('publication-license-in-file'));
     const license = screen.getByTestId('document-license');
     expect(helpButton.compareDocumentPosition(license)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING
-    );
-    expect(guidance.compareDocumentPosition(license)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING
     );
     fireEvent.click(screen.getByTestId('document-submit'));

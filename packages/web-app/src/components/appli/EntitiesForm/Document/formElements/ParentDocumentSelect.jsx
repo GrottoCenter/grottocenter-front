@@ -27,10 +27,11 @@ const ParentDocumentSelect = ({
   const { document, invalidField, selectParent } =
     useContext(DocumentFormContext);
   const value = document.parent;
-  const filter = useMemo(() => {
-    const parentType = getParentDocumentType(document.type);
-    return parentType ? { type: parentType } : {};
-  }, [document.type]);
+  const parentType = getParentDocumentType(document.type);
+  const filter = useMemo(
+    () => (parentType ? { type: parentType } : {}),
+    [parentType]
+  );
   const { inputValue, setInputValue, results, isLoading, hasError } =
     useEntitySearch(DOCUMENTS, {
       filter,
@@ -40,7 +41,7 @@ const ParentDocumentSelect = ({
     value && !results.some(option => String(option.id) === String(value.id))
       ? [value, ...results]
       : results;
-  const TypeIcon = getDocumentTypeIcon(value?.type);
+  const TypeIcon = getDocumentTypeIcon(parentType ?? value?.type);
   const emptyText =
     inputValue.trim().length >= AUTOCOMPLETE_MIN_CHARACTERS
       ? formatMessage({ id: 'No results' })
@@ -97,7 +98,7 @@ const ParentDocumentSelect = ({
             loading={isLoading}
             testId="document-parent-search"
             selectedIcon={
-              value && (
+              (parentType || value) && (
                 <TypeIcon
                   fontSize="small"
                   color="primary"

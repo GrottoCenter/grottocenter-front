@@ -6,11 +6,15 @@ import { ReadableStream, WritableStream } from 'node:stream/web';
 import { apiPostWithHeaders } from '@/api/client';
 import { analyzeDocumentUrl, ssoAuthTokenUrl } from '@/conf/apiRoutes';
 import queryClient from '@/conf/queryClient';
+import { buildArticleAnalysisExcerpt } from '@/pdf/shared/buildArticleAnalysisExcerpt';
 import store from '@/store';
 import { DOCUMENT_AI_MAX_FILE_SIZE } from '@/utils/documentAnalysis';
 import { useAnalyzeDocument } from './useAnalyzeDocument';
 
 vi.mock('@/api/client', () => ({ apiPostWithHeaders: vi.fn() }));
+vi.mock('@/pdf/shared/buildArticleAnalysisExcerpt', () => ({
+  buildArticleAnalysisExcerpt: vi.fn()
+}));
 vi.mock('@/store', () => ({
   default: { getState: vi.fn(), dispatch: vi.fn() }
 }));
@@ -100,6 +104,53 @@ it('obtains a fresh documents token, uploads multipart and keeps only main-docum
   });
   await act(async () => result.current.mutateAsync(variables()));
   expect(apiPostWithHeaders).toHaveBeenCalledTimes(2);
+});
+
+it('uploads only the article excerpt when PDF pages were selected', async () => {
+  const excerpt = new File(['%PDF article only'], 'article.pdf', {
+    type: 'application/pdf'
+  });
+  const pageRanges = [{ start: 14, end: 16 }];
+  buildArticleAnalysisExcerpt.mockResolvedValueOnce(excerpt);
+  fetch.mockResolvedValueOnce(new Response('%PDF parent issue'));
+  const { result } = renderAnalysis();
+  await act(async () =>
+    result.current.mutateAsync({ ...variables(), file: hostedFile, pageRanges })
+  );
+
+  expect(fetch.mock.calls[0][0]).toBe(hostedFile.completePath);
+  expect(buildArticleAnalysisExcerpt).toHaveBeenCalledWith(
+    expect.objectContaining({ name: hostedFile.fileName }),
+    pageRanges,
+    expect.any(AbortSignal)
+  );
+  const [url, options] = fetch.mock.calls[1];
+  expect(url).toBe(analyzeDocumentUrl);
+  const uploaded = options.body.get('file');
+  expect(uploaded.name).toBe(excerpt.name);
+  const content = await new Promise(resolve => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.readAsText(uploaded);
+  });
+  expect(content).toBe('%PDF article only');
+});
+
+it('stops without sending the issue when excerpt extraction fails', async () => {
+  fetch.mockResolvedValueOnce(new Response('%PDF parent issue'));
+  buildArticleAnalysisExcerpt.mockRejectedValueOnce(new Error('Invalid pages'));
+  const { result } = renderAnalysis();
+  await act(async () => {
+    await expect(
+      result.current.mutateAsync({
+        ...variables(),
+        file: hostedFile,
+        pageRanges: [{ start: 5, end: 8 }]
+      })
+    ).rejects.toThrow('Invalid pages');
+  });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(apiPostWithHeaders).not.toHaveBeenCalled();
 });
 
 it('forwards a fresh API trace id for each attempt after an analysis failure', async () => {

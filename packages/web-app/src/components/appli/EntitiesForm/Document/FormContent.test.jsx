@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 import { renderWithProviders } from '@/test/renderWithProviders';
+import { useDocument } from '@/hooks/queries/useDocument';
 import {
   DocumentTypes,
   documentTypeHelpers
@@ -20,6 +21,7 @@ vi.mock('@/hooks', () => ({
 }));
 
 vi.mock('./formElements/DocumentTypeSelect', () => ({ default: () => null }));
+vi.mock('@/hooks/queries/useDocument', () => ({ useDocument: vi.fn() }));
 vi.mock('./formElements/AuthorAndSharing', () => ({ default: () => null }));
 vi.mock('@/components/common/LanguageSelect', () => ({ default: () => null }));
 vi.mock('./formElements/ParentDocumentSelect', () => ({ default: () => null }));
@@ -32,7 +34,20 @@ vi.mock('./formElements/MultipleSubjectsSelect', () => ({
 vi.mock('@/components/appli/OrganizationSelect', () => ({
   default: () => null
 }));
-vi.mock('./formElements/AddFileForm', () => ({ default: () => null }));
+vi.mock('./formElements/AddFileForm', () => ({
+  default: ({ showUploader, files }) => (
+    <>
+      {showUploader && <button type="button">Choose files</button>}
+      {files.map(file => (
+        <span key={file.fileName}>{file.fileName}</span>
+      ))}
+    </>
+  )
+}));
+
+beforeEach(() => {
+  useDocument.mockReturnValue({});
+});
 
 const ValidationControls = () => {
   const { updateAttribute, blockingField, flagValidationError } =
@@ -177,11 +192,119 @@ describe('Document publication date visibility', () => {
   });
 });
 
-it('shows the issue number in the main form for periodical issues', () => {
-  renderForm({ type: DocumentTypes.ISSUE });
+it('puts the collection before files and the issue number in the main form', () => {
+  const { container } = renderForm({ type: DocumentTypes.ISSUE });
+  const parents = container.querySelectorAll('[data-document-field="parent"]');
+  expect(parents).toHaveLength(1);
+  const [parent] = parents;
+  expect(
+    parent.compareDocumentPosition(
+      screen.getByRole('button', { name: 'Choose files' })
+    )
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(
+    parent.compareDocumentPosition(screen.getByTestId('document-title'))
+  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   const input = screen.getByRole('textbox', { name: 'Periodical issue' });
   expect(input).toBeVisible();
   expect(
     input.closest('[data-testid="document-advanced-metadata"]')
   ).toBeNull();
+});
+
+describe('Article publication source', () => {
+  const parent = { id: 21, type: DocumentTypes.ISSUE, title: 'Issue 21' };
+  const renderArticle = overrides =>
+    renderForm({ type: DocumentTypes.ARTICLE, parent, ...overrides });
+  const disclosureName = messages['documentForm.addArticleFiles'];
+  const findPicker = () =>
+    screen.queryByRole('button', { name: 'Choose files' });
+
+  it('hides the upload before an issue is selected', () => {
+    renderArticle({ parent: null });
+    expect(findPicker()).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: disclosureName })
+    ).not.toBeInTheDocument();
+  });
+
+  it('waits for the issue details before showing a file picker', () => {
+    useDocument.mockReturnValue({ isPending: true });
+    renderArticle();
+    expect(findPicker()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ files: [{ fileName: 'Issue.PDF' }] }, 'documentForm.issueHasPdfFile'],
+    [
+      {
+        identifier: 'https://example.org/issue.pdf?download=1',
+        identifierType: 'url'
+      },
+      'documentForm.issueHasPdfLink'
+    ]
+  ])('discloses the standard upload for a PDF source', (source, status) => {
+    useDocument.mockReturnValue({
+      data: { ...parent, ...source },
+      isSuccess: true
+    });
+    renderArticle();
+    expect(useDocument).toHaveBeenCalledWith(parent.id);
+    expect(
+      screen.getByRole('group', { name: 'Files' })
+    ).toHaveAccessibleDescription(
+      `${messages[status]} ${messages['documentForm.articlePagesSuffice']}`
+    );
+    expect(
+      screen.getByRole('textbox', { name: 'Pages (e.g. 10 or 10-12)' })
+    ).toBeVisible();
+    expect(
+      screen.getByRole('textbox', { name: 'Exact title of the article' })
+    ).toBeRequired();
+    expect(
+      screen.getByRole('textbox', { name: 'Article summary' })
+    ).toBeVisible();
+    const disclosure = screen.getByRole('button', { name: disclosureName });
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    expect(findPicker()).not.toBeInTheDocument();
+    fireEvent.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(findPicker()).toBeVisible();
+  });
+
+  it('shows the upload area by default for an issue without a PDF', () => {
+    useDocument.mockReturnValue({ data: parent, isSuccess: true });
+    renderArticle();
+    expect(
+      screen.getByText(messages['documentForm.issueHasNoPdf'])
+    ).toBeVisible();
+    expect(findPicker()).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: disclosureName })
+    ).not.toBeInTheDocument();
+  });
+
+  it('allows independent uploads after an issue lookup fails', () => {
+    useDocument.mockReturnValue({ isError: true });
+    renderArticle();
+    expect(findPicker()).toBeVisible();
+    expect(
+      screen.queryByText(messages['documentForm.issueHasNoPdf'])
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens the upload for existing files and keeps them visible when collapsed', () => {
+    useDocument.mockReturnValue({
+      data: { ...parent, files: [{ fileName: 'issue.pdf' }] },
+      isSuccess: true
+    });
+    renderArticle({ files: [{ fileName: 'article.pdf' }] });
+    const disclosure = screen.getByRole('button', { name: disclosureName });
+    expect(disclosure).toHaveAttribute('aria-expanded', 'true');
+    expect(findPicker()).toBeVisible();
+    fireEvent.click(disclosure);
+    expect(disclosure).toHaveAttribute('aria-expanded', 'false');
+    expect(findPicker()).not.toBeInTheDocument();
+    expect(screen.getByText('article.pdf')).toBeVisible();
+  });
 });

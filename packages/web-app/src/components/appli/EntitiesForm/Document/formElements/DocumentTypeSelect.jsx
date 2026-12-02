@@ -15,6 +15,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 
+import FetchErrorState from '@/components/common/FetchErrorState';
 import {
   DocumentTypes,
   DOCUMENT_TYPE_ICONS,
@@ -155,7 +156,12 @@ const TypeCard = ({ docType, selected, onClick, isFeatured = false }) => {
         onClick={onClick}
         sx={{
           height: '100%',
-          color: selected ? 'primary.main' : 'text.primary'
+          color: selected ? 'primary.main' : 'text.primary',
+          '&.Mui-focusVisible': {
+            outline: '2px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: '-2px'
+          }
         }}>
         <CardContent
           sx={{
@@ -209,14 +215,21 @@ TypeCard.propTypes = {
   isFeatured: PropTypes.bool
 };
 
-const DocumentTypeSelect = ({ onTypeChange }) => {
+const DocumentTypeSelect = ({ onTypeChange, errorId }) => {
   const { document, isNewDocument } = useContext(DocumentFormContext);
-  const { formatMessage } = useIntl();
-  const { data: documentTypes = [], isPending } = useDocumentTypes();
+  const { formatMessage, formatNumber } = useIntl();
+  const {
+    data: documentTypes = [],
+    isPending,
+    isPaused,
+    error,
+    refetch
+  } = useDocumentTypes();
   const [othersOpen, setOthersOpen] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const catalogId = useId();
   const otherTypesId = useId();
+  const labelId = useId();
   const catalogButton = useRef(null);
   const othersButton = useRef(null);
   const restoreFocus = useRef(null);
@@ -255,26 +268,13 @@ const DocumentTypeSelect = ({ onTypeChange }) => {
     ? (DOCUMENT_TYPE_ICONS[selectedOther.name] ?? DOCUMENT_TYPE_FALLBACK_ICON)
     : null;
 
-  if (isPending) {
-    return (
-      <Box sx={{ mt: 1 }}>
-        <Grid container spacing={1}>
-          {[0, 1, 2].map(i => (
-            <Grid size={4} key={i}>
-              <Skeleton variant="rounded" height={160} />
-            </Grid>
-          ))}
-        </Grid>
-      </Box>
-    );
-  }
-
   return (
-    <Box sx={{ mt: 1 }}>
-      <Typography
-        variant="subtitle2"
-        component="p"
-        sx={{ mb: 0.5, color: 'text.secondary' }}>
+    <Box
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={errorId}
+      sx={{ mt: 1 }}>
+      <Typography id={labelId} variant="h5" component="h2" sx={{ mb: 1 }}>
         {formatMessage({ id: 'Document type' })}
         {' *'}
       </Typography>
@@ -323,13 +323,29 @@ const DocumentTypeSelect = ({ onTypeChange }) => {
           </Box>
         </Button>
       )}
-      <Box id={catalogId} sx={{ display: showCatalog ? 'block' : 'none' }}>
+      <Box id={catalogId} hidden={!showCatalog}>
+        {documentTypes.length === 0 && (error || isPaused) && (
+          <FetchErrorState
+            error={error}
+            isPaused={isPaused}
+            messageId="genericError"
+            onRetry={refetch}
+          />
+        )}
         <Grid
           container
-          spacing={0.5}
+          spacing={1}
+          aria-busy={isPending && !isPaused}
           sx={{
             alignItems: 'stretch'
           }}>
+          {isPending &&
+            !isPaused &&
+            [0, 1, 2].map(i => (
+              <Grid size={4} key={i}>
+                <Skeleton variant="rounded" height={128} />
+              </Grid>
+            ))}
           {featured.map(dt => (
             <Grid size={4} key={dt.id}>
               <TypeCard
@@ -385,6 +401,19 @@ const DocumentTypeSelect = ({ onTypeChange }) => {
                   sx={{ flex: 1, textAlign: 'start' }}>
                   {formatMessage({ id: selectedOther?.name ?? 'Other types' })}
                 </Typography>
+                <Typography
+                  component="span"
+                  variant="caption"
+                  data-testid="document-other-types-count"
+                  sx={{
+                    bgcolor: 'action.selected',
+                    color: 'text.primary',
+                    borderRadius: 2,
+                    px: 0.75,
+                    fontVariantNumeric: 'tabular-nums'
+                  }}>
+                  {formatNumber(others.length)}
+                </Typography>
                 {othersOpen ? (
                   <ExpandLessIcon
                     fontSize="small"
@@ -405,7 +434,7 @@ const DocumentTypeSelect = ({ onTypeChange }) => {
               sx={{
                 display: isNewDocument && !othersOpen ? 'none' : 'block'
               }}>
-              <Grid container spacing={0.5}>
+              <Grid container spacing={1}>
                 {others.map(dt => (
                   <Grid size={{ xs: 6, sm: 4, md: 3 }} key={dt.id}>
                     <TypeCard
@@ -424,6 +453,9 @@ const DocumentTypeSelect = ({ onTypeChange }) => {
   );
 };
 
-DocumentTypeSelect.propTypes = { onTypeChange: PropTypes.func.isRequired };
+DocumentTypeSelect.propTypes = {
+  errorId: PropTypes.string,
+  onTypeChange: PropTypes.func.isRequired
+};
 
 export default DocumentTypeSelect;

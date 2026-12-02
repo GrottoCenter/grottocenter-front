@@ -267,7 +267,6 @@ const FileSelectorInput = ({
   if (!allowFileAdd) return selectedFiles;
 
   if (isMobile) {
-    // The touch layout is picker-only, so it intentionally omits drop handlers.
     return (
       <Stack>
         {inputEl}
@@ -324,11 +323,18 @@ const FileSelectorInput = ({
           {t('Drag and drop files here', 'Drag and drop a file here')}
         </Typography>
         <Typography
+          component="div"
+          aria-hidden="true"
+          variant="caption"
+          color="text.secondary">
+          {formatMessage({ id: 'or' })}
+        </Typography>
+        <Typography
           component="span"
           variant="body2"
           sx={{
             display: 'inline-block',
-            mt: 1,
+            mt: 0.5,
             px: 1.25,
             py: 0.5,
             border: 1,
