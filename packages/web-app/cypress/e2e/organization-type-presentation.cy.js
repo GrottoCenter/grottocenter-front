@@ -190,24 +190,37 @@ describe('Organization type presentation', () => {
           }
         );
       }
-      cy.get('[data-testid="organization-statistics"]')
-        .children()
-        .should($items => {
-          const items = [...$items].map(item => item.getBoundingClientRect());
-          const icons = [...$items].map(item =>
+      cy.get('[data-testid="organization-statistics"]').should(
+        ([statistics]) => {
+          const children = [...statistics.children];
+          const items = children.map(item => item.getBoundingClientRect());
+          const icons = children.map(item =>
             item.querySelector('img').getBoundingClientRect()
           );
+          const panel = statistics.closest(
+            '[data-testid="organization-summary"]'
+          );
+          const { defaultView: win, documentElement } = panel.ownerDocument;
+          const rem = Number.parseFloat(
+            win.getComputedStyle(documentElement).fontSize
+          );
+          // The map and scrollbar affect how much space the summary has on tablets.
+          const hasFourColumns =
+            width >= 600 && panel.getBoundingClientRect().width >= 22 * rem;
           expect(items).to.have.length(4);
           expect(items[0].top).to.equal(items[1].top);
           expect(icons[0].top).to.equal(icons[1].top);
           expect(icons[2].top).to.equal(icons[3].top);
-          if (width === 390) {
-            expect(items[2].top).to.be.at.least(items[0].bottom);
-            expect(items[2].top).to.equal(items[3].top);
-          } else {
+          if (hasFourColumns) {
             expect(items[0].top).to.equal(items[3].top);
+          } else {
+            expect(items[2].top).to.be.at.least(
+              Math.max(items[0].bottom, items[1].bottom)
+            );
+            expect(items[2].top).to.equal(items[3].top);
           }
-        });
+        }
+      );
       cy.screenshot(`organization-summary-${width}`, { capture: 'viewport' });
       if (width === 390) {
         cy.get('[role="button"][aria-label="Full Screen"]').click();
