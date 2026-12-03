@@ -243,7 +243,7 @@ const Provider = ({
     (!!parentAuthorization?.id && grantedPublicationLicense.isLoading);
   let parentAuthorizationError = null;
   if (hasParentLoadError)
-    parentAuthorizationError = 'documentForm.parentLoadFailed';
+    parentAuthorizationError = 'documentForm.parentAuthorizationLoadFailed';
   else if (parentAuthorization?.id && grantedPublicationLicense.isError)
     parentAuthorizationError = 'documentForm.unavailableGrantedLicense';
   const retryParentAuthorization = hasParentLoadError

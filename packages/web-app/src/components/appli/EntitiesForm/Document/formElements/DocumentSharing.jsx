@@ -204,8 +204,14 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
       size="small"
       variant="text"
       disabled={disabled}
-      onClick={() => {
-        shouldFocusSharing.current = true;
+      onClick={event => {
+        shouldFocusSharing.current = fileCount > 0;
+        if (!shouldFocusSharing.current) {
+          event.currentTarget
+            .closest('form')
+            ?.querySelector('[data-document-field="authors"] [role="combobox"]')
+            ?.focus();
+        }
         updateAttribute('declinedAuthorizationParentId', document.parent.id);
       }}
       sx={{
@@ -213,7 +219,12 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
         minHeight: { xs: 44, sm: 32 },
         textTransform: 'none'
       }}>
-      {formatMessage({ id: 'documentForm.chooseOtherSharing' })}
+      {formatMessage({
+        id:
+          fileCount > 0
+            ? 'documentForm.chooseOtherSharing'
+            : 'documentForm.continueWithoutInheritedAuthorization'
+      })}
     </Button>
   );
 

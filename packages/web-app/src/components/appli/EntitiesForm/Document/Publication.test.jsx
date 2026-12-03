@@ -405,7 +405,7 @@ describe('editing document publication rights', () => {
   });
 
   it.each([
-    [collection.id, 'documentForm.parentLoadFailed'],
+    [collection.id, 'documentForm.parentAuthorizationLoadFailed'],
     [permission.id, 'documentForm.unavailableGrantedLicense']
   ])(
     'retries failed document %s when resolving inherited rights',

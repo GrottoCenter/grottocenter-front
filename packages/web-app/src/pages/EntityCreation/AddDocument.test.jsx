@@ -584,18 +584,52 @@ it.each([
   }
 );
 
-it('preserves the resolved parent when its authorization cannot be loaded', async () => {
-  const originalGet = apiGet.getMockImplementation();
-  apiGet.mockImplementation(url =>
-    url === `${getDocumentDetailsUrl}90`
-      ? Promise.reject(new Error('Permission unavailable'))
-      : originalGet(url)
-  );
-  renderPage();
-  expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
-  expect(state().parent).toMatchObject({ id: 10, title: parent.title });
-  expect(parentInput()).toHaveValue(parent.title);
-});
+it.each([
+  ['Article', 'Issue'],
+  ['Issue', 'Collection']
+])(
+  'waits for a sharing decision when the inherited authorization fails for a file-free %s',
+  async (type, parentType) => {
+    const originalGet = apiGet.getMockImplementation();
+    apiGet.mockImplementation(url => {
+      if (url === `${getDocumentDetailsUrl}10`)
+        return Promise.resolve({ ...parent, type: parentType });
+      if (url === `${getDocumentDetailsUrl}90`)
+        return Promise.reject(new Error('Permission unavailable'));
+      return originalGet(url);
+    });
+    apiPostForm.mockResolvedValueOnce({ document: { id: 42 } });
+    renderPage(`/ui/entity/add/document?type=${type}&parentId=10`);
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
+    expect(state().parent).toMatchObject({ id: 10, title: parent.title });
+    expect(parentInput()).toHaveValue(parent.title);
+    await fillRequiredFields(user);
+
+    const submit = screen.getByTestId('document-submit');
+    expect(submit).toBeDisabled();
+    fireEvent.submit(submit.form);
+    expect(apiPostForm).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: messages['documentForm.continueWithoutInheritedAuthorization']
+      })
+    );
+    expect(
+      within(screen.getByTestId('document-authors')).getByRole('combobox')
+    ).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(submit).toBeEnabled();
+    await user.click(submit);
+    await waitFor(() => expect(apiPostForm).toHaveBeenCalledOnce());
+    const [, body] = apiPostForm.mock.calls[0];
+    expect(body.get('parent[id]')).toBe('10');
+    expect(body.has('option')).toBe(false);
+    expect(body.has('authorizationDocument[id]')).toBe(false);
+    expect(body.has('files')).toBe(false);
+  }
+);
 
 it('ignores a contextual failure after a replacement was selected', async () => {
   const pending = Promise.withResolvers();
