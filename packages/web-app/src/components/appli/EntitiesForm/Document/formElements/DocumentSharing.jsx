@@ -212,7 +212,10 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
             ?.querySelector('[data-document-field="authors"] [role="combobox"]')
             ?.focus();
         }
-        updateAttribute('declinedAuthorizationParentId', document.parent.id);
+        updateAttribute('declinedParentAuthorization', {
+          parentId: document.parent.id,
+          hasFiles: fileCount > 0
+        });
       }}
       sx={{
         alignSelf: 'flex-start',

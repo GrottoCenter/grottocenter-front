@@ -11,7 +11,8 @@ import {
   IS_INTACT,
   IS_NEW,
   DOCUMENT_AUTHORIZE_TO_PUBLISH,
-  isPublicationAuthorizationOption
+  isPublicationAuthorizationOption,
+  isRetainedFile
 } from './formElements/AddFileForm/FileHelpers';
 import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
 import { validateDocumentForm } from './documentFormValidation';
@@ -44,7 +45,7 @@ export const defaultDocAttributes = {
   iso3166: [],
   ...EMPTY_PARENT_SELECTION,
   files: [],
-  declinedAuthorizationParentId: null,
+  declinedParentAuthorization: null,
   authorizationDocument: null,
   selectOptionAuthorizationDocument: null
 };
@@ -204,6 +205,13 @@ const Provider = ({
     rules.hasFileSharing || rules.hasCollectionSharing
       ? draft.authorizationDocument?.id
       : undefined;
+  const { declinedParentAuthorization } = draft;
+  const hasDeclinedParentAuthorization =
+    hasSameDocumentId(
+      declinedParentAuthorization?.parentId,
+      draft.parent?.id
+    ) &&
+    (declinedParentAuthorization.hasFiles || !draft.files.some(isRetainedFile));
   const canInheritAuthorization =
     (draft.type === DocumentTypes.ISSUE ||
       (isNewDocument && draft.type === DocumentTypes.ARTICLE)) &&
@@ -214,7 +222,7 @@ const Provider = ({
     !hasStoredAuthorization &&
     !ownAuthorizationId &&
     !draft.selectOptionAuthorizationDocument &&
-    !hasSameDocumentId(draft.declinedAuthorizationParentId, draft.parent.id) &&
+    !hasDeclinedParentAuthorization &&
     (isNewDocument || draft.files.some(file => file.state === IS_NEW));
   const parentQuery = useDocument(
     canInheritAuthorization ? draft.parent.id : null

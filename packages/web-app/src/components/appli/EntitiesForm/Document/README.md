@@ -54,7 +54,8 @@ collection. Creation links from the parent preselect the appropriate document.
   article can inherit the issue’s recorded authorization and granted license.
   The contributor can choose other sharing conditions after attaching a file.
   If the lookup fails during creation without an attachment, the contributor
-  can retry or explicitly continue without the inherited authorization.
+  can retry or explicitly continue without the inherited authorization. Adding
+  a first attachment after continuing triggers the lookup again.
 - In the article metadata, show the article’s own recorded license first.
   When the article uses the issue’s PDF, show “Issue license” as a fallback
   only if the license would appear in the issue’s own metadata. An issue shows

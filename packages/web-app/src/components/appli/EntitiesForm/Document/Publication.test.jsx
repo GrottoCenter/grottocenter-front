@@ -468,6 +468,34 @@ describe('editing document publication rights', () => {
     expect(body.has('authorizationDocument[id]')).toBe(false);
   });
 
+  it('checks inherited authorization again when the first file is added after a file-free decline', async () => {
+    let canLoadAuthorization = false;
+    const defaultGet = apiGet.getMockImplementation();
+    apiGet.mockImplementation(url =>
+      url === `${getDocumentDetailsUrl}${permission.id}` &&
+      !canLoadAuthorization
+        ? Promise.reject(new Error('Permission unavailable'))
+        : defaultGet(url)
+    );
+    const { container } = renderSubmission({}, { isNewDocument: true });
+    await selectArticleIssue({
+      ...initialDocument,
+      option: DOCUMENT_AUTHORIZE_TO_PUBLISH
+    });
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: messages['documentForm.continueWithoutInheritedAuthorization']
+      })
+    );
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+
+    canLoadAuthorization = true;
+    await addFile(container);
+    fireEvent.click(screen.getByTestId('document-author-me'));
+    const sharing = await screen.findByTestId('document-inherited-sharing');
+    expect(within(sharing).getByRole('img', { name: ccBy.name })).toBeVisible();
+  });
+
   it('checks for inherited rights only after a new file is added to an existing issue', async () => {
     mockCollectionAuthorization();
     const { container } = renderSubmission({
