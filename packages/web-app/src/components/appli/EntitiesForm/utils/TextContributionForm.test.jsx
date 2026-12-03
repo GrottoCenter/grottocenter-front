@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
+import messages from '@/../public/lang/en.json';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import CreateDescriptionForm from '../Description';
@@ -16,26 +17,6 @@ vi.mock('@/hooks', () => ({
     ]
   })
 }));
-
-const messages = {
-  Title: 'Title',
-  Text: 'Text',
-  Language: 'Language',
-  Required: 'Required',
-  Create: 'Create',
-  Update: 'Update',
-  Cancel: 'Cancel',
-  English: 'English',
-  French: 'French',
-  Preview: 'Preview',
-  Link: 'Link',
-  Address: 'Address',
-  'markdown.emptyPreview': 'Nothing to preview yet.',
-  'markdown.footnotes': 'Footnotes',
-  'markdown.insertLink': 'Insert link',
-  'markdown.write': 'Write',
-  'form.maxLength': 'Maximum {limit} characters ({count} entered).'
-};
 
 const forms = [
   ['description', CreateDescriptionForm],
@@ -170,6 +151,43 @@ it('reveals and focuses a required body when submitting from an empty preview', 
   expect(body).toHaveFocus();
   expect(body).toHaveAttribute('aria-invalid', 'true');
   expect(onSubmit).not.toHaveBeenCalled();
+
+  fireEvent.change(body, { target: { value: 'Corrected body' } });
+  await waitFor(() => expect(body).toHaveAttribute('aria-invalid', 'false'));
+  expect(body).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Write' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+});
+
+it('inserts a link at the textarea selection in a contribution with Windows line endings', () => {
+  renderForm(
+    <CreateHistoryForm
+      isNewHistory={false}
+      values={{
+        body: 'Before\r\n\r\nFirst line\r\n\r\nsecond line after.',
+        language: 'eng'
+      }}
+      onSubmit={vi.fn()}
+    />
+  );
+  const body = screen.getByRole('textbox', { name: /Text/ });
+  body.setSelectionRange(
+    body.value.indexOf('First'),
+    body.value.indexOf(' after')
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+  expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue(
+    'First line second line'
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: /Address/ }), {
+    target: { value: '/ui/entrances/170585' }
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(body).toHaveValue(
+    'Before\n\n[First line second line](/ui/entrances/170585) after.'
+  );
 });
 
 it('rejects empty required fields, focuses the title and allows correction', async () => {

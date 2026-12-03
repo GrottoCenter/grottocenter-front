@@ -32,68 +32,61 @@ const MarkdownInput = ({
   const body = useWatch({ control, name: 'body' }) ?? '';
   const title = useWatch({ control, name: 'title', disabled: !hasTitle });
   const [previewAt, setPreviewAt] = useState(null);
-  const handledPreviewError = useRef(null);
   const addressInput = useRef(null);
   const [linkDraft, setLinkDraft] = useState(null);
-  const [isLinkInvalid, setIsLinkInvalid] = useState(false);
-  const isPreview =
-    previewAt !== null && (!errors.body || previewAt === submitCount);
+  const revealBody =
+    previewAt !== null && previewAt !== submitCount && Boolean(errors.body);
+  const isPreview = previewAt !== null && !revealBody;
 
   useEffect(() => {
-    if (
-      previewAt === null ||
-      isPreview ||
-      handledPreviewError.current === submitCount
-    )
-      return;
-    handledPreviewError.current = submitCount;
+    if (!revealBody) return;
+    setPreviewAt(null);
     if (!errors.title && !errors.language) {
       document.getElementById(inputId)?.focus();
     }
-  }, [
-    errors.language,
-    errors.title,
-    inputId,
-    isPreview,
-    previewAt,
-    submitCount
-  ]);
+  }, [errors.language, errors.title, inputId, revealBody]);
 
   const openLink = () => {
     const input = getInput();
     const { selectionStart: start, selectionEnd: end, value } = input;
-    setIsLinkInvalid(false);
-    setLinkDraft({ start, end, label: value.slice(start, end), url: '' });
+    setLinkDraft({
+      start,
+      end,
+      source: value,
+      label: value.slice(start, end).replace(/\n+/g, ' '),
+      url: '',
+      isInvalid: false
+    });
   };
 
-  const closeLink = () => {
+  const closeLink = caret => {
     setLinkDraft(null);
-    requestAnimationFrame(() => getInput()?.focus());
+    requestAnimationFrame(() => {
+      const input = getInput();
+      input?.focus();
+      if (caret !== undefined) input?.setSelectionRange(caret, caret);
+    });
   };
 
   const insertLink = event => {
     event.preventDefault();
     event.stopPropagation();
-    const { label, url, start, end } = linkDraft;
+    const { label, url, start, end, source } = linkDraft;
     const destination = url.trim();
     if (!resolveMarkdownLink(destination, globalThis.location?.href)) {
-      setIsLinkInvalid(true);
+      setLinkDraft(previous => ({ ...previous, isInvalid: true }));
       addressInput.current?.focus();
       return;
     }
     const text = (label.trim() || destination).replace(/[\\[\]]/g, '\\$&');
     const address = destination.replaceAll(' ', '%20').replace(/[()]/g, '\\$&');
     const markdown = `[${text}](${address})`;
-    setValue('body', body.slice(0, start) + markdown + body.slice(end), {
+    setValue('body', source.slice(0, start) + markdown + source.slice(end), {
       shouldDirty: true,
       shouldTouch: true,
       shouldValidate: Boolean(errors.body)
     });
-    closeLink();
-    requestAnimationFrame(() => {
-      const caret = start + markdown.length;
-      getInput()?.setSelectionRange(caret, caret);
-    });
+    closeLink(start + markdown.length);
   };
 
   return (
@@ -232,12 +225,12 @@ const MarkdownInput = ({
       {linkDraft && (
         <StandardDialog
           open
-          onClose={closeLink}
+          onClose={() => closeLink()}
           disableRestoreFocus
           maxWidth="xs"
           title={formatMessage({ id: 'markdown.insertLink' })}
           actions={[
-            <Button key="cancel" variant="outlined" onClick={closeLink}>
+            <Button key="cancel" variant="outlined" onClick={() => closeLink()}>
               {formatMessage({ id: 'Cancel' })}
             </Button>,
             <Button
@@ -272,12 +265,15 @@ const MarkdownInput = ({
               value={linkDraft.url}
               onChange={event => {
                 const url = event.target.value;
-                setIsLinkInvalid(false);
-                setLinkDraft(previous => ({ ...previous, url }));
+                setLinkDraft(previous => ({
+                  ...previous,
+                  url,
+                  isInvalid: false
+                }));
               }}
-              error={isLinkInvalid}
+              error={linkDraft.isInvalid}
               helperText={
-                isLinkInvalid
+                linkDraft.isInvalid
                   ? formatMessage({ id: 'The URL must be valid.' })
                   : undefined
               }
