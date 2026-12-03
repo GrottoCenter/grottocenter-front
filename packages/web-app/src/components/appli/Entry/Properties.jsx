@@ -107,13 +107,12 @@ const Properties = ({
     .flatMap(f => (f ? [f] : []))
     .join(', ');
   const { id, latitude, longitude } = entrance;
-  const hasCoordinates =
-    Number.isFinite(latitude) && Number.isFinite(longitude);
+  const hasVisibleCoordinates =
+    canViewLocation && Number.isFinite(latitude) && Number.isFinite(longitude);
   const mapPopup = id ? `?entity=entrance:${id}` : '';
-  const mapUrl =
-    canViewLocation && hasCoordinates
-      ? `/ui/map/${latitude},${longitude},${GROTTOCENTER_LINK_ZOOM}${mapPopup}`
-      : null;
+  const mapUrl = hasVisibleCoordinates
+    ? `/ui/map/${latitude},${longitude},${GROTTOCENTER_LINK_ZOOM}${mapPopup}`
+    : null;
   const hasLocationDetails = Boolean(cityValue || entrance.altitude);
   const hasVisit = !entrance.isDeleted || Boolean(featuredImage);
   const hasVisitActions = canAddImage || Boolean(exploredAction);
@@ -151,7 +150,7 @@ const Properties = ({
 
   const locationDetails = (
     <>
-      {hasCoordinates && (
+      {hasVisibleCoordinates && (
         <Property
           loading={isLoading}
           label={`${formatMessage({ id: 'Coordinates' })} (${getCRSLabel(preferredCRS)})`}

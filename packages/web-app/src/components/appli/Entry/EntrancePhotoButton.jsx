@@ -21,9 +21,9 @@ const EntrancePhotoButton = ({ entranceId }) => {
   const navigate = useNavigate();
   const { onError } = useNotification();
   const cameraInput = useRef(null);
-  const prefersCamera = useMediaQuery('(pointer: coarse)');
+  const hasCoarsePointer = useMediaQuery('(pointer: coarse)');
   const documentUrl = `/ui/entity/add/document?entranceId=${entranceId}&type=${DocumentTypes.IMAGE}`;
-  const cameraLabel = formatMessage({ id: 'Take a photo' });
+  const uploadLabel = formatMessage({ id: 'Add an image' });
 
   const handleFile = event => {
     const input = event.currentTarget;
@@ -49,40 +49,38 @@ const EntrancePhotoButton = ({ entranceId }) => {
 
   return (
     <>
-      {prefersCamera && (
-        <input
-          ref={cameraInput}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          hidden
-          data-testid="entrance-camera-input"
-          onChange={handleFile}
-        />
+      {hasCoarsePointer && (
+        <>
+          <input
+            ref={cameraInput}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            data-testid="entrance-camera-input"
+            onChange={handleFile}
+          />
+          <SectionCreateButton
+            iconOnly
+            onToggle={event => {
+              event.stopPropagation();
+              cameraInput.current?.click();
+            }}
+            label={formatMessage({ id: 'Take a photo' })}
+            icon={<AddAPhotoOutlined sx={{ transform: 'scaleX(-1)' }} />}
+            testId="entrance-add-photo"
+          />
+        </>
       )}
       <SectionCreateButton
         iconOnly
-        to={prefersCamera ? undefined : documentUrl}
-        onToggle={
-          prefersCamera
-            ? event => {
-                event.stopPropagation();
-                cameraInput.current?.click();
-              }
-            : undefined
+        to={documentUrl}
+        label={hasCoarsePointer ? uploadLabel : formatMessage({ id: 'Image' })}
+        tooltip={uploadLabel}
+        icon={<AddPhotoAlternateOutlined />}
+        testId={
+          hasCoarsePointer ? 'entrance-upload-photo' : 'entrance-add-photo'
         }
-        label={prefersCamera ? cameraLabel : formatMessage({ id: 'Image' })}
-        tooltip={
-          prefersCamera ? cameraLabel : formatMessage({ id: 'Add an image' })
-        }
-        icon={
-          prefersCamera ? (
-            <AddAPhotoOutlined sx={{ transform: 'scaleX(-1)' }} />
-          ) : (
-            <AddPhotoAlternateOutlined />
-          )
-        }
-        testId="entrance-add-photo"
       />
     </>
   );

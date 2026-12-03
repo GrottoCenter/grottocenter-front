@@ -89,6 +89,7 @@ it('links to an entrance at zero latitude only when its location can be viewed',
   expect(
     screen.queryByRole('link', { name: linkName })
   ).not.toBeInTheDocument();
+  expect(screen.queryByText(/^Coordinates \(/)).not.toBeInTheDocument();
 
   rerender(
     <MemoryRouter>
@@ -96,6 +97,7 @@ it('links to an entrance at zero latitude only when its location can be viewed',
     </MemoryRouter>
   );
   const mapLink = screen.getByRole('link', { name: linkName });
+  expect(screen.getByText(/^Coordinates \(/)).toBeVisible();
   expect(mapLink).toBeVisible();
   expect(mapLink).toHaveAttribute('href', '/ui/map/0,6,16?entity=entrance:42');
 });

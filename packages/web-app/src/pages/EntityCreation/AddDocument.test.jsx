@@ -201,7 +201,7 @@ it('opens a captured photo draft once and lets the user change its author', asyn
     fileName: file.name,
     state: IS_NEW
   });
-  renderPage({
+  const { router } = renderPage({
     pathname: '/ui/entity/add/document',
     search: '?entranceId=30&type=Image',
     state: { entrancePhotoToken: token }
@@ -218,6 +218,15 @@ it('opens a captured photo draft once and lets the user change its author', asyn
   await userEvent.click(screen.getByTestId('document-author-other'));
   expect(state().authors).toEqual([]);
   expect(screen.getByTestId('selected-file-entrance.jpg')).toBeVisible();
+
+  await act(async () =>
+    router.navigate('/ui/entity/add/document?entranceId=30&type=Image', {
+      state: { entrancePhotoToken: token }
+    })
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(state().files).toEqual([]));
+  expect(state().type).toBe('Image');
 });
 
 it('protects the draft on navigation and reload', async () => {

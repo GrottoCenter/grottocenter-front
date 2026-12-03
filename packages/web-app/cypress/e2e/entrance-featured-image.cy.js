@@ -823,7 +823,7 @@ describe('Entrance featured image', () => {
     cy.get(explored).should('have.text', 'Explorée');
   });
 
-  it('captures, prefills and links an entrance photo from the visit overview', () => {
+  it('opens the image form and links a captured photo from the visit overview', () => {
     cy.viewport(1440, 900);
     cy.loginAs({ groups: ['User'] });
     const newDocument = {
@@ -887,6 +887,19 @@ describe('Entrance featured image', () => {
 
     cy.viewport(390, 900);
     visit('/entrances/1', { camera: true });
+    const uploadPhoto = '[data-testid="entrance-upload-photo"]';
+    cy.get(uploadPhoto).should('have.attr', 'aria-label', 'Add an image');
+    cy.get(uploadPhoto).click();
+    cy.location('search').should('eq', '?entranceId=1&type=Image');
+    cy.get('[data-testid="document-type-1"]').should(
+      'have.attr',
+      'aria-pressed',
+      'true'
+    );
+    cy.get('[data-testid="file-picker"]').should('be.visible');
+    cy.get('[data-testid="selected-files"]').should('not.exist');
+    cy.go('back');
+    cy.location('pathname').should('eq', '/ui/entrances/1');
     const cameraInput = '[data-testid="entrance-camera-input"]';
     cy.get(cameraInput, { timeout: 20000 })
       .should('have.attr', 'capture', 'environment')

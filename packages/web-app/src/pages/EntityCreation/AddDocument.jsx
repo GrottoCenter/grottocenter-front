@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
@@ -41,17 +41,19 @@ const DocumentCreationPage = () => {
   );
 };
 
-const AddDocument = () => {
-  const { key, state } = useLocation();
+const DocumentCreationForm = () => {
+  const { state } = useLocation();
   const [searchParams] = useSearchParams();
   const { id, nickname } = useUserProperties();
   const type = searchParams.get('type');
   const parentId = Number(searchParams.get('parentId'));
   const entranceId = Number(searchParams.get('entranceId'));
   const photoToken = state?.entrancePhotoToken;
+  const [photo] = useState(() =>
+    getPendingEntrancePhoto(photoToken, entranceId)
+  );
   const creationContext = useMemo(() => {
     if (type === DocumentTypes.IMAGE) {
-      const photo = getPendingEntrancePhoto(photoToken, entranceId);
       return {
         type,
         ...(photo && { photo, photoAuthor: id ? { id, nickname } : null })
@@ -63,17 +65,22 @@ const AddDocument = () => {
       parentId > 0
       ? { type, parent: { id: parentId } }
       : null;
-  }, [type, parentId, entranceId, photoToken, id, nickname]);
+  }, [type, parentId, photo, id, nickname]);
 
   useEffect(() => {
     clearPendingEntrancePhoto(photoToken);
   }, [photoToken]);
 
   return (
-    <DocumentFormProvider key={key} creationContext={creationContext}>
+    <DocumentFormProvider creationContext={creationContext}>
       <DocumentCreationPage />
     </DocumentFormProvider>
   );
+};
+
+const AddDocument = () => {
+  const { key } = useLocation();
+  return <DocumentCreationForm key={key} />;
 };
 
 export default AddDocument;
