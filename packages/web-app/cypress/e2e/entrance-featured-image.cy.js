@@ -812,6 +812,9 @@ describe('Entrance featured image', () => {
       .and('have.class', 'MuiButton-contained')
       .and('have.class', 'MuiButton-colorSuccess');
     checkActionLayout();
+    cy.get(explored)
+      .find('[data-testid="entrance-explored-check-icon"]')
+      .should('be.visible');
     cy.get(explored).click();
     cy.wait('@removeExplored');
     cy.get(explored).should('have.text', 'Marquer comme explorée');

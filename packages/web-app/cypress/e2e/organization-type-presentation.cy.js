@@ -206,7 +206,8 @@ describe('Organization type presentation', () => {
           );
           // The map and scrollbar affect how much space the summary has on tablets.
           const hasFourColumns =
-            width >= 600 && panel.getBoundingClientRect().width >= 22 * rem;
+            width >= 1280 ||
+            (width === 768 && panel.getBoundingClientRect().width >= 22 * rem);
           expect(items).to.have.length(4);
           expect(items[0].top).to.equal(items[1].top);
           expect(icons[0].top).to.equal(icons[1].top);

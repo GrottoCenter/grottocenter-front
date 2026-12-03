@@ -58,7 +58,7 @@ const EntranceExploredButton = ({ entranceId, userId, exploration }) => {
   if (isExplored) {
     label = formatMessage({ id: 'entrance.explored' });
     tooltip = formatMessage({ id: 'Remove from my explored entrances' });
-    icon = <CheckCircleIcon />;
+    icon = <CheckCircleIcon data-testid="entrance-explored-check-icon" />;
   } else if (isProfileError) {
     label = formatMessage({ id: 'Retry' });
     tooltip = formatMessage({ id: 'genericError' });
