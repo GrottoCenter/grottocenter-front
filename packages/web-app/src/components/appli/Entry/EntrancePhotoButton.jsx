@@ -68,7 +68,7 @@ const EntrancePhotoButton = ({ entranceId }) => {
             }}
             label={formatMessage({ id: 'Take a photo' })}
             icon={<AddAPhotoOutlined sx={{ transform: 'scaleX(-1)' }} />}
-            testId="entrance-add-photo"
+            testId="entrance-camera-photo"
           />
         </>
       )}
@@ -78,9 +78,7 @@ const EntrancePhotoButton = ({ entranceId }) => {
         label={hasCoarsePointer ? uploadLabel : formatMessage({ id: 'Image' })}
         tooltip={uploadLabel}
         icon={<AddPhotoAlternateOutlined />}
-        testId={
-          hasCoarsePointer ? 'entrance-upload-photo' : 'entrance-add-photo'
-        }
+        testId="entrance-upload-photo"
       />
     </>
   );
