@@ -82,7 +82,7 @@ describe('Article PDF from its parent', () => {
       `${parentUrl}#page=2`
     );
     cy.contains('h2', 'Metadata')
-      .parent('section')
+      .closest('section')
       .within(() => {
         cy.contains(
           '[role="alert"]',
@@ -123,7 +123,7 @@ describe('Article PDF from its parent', () => {
       hostedUrl
     );
     cy.contains('h2', 'Metadata')
-      .parent('section')
+      .closest('section')
       .within(() => {
         cy.contains('Issue license').should('be.visible');
         cy.get('img[alt="CC-BY"]').should('be.visible');
@@ -195,7 +195,7 @@ describe('Article PDF from its parent', () => {
       });
     cy.contains('Page 2 of 3').should('be.visible');
     cy.contains('h2', 'Metadata')
-      .parent('section')
+      .closest('section')
       .contains('Issue license')
       .should('not.exist');
     cy.get('object[type="application/pdf"]').should('not.exist');

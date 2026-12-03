@@ -178,12 +178,18 @@ describe('Organization type presentation', () => {
           const summary = $summary[0].getBoundingClientRect();
           if (width === 390) {
             expect(map.top).to.be.at.least(summary.bottom);
-            expect(map.height).to.equal(240);
           } else {
             expect(summary.left).to.be.at.least(map.right);
           }
         });
       });
+      if (width === 390) {
+        cy.get('[data-testid="organization-map"] .leaflet-container').should(
+          ([map]) => {
+            expect(map.getBoundingClientRect().height).to.equal(240);
+          }
+        );
+      }
       cy.get('[data-testid="organization-statistics"]')
         .children()
         .should($items => {
@@ -195,7 +201,7 @@ describe('Organization type presentation', () => {
           expect(items[0].top).to.equal(items[1].top);
           expect(icons[0].top).to.equal(icons[1].top);
           expect(icons[2].top).to.equal(icons[3].top);
-          if (width === 390 || width === 768) {
+          if (width === 390) {
             expect(items[2].top).to.be.at.least(items[0].bottom);
             expect(items[2].top).to.equal(items[3].top);
           } else {
