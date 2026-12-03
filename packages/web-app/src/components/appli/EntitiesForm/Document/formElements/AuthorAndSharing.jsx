@@ -30,6 +30,8 @@ const AuthorAndSharing = ({ disabled = false }) => {
     document,
     isNewDocument,
     hasStoredAuthorization,
+    isResolvingParentAuthorization,
+    parentAuthorizationError,
     invalidField,
     updateAttribute
   } = useContext(DocumentFormContext);
@@ -43,7 +45,9 @@ const AuthorAndSharing = ({ disabled = false }) => {
     rules.hasFileSharing &&
     (hasFiles ||
       hasStoredAuthorization ||
-      !!document.authorizationDocument?.id);
+      !!document.authorizationDocument?.id ||
+      isResolvingParentAuthorization ||
+      !!parentAuthorizationError);
   const showQuestion =
     isNewDocument && rules.hasFileSharing && hasFiles && !!id;
   const hasCurrentUser = document.authors.some(

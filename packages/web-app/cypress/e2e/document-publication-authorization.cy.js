@@ -257,17 +257,20 @@ describe('Editing a document with publication authorization', () => {
         .parent()
         .should($actions => {
           const [replace, remove] = $actions[0].querySelectorAll('button');
+          expect(remove?.textContent, 'Remove button').to.equal('Remove');
           const range = $actions[0].ownerDocument.createRange();
           range.selectNodeContents(replace.firstChild);
           expect(range.getClientRects()).to.have.length(1);
           const replaceTop = range.getBoundingClientRect().top;
           range.selectNodeContents(remove.firstChild);
+          expect(range.getClientRects()).to.have.length(1);
           expect(range.getBoundingClientRect().top).to.be.closeTo(
             replaceTop,
             1
           );
         });
     });
+    cy.viewport(1280, 1000);
     cy.wait('@grant');
     cy.get('[data-testid="authorization-granted-license"]')
       .find('img[alt="CC-BY"]')

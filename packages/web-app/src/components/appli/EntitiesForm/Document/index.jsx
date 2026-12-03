@@ -53,6 +53,7 @@ export const DocumentSubmission = ({
     flagValidationError,
     grantedPublicationLicense,
     isResolvingParentAuthorization,
+    parentAuthorizationError,
     isDirty,
     isNewDocument,
     resetContext,
@@ -107,6 +108,7 @@ export const DocumentSubmission = ({
     isWaitingForStoredLicense ||
     isWaitingForGrant ||
     isResolvingParentAuthorization ||
+    !!parentAuthorizationError ||
     document.isParentPending ||
     (wantsEntranceLink && !linkedEntrance);
   const canSubmit = isFormValid && !isResolvingDocument;

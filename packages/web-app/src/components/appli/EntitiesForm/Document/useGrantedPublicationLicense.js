@@ -14,6 +14,12 @@ const useGrantedPublicationLicense = authorizationId => {
   const details = authorization.data;
   const isLoading =
     !!authorizationId && (authorization.isFetching || licenses.isFetching);
+  const isError =
+    !!authorizationId &&
+    (authorization.isError ||
+      authorization.isPaused ||
+      licenses.isError ||
+      licenses.isPaused);
   const isUsable =
     details?.type === DocumentTypes.AUTHORIZATION_TO_PUBLISH &&
     !details.isDeleted &&
@@ -22,18 +28,14 @@ const useGrantedPublicationLicense = authorizationId => {
     (details.isValidated !== false ||
       details.validationStatus === 'modificationPending');
   const license =
-    isUsable &&
-    !isLoading &&
-    !authorization.isError &&
-    !authorization.isPaused &&
-    !licenses.isError &&
-    !licenses.isPaused
+    isUsable && !isLoading && !isError
       ? findLicenseByName(licenses.data, getLicenseName(details.license))
       : undefined;
 
   return {
     license,
     isLoading,
+    isError,
     retry: () => Promise.all([authorization.refetch(), licenses.refetch()])
   };
 };

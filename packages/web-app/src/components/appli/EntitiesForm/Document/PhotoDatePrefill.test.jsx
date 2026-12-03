@@ -1,8 +1,8 @@
 import { useContext } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { IntlProvider } from 'react-intl';
+import { act, screen, waitFor } from '@testing-library/react';
 
 import messages from '@/../public/lang/en.json';
+import { renderWithProviders } from '@/test/renderWithProviders';
 import { readPhotoDate } from '@/utils/photoDate';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import DocumentFormProvider, { DocumentFormContext } from './Provider';
@@ -26,7 +26,7 @@ const photo = name => ({
 });
 
 const renderForm = overrides =>
-  render(
+  renderWithProviders(
     <DocumentFormProvider
       initialValues={{ type: DocumentTypes.IMAGE, ...overrides }}>
       <FormState />
@@ -51,13 +51,12 @@ it('prefills an empty date when a new photo is attached', async () => {
 });
 
 it('shows the inferred precision after prefilling the date', async () => {
-  render(
-    <IntlProvider locale="en" messages={messages}>
-      <DocumentFormProvider initialValues={{ type: DocumentTypes.IMAGE }}>
-        <FormState />
-        <PublicationDatePicker />
-      </DocumentFormProvider>
-    </IntlProvider>
+  renderWithProviders(
+    <DocumentFormProvider initialValues={{ type: DocumentTypes.IMAGE }}>
+      <FormState />
+      <PublicationDatePicker />
+    </DocumentFormProvider>,
+    { messages }
   );
   setFiles([photo('capture.jpg')]);
   await expectDate('2012-02-29');

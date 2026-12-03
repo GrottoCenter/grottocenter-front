@@ -404,6 +404,89 @@ describe('editing document publication rights', () => {
     expect(body.has('authorizationDocument[id]')).toBe(false);
   });
 
+  it.each([
+    [collection.id, 'documentForm.parentLoadFailed'],
+    [permission.id, 'documentForm.unavailableGrantedLicense']
+  ])(
+    'retries failed document %s when resolving inherited rights',
+    async (id, message) => {
+      mockCollectionAuthorization();
+      const defaultGet = apiGet.getMockImplementation();
+      const failedUrl = `${getDocumentDetailsUrl}${id}`;
+      apiGet.mockImplementation(url =>
+        url === failedUrl
+          ? Promise.reject(new Error('Document unavailable'))
+          : defaultGet(url)
+      );
+      const { container } = renderSubmission({ authorizationDocument: null });
+      await addFile(container);
+
+      expect(await screen.findByText(messages[message])).toBeVisible();
+      const submit = screen.getByTestId('document-submit');
+      expect(submit).toBeDisabled();
+      fireEvent.submit(submit.form);
+      expect(apiPutForm).not.toHaveBeenCalled();
+
+      apiGet.mockImplementation(defaultGet);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      const sharing = await screen.findByTestId('document-inherited-sharing');
+      expect(
+        within(sharing).getByRole('img', { name: ccBy.name })
+      ).toBeVisible();
+      expect(submit).toBeEnabled();
+      fireEvent.click(submit);
+      await waitFor(() => expect(apiPutForm).toHaveBeenCalledOnce());
+      const [, body] = apiPutForm.mock.calls[0];
+      expect(body.get('authorizationDocument[id]')).toBe(String(permission.id));
+      expect(body.get('license[id]')).toBe(String(ccBy.id));
+    }
+  );
+
+  it('lets the contributor choose different terms after a failed collection lookup', async () => {
+    const defaultGet = apiGet.getMockImplementation();
+    apiGet.mockImplementation(url =>
+      url === `${getDocumentDetailsUrl}${collection.id}`
+        ? Promise.reject(new Error('Collection unavailable'))
+        : defaultGet(url)
+    );
+    const { container } = renderSubmission({ authorizationDocument: null });
+    await addFile(container);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: messages['documentForm.chooseOtherSharing']
+      })
+    );
+    expect(
+      screen.getByRole('combobox', { name: /Sharing basis/ })
+    ).toHaveFocus();
+    selectSharingBasis('publication-license-in-file');
+    await selectLicense(ccBySa.id);
+    fireEvent.click(screen.getByTestId('document-submit'));
+    await waitFor(() => expect(apiPutForm).toHaveBeenCalledOnce());
+    const [, body] = apiPutForm.mock.calls[0];
+    expect(body.get('option')).toBe(LICENSE_IN_FILE);
+    expect(body.has('authorizationDocument[id]')).toBe(false);
+  });
+
+  it('checks for inherited rights only after a new file is added to an existing issue', async () => {
+    mockCollectionAuthorization();
+    const { container } = renderSubmission({
+      authorizationDocument: null,
+      files: [{ id: 8, fileName: 'hosted.pdf', completePath: '/hosted.pdf' }]
+    });
+    enterTitle('Updated issue title');
+    expect(await screen.findByTestId('document-sharing-basis')).toBeVisible();
+    expect(apiGet).not.toHaveBeenCalledWith(
+      `${getDocumentDetailsUrl}${collection.id}`
+    );
+    expect(screen.queryByTestId('document-inherited-sharing')).toBeNull();
+
+    await addFile(container);
+    expect(
+      await screen.findByTestId('document-inherited-sharing')
+    ).toBeVisible();
+  });
+
   it('asks for sharing conditions when the collection authorization is no longer valid', async () => {
     mockCollectionAuthorization();
     const defaultGet = apiGet.getMockImplementation();

@@ -1,3 +1,4 @@
+import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
 import {
   DocumentTypes,
   filterDocumentPayload,
@@ -10,7 +11,7 @@ import {
 
 describe('document license source', () => {
   const sharingChoice = {
-    selectOptionAuthorizationDocument: 'Authorization present in Grottocenter'
+    selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
   };
 
   it.each([
@@ -53,8 +54,7 @@ describe('document parent safeguards', () => {
           type: DocumentTypes.AUTHORIZATION_TO_PUBLISH,
           license: { id: 2 },
           authorizationDocument: { id: 99 },
-          selectOptionAuthorizationDocument:
-            'Authorization present in Grottocenter',
+          selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH,
           files: [{ id: 7 }],
           parent: { id: 3 }
         })
@@ -68,8 +68,7 @@ describe('document parent safeguards', () => {
       const rights = {
         license: { id: 2, name: 'CC-BY' },
         authorizationDocument: { id: 99 },
-        selectOptionAuthorizationDocument:
-          'Authorization present in Grottocenter'
+        selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
       };
       expect(
         filterDocumentPayload({

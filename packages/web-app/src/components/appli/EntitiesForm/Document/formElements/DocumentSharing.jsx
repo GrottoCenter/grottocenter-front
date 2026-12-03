@@ -26,6 +26,7 @@ import {
   Typography
 } from '@mui/material';
 import AppLink from '@/components/common/AppLink';
+import ResponsiveActionRow from '@/components/common/ResponsiveActionRow';
 import {
   DEFAULT_DOCUMENT_LICENSE,
   getLicenseName
@@ -74,6 +75,8 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     isNewDocument,
     hasStoredAuthorization,
     isResolvingParentAuthorization,
+    parentAuthorizationError,
+    retryParentAuthorization,
     invalidField,
     updateAttribute
   } = useContext(DocumentFormContext);
@@ -111,7 +114,8 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     if (
       hasAuthorization ||
       document.isParentPending ||
-      isResolvingParentAuthorization
+      isResolvingParentAuthorization ||
+      parentAuthorizationError
     )
       return;
     if (isNewDocument && !isOwnWork && isRightsHolder) {
@@ -143,17 +147,23 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     isOwnWork,
     isRightsHolder,
     licenseName,
+    parentAuthorizationError,
     resolvedLicense,
     updateAttribute
   ]);
 
   useLayoutEffect(() => {
-    if (hasInheritedAuthorization || !shouldFocusSharing.current) return;
+    if (
+      hasInheritedAuthorization ||
+      parentAuthorizationError ||
+      !shouldFocusSharing.current
+    )
+      return;
     shouldFocusSharing.current = false;
     sharingFields.current
       ?.querySelector('input[type="radio"], [role="combobox"]')
       ?.focus();
-  }, [hasInheritedAuthorization]);
+  }, [hasInheritedAuthorization, parentAuthorizationError]);
 
   const selectOption = value => {
     updateAttribute('selectOptionAuthorizationDocument', value || null);
@@ -188,6 +198,49 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
 
   if (isResolvingParentAuthorization) return <Skeleton height={56} />;
 
+  const chooseOtherSharing = (
+    <Button
+      type="button"
+      size="small"
+      variant="text"
+      disabled={disabled}
+      onClick={() => {
+        shouldFocusSharing.current = true;
+        updateAttribute('declinedAuthorizationParentId', document.parent.id);
+      }}
+      sx={{
+        alignSelf: 'flex-start',
+        minHeight: { xs: 44, sm: 32 },
+        textTransform: 'none'
+      }}>
+      {formatMessage({ id: 'documentForm.chooseOtherSharing' })}
+    </Button>
+  );
+
+  if (parentAuthorizationError) {
+    return (
+      <Alert
+        severity="warning"
+        sx={{ '& .MuiAlert-message': { width: '100%' } }}>
+        <Stack spacing={0.5}>
+          <Typography variant="body2">
+            {formatMessage({ id: parentAuthorizationError })}
+          </Typography>
+          <ResponsiveActionRow>
+            {chooseOtherSharing}
+            <Button
+              type="button"
+              size="small"
+              disabled={disabled}
+              onClick={() => retryParentAuthorization()}>
+              {formatMessage({ id: 'Retry' })}
+            </Button>
+          </ResponsiveActionRow>
+        </Stack>
+      </Alert>
+    );
+  }
+
   if (hasInheritedAuthorization) {
     return (
       <Alert
@@ -216,27 +269,7 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
               formatMessage({ id: 'Authorization To Publish' })}
           </AppLink>
           <AuthorizationGrantedLicense />
-          {fileCount > 0 && (
-            <Button
-              type="button"
-              size="small"
-              variant="text"
-              disabled={disabled}
-              onClick={() => {
-                shouldFocusSharing.current = true;
-                updateAttribute(
-                  'declinedAuthorizationParentId',
-                  document.parent.id
-                );
-              }}
-              sx={{
-                alignSelf: 'flex-start',
-                minHeight: { xs: 44, sm: 32 },
-                textTransform: 'none'
-              }}>
-              {formatMessage({ id: 'documentForm.chooseOtherSharing' })}
-            </Button>
-          )}
+          {fileCount > 0 && chooseOtherSharing}
         </Stack>
       </Alert>
     );

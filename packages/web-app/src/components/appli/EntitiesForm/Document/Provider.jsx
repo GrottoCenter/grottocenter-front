@@ -11,8 +11,7 @@ import {
   IS_INTACT,
   IS_NEW,
   DOCUMENT_AUTHORIZE_TO_PUBLISH,
-  isPublicationAuthorizationOption,
-  isRetainedFile
+  isPublicationAuthorizationOption
 } from './formElements/AddFileForm/FileHelpers';
 import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
 import { validateDocumentForm } from './documentFormValidation';
@@ -55,6 +54,8 @@ export const DocumentFormContext = createContext({
   isNewDocument: true,
   hasStoredAuthorization: false,
   isResolvingParentAuthorization: false,
+  parentAuthorizationError: null,
+  retryParentAuthorization: () => {},
   grantedPublicationLicense: null,
   blocksTypeChange: false,
   incompatibleFiles: [],
@@ -209,16 +210,21 @@ const Provider = ({
     draft.parent?.id &&
     !isDocumentSelfParent(draft) &&
     !draft.isParentPending &&
+    !draft.parentSelectionError &&
     !hasStoredAuthorization &&
     !ownAuthorizationId &&
     !draft.selectOptionAuthorizationDocument &&
     !hasSameDocumentId(draft.declinedAuthorizationParentId, draft.parent.id) &&
-    (isNewDocument || draft.files.some(isRetainedFile));
+    (isNewDocument || draft.files.some(file => file.state === IS_NEW));
   const parentQuery = useDocument(
     canInheritAuthorization ? draft.parent.id : null
   );
   const parentDetails = parentQuery.data;
+  const hasParentLoadError =
+    canInheritAuthorization && (parentQuery.isError || parentQuery.isPaused);
   const parentAuthorization =
+    canInheritAuthorization &&
+    !hasParentLoadError &&
     parentDetails &&
     parentDetails.type === rules.parentType &&
     !parentDetails.isDeleted &&
@@ -233,7 +239,16 @@ const Provider = ({
     !!parentAuthorization?.id && !!grantedPublicationLicense.license;
   const isResolvingParentAuthorization =
     parentQuery.isLoading ||
+    (hasParentLoadError && parentQuery.isFetching) ||
     (!!parentAuthorization?.id && grantedPublicationLicense.isLoading);
+  let parentAuthorizationError = null;
+  if (hasParentLoadError)
+    parentAuthorizationError = 'documentForm.parentLoadFailed';
+  else if (parentAuthorization?.id && grantedPublicationLicense.isError)
+    parentAuthorizationError = 'documentForm.unavailableGrantedLicense';
+  const retryParentAuthorization = hasParentLoadError
+    ? parentQuery.refetch
+    : grantedPublicationLicense.retry;
   const document = useMemo(() => {
     const inheritsIssueDate =
       isNewDocument &&
@@ -413,6 +428,8 @@ const Provider = ({
       isNewDocument,
       hasStoredAuthorization,
       isResolvingParentAuthorization,
+      parentAuthorizationError,
+      retryParentAuthorization,
       grantedPublicationLicense,
       storedLicense,
       initialReportPages,
@@ -432,6 +449,8 @@ const Provider = ({
       isNewDocument,
       hasStoredAuthorization,
       isResolvingParentAuthorization,
+      parentAuthorizationError,
+      retryParentAuthorization,
       grantedPublicationLicense,
       storedLicense,
       initialReportPages,
