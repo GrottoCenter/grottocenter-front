@@ -27,6 +27,7 @@ import {
 import { displayLoginDialog } from '../../../../actions/Login';
 
 import DocumentFormProvider, { DocumentFormContext } from './Provider';
+import { getDocumentLicenseSource } from './documentDraft';
 import { defaultDocumentValuesTypes } from './types';
 import FormContent from './FormContent';
 import DocumentSubmissionDialog from './DocumentSubmissionDialog';
@@ -68,14 +69,7 @@ export const DocumentSubmission = ({
   const rules = getDocumentTypeRules(document.type);
   const hasFile = document.files.some(isRetainedFile);
   const preservesStoredLicense =
-    !isNewDocument &&
-    !rules.hasGrantedLicense &&
-    !(
-      document.selectOptionAuthorizationDocument &&
-      (rules.hasCollectionSharing ||
-        (rules.hasFileSharing &&
-          (hasFile || document.authorizationDocument?.id)))
-    ) &&
+    getDocumentLicenseSource(document, rules, hasFile) === 'stored' &&
     !!storedLicense;
   const {
     data: licenses,

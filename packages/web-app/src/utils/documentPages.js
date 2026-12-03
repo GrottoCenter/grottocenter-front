@@ -4,6 +4,13 @@ export const normalizeDocumentPages = value =>
     .replace(/\s*[-‐‑‒–—−]\s*/g, '-')
     .replace(/\s*,\s*/g, ',');
 
+export const normalizeDocumentPagesForType = (pages, rules) => {
+  if (pages == null) return pages;
+  if (rules.hasArticlePages) return normalizeDocumentPages(pages);
+  if (rules.hasPageCount) return pages.trim();
+  return pages;
+};
+
 export const getDocumentPageRanges = value => {
   const pages = normalizeDocumentPages(value);
   if (!pages) return [];

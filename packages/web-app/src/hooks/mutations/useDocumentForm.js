@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { getDocumentLicenseSource } from '@/components/appli/EntitiesForm/Document/documentDraft';
 import { getDocumentPanoramaError } from '@/utils/documentPanorama';
-import { normalizeDocumentPages } from '@/utils/documentPages';
+import { normalizeDocumentPagesForType } from '@/utils/documentPages';
 import {
   filterDocumentPayload,
   getDocumentTypeRules
@@ -56,18 +57,19 @@ const buildDocumentFormData = docAttributes => {
     authorizationDocument,
     ...attributes
   } = filtered;
-  const hasRetainedFile = files.some(isRetainedFile);
-  const includesSharing =
-    rules.hasCollectionSharing ||
-    (rules.hasFileSharing && (hasRetainedFile || authorizationDocument?.id));
-  if (rules.hasGrantedLicense) {
+  const licenseSource = getDocumentLicenseSource(
+    docAttributes,
+    rules,
+    files.some(isRetainedFile)
+  );
+  if (licenseSource === 'granted') {
     attributes.license = license;
-  } else if (includesSharing && option) {
+  } else if (licenseSource === 'sharing') {
     attributes.license = license;
     attributes.option = option;
     if (option === DOCUMENT_AUTHORIZE_TO_PUBLISH)
       attributes.authorizationDocument = authorizationDocument;
-  } else if (docAttributes.id) {
+  } else if (licenseSource === 'stored') {
     // The multipart API defaults an omitted license to CC BY-SA.
     attributes.license = docAttributes.storedLicense ?? license;
   }
@@ -75,16 +77,13 @@ const buildDocumentFormData = docAttributes => {
     // The multipart API clears an omitted date, including on collections.
     attributes.datePublication = docAttributes.datePublication;
   }
-  if (docAttributes.id && !rules.parentType) {
+  // Both update endpoints clear parents for types other than Article and Issue.
+  if (docAttributes.id && !rules.parentType)
     attributes.library = docAttributes.library;
-  }
   if (Object.hasOwn(attributes, 'identifierPdfPageOffset')) {
     attributes.identifierPdfPageOffset ??= '';
   }
-  if (rules.hasArticlePages && attributes.pages != null) {
-    attributes.pages = normalizeDocumentPages(attributes.pages);
-  }
-  if (rules.hasPageCount) attributes.pages = attributes.pages?.trim();
+  attributes.pages = normalizeDocumentPagesForType(attributes.pages, rules);
   const formData = new FormData();
   buildFormData(formData, attributes);
   return {
@@ -222,14 +221,15 @@ export const useUpdateDocumentWithNewEntities = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ document, newAuthors, newDescriptions }) => {
+      const rules = getDocumentTypeRules(document.typeName ?? document.type);
       try {
         return await apiPut(putDocumentyWithNewEntitiesUrl(document.id), {
           document: {
             ...filterDocumentPayload(document),
             datePublication: document.datePublication,
             library: document.library,
-            parent: document.parent,
-            pages: document.pages
+            parent: rules.parentType ? document.parent : undefined,
+            pages: normalizeDocumentPagesForType(document.pages, rules)
           },
           newAuthors,
           newDescriptions

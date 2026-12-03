@@ -89,7 +89,7 @@ describe('document PDF pagination uploads', () => {
     expect(body.has('files')).toBe(false);
   });
 
-  it.each([DocumentTypes.COLLECTION, DocumentTypes.EVENT])(
+  it.each([DocumentTypes.COLLECTION, DocumentTypes.EVENT, DocumentTypes.BOOK])(
     'preserves stored metadata on a file-free %s edit',
     async type => {
       const { result } = renderMutation(useUpdateDocument);
@@ -99,30 +99,46 @@ describe('document PDF pagination uploads', () => {
           type,
           storedLicense: { id: 2 },
           datePublication: '1997',
-          library: { id: 8 }
+          library: { id: 8 },
+          parent: { id: 10 }
         })
       );
       const body = apiPutForm.mock.calls[0][1];
       expect(body.get('license[id]')).toBe('2');
       expect(body.get('datePublication')).toBe('1997');
       expect(body.get('library[id]')).toBe('8');
+      expect(body.has('parent[id]')).toBe(false);
       expect(body.has('option')).toBe(false);
     }
   );
 
-  it('sends the selected bibliographic metadata when resolving a duplicate', async () => {
-    const { result } = renderMutation(useUpdateDocumentWithNewEntities);
-    const document = {
-      id: 42,
-      type: 18,
-      datePublication: '1997',
-      parent: 10,
-      library: 3,
-      pages: '10-12'
-    };
-    await act(async () => result.current.mutateAsync({ document }));
-    expect(apiPut.mock.calls[0][1].document).toEqual(document);
-  });
+  it.each([
+    [18, DocumentTypes.ARTICLE, '10 – 12', '10-12'],
+    [21, DocumentTypes.REPORT, ' 24 ', '24']
+  ])(
+    'sends normalized %s (%s) pages when resolving a duplicate',
+    async (type, typeName, pages, normalizedPages) => {
+      const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+      const metadata = {
+        id: 42,
+        type,
+        datePublication: '1997',
+        parent: 10,
+        library: 3
+      };
+      await act(async () =>
+        result.current.mutateAsync({
+          document: { ...metadata, typeName, pages }
+        })
+      );
+      expect(apiPut.mock.calls[0][1].document).toEqual({
+        ...metadata,
+        parent:
+          typeName === DocumentTypes.ARTICLE ? metadata.parent : undefined,
+        pages: normalizedPages
+      });
+    }
+  );
 
   it('submits the number of pages of a report', async () => {
     const { result } = renderMutation(useCreateDocument);
