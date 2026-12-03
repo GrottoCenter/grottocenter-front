@@ -29,6 +29,15 @@ describe('Document type descriptions', () => {
   beforeEach(() => {
     cy.disableServiceWorker();
     cy.mockApiCatchAll();
+    cy.on('window:before:load', win => {
+      // Native keyboard input can let Chrome show a draft's beforeunload prompt
+      // during test isolation, which Cypress cannot dismiss.
+      // https://github.com/cypress-io/cypress/issues/28553
+      const addEventListener = win.addEventListener.bind(win);
+      cy.stub(win, 'addEventListener').callsFake((type, ...args) => {
+        if (type !== 'beforeunload') addEventListener(type, ...args);
+      });
+    });
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/account' },
       { body: { id: 1, nickname: 'TestCaver', language: 'fra' } }
