@@ -232,7 +232,11 @@ export const useUpdateDocumentWithNewEntities = () => {
       try {
         return await apiPut(putDocumentyWithNewEntitiesUrl(payload.id), {
           document: {
-            ...filterDocumentPayload({ ...payload, type: typeName }),
+            // Duplicate resolution offers advanced metadata for every type.
+            ...filterDocumentPayload(
+              { ...payload, type: typeName },
+              { preserveAdvancedMetadata: true }
+            ),
             type: payload.type,
             datePublication: payload.datePublication,
             library: payload.library,

@@ -183,6 +183,28 @@ describe('document PDF pagination uploads', () => {
   });
 
   it.each([
+    [3, DocumentTypes.EVENT],
+    [20, DocumentTypes.AUTHORIZATION_TO_PUBLISH]
+  ])(
+    'forwards selected advanced metadata for duplicate type %s (%s)',
+    async (type, typeName) => {
+      const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+      const metadata = {
+        id: 42,
+        type,
+        identifier: 'catalog-12',
+        identifierType: 2,
+        editor: 5,
+        subjects: ['Q12']
+      };
+      await act(async () =>
+        result.current.mutateAsync({ document: { ...metadata, typeName } })
+      );
+      expect(apiPut.mock.calls[0][1].document).toEqual(metadata);
+    }
+  );
+
+  it.each([
     ['creation', useCreateDocument, apiPostForm],
     ['update', useUpdateDocument, apiPutForm]
   ])(

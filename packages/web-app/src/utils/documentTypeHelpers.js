@@ -368,7 +368,10 @@ const ADVANCED_PAYLOAD_FIELDS = [
   'creatorComment'
 ];
 
-export const filterDocumentPayload = docAttributes => {
+export const filterDocumentPayload = (
+  docAttributes,
+  { preserveAdvancedMetadata = false } = {}
+) => {
   const rules = getDocumentTypeRules(
     docAttributes?.type ?? DocumentTypes.UNKNOWN
   );
@@ -387,7 +390,9 @@ export const filterDocumentPayload = docAttributes => {
       ? PUBLICATION_PAYLOAD_FIELDS
       : []),
     ...(rules.hasGrantedLicense ? ['license'] : []),
-    ...(rules.hasAdvancedMetadata ? ADVANCED_PAYLOAD_FIELDS : []),
+    ...(rules.hasAdvancedMetadata || preserveAdvancedMetadata
+      ? ADVANCED_PAYLOAD_FIELDS
+      : []),
     ...(rules.requiresDate ? ['iso3166'] : []),
     ...(rules.parentType ? ['library', 'parent'] : []),
     ...(rules.hasArticlePages || rules.hasPageCount ? ['pages'] : []),
