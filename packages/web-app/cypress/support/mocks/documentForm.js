@@ -1,4 +1,4 @@
-export const mockDocumentTypes = () => {
+export const mockDocumentFormApis = () => {
   cy.disableServiceWorker();
   cy.mockApiCatchAll();
   cy.intercept(

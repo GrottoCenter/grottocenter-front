@@ -1,6 +1,6 @@
 import messages from '../../public/lang/fr.json';
 import { documentTypes } from '../fixtures/document-types.json';
-import { mockDocumentTypes } from '../support/mockDocumentTypes';
+import { mockDocumentFormApis } from '../support/mocks';
 
 // Replaying React timers after a screenshot can trigger error #177 on Firefox.
 // Keep timers running for these diagnostic captures.
@@ -10,7 +10,7 @@ const SCREENSHOT_OPTIONS = {
 };
 
 describe('Document type descriptions', () => {
-  beforeEach(mockDocumentTypes);
+  beforeEach(mockDocumentFormApis);
 
   it('accepts a file dropped on an article when the issue already has a PDF', () => {
     cy.viewport(1280, 900);

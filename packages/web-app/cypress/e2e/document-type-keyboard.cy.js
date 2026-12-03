@@ -1,5 +1,5 @@
 import messages from '../../public/lang/fr.json';
-import { mockDocumentTypes } from '../support/mockDocumentTypes';
+import { mockDocumentFormApis } from '../support/mocks';
 
 const expectFieldInView = ([field]) => {
   const win = field.ownerDocument.defaultView;
@@ -19,7 +19,7 @@ const expectFieldInView = ([field]) => {
 };
 
 describe('Document type keyboard selection', () => {
-  beforeEach(mockDocumentTypes);
+  beforeEach(mockDocumentFormApis);
 
   it('reveals the next field after a pointer selection and keeps featured types keyboard accessible', () => {
     cy.viewport(390, 667);
