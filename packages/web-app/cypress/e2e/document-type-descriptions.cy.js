@@ -29,15 +29,6 @@ describe('Document type descriptions', () => {
   beforeEach(() => {
     cy.disableServiceWorker();
     cy.mockApiCatchAll();
-    cy.on('window:before:load', win => {
-      // Native keyboard input can let Chrome show a draft's beforeunload prompt
-      // during test isolation, which Cypress cannot dismiss.
-      // https://github.com/cypress-io/cypress/issues/28553
-      const addEventListener = win.addEventListener.bind(win);
-      cy.stub(win, 'addEventListener').callsFake((type, ...args) => {
-        if (type !== 'beforeunload') addEventListener(type, ...args);
-      });
-    });
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/account' },
       { body: { id: 1, nickname: 'TestCaver', language: 'fra' } }
@@ -63,48 +54,6 @@ describe('Document type descriptions', () => {
       );
     });
     cy.loginAs();
-  });
-
-  it('reveals the next field after a pointer selection and keeps featured types keyboard accessible', () => {
-    cy.viewport(390, 667);
-    cy.visit('/entity/add/document', {
-      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
-    });
-    cy.get('[data-testid="document-other-types-toggle"]')
-      .find('[data-testid="document-other-types-count"]')
-      .should('have.text', '16');
-    cy.get('[data-testid="document-other-types-toggle"]').click();
-    cy.contains('h2', messages.Details).should('not.exist');
-
-    cy.get('[data-testid="document-type-18"]').click();
-    cy.get('[data-testid="document-parent-search"]').should(expectFieldInView);
-    cy.get('[data-testid="document-parent"]')
-      .find('[data-testid="document-type-icon"]')
-      .should('be.visible');
-    cy.get('[data-testid="file-picker"]').should('not.exist');
-    cy.contains('label', messages['documentForm.articleTitle']).should('exist');
-
-    cy.get('[data-testid="document-other-types-toggle"]').click();
-    cy.get('[data-testid="document-type-3"]').click();
-    cy.get('[data-testid="document-title"] input').should(expectFieldInView);
-    cy.contains('h2', messages.Files).should('not.exist');
-    cy.contains('h2', messages.Details).should('exist');
-    cy.get('[data-testid="document-other-types-toggle"]').should(
-      'have.attr',
-      'aria-expanded',
-      'false'
-    );
-
-    cy.get('[data-testid="document-type-4"]').focus();
-    cy.focused().should('have.attr', 'data-testid', 'document-type-4');
-    cy.press(Cypress.Keyboard.Keys.SPACE);
-    cy.focused().should('have.attr', 'aria-pressed', 'true');
-    cy.focused().should('have.attr', 'data-testid', 'document-type-4');
-
-    cy.get('[data-testid="document-submit"]').click();
-    cy.get('[data-testid="document-title"] input')
-      .should('be.focused')
-      .and('have.attr', 'aria-invalid', 'true');
   });
 
   it('accepts a file dropped on an article when the issue already has a PDF', () => {
@@ -360,5 +309,58 @@ describe('Document type descriptions', () => {
         });
       cy.screenshot(`document-type-selected-${width}`, SCREENSHOT_OPTIONS);
     });
+  });
+
+  // Run the native keypress last. Chromium can keep the activation it grants
+  // across tests, so later drafts in this spec could also prompt on unload.
+  it('reveals the next field after a pointer selection and keeps featured types keyboard accessible', () => {
+    cy.viewport(390, 667);
+    cy.on('window:before:load', win => {
+      // Native keyboard input can let Chrome show a draft's beforeunload prompt
+      // during test isolation, which Cypress cannot dismiss.
+      // https://github.com/cypress-io/cypress/issues/28553
+      const addEventListener = win.addEventListener.bind(win);
+      cy.stub(win, 'addEventListener').callsFake((type, ...args) => {
+        if (type !== 'beforeunload') addEventListener(type, ...args);
+      });
+    });
+    cy.visit('/entity/add/document', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    });
+    cy.get('[data-testid="document-other-types-toggle"]')
+      .find('[data-testid="document-other-types-count"]')
+      .should('have.text', '16');
+    cy.get('[data-testid="document-other-types-toggle"]').click();
+    cy.contains('h2', messages.Details).should('not.exist');
+
+    cy.get('[data-testid="document-type-18"]').click();
+    cy.get('[data-testid="document-parent-search"]').should(expectFieldInView);
+    cy.get('[data-testid="document-parent"]')
+      .find('[data-testid="document-type-icon"]')
+      .should('be.visible');
+    cy.get('[data-testid="file-picker"]').should('not.exist');
+    cy.contains('label', messages['documentForm.articleTitle']).should('exist');
+
+    cy.get('[data-testid="document-other-types-toggle"]').click();
+    cy.get('[data-testid="document-type-3"]').click();
+    cy.get('[data-testid="document-title"] input').should(expectFieldInView);
+    cy.contains('h2', messages.Files).should('not.exist');
+    cy.contains('h2', messages.Details).should('exist');
+    cy.get('[data-testid="document-other-types-toggle"]').should(
+      'have.attr',
+      'aria-expanded',
+      'false'
+    );
+
+    cy.get('[data-testid="document-type-4"]').focus();
+    cy.focused().should('have.attr', 'data-testid', 'document-type-4');
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.focused().should('have.attr', 'aria-pressed', 'true');
+    cy.focused().should('have.attr', 'data-testid', 'document-type-4');
+
+    cy.get('[data-testid="document-submit"]').click();
+    cy.get('[data-testid="document-title"] input')
+      .should('be.focused')
+      .and('have.attr', 'aria-invalid', 'true');
   });
 });
