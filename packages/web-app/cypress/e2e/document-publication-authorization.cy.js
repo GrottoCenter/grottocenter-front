@@ -62,13 +62,15 @@ const mockParentSearch = () =>
     });
   });
 
-const mockAuthorizationSearch = () =>
+const mockAuthorizationSearch = (title = permission.title) =>
   cy.intercept('POST', '**/api/v1/search', request => {
     const matches = request.body.query === 'Publication';
     if (matches) request.alias = 'authorizationSearch';
     request.reply({
       body: {
-        results: matches ? [{ ...permission, id: String(permission.id) }] : []
+        results: matches
+          ? [{ ...permission, title, id: String(permission.id) }]
+          : []
       }
     });
   });
@@ -169,8 +171,10 @@ describe('Editing a document with publication authorization', () => {
   });
 
   it('associates optional collection rights without offering files or author declarations', () => {
+    const permissionTitle =
+      'Publication permission for the collection of regional cave surveys and reports';
     cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
-    mockAuthorizationSearch();
+    mockAuthorizationSearch(permissionTitle);
     cy.intercept('GET', '**/api/v1/documents/types*', {
       body: {
         documentTypes: [
@@ -234,16 +238,36 @@ describe('Editing a document with publication authorization', () => {
         query: 'Publication',
         filter: { type: ['Authorization To Publish'] }
       });
-    cy.contains('[role="option"]', permission.title)
+    cy.contains('[role="option"]', permissionTitle)
       .find('[data-testid="document-type-icon"]')
       .should('be.visible')
       .and('have.attr', 'role', 'img')
       .find('title')
       .should('have.text', 'Authorization To Publish');
-    cy.contains('[role="option"]', permission.title).click();
+    cy.contains('[role="option"]', permissionTitle).click();
     cy.get('[data-testid="collection-publication-rights"]')
       .find('[data-testid="authorization-type-icon"]')
       .should('be.visible');
+    [1280, 390].forEach(width => {
+      cy.viewport(width, 900);
+      cy.contains(
+        '[data-testid="collection-publication-rights"] button',
+        'Replace authorization'
+      )
+        .parent()
+        .should($actions => {
+          const [replace, remove] = $actions[0].querySelectorAll('button');
+          const range = $actions[0].ownerDocument.createRange();
+          range.selectNodeContents(replace.firstChild);
+          expect(range.getClientRects()).to.have.length(1);
+          const replaceTop = range.getBoundingClientRect().top;
+          range.selectNodeContents(remove.firstChild);
+          expect(range.getBoundingClientRect().top).to.be.closeTo(
+            replaceTop,
+            1
+          );
+        });
+    });
     cy.wait('@grant');
     cy.get('[data-testid="authorization-granted-license"]')
       .find('img[alt="CC-BY"]')

@@ -8,6 +8,13 @@ import { DocumentFormContext } from '../Provider';
 import AuthorizationDocumentSelect from './AuthorizationDocumentSelect';
 import AuthorizationGrantedLicense from './AuthorizationGrantedLicense';
 
+const authorizationActionSx = {
+  justifyContent: 'flex-start',
+  textAlign: 'start',
+  textTransform: 'none',
+  minHeight: { xs: 44, sm: 32 }
+};
+
 const PublicationAuthorization = ({ disabled = false, required = true }) => {
   const { formatMessage } = useIntl();
   const { document, hasStoredAuthorization, invalidField, updateAttribute } =
@@ -78,12 +85,13 @@ const PublicationAuthorization = ({ disabled = false, required = true }) => {
       ) : (
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
+          useFlexGap
           spacing={0.5}
           sx={{
-            justifyContent: 'space-between',
+            flexWrap: { sm: 'wrap' },
             alignItems: { xs: 'flex-start', sm: 'center' }
           }}>
-          <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+          <Stack spacing={0.25} sx={{ minWidth: 0, flex: { sm: '1 1 16rem' } }}>
             <Typography variant="caption" color="text.secondary">
               {formatMessage({ id: 'Authorization To Publish' })}
             </Typography>
@@ -110,7 +118,7 @@ const PublicationAuthorization = ({ disabled = false, required = true }) => {
             direction="row"
             useFlexGap
             spacing={0.25}
-            sx={{ flexWrap: 'wrap' }}>
+            sx={{ flexWrap: 'wrap', maxWidth: '100%' }}>
             <Button
               ref={replaceButton}
               type="button"
@@ -118,7 +126,7 @@ const PublicationAuthorization = ({ disabled = false, required = true }) => {
               variant="text"
               disabled={disabled}
               onClick={() => setIsReplacing(true)}
-              sx={{ textTransform: 'none', minHeight: { xs: 44, sm: 32 } }}>
+              sx={authorizationActionSx}>
               {formatMessage({ id: 'documentForm.replaceAuthorization' })}
             </Button>
             {!hasStoredAuthorization && (
@@ -131,7 +139,7 @@ const PublicationAuthorization = ({ disabled = false, required = true }) => {
                   updateAttribute('authorizationDocument', null);
                   setIsReplacing(true);
                 }}
-                sx={{ textTransform: 'none', minHeight: { xs: 44, sm: 32 } }}>
+                sx={authorizationActionSx}>
                 {formatMessage({ id: 'Remove' })}
               </Button>
             )}
