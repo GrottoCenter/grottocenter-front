@@ -148,6 +148,40 @@ describe('document PDF pagination uploads', () => {
     expect(apiPostForm.mock.calls[0][1].get('pages')).toBe('24');
   });
 
+  it('requires the type name before resolving a document duplicate', async () => {
+    const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          document: { id: 42, type: 18, parent: 10 }
+        })
+      ).rejects.toThrow('Document type name is required');
+    });
+    expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  it('keeps selected collection metadata and removes disallowed fields', async () => {
+    const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+    const metadata = {
+      id: 42,
+      type: 1,
+      datePublication: '1997',
+      library: 3,
+      license: 2
+    };
+    await act(async () =>
+      result.current.mutateAsync({
+        document: {
+          ...metadata,
+          typeName: DocumentTypes.COLLECTION,
+          parent: 10,
+          files: [{ id: 4 }]
+        }
+      })
+    );
+    expect(apiPut.mock.calls[0][1].document).toEqual(metadata);
+  });
+
   it.each([
     ['creation', useCreateDocument, apiPostForm],
     ['update', useUpdateDocument, apiPutForm]

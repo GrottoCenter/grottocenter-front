@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { getDocumentLicenseSource } from '@/components/appli/EntitiesForm/Document/documentDraft';
 import { getDocumentPanoramaError } from '@/utils/documentPanorama';
 import { normalizeDocumentPagesForType } from '@/utils/documentPages';
 import {
   filterDocumentPayload,
+  getDocumentLicenseSource,
   getDocumentTypeRules
 } from '@/utils/documentTypeHelpers';
 import {
@@ -221,15 +221,23 @@ export const useUpdateDocumentWithNewEntities = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ document, newAuthors, newDescriptions }) => {
-      const rules = getDocumentTypeRules(document.typeName ?? document.type);
+      // The name selects the form rules. The numeric ID is the API value.
+      const { typeName, ...payload } = document;
+      if (typeof typeName !== 'string' || !typeName.trim()) {
+        throw new Error(
+          'Document type name is required for duplicate resolution'
+        );
+      }
+      const rules = getDocumentTypeRules(typeName);
       try {
-        return await apiPut(putDocumentyWithNewEntitiesUrl(document.id), {
+        return await apiPut(putDocumentyWithNewEntitiesUrl(payload.id), {
           document: {
-            ...filterDocumentPayload(document),
-            datePublication: document.datePublication,
-            library: document.library,
-            parent: rules.parentType ? document.parent : undefined,
-            pages: normalizeDocumentPagesForType(document.pages, rules)
+            ...filterDocumentPayload({ ...payload, type: typeName }),
+            type: payload.type,
+            datePublication: payload.datePublication,
+            library: payload.library,
+            license: payload.license,
+            pages: normalizeDocumentPagesForType(payload.pages, rules)
           },
           newAuthors,
           newDescriptions

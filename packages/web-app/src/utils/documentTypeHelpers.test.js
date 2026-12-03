@@ -2,10 +2,42 @@ import {
   DocumentTypes,
   filterDocumentPayload,
   filterParentDocumentResults,
+  getDocumentLicenseSource,
   getDocumentTypeRules,
   hasSameDocumentId,
   isDocumentSelfParent
 } from './documentTypeHelpers';
+
+describe('document license source', () => {
+  const sharingChoice = {
+    selectOptionAuthorizationDocument: 'Authorization present in Grottocenter'
+  };
+
+  it.each([
+    [DocumentTypes.AUTHORIZATION_TO_PUBLISH, sharingChoice, true, 'granted'],
+    [DocumentTypes.COLLECTION, sharingChoice, false, 'sharing'],
+    [DocumentTypes.ARTICLE, sharingChoice, true, 'sharing'],
+    [
+      DocumentTypes.ARTICLE,
+      { ...sharingChoice, authorizationDocument: { id: 2 } },
+      false,
+      'sharing'
+    ],
+    [DocumentTypes.EVENT, { id: 1, ...sharingChoice }, false, 'stored'],
+    [DocumentTypes.ARTICLE, sharingChoice, false, null]
+  ])(
+    'chooses the license source for %s (%j, file retained %s)',
+    (type, document, hasRetainedFile, expected) => {
+      expect(
+        getDocumentLicenseSource(
+          document,
+          getDocumentTypeRules(type),
+          hasRetainedFile
+        )
+      ).toBe(expected);
+    }
+  );
+});
 
 describe('document parent safeguards', () => {
   it('compares ids independently of their route/API representation', () => {

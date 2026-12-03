@@ -341,6 +341,17 @@ export const getDocumentTypeRules = type => {
   };
 };
 
+export const getDocumentLicenseSource = (document, rules, hasRetainedFile) => {
+  if (rules.hasGrantedLicense) return 'granted';
+  const hasSharing =
+    rules.hasCollectionSharing ||
+    (rules.hasFileSharing &&
+      (hasRetainedFile || document.authorizationDocument?.id));
+  if (hasSharing && document.selectOptionAuthorizationDocument)
+    return 'sharing';
+  return document.id ? 'stored' : null;
+};
+
 const PUBLICATION_PAYLOAD_FIELDS = [
   'license',
   'selectOptionAuthorizationDocument',

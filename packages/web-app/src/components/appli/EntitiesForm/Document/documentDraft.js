@@ -15,14 +15,3 @@ export const getPublicationRights = ({
   authorizationDocument,
   selectOptionAuthorizationDocument
 });
-
-export const getDocumentLicenseSource = (document, rules, hasRetainedFile) => {
-  if (rules.hasGrantedLicense) return 'granted';
-  const hasSharing =
-    rules.hasCollectionSharing ||
-    (rules.hasFileSharing &&
-      (hasRetainedFile || document.authorizationDocument?.id));
-  if (hasSharing && document.selectOptionAuthorizationDocument)
-    return 'sharing';
-  return document.id ? 'stored' : null;
-};

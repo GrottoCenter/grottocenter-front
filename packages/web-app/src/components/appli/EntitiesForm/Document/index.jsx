@@ -13,6 +13,7 @@ import { getLicenseName } from '@/components/common/LicenseTag/helpers';
 import ResponsiveActionRow from '@/components/common/ResponsiveActionRow';
 import {
   documentTypeHelpers,
+  getDocumentLicenseSource,
   getDocumentTypeRules
 } from '@/utils/documentTypeHelpers';
 import {
@@ -27,7 +28,6 @@ import {
 import { displayLoginDialog } from '../../../../actions/Login';
 
 import DocumentFormProvider, { DocumentFormContext } from './Provider';
-import { getDocumentLicenseSource } from './documentDraft';
 import { defaultDocumentValuesTypes } from './types';
 import FormContent from './FormContent';
 import DocumentSubmissionDialog from './DocumentSubmissionDialog';
