@@ -2,8 +2,7 @@ export const EMPTY_PARENT_SELECTION = {
   parent: null,
   parentPublicationDate: null,
   parentSelectionError: null,
-  isParentPending: false,
-  inheritedPublicationRights: null
+  isParentPending: false
 };
 
 export const getPublicationRights = ({

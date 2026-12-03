@@ -48,9 +48,11 @@ collection. Creation links from the parent preselect the appropriate document.
   extraction fails, stop before upload.
   Show suggestions in the standard review dialog. Do not attach the extract
   to the article.
-- A new issue or article may inherit its parent’s recorded authorization and
-  granted license when the parent’s sharing basis allows it. On edit,
-  reselecting a parent preserves the document’s own recorded rights.
+- A new issue or an existing issue with attachments can use its collection’s
+  linked authorization and granted license when it has no sharing basis of its
+  own. The authorization is shown once its granted license is resolved. A new
+  article can inherit the issue’s recorded authorization and granted license.
+  The contributor can choose other sharing conditions after attaching a file.
 - In the article metadata, show the article’s own recorded license first.
   When the article uses the issue’s PDF, show “Issue license” as a fallback
   only if the license would appear in the issue’s own metadata. An issue shows

@@ -20,6 +20,7 @@ import {
   Popover,
   Radio,
   RadioGroup,
+  Skeleton,
   Stack,
   TextField,
   Typography
@@ -72,6 +73,7 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     document,
     isNewDocument,
     hasStoredAuthorization,
+    isResolvingParentAuthorization,
     invalidField,
     updateAttribute
   } = useContext(DocumentFormContext);
@@ -85,10 +87,7 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
   const isRightsHolder = option === AUTHORIZATION_FROM_AUTHOR;
   const hasAuthorization = option === DOCUMENT_AUTHORIZE_TO_PUBLISH;
   const authorization = document.authorizationDocument;
-  const inherited =
-    hasAuthorization &&
-    authorization?.id &&
-    document.inheritedPublicationRights;
+  const { hasInheritedAuthorization } = document;
   const isArticle = document.type === DocumentTypes.ARTICLE;
   const fileCount = document.files.filter(isRetainedFile).length;
   const {
@@ -109,7 +108,12 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
   const unknownLicense = !!licenses && !!licenseName && !resolvedLicense;
 
   useEffect(() => {
-    if (hasAuthorization || document.isParentPending) return;
+    if (
+      hasAuthorization ||
+      document.isParentPending ||
+      isResolvingParentAuthorization
+    )
+      return;
     if (isNewDocument && !isOwnWork && isRightsHolder) {
       updateAttribute('selectOptionAuthorizationDocument', null, {
         isAutomatic: true
@@ -135,6 +139,7 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     document.license?.id,
     hasAuthorization,
     isNewDocument,
+    isResolvingParentAuthorization,
     isOwnWork,
     isRightsHolder,
     licenseName,
@@ -143,12 +148,12 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
   ]);
 
   useLayoutEffect(() => {
-    if (inherited || !shouldFocusSharing.current) return;
+    if (hasInheritedAuthorization || !shouldFocusSharing.current) return;
     shouldFocusSharing.current = false;
     sharingFields.current
       ?.querySelector('input[type="radio"], [role="combobox"]')
       ?.focus();
-  }, [inherited]);
+  }, [hasInheritedAuthorization]);
 
   const selectOption = value => {
     updateAttribute('selectOptionAuthorizationDocument', value || null);
@@ -181,7 +186,9 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
     </IconButton>
   );
 
-  if (inherited) {
+  if (isResolvingParentAuthorization) return <Skeleton height={56} />;
+
+  if (hasInheritedAuthorization) {
     return (
       <Alert
         severity="info"
@@ -217,7 +224,10 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
               disabled={disabled}
               onClick={() => {
                 shouldFocusSharing.current = true;
-                selectOption('');
+                updateAttribute(
+                  'declinedAuthorizationParentId',
+                  document.parent.id
+                );
               }}
               sx={{
                 alignSelf: 'flex-start',
@@ -234,11 +244,14 @@ const DocumentSharing = ({ ownWork = false, disabled = false }) => {
 
   return (
     <Stack ref={sharingFields} spacing={1.25} data-document-field="sharing">
-      {!isNewDocument && document.files.some(file => file.state === IS_NEW) && (
-        <Alert severity="info">
-          {formatMessage({ id: 'documentForm.newFileSharing' })}
-        </Alert>
-      )}
+      {!isNewDocument &&
+        hasValidOption &&
+        document.license?.id &&
+        document.files.some(file => file.state === IS_NEW) && (
+          <Alert severity="info">
+            {formatMessage({ id: 'documentForm.newFileSharing' })}
+          </Alert>
+        )}
       {showChoices && isNewDocument && (
         <FormControl
           required

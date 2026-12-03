@@ -51,12 +51,13 @@ const ccBy = {
   url: 'https://creativecommons.org/licenses/by/4.0/'
 };
 const ccBySa = { id: 1, name: 'CC-BY-SA' };
+const collection = { id: 41, type: 'Collection', title: 'Collection' };
 const initialDocument = {
   id: 42,
   type: 'Issue',
   title: 'Issue 42',
   description: 'Issue summary',
-  parent: { id: 41, type: 'Collection', title: 'Collection' },
+  parent: collection,
   authorizationDocument: permission,
   license: 'CC-BY',
   authors: [{ id: 1, nickname: 'Original author' }],
@@ -159,6 +160,15 @@ const enterTitle = value => {
   fireEvent.change(
     screen.getByTestId('document-title').querySelector('input'),
     { target: { value } }
+  );
+};
+
+const mockCollectionAuthorization = () => {
+  const defaultGet = apiGet.getMockImplementation();
+  apiGet.mockImplementation(url =>
+    url === `${getDocumentDetailsUrl}${collection.id}`
+      ? Promise.resolve({ ...collection, authorizationDocument: permission })
+      : defaultGet(url)
   );
 };
 
@@ -363,6 +373,59 @@ describe('editing document publication rights', () => {
     expect(body.get('authors[0][id]')).toBe('1');
     expect(body.get('files').name).toBe('issue.pdf');
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+  });
+
+  it('can choose different conditions after inheriting the collection authorization', async () => {
+    mockCollectionAuthorization();
+    const { container } = renderSubmission({
+      authorizationDocument: null,
+      license: ccBySa.name
+    });
+    await addFile(container);
+    const sharing = await screen.findByTestId('document-inherited-sharing');
+    expect(
+      await within(sharing).findByRole('img', { name: ccBy.name })
+    ).toBeVisible();
+    fireEvent.click(
+      within(sharing).getByRole('button', {
+        name: messages['documentForm.chooseOtherSharing']
+      })
+    );
+    expect(
+      screen.queryByTestId('document-inherited-sharing')
+    ).not.toBeInTheDocument();
+    selectSharingBasis('publication-license-in-file');
+    await selectLicense(ccBySa.id);
+    fireEvent.click(screen.getByTestId('document-submit'));
+    await waitFor(() => expect(apiPutForm).toHaveBeenCalledOnce());
+    const [, body] = apiPutForm.mock.calls[0];
+    expect(body.get('option')).toBe(LICENSE_IN_FILE);
+    expect(body.get('license[id]')).toBe('1');
+    expect(body.has('authorizationDocument[id]')).toBe(false);
+  });
+
+  it('asks for sharing conditions when the collection authorization is no longer valid', async () => {
+    mockCollectionAuthorization();
+    const defaultGet = apiGet.getMockImplementation();
+    apiGet.mockImplementation(url =>
+      url === `${getDocumentDetailsUrl}99`
+        ? Promise.resolve({
+            ...permissionDetails,
+            validationStatus: 'rejected'
+          })
+        : defaultGet(url)
+    );
+    const { container } = renderSubmission({ authorizationDocument: null });
+    await addFile(container);
+    expect(await screen.findByTestId('document-sharing-basis')).toBeVisible();
+    expect(
+      screen.queryByTestId('document-inherited-sharing')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(messages['documentForm.newFileSharing'])
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('document-submit'));
+    expect(apiPutForm).not.toHaveBeenCalled();
   });
 
   it('allows a collection without authorization and hides file publication choices', async () => {

@@ -1,4 +1,4 @@
-const authorizationOption = 'Authorization present in Grottocenter';
+const authorizationOption = 'Authorization present in GrottoCenter';
 const permission = {
   id: 99,
   type: 'Authorization To Publish',
@@ -32,12 +32,14 @@ const licenses = [
   { id: 2, name: 'CC-BY', url: 'https://creativecommons.org/licenses/by/4.0/' }
 ];
 
-const addFile = () => {
-  cy.get('[data-testid="file-dropzone"]').should(
-    'have.attr',
-    'aria-disabled',
-    'false'
-  );
+const addFile = ({ mobile = false } = {}) => {
+  if (mobile) cy.get('[data-testid="file-picker"]').should('be.enabled');
+  else
+    cy.get('[data-testid="file-dropzone"]').should(
+      'have.attr',
+      'aria-disabled',
+      'false'
+    );
   cy.get('[data-testid="file-input"]').selectFile(
     {
       contents: Cypress.Buffer.from('%PDF-1.4 test'),
@@ -128,6 +130,40 @@ describe('Editing a document with publication authorization', () => {
       expectMultipartValue(request.body, 'license[name]', 'CC-BY');
       expectMultipartValue(request.body, 'authorizationDocument[id]', '99');
       expectMultipartValue(request.body, 'authors[0][id]', '1');
+      expect(request.body).to.include('filename="issue.pdf"');
+    });
+  });
+
+  it('inherits the collection authorization when adding the first file on mobile', () => {
+    cy.viewport(390, 667);
+    cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      body: {
+        ...document,
+        parent: { id: collection.id, type: collection.type },
+        license: 'CC-BY-SA',
+        authorizationDocument: null
+      }
+    });
+    cy.visit('/documents/42/edit', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.wait('@formats');
+    addFile({ mobile: true });
+    const inheritedSharing = '[data-testid="document-inherited-sharing"]';
+    cy.get(inheritedSharing).scrollIntoView();
+    cy.get(inheritedSharing).should(
+      'contain.text',
+      'These sharing conditions come from Test collection.'
+    );
+    cy.get(
+      '[data-testid="authorization-granted-license"] img[alt="CC-BY"]'
+    ).should('be.visible');
+    cy.get('[data-testid="document-submit"]').click();
+    cy.wait('@save').then(({ request }) => {
+      expectMultipartValue(request.body, 'option', authorizationOption);
+      expectMultipartValue(request.body, 'authorizationDocument[id]', '99');
+      expectMultipartValue(request.body, 'license[id]', '2');
       expect(request.body).to.include('filename="issue.pdf"');
     });
   });

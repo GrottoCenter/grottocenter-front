@@ -52,6 +52,7 @@ export const DocumentSubmission = ({
     blockingField,
     flagValidationError,
     grantedPublicationLicense,
+    isResolvingParentAuthorization,
     isDirty,
     isNewDocument,
     resetContext,
@@ -105,6 +106,7 @@ export const DocumentSubmission = ({
   const isResolvingDocument =
     isWaitingForStoredLicense ||
     isWaitingForGrant ||
+    isResolvingParentAuthorization ||
     document.isParentPending ||
     (wantsEntranceLink && !linkedEntrance);
   const canSubmit = isFormValid && !isResolvingDocument;

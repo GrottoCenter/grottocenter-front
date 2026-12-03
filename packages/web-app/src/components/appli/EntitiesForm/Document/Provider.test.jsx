@@ -1,6 +1,7 @@
 import { useContext } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
+import { renderWithProviders as render } from '@/test/renderWithProviders';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import {
   AUTHORIZATION_FROM_AUTHOR,
@@ -13,6 +14,10 @@ import DocumentFormProvider, { DocumentFormContext } from './Provider';
 import { validateDocumentForm } from './documentFormValidation';
 
 // Validation is independent of the server-backed parent selection mechanism.
+vi.mock('@/api/client', async importOriginal => ({
+  ...(await importOriginal()),
+  apiGet: async () => ({})
+}));
 vi.mock('./useParentDocumentSelection', () => ({ default: () => vi.fn() }));
 vi.mock('./useGrantedPublicationLicense', () => ({
   default: id => ({

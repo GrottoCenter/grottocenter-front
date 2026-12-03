@@ -64,7 +64,7 @@ const AuthorAndSharing = ({ disabled = false }) => {
       choice === 'me' &&
       option &&
       option !== AUTHORIZATION_FROM_AUTHOR &&
-      !document.inheritedPublicationRights
+      !document.hasInheritedAuthorization
     ) {
       updateAttribute('authorizationDocument', null);
       updateAttribute('selectOptionAuthorizationDocument', null);

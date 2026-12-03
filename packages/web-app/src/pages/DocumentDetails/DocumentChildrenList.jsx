@@ -3,7 +3,6 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Chip, List, ListItem, Tooltip, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import InsertDriveFileIcon from '@mui/icons-material/InsertDriveFile';
 import Linkify from 'linkify-react';
 
 import AppLink from '@/components/common/AppLink';
@@ -97,16 +96,12 @@ AvailabilityMarker.propTypes = {
 /* Header controls                                                            */
 /* -------------------------------------------------------------------------- */
 
-// The legend is separate from sorting: it belongs below the title, while the
-// sort control shares the header's action row.
-const ControlsRow = styled('div')(({ theme }) => ({
+const AvailabilityLegendRow = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
-  flexWrap: 'wrap',
   justifyContent: 'flex-end',
-  marginTop: theme.spacing(0.5),
-  columnGap: theme.spacing(1.5),
-  rowGap: theme.spacing(0.5)
+  gap: theme.spacing(0.5),
+  marginBlock: theme.spacing(0.5, 1)
 }));
 
 /**
@@ -124,26 +119,22 @@ export const ChildrenAvailabilityLegend = ({ documents }) => {
   if (!hasFiles) return null;
 
   return (
-    <ControlsRow onClick={e => e.stopPropagation()}>
-      {hasFiles && (
-        <MarkerChip
-          data-testid="document-availability-legend"
-          size="small"
-          variant="outlined"
-          sx={{ mr: 'auto' }}
-          label={
-            <>
-              <InsertDriveFileIcon
-                fontSize="small"
-                color="action"
-                aria-hidden="true"
-              />
-              {formatMessage({ id: 'File available' })}
-            </>
-          }
-        />
-      )}
-    </ControlsRow>
+    <AvailabilityLegendRow
+      data-testid="document-availability-legend"
+      onClick={event => event.stopPropagation()}>
+      <Typography
+        component="span"
+        variant="body2"
+        sx={{ color: 'action.active' }}>
+        {formatMessage({ id: 'File available' })}
+      </Typography>
+      <MarkerChip
+        size="small"
+        variant="outlined"
+        aria-hidden="true"
+        label={getFileIcon()}
+      />
+    </AvailabilityLegendRow>
   );
 };
 

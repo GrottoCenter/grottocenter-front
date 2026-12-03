@@ -12,7 +12,10 @@ export const isRetainedFile = file => file.state !== IS_DELETED;
 export const AUTHORIZATION_FROM_AUTHOR = 'Author created this document';
 export const LICENSE_IN_FILE = 'License in files';
 export const DOCUMENT_AUTHORIZE_TO_PUBLISH =
-  'Authorization present in Grottocenter';
+  'Authorization present in GrottoCenter';
+export const isPublicationAuthorizationOption = option =>
+  typeof option === 'string' &&
+  option.toLowerCase() === DOCUMENT_AUTHORIZE_TO_PUBLISH.toLowerCase();
 
 /**
  * Validates and converts a File[] into the internal file entry format.

@@ -256,6 +256,7 @@ it('transmits collection rights through a newly saved issue to a new article wit
     ...details,
     id: 12,
     type: 'Collection',
+    option: undefined,
     license: 'CC-BY-SA'
   };
   let savedIssue;
@@ -291,16 +292,18 @@ it('transmits collection rights through a newly saved issue to a new article wit
 
   const issueForm = renderCreation('Issue', { id: 12 });
   const issueSubmit = screen.getByRole('button', { name: 'Save' });
-  await waitFor(() => expect(issueSubmit).toBeEnabled());
-  expect(getDocument().authorizationDocument.id).toBe(permission.id);
+  await waitFor(() =>
+    expect(getDocument().authorizationDocument?.id).toBe(permission.id)
+  );
   await userEvent.setup().click(issueSubmit);
   await waitFor(() => expect(savedIssue).toBeDefined());
   issueForm.unmount();
 
   renderCreation('Article', { id: savedIssue.id });
   const articleSubmit = screen.getByRole('button', { name: 'Save' });
-  await waitFor(() => expect(articleSubmit).toBeEnabled());
-  expect(getDocument().authorizationDocument.id).toBe(permission.id);
+  await waitFor(() =>
+    expect(getDocument().authorizationDocument?.id).toBe(permission.id)
+  );
   await userEvent.setup().click(articleSubmit);
   await waitFor(() => expect(apiPostForm).toHaveBeenCalledTimes(2));
   for (const [, body] of apiPostForm.mock.calls) {

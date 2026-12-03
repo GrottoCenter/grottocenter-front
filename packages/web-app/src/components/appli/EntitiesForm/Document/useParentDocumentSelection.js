@@ -7,8 +7,7 @@ import {
   DocumentTypes,
   getParentDocumentType
 } from '@/utils/documentTypeHelpers';
-import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from './formElements/AddFileForm/FileHelpers';
-import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
+import { EMPTY_PARENT_SELECTION } from './documentDraft';
 
 // Only an explicit parent selection inherits metadata. Merely displaying an
 // existing document's parent must not overwrite its edited fields.
@@ -46,7 +45,6 @@ const useParentDocumentSelection = ({
       setDocument(current => ({
         ...current,
         ...EMPTY_PARENT_SELECTION,
-        ...current.inheritedPublicationRights?.previous,
         ...(!selection && shouldPrefillTitle ? { title: '' } : {}),
         parent: selection,
         isParentPending: !!selection
@@ -56,7 +54,7 @@ const useParentDocumentSelection = ({
       const isUnchanged = field =>
         attributeVersions[field] === attributeVersionsRef.current[field];
       // Resolve the selection and its inherited metadata in one draft update.
-      const finishSelection = (attributes, authorization) => {
+      const finishSelection = attributes => {
         setDocument(current => {
           if (
             !isMountedRef.current ||
@@ -70,17 +68,9 @@ const useParentDocumentSelection = ({
           const inheritedAttributes = Object.fromEntries(
             Object.entries(attributes).filter(([field]) => isUnchanged(field))
           );
-          const previousRights = getPublicationRights(current);
-          const inheritRights =
-            authorization && Object.keys(previousRights).every(isUnchanged);
           return {
             ...current,
             ...inheritedAttributes,
-            ...(inheritRights && {
-              authorizationDocument: authorization,
-              selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH,
-              inheritedPublicationRights: { previous: previousRights }
-            }),
             isParentPending: false
           };
         });
@@ -130,14 +120,7 @@ const useParentDocumentSelection = ({
             details.datePublication
           );
         }
-        // Resolve the granted license from the authorization itself.
-        const authorization =
-          isNewDocument &&
-          details.authorizationDocument?.id &&
-          details.option === DOCUMENT_AUTHORIZE_TO_PUBLISH
-            ? details.authorizationDocument
-            : null;
-        finishSelection(attributes, authorization);
+        finishSelection(attributes);
       } catch (error) {
         const unavailable = [403, 404].includes(error.status);
         const canKeepSelection = !unavailable && !!selection.title;

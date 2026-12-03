@@ -1,13 +1,18 @@
 import { useState, createContext, useCallback, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { useDocument } from '@/hooks/queries/useDocument';
 import {
   DocumentTypes,
-  getDocumentTypeRules
+  getDocumentTypeRules,
+  hasSameDocumentId,
+  isDocumentSelfParent
 } from '@/utils/documentTypeHelpers';
 import {
   IS_INTACT,
   IS_NEW,
-  DOCUMENT_AUTHORIZE_TO_PUBLISH
+  DOCUMENT_AUTHORIZE_TO_PUBLISH,
+  isPublicationAuthorizationOption,
+  isRetainedFile
 } from './formElements/AddFileForm/FileHelpers';
 import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
 import { validateDocumentForm } from './documentFormValidation';
@@ -40,6 +45,7 @@ export const defaultDocAttributes = {
   iso3166: [],
   ...EMPTY_PARENT_SELECTION,
   files: [],
+  declinedAuthorizationParentId: null,
   authorizationDocument: null,
   selectOptionAuthorizationDocument: null
 };
@@ -48,6 +54,7 @@ export const DocumentFormContext = createContext({
   document: defaultDocAttributes,
   isNewDocument: true,
   hasStoredAuthorization: false,
+  isResolvingParentAuthorization: false,
   grantedPublicationLicense: null,
   blocksTypeChange: false,
   incompatibleFiles: [],
@@ -86,8 +93,9 @@ const normalizeInitialValues = values => {
         ? { id: rest.parent }
         : (rest.parent ?? null),
     selectOptionAuthorizationDocument:
-      option ??
-      (values.authorizationDocument?.id ? DOCUMENT_AUTHORIZE_TO_PUBLISH : null),
+      isPublicationAuthorizationOption(option) || rest.authorizationDocument?.id
+        ? DOCUMENT_AUTHORIZE_TO_PUBLISH
+        : (option ?? null),
     files: (files ?? []).map(f => ({ ...f, state: f.state ?? IS_INTACT })),
     authors: authors ?? [],
     authorsOrganization: authorsOrganization ?? []
@@ -127,7 +135,6 @@ const changeDocumentType = (state, type, isNewDocument) => {
         type: document.type,
         parent: document.isParentPending ? null : document.parent,
         parentPublicationDate: document.parentPublicationDate,
-        inheritedPublicationRights: document.inheritedPublicationRights,
         ...(hasPrefilledTitle && { title: document.title })
       },
       document: {
@@ -162,7 +169,6 @@ const changeDocumentType = (state, type, isNewDocument) => {
       ...(keepParent
         ? {}
         : {
-            ...document.inheritedPublicationRights?.previous,
             ...EMPTY_PARENT_SELECTION,
             ...(hasPrefilledTitle && { title: '' })
           }),
@@ -190,12 +196,44 @@ const Provider = ({
   const { document: draft } = formState;
   const isNewDocument = !initialValues;
   const rules = getDocumentTypeRules(draft.type);
-  const authorizationId =
+  // The multipart API cannot clear a stored publication option.
+  const hasStoredAuthorization = !!(persistedDocument ?? initialValues)
+    ?.authorizationDocument?.id;
+  const ownAuthorizationId =
     rules.hasFileSharing || rules.hasCollectionSharing
       ? draft.authorizationDocument?.id
       : undefined;
-  const grantedPublicationLicense =
-    useGrantedPublicationLicense(authorizationId);
+  const canInheritAuthorization =
+    (draft.type === DocumentTypes.ISSUE ||
+      (isNewDocument && draft.type === DocumentTypes.ARTICLE)) &&
+    draft.parent?.id &&
+    !isDocumentSelfParent(draft) &&
+    !draft.isParentPending &&
+    !hasStoredAuthorization &&
+    !ownAuthorizationId &&
+    !draft.selectOptionAuthorizationDocument &&
+    !hasSameDocumentId(draft.declinedAuthorizationParentId, draft.parent.id) &&
+    (isNewDocument || draft.files.some(isRetainedFile));
+  const parentQuery = useDocument(
+    canInheritAuthorization ? draft.parent.id : null
+  );
+  const parentDetails = parentQuery.data;
+  const parentAuthorization =
+    parentDetails &&
+    parentDetails.type === rules.parentType &&
+    !parentDetails.isDeleted &&
+    (draft.type === DocumentTypes.ISSUE ||
+      isPublicationAuthorizationOption(parentDetails.option))
+      ? parentDetails.authorizationDocument
+      : null;
+  const grantedPublicationLicense = useGrantedPublicationLicense(
+    ownAuthorizationId ?? parentAuthorization?.id
+  );
+  const hasInheritedAuthorization =
+    !!parentAuthorization?.id && !!grantedPublicationLicense.license;
+  const isResolvingParentAuthorization =
+    parentQuery.isLoading ||
+    (!!parentAuthorization?.id && grantedPublicationLicense.isLoading);
   const document = useMemo(() => {
     const inheritsIssueDate =
       isNewDocument &&
@@ -207,18 +245,32 @@ const Provider = ({
     const withDate = inheritsIssueDate
       ? { ...draft, datePublication: draft.parentPublicationDate }
       : draft;
-    return authorizationId
+    return ownAuthorizationId || hasInheritedAuthorization
       ? {
           ...withDate,
+          ...(hasInheritedAuthorization && {
+            authorizationDocument: parentAuthorization,
+            hasInheritedAuthorization,
+            parent: {
+              ...withDate.parent,
+              title:
+                parentDetails.title ||
+                withDate.parent.title ||
+                String(withDate.parent.id)
+            }
+          }),
           license: grantedPublicationLicense.license ?? null,
           selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
         }
       : withDate;
   }, [
-    authorizationId,
     draft,
     grantedPublicationLicense.license,
-    isNewDocument
+    hasInheritedAuthorization,
+    isNewDocument,
+    ownAuthorizationId,
+    parentDetails,
+    parentAuthorization
   ]);
   const setDocument = useCallback(update => {
     setFormState(state => {
@@ -228,9 +280,6 @@ const Provider = ({
         : { ...state, document: nextDocument };
     });
   }, []);
-  // The multipart API cannot clear a stored publication option.
-  const hasStoredAuthorization = !!(persistedDocument ?? initialValues)
-    ?.authorizationDocument?.id;
   const initialType = (persistedDocument ?? initialValues)?.type ?? null;
   const storedLicense =
     document.type === initialType ||
@@ -332,12 +381,6 @@ const Provider = ({
           nextDocument.datePublication = '';
           nextDocument.photoDateSource = null;
         }
-        if (
-          attributeName === 'authorizationDocument' &&
-          newValue?.id !== current.authorizationDocument?.id
-        ) {
-          nextDocument.inheritedPublicationRights = null;
-        }
         return {
           ...state,
           isDirty:
@@ -369,6 +412,7 @@ const Provider = ({
       document,
       isNewDocument,
       hasStoredAuthorization,
+      isResolvingParentAuthorization,
       grantedPublicationLicense,
       storedLicense,
       initialReportPages,
@@ -387,6 +431,7 @@ const Provider = ({
       document,
       isNewDocument,
       hasStoredAuthorization,
+      isResolvingParentAuthorization,
       grantedPublicationLicense,
       storedLicense,
       initialReportPages,
