@@ -13,6 +13,7 @@ import FormSubmissionError from '@/components/common/FormSubmissionError';
 import { FormContainer, FormActionRow, FormRow } from '../utils/FormContainers';
 import InputText from '../utils/InputText';
 import InputLanguage from '../utils/InputLanguage';
+import MarkdownInput from '../utils/MarkdownInput';
 import RatingInput from '../utils/RatingInput';
 import DurationInput from './DurationInput';
 
@@ -107,6 +108,7 @@ const CreateCommentForm = ({
 
   const {
     handleSubmit,
+    setValue,
     control,
     formState: { errors, isSubmitting }
   } = useForm({
@@ -163,14 +165,11 @@ const CreateCommentForm = ({
               isError={!!errors?.language}
             />
           </FormRow>
-          <InputText
-            formKey="body"
+          <MarkdownInput
             testId="comment-body"
             labelName="Describe your visit and the highlights."
-            minRows={3}
             control={control}
-            isError={!!errors?.body}
-            isRequired
+            setValue={setValue}
           />
 
           <Box sx={{ mt: 2, maxWidth: '48rem', display: 'grid', gap: 1.25 }}>

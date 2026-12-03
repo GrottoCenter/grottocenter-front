@@ -21,7 +21,10 @@ export const PdfReferenceType = PropTypes.shape({
 export const PdfContributionType = PropTypes.shape({
   id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   title: PropTypes.string,
-  body: PropTypes.string,
+  body: PropTypes.oneOfType([
+    PropTypes.string,
+    PropTypes.shape({ children: PropTypes.arrayOf(PropTypes.shape({})) })
+  ]),
   source: PropTypes.string,
   icon: PropTypes.string,
   metadata: PropTypes.string,
@@ -55,6 +58,7 @@ export const PdfModelType = PropTypes.shape({
   brand: PropTypes.shape({
     colors: PropTypes.objectOf(PropTypes.string),
     icons: PropTypes.objectOf(PropTypes.shape({})),
+    inlineIcons: PropTypes.objectOf(PropTypes.string),
     logo: PropTypes.shape({})
   }),
   title: PropTypes.string.isRequired,

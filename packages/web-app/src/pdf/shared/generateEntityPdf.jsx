@@ -15,8 +15,10 @@ import { PDF_LIMITS, checkPdfLimit } from './limits';
 const renderPdf = async element => {
   // The renderer appends Helvetica as a fallback without loading it from styles.
   await Promise.all(
-    [400, 700].map(fontWeight =>
-      Font.load({ fontFamily: 'Helvetica', fontWeight })
+    ['normal', 'italic'].flatMap(fontStyle =>
+      [400, 700].map(fontWeight =>
+        Font.load({ fontFamily: 'Helvetica', fontStyle, fontWeight })
+      )
     )
   );
   return PDFDocument.load(await (await pdf(element).toBlob()).arrayBuffer());

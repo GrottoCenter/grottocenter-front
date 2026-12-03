@@ -27,6 +27,13 @@ const messages = {
   Cancel: 'Cancel',
   English: 'English',
   French: 'French',
+  Preview: 'Preview',
+  Link: 'Link',
+  Address: 'Address',
+  'markdown.emptyPreview': 'Nothing to preview yet.',
+  'markdown.footnotes': 'Footnotes',
+  'markdown.insertLink': 'Insert link',
+  'markdown.write': 'Write',
   'form.maxLength': 'Maximum {limit} characters ({count} entered).'
 };
 
@@ -107,6 +114,62 @@ describe.each(forms)('%s text contribution form', (name, Component) => {
       )
     );
   });
+});
+
+it('preserves the source when previewing and submits a labeled link', async () => {
+  const onSubmit = vi.fn();
+  renderForm(
+    <CreateLocationForm
+      isNewLocation={false}
+      values={{
+        title: 'Approach',
+        body: '# Route\n\nReach the entrance.',
+        language: 'eng'
+      }}
+      onSubmit={onSubmit}
+    />
+  );
+  const body = screen.getByRole('textbox', { name: /Text/ });
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(
+    screen.getByRole('heading', { name: 'Route', level: 5 })
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Write' }));
+  expect(body).toHaveValue('# Route\n\nReach the entrance.');
+  body.setSelectionRange(19, 27);
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+  expect(screen.getByRole('textbox', { name: /Address/ })).toBeVisible();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), {
+    target: { value: 'porche' }
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: /Address/ }), {
+    target: { value: '/ui/entrances/170585' }
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(onSubmit).not.toHaveBeenCalled();
+  const expected = '# Route\n\nReach the [porche](/ui/entrances/170585).';
+  expect(body).toHaveValue(expected);
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(screen.getByRole('link', { name: 'porche' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  await waitFor(() =>
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ body: expected }),
+      expect.anything()
+    )
+  );
+});
+
+it('reveals and focuses a required body when submitting from an empty preview', async () => {
+  const onSubmit = vi.fn();
+  renderForm(<CreateHistoryForm isNewHistory onSubmit={onSubmit} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(screen.getByText('Nothing to preview yet.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+  const body = await screen.findByRole('textbox', { name: /Text/ });
+  expect(body).toHaveFocus();
+  expect(body).toHaveAttribute('aria-invalid', 'true');
+  expect(onSubmit).not.toHaveBeenCalled();
 });
 
 it('rejects empty required fields, focuses the title and allows correction', async () => {

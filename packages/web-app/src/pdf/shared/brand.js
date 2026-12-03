@@ -18,6 +18,7 @@ import country from '@/assets/icons/country.svg?raw';
 import organization from '@/assets/icons/organization.svg?raw';
 import divingCave from '@/assets/icons/diving-cave.svg?raw';
 import { withBase } from '@/utils/publicUrl';
+import { MARKDOWN_ENTITY_ICONS } from '@/utils/contributionMarkdownIcons';
 
 const sources = {
   country,
@@ -111,7 +112,20 @@ export const parseBrandSvg = source => {
 
 let icons;
 let logo;
-export const getPdfBrand = async (signal, palette) => {
+let inlineIcons;
+
+const rasterizeIcon = async ([type, source]) => {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = 48;
+  canvas.height = 48;
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  return [type, canvas.toDataURL('image/png')];
+};
+
+export const getPdfBrand = async (signal, palette, withInlineIcons = false) => {
   icons ??= Object.fromEntries(
     Object.entries(sources).map(([key, source]) => [key, parseBrandSvg(source)])
   );
@@ -121,9 +135,18 @@ export const getPdfBrand = async (signal, palette) => {
     logo = parseBrandSvg(await response.text());
   }
   signal.throwIfAborted();
+  if (withInlineIcons) {
+    inlineIcons ??= Object.fromEntries(
+      await Promise.all(
+        Object.entries(MARKDOWN_ENTITY_ICONS).map(rasterizeIcon)
+      )
+    );
+    signal.throwIfAborted();
+  }
   return {
     icons,
     logo,
+    ...(withInlineIcons && { inlineIcons }),
     colors: {
       primary: palette.primary.main,
       primaryDark: palette.primary.dark,

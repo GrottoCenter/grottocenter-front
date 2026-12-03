@@ -124,7 +124,8 @@ it('returns the generated Blob directly and uses the active theme', async () => 
   expect(blob.type).toBe('application/pdf');
   expect(getPdfBrand).toHaveBeenCalledWith(
     expect.any(AbortSignal),
-    theme.palette
+    theme.palette,
+    false
   );
   expect(
     workers[0].postMessage.mock.calls[0][0].model.brand.colors.primary
