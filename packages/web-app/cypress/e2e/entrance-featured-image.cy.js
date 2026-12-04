@@ -926,12 +926,14 @@ describe('Entrance featured image', () => {
       },
       { force: true }
     );
-    cy.contains('The file type is not accepted: rejected.txt.').should(
+    const rejectedToast = 'The file type is not accepted: rejected.txt.';
+    cy.contains('[data-testid="app-snackbar"]', rejectedToast).should(
       'be.visible'
     );
-    cy.get('[data-testid="app-snackbar"]', { timeout: 10000 }).should(
-      'not.exist'
-    );
+    // The error toast can overlap the camera trigger on narrow viewports.
+    cy.contains('[data-testid="app-snackbar"]', rejectedToast, {
+      timeout: 10000
+    }).should('not.exist');
     cy.location('pathname').should('eq', '/ui/entrances/1');
     cy.get(cameraButton).click();
     cy.get(cameraInput).selectFile('cypress/fixtures/photo-dates/capture.jpg', {
@@ -964,13 +966,7 @@ describe('Entrance featured image', () => {
       'be.visible'
     );
     cy.get('[data-testid="document-title"] input').type(newDocument.title);
-    cy.get('[data-testid="document-submit"]').then(([button]) =>
-      button.scrollIntoView({ behavior: 'instant', block: 'center' })
-    );
-    cy.get('[data-testid="document-submit"]')
-      .should('be.visible')
-      .and('be.enabled')
-      .click({ scrollBehavior: false });
+    cy.clickDocumentSubmit();
     cy.wait('@createImage')
       .its('request.body')
       .should('include', 'filename="capture.jpg"');
@@ -982,6 +978,8 @@ describe('Entrance featured image', () => {
     ).should('be.visible');
     cy.contains('button', 'Finish').click();
     cy.location('pathname').should('eq', '/ui/entrances/1');
+    // Let any snackbar left by earlier asynchronous work clear before it can
+    // overlap the page tabs on this narrow viewport.
     cy.get('[data-testid="app-snackbar"]', { timeout: 10000 }).should(
       'not.exist'
     );

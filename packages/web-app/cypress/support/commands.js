@@ -63,6 +63,18 @@ Cypress.Commands.add('checkPageLoaded', ({ timeout = 15000 } = {}) => {
   cy.get('h1', { timeout }).should('exist').should('not.be.empty');
 });
 
+// FixedContent scrolls smoothly. Finish scrolling before the click and prevent
+// Cypress from starting another scroll in its nested container.
+Cypress.Commands.add('clickDocumentSubmit', () => {
+  cy.get('[data-testid="document-submit"]').then(([button]) =>
+    button.scrollIntoView({ behavior: 'instant', block: 'center' })
+  );
+  cy.get('[data-testid="document-submit"]')
+    .should('be.visible')
+    .and('be.enabled')
+    .click({ scrollBehavior: false });
+});
+
 /**
  * Isolate mocked scenarios when serving a production build. A service worker
  * can retain API responses and serve cached HTML before onBeforeLoad runs.

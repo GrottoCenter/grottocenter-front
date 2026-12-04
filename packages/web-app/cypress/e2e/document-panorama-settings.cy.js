@@ -52,12 +52,6 @@ const upload = names => {
 };
 const expectValue = (body, field, value) =>
   expect(body).to.include(`name="${field}"\r\n\r\n${value}\r\n`);
-const submit = () => {
-  cy.get('[data-testid="document-submit"]').then(([button]) =>
-    button.scrollIntoView({ behavior: 'instant', block: 'center' })
-  );
-  cy.get('[data-testid="document-submit"]').click({ scrollBehavior: false });
-};
 
 describe('Panorama attachment settings', () => {
   beforeEach(() => {
@@ -144,7 +138,7 @@ describe('Panorama attachment settings', () => {
       cy.get('[data-testid="selected-file-off.jpg"]').screenshot(
         `panorama-setting-${width}px`
       );
-      submit();
+      cy.clickDocumentSubmit();
       cy.wait('@update').then(({ request }) => {
         expect(request.body).not.to.include('name="modifiedFiles');
         expect(request.body).not.to.include(
@@ -175,7 +169,7 @@ describe('Panorama attachment settings', () => {
       cy.get('[data-testid="panorama-display-toggle"]').click();
       cy.get('[data-testid="panorama-display-checkbox"]').check();
     });
-    submit();
+    cy.clickDocumentSubmit();
     cy.wait('@invalid').then(({ request }) => {
       expectValue(request.body, 'modifiedFiles[0][id]', '11');
       expectValue(request.body, 'modifiedFiles[0][isPanorama]', 'true');
@@ -191,7 +185,7 @@ describe('Panorama attachment settings', () => {
     cy.intercept('PUT', '**/api/v1/documents/7', { body: document }).as(
       'corrected'
     );
-    submit();
+    cy.clickDocumentSubmit();
     cy.wait('@corrected').then(({ request }) =>
       expectValue(request.body, 'modifiedFiles[0][isPanorama]', 'false')
     );
@@ -214,7 +208,7 @@ describe('Panorama attachment settings', () => {
       cy.get('[data-testid="panorama-display-checkbox"]').check();
       cy.get('[data-testid="panorama-display-checkbox"]').uncheck();
     });
-    submit();
+    cy.clickDocumentSubmit();
     cy.wait('@create').then(({ request }) => {
       expect(request.body).not.to.include(
         'name="newFilesMetadata[0][isPanorama]"'
@@ -264,7 +258,7 @@ describe('Panorama attachment settings', () => {
       cy.get('[data-testid="panorama-display-checkbox"]')
         .should('be.checked')
         .uncheck();
-      submit();
+      cy.clickDocumentSubmit();
     });
     cy.wait('@update').then(({ request }) => {
       expectValue(request.body, 'modifiedFiles[0][id]', '10');
