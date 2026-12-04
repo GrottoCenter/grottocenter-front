@@ -982,6 +982,9 @@ describe('Entrance featured image', () => {
     ).should('be.visible');
     cy.contains('button', 'Finish').click();
     cy.location('pathname').should('eq', '/ui/entrances/1');
+    cy.get('[data-testid="app-snackbar"]', { timeout: 10000 }).should(
+      'not.exist'
+    );
     cy.get('[data-testid="page-tab-documents"]').click();
     cy.contains('a[href="/ui/documents/99"]', newDocument.title, {
       timeout: 20000
