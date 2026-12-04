@@ -888,9 +888,6 @@ describe('Entrance featured image', () => {
       expect(photo).to.have.text('');
     });
 
-    cy.viewport(390, 900);
-    visit('/entrances/1', { camera: true });
-    cy.get(uploadPhoto).should('have.attr', 'aria-label', 'Add an image');
     cy.get(uploadPhoto).click();
     cy.location('search').should('eq', '?entranceId=1&type=Image');
     cy.get('[data-testid="document-type-1"]').should(
@@ -898,10 +895,11 @@ describe('Entrance featured image', () => {
       'aria-pressed',
       'true'
     );
-    cy.get('[data-testid="file-picker"]').should('be.visible');
+    cy.get('[data-testid="file-dropzone"]').should('be.visible');
     cy.get('[data-testid="selected-files"]').should('not.exist');
-    cy.go('back');
-    cy.location('pathname').should('eq', '/ui/entrances/1');
+
+    cy.viewport(390, 900);
+    visit('/entrances/1', { camera: true });
     const cameraInput = '[data-testid="entrance-camera-input"]';
     cy.get(cameraInput, { timeout: 20000 })
       .should('have.attr', 'capture', 'environment')
@@ -914,6 +912,7 @@ describe('Entrance featured image', () => {
         expect(photo).to.have.css('width', '44px');
       })
       .click();
+    cy.get(uploadPhoto).should('not.exist');
     cy.get('@openCamera').should('have.been.calledOnce');
     cy.get(cameraInput).trigger('cancel', { force: true });
     cy.location('pathname').should('eq', '/ui/entrances/1');

@@ -23,7 +23,19 @@ const EntrancePhotoButton = ({ entranceId }) => {
   const cameraInput = useRef(null);
   const hasCoarsePointer = useMediaQuery('(pointer: coarse)');
   const documentUrl = `/ui/entity/add/document?entranceId=${entranceId}&type=${DocumentTypes.IMAGE}`;
-  const uploadLabel = formatMessage({ id: 'Add an image' });
+
+  if (!hasCoarsePointer) {
+    return (
+      <SectionCreateButton
+        iconOnly
+        to={documentUrl}
+        label={formatMessage({ id: 'Image' })}
+        tooltip={formatMessage({ id: 'Add an image' })}
+        icon={<AddPhotoAlternateOutlined />}
+        testId="entrance-upload-photo"
+      />
+    );
+  }
 
   const handleFile = event => {
     const input = event.currentTarget;
@@ -49,36 +61,24 @@ const EntrancePhotoButton = ({ entranceId }) => {
 
   return (
     <>
-      {hasCoarsePointer && (
-        <>
-          <input
-            ref={cameraInput}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            hidden
-            data-testid="entrance-camera-input"
-            onChange={handleFile}
-          />
-          <SectionCreateButton
-            iconOnly
-            onToggle={event => {
-              event.stopPropagation();
-              cameraInput.current?.click();
-            }}
-            label={formatMessage({ id: 'Take a photo' })}
-            icon={<AddAPhotoOutlined sx={{ transform: 'scaleX(-1)' }} />}
-            testId="entrance-camera-photo"
-          />
-        </>
-      )}
+      <input
+        ref={cameraInput}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        hidden
+        data-testid="entrance-camera-input"
+        onChange={handleFile}
+      />
       <SectionCreateButton
         iconOnly
-        to={documentUrl}
-        label={hasCoarsePointer ? uploadLabel : formatMessage({ id: 'Image' })}
-        tooltip={uploadLabel}
-        icon={<AddPhotoAlternateOutlined />}
-        testId="entrance-upload-photo"
+        onToggle={event => {
+          event.stopPropagation();
+          cameraInput.current?.click();
+        }}
+        label={formatMessage({ id: 'Take a photo' })}
+        icon={<AddAPhotoOutlined sx={{ transform: 'scaleX(-1)' }} />}
+        testId="entrance-camera-photo"
       />
     </>
   );
