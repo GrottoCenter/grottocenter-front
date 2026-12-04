@@ -877,12 +877,12 @@ describe('Entrance featured image', () => {
       timeout: 20000
     }).should('have.prop', 'clientHeight', 320);
     const uploadPhoto = '[data-testid="entrance-upload-photo"]';
-    cy.get('[data-testid="entrance-camera-photo"]').should('not.exist');
     cy.get(uploadPhoto).should(
       'have.attr',
       'href',
       '/ui/entity/add/document?entranceId=1&type=Image'
     );
+    cy.get('[data-testid="entrance-camera-photo"]').should('not.exist');
     cy.get(uploadPhoto).should(photo => {
       expect(photo).to.have.attr('aria-label', 'Image');
       expect(photo).to.have.text('');
@@ -961,7 +961,13 @@ describe('Entrance featured image', () => {
       'be.visible'
     );
     cy.get('[data-testid="document-title"] input').type(newDocument.title);
-    cy.get('[data-testid="document-submit"]').should('be.enabled').click();
+    cy.get('[data-testid="document-submit"]').then(([button]) =>
+      button.scrollIntoView({ behavior: 'instant', block: 'center' })
+    );
+    cy.get('[data-testid="document-submit"]')
+      .should('be.visible')
+      .and('be.enabled')
+      .click({ scrollBehavior: false });
     cy.wait('@createImage')
       .its('request.body')
       .should('include', 'filename="capture.jpg"');
