@@ -877,6 +877,7 @@ describe('Entrance featured image', () => {
       timeout: 20000
     }).should('have.prop', 'clientHeight', 320);
     const uploadPhoto = '[data-testid="entrance-upload-photo"]';
+    cy.get('[data-testid="entrance-camera-photo"]').should('not.exist');
     cy.get(uploadPhoto).should(
       'have.attr',
       'href',
