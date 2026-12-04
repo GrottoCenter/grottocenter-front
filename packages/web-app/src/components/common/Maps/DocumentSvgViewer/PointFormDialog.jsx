@@ -182,19 +182,25 @@ const PointFormDialog = ({
                       { nbOfChars: MIN_SEARCH_LENGTH }
                     )
               }
-              renderInput={params => (
+              renderInput={({ id, disabled, fullWidth, size, slotProps }) => (
                 <TextField
-                  {...params}
+                  id={id}
+                  disabled={disabled}
+                  fullWidth={fullWidth}
+                  size={size}
                   label={formatMessage({ id: 'Documents' })}
                   error={hasError}
-                  InputProps={{
-                    ...params.InputProps,
-                    endAdornment: (
-                      <>
-                        {isLoading && <CircularProgress size={16} />}
-                        {params.InputProps.endAdornment}
-                      </>
-                    )
+                  slotProps={{
+                    ...slotProps,
+                    input: {
+                      ...slotProps.input,
+                      endAdornment: (
+                        <>
+                          {isLoading && <CircularProgress size={16} />}
+                          {slotProps.input.endAdornment}
+                        </>
+                      )
+                    }
                   }}
                 />
               )}
