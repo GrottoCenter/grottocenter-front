@@ -99,7 +99,8 @@ describe('Comment publication and explored entrances', () => {
     cy.get('button[aria-label="Link"]').should('be.visible');
     cy.get('button[aria-label="More formatting options"]').click();
     cy.contains('[role="menuitem"]', 'Italic').should('be.visible');
-    cy.get('[role="menuitem"]').first().type('{esc}');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.contains('[role="menuitem"]', 'Italic').should('not.exist');
     cy.get(input)
       .first()
       .then(([element]) =>
