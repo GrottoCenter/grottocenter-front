@@ -929,6 +929,9 @@ describe('Entrance featured image', () => {
     cy.contains('The file type is not accepted: rejected.txt.').should(
       'be.visible'
     );
+    cy.get('[data-testid="app-snackbar"]', { timeout: 10000 }).should(
+      'not.exist'
+    );
     cy.location('pathname').should('eq', '/ui/entrances/1');
     cy.get(cameraButton).click();
     cy.get(cameraInput).selectFile('cypress/fixtures/photo-dates/capture.jpg', {
