@@ -242,7 +242,9 @@ const SvgFileBlock = ({ file }) => {
   const header = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
       {getFileIcon(file.fileName)}
-      <AppLink href={file.completePath}>{decodeFileName(file.fileName)}</AppLink>
+      <AppLink href={file.completePath}>
+        {decodeFileName(file.fileName)}
+      </AppLink>
     </Box>
   );
 

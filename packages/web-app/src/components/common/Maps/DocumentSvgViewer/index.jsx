@@ -1,10 +1,4 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { MapContainer, useMap, useMapEvent } from 'react-leaflet';
@@ -99,8 +93,7 @@ const PointCreationHandler = ({
       onClose={() => setMenuAnchor(null)}
       anchorReference="anchorPosition"
       anchorPosition={menuAnchor}
-      container={menuContainer}
-    >
+      container={menuContainer}>
       <MenuItem onClick={handleCreate}>
         <ListItemIcon>
           <PlaceIcon sx={{ color: 'primary.main' }} />
@@ -116,8 +109,7 @@ const PointCreationHandler = ({
 PointCreationHandler.propTypes = {
   latLngToFrame: PropTypes.func.isRequired,
   onRequestCreate: PropTypes.func.isRequired,
-  // eslint-disable-next-line react/forbid-prop-types
-  menuContainer: PropTypes.object
+  menuContainer: PropTypes.instanceOf(Element)
 };
 
 // While a point is in "move" mode, a click on the map (not on the marker)
@@ -144,8 +136,18 @@ const TilesLayer = ({ svgData, bounds }) => {
 };
 
 TilesLayer.propTypes = {
-  svgData: PropTypes.object.isRequired,
-  bounds: PropTypes.array.isRequired
+  svgData: PropTypes.shape({
+    viewBox: PropTypes.shape({
+      x: PropTypes.number.isRequired,
+      y: PropTypes.number.isRequired,
+      w: PropTypes.number.isRequired,
+      h: PropTypes.number.isRequired
+    }).isRequired,
+    index: PropTypes.shape({ search: PropTypes.func.isRequired }).isRequired,
+    defsHtml: PropTypes.string.isRequired,
+    rootAttrsHtml: PropTypes.string.isRequired
+  }).isRequired,
+  bounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)).isRequired
 };
 
 const FitBoundsButton = ({ bounds }) => {
@@ -164,8 +166,7 @@ const FitBoundsButton = ({ bounds }) => {
             color: 'common.black',
             backgroundColor: 'common.white',
             '&:hover': { backgroundColor: 'grey.100' }
-          }}
-        >
+          }}>
           <FitScreenIcon fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -174,7 +175,7 @@ const FitBoundsButton = ({ bounds }) => {
 };
 
 FitBoundsButton.propTypes = {
-  bounds: PropTypes.array.isRequired
+  bounds: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)).isRequired
 };
 
 const PointsToggleButton = ({ active, onToggle }) => {
@@ -185,8 +186,7 @@ const PointsToggleButton = ({ active, onToggle }) => {
         title={formatMessage({
           id: active ? 'Hide points' : 'Show points'
         })}
-        placement="right"
-      >
+        placement="right">
         <IconButton
           size="small"
           onClick={onToggle}
@@ -199,8 +199,7 @@ const PointsToggleButton = ({ active, onToggle }) => {
             '&:hover': {
               backgroundColor: active ? 'secondary.dark' : 'grey.100'
             }
-          }}
-        >
+          }}>
           <PlaceIcon fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -377,8 +376,7 @@ const DocumentSvgViewer = ({
         zoomSnap={0.25}
         zoomDelta={0.5}
         wheelPxPerZoomLevel={80}
-        attributionControl={false}
-      >
+        attributionControl={false}>
         <TilesLayer svgData={state.data} bounds={derived.bounds} />
         {showPoints &&
           placedPoints.map(({ point, position }) => {
@@ -417,7 +415,7 @@ const DocumentSvgViewer = ({
         {movingPointId && (
           <MoveModeHandler onCancel={() => setMovingPointId(null)} />
         )}
-        <FullscreenControl position="topleft" forceSeparateButton={true} />
+        <FullscreenControl position="topleft" forceSeparateButton />
       </MapContainer>
       <PointFormDialog
         open={Boolean(dialog)}

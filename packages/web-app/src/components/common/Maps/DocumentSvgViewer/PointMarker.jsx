@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Marker, Popup } from 'react-leaflet';
@@ -17,10 +17,7 @@ import OpenWithIcon from '@mui/icons-material/OpenWith';
 import useOpenLink from '@/hooks/useOpenLink';
 import CustomIcon from '@/components/common/CustomIcon';
 import { makePointIcon } from './pointIcon';
-import {
-  MAP_CONTROL_BUTTON_SIZE,
-  LEAFLET_CONTROL_MARGIN
-} from './mapControls';
+import { MAP_CONTROL_BUTTON_SIZE, LEAFLET_CONTROL_MARGIN } from './mapControls';
 
 const documentShape = PropTypes.shape({
   id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
@@ -153,7 +150,6 @@ const PointMarker = ({
       <Popup
         autoPanPaddingTopLeft={AUTOPAN_PADDING_TOP_LEFT}
         autoPanPaddingBottomRight={AUTOPAN_PADDING_BOTTOM_RIGHT}>
-
         <Box sx={{ minWidth: 240, maxWidth: 320 }}>
           {hasHeader && (
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>

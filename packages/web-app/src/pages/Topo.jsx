@@ -1,5 +1,3 @@
-import React from 'react';
-
 import DocumentSvgViewer from '@/components/common/Maps/DocumentSvgViewer';
 import { withBase } from '@/utils/publicUrl';
 

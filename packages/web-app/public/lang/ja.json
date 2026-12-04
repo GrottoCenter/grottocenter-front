@@ -3000,6 +3000,7 @@
   "Topographic data encoded in a defined structure": "定義された構造にエンコードされた地形データ",
   "Topographic Drawing": "地形図",
   "Topography": "地形",
+  "Topography POC": "地形図の実証デモ",
   "Total": "合計",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "合計面積（{area} km²）が{limit} km²の制限を超えています。ポリゴンのサイズを縮小してください。",
   "Tour - Back": "ツアー - 戻る",

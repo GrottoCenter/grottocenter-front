@@ -243,8 +243,7 @@ const PointFormDialog = ({
 
 PointFormDialog.propTypes = {
   open: PropTypes.bool.isRequired,
-  // eslint-disable-next-line react/forbid-prop-types
-  container: PropTypes.object,
+  container: PropTypes.instanceOf(Element),
   point: PropTypes.shape({
     label: PropTypes.string,
     documents: PropTypes.arrayOf(

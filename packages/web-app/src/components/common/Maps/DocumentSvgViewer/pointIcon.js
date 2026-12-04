@@ -12,13 +12,16 @@ const renderBadge = (color, count) =>
   `<text x="20" y="5.5" font-family="system-ui,sans-serif" font-size="7"` +
   ` font-weight="700" text-anchor="middle" fill="#fff">${count}</text>`;
 
-const renderMarker = (color, badgeColor, count) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="${MARKER_SIZE}" height="${MARKER_SIZE}"` +
-  ` viewBox="0 0 24 24" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));overflow:visible">` +
-  `<path fill="${color}" stroke="#fff" stroke-width="1" stroke-linejoin="round" d="${PIN_PATH}"/>` +
-  `<circle cx="12" cy="9" r="2.5" fill="#fff"/>` +
-  (count > 0 ? renderBadge(badgeColor, count) : '') +
-  `</svg>`;
+const renderMarker = (color, badgeColor, count) => {
+  const badge = count > 0 ? renderBadge(badgeColor, count) : '';
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${MARKER_SIZE}" height="${MARKER_SIZE}"` +
+    ` viewBox="0 0 24 24" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.35));overflow:visible">` +
+    `<path fill="${color}" stroke="#fff" stroke-width="1" stroke-linejoin="round" d="${PIN_PATH}"/>` +
+    `<circle cx="12" cy="9" r="2.5" fill="#fff"/>` +
+    `${badge}</svg>`
+  );
+};
 
 // Raw SVG markup of the marker, so the same icon can be reused outside Leaflet
 // (e.g. in a menu item).

@@ -3000,6 +3000,7 @@
   "Topographic data encoded in a defined structure": "Datos topográficos codificados en una estructura definida",
   "Topographic Drawing": "Dibujo topográfico",
   "Topography": "Topografía",
+  "Topography POC": "Prueba de concepto de topografía",
   "Total": "Total",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "El área total ({area} km²) supera el límite de {limit} km². Reduzca el tamaño del polígono.",
   "Tour - Back": "Atrás",

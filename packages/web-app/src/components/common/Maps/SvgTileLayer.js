@@ -2,13 +2,7 @@ import L from 'leaflet';
 import RBush from 'rbush';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const IGNORED_TAGS = new Set([
-  'defs',
-  'style',
-  'title',
-  'desc',
-  'metadata'
-]);
+const IGNORED_TAGS = new Set(['defs', 'style', 'title', 'desc', 'metadata']);
 const OPAQUE_GROUP_ATTRS = [
   'transform',
   'style',
@@ -83,7 +77,7 @@ const collectItems = (svgEl, serializer) => {
         let bbox;
         try {
           bbox = child.getBBox();
-        } catch (e) {
+        } catch {
           continue;
         }
         if (!bbox || (bbox.width === 0 && bbox.height === 0)) continue;
@@ -237,7 +231,7 @@ const SvgTileLayer = L.GridLayer.extend({
     ctx.fillStyle = this.options.background;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    this._renderTile(canvas, coords)
+    this.renderTile(canvas, coords)
       .then(() => done(null, canvas))
       .catch(err => {
         ctx.fillStyle = 'red';
@@ -249,7 +243,7 @@ const SvgTileLayer = L.GridLayer.extend({
     return canvas;
   },
 
-  _tileToSvgBox(coords) {
+  tileToSvgBox(coords) {
     const size = this.getTileSize();
     const bounds = this._tileCoordsToBounds(coords);
     const layerBounds = L.latLngBounds(this.options.bounds);
@@ -268,9 +262,9 @@ const SvgTileLayer = L.GridLayer.extend({
     };
   },
 
-  _renderTile(canvas, coords) {
+  renderTile(canvas, coords) {
     const { index, defsHtml, rootAttrsHtml } = this.options;
-    const svgBox = this._tileToSvgBox(coords);
+    const svgBox = this.tileToSvgBox(coords);
     const visible = index.search({
       minX: svgBox.x,
       minY: svgBox.y,
