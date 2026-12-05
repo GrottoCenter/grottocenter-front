@@ -81,7 +81,8 @@ Cypress.Commands.add('clickDocumentSubmit', () => {
  * Unregister it, remove its caches and prevent registration for this scenario.
  */
 Cypress.Commands.add('disableServiceWorker', () => {
-  cy.then(async () => {
+  // Firefox can take longer than the default command timeout to clear storage.
+  cy.then({ timeout: 15000 }, async () => {
     const registrations = await navigator.serviceWorker.getRegistrations();
     await Promise.all(
       registrations.map(registration => registration.unregister())
