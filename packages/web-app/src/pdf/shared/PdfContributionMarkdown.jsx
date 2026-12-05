@@ -167,7 +167,10 @@ const renderBlocks = (nodes, context) =>
       case 'section':
         return (
           <View style={styles.markdownFootnotes}>
-            {renderBlocks(children, context)}
+            {renderBlocks(
+              children.filter(child => !child.properties?.dataFootnoteLabel),
+              context
+            )}
           </View>
         );
       default:

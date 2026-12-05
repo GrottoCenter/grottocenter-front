@@ -109,7 +109,8 @@ export const parseContributionMarkdown = (
   const renderer = parser().use(remarkRehype, {
     clobberPrefix: `${footnoteId}-`,
     footnoteLabel: footnotesLabel,
-    footnoteLabelTagName: 'p'
+    footnoteLabelTagName: 'p',
+    footnoteLabelProperties: { dataFootnoteLabel: true }
   });
   const tree = renderer.runSync(markdown);
   visit(tree, 'element', node => {

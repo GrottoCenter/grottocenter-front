@@ -90,8 +90,8 @@ it('keeps reference IDs unique across contributions', () => {
     expect(document.getElementById(ref.hash.slice(1))).toHaveTextContent(
       'Note'
     );
-    expect(
-      document.getElementById(ref.getAttribute('aria-describedby'))
-    ).toHaveTextContent('Footnotes');
+    const label = document.getElementById(ref.getAttribute('aria-describedby'));
+    expect(label).toHaveTextContent('Footnotes');
+    expect(label).toHaveStyle({ position: 'absolute' });
   });
 });

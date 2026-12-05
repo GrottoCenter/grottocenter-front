@@ -161,6 +161,39 @@ it('reveals and focuses a required body when submitting from an empty preview', 
   );
 });
 
+it.each([
+  ['www.example.org', 'https://www.example.org', 'https://www.example.org/'],
+  [
+    'person@example.org',
+    'mailto:person@example.org',
+    'mailto:person@example.org'
+  ],
+  [
+    'https://example.org/cave(1).pdf',
+    'https://example.org/cave\\(1\\).pdf',
+    'https://example.org/cave(1).pdf'
+  ]
+])('inserts a usable link for %s', (address, markdownAddress, href) => {
+  renderForm(<CreateHistoryForm isNewHistory onSubmit={vi.fn()} />);
+  const body = screen.getByRole('textbox', { name: /Text/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+  const addressField = screen.getByRole('textbox', { name: /Address/ });
+
+  fireEvent.change(addressField, { target: { value: 'not an address' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(addressField).toHaveAttribute('aria-invalid', 'true');
+  expect(body).toHaveValue('');
+
+  fireEvent.change(addressField, { target: { value: address } });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(body).toHaveValue(`[${address}](${markdownAddress})`);
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(screen.getByRole('link', { name: address })).toHaveAttribute(
+    'href',
+    href
+  );
+});
+
 it('inserts a link at the textarea selection in a contribution with Windows line endings', () => {
   renderForm(
     <CreateHistoryForm

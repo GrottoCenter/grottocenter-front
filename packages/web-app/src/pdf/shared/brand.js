@@ -112,17 +112,49 @@ export const parseBrandSvg = source => {
 
 let icons;
 let logo;
-let inlineIcons;
+let inlineIcons = {};
 
-const rasterizeIcon = async ([type, source]) => {
+const rasterizeIcon = async ([type, source], signal) => {
   const image = new Image();
   image.src = source;
   await image.decode();
+  signal.throwIfAborted();
   const canvas = document.createElement('canvas');
   canvas.width = 48;
   canvas.height = 48;
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   return [type, canvas.toDataURL('image/png')];
+};
+
+const loadInlineIcons = async signal => {
+  const missing = Object.entries(MARKDOWN_ENTITY_ICONS).filter(
+    ([type]) => !Object.hasOwn(inlineIcons, type)
+  );
+  if (!missing.length) return inlineIcons;
+
+  let onAbort;
+  const aborted = new Promise((_, reject) => {
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+  try {
+    const results = await Promise.race([
+      Promise.allSettled(missing.map(entry => rasterizeIcon(entry, signal))),
+      aborted
+    ]);
+    signal.throwIfAborted();
+    inlineIcons = {
+      ...inlineIcons,
+      ...Object.fromEntries(
+        results.flatMap(result =>
+          result.status === 'fulfilled' ? [result.value] : []
+        )
+      )
+    };
+    return inlineIcons;
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
 };
 
 export const getPdfBrand = async (signal, palette, withInlineIcons = false) => {
@@ -135,18 +167,13 @@ export const getPdfBrand = async (signal, palette, withInlineIcons = false) => {
     logo = parseBrandSvg(await response.text());
   }
   signal.throwIfAborted();
-  if (withInlineIcons) {
-    inlineIcons ??= Object.fromEntries(
-      await Promise.all(
-        Object.entries(MARKDOWN_ENTITY_ICONS).map(rasterizeIcon)
-      )
-    );
-    signal.throwIfAborted();
-  }
+  const contributionIcons = withInlineIcons
+    ? await loadInlineIcons(signal)
+    : undefined;
   return {
     icons,
     logo,
-    ...(withInlineIcons && { inlineIcons }),
+    ...(withInlineIcons && { inlineIcons: contributionIcons }),
     colors: {
       primary: palette.primary.main,
       primaryDark: palette.primary.dark,

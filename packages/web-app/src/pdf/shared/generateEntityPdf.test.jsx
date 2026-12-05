@@ -57,7 +57,11 @@ it('renders Markdown, preserving link destinations and line height with inline i
     ...Array.from(
       { length: 60 },
       (_line, index) => `Approach line ${index + 1}`
-    )
+    ),
+    '',
+    'Further details[^survey]',
+    '',
+    '[^survey]: Survey note'
   ].join('\n');
   const model = buildMassifPdfModel({
     entity: {
@@ -116,9 +120,12 @@ it('renders Markdown, preserving link destinations and line height with inline i
       expect(annotations.some(({ rect }) => rect[2] - rect[0] > 15)).toBe(true);
     }
     const last = await pdf.getPage(pdf.numPages);
-    expect(
-      (await last.getTextContent()).items.map(item => item.str).join(' ')
-    ).toContain('Approach line 60');
+    const lastPageText = (await last.getTextContent()).items
+      .map(item => item.str)
+      .join(' ');
+    expect(lastPageText).toContain('Approach line 60');
+    expect(lastPageText).toContain('Survey note');
+    expect(lastPageText).not.toContain('Footnotes');
   } finally {
     await task.destroy();
   }

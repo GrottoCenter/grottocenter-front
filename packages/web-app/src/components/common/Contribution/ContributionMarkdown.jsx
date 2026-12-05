@@ -8,6 +8,7 @@ import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import { parseContributionMarkdown } from '@/utils/contributionMarkdown';
 import { MARKDOWN_ENTITY_ICONS } from '@/utils/contributionMarkdownIcons';
 import { resolveMarkdownLink } from '@/utils/contributionMarkdownLinks';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 import AppLink from '../AppLink';
 
 const MarkdownAnchor = ({
@@ -121,6 +122,7 @@ const ContributionMarkdown = ({
         '& th': { bgcolor: 'action.hover' },
         '& input[type="checkbox"]': { verticalAlign: 'middle' },
         '& li.task-list-item': { listStyle: 'none' },
+        '& [data-footnote-label]': VISUALLY_HIDDEN,
         '& [data-markdown-literal]': { whiteSpace: 'pre-wrap' }
       }}>
       {deletedLabel && (

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useFormState, useWatch } from 'react-hook-form';
 import { useIntl } from 'react-intl';
+import { find } from 'linkifyjs';
 import PropTypes from 'prop-types';
 import {
   Box,
@@ -16,6 +17,13 @@ import StandardDialog from '@/components/common/StandardDialog';
 import { resolveMarkdownLink } from '@/utils/contributionMarkdownLinks';
 import InputText from './InputText';
 import MarkdownToolbar from './MarkdownToolbar';
+
+const normalizeLinkDestination = source => {
+  if (/^(?:https?:|mailto:|[/?#]|\.\.?\/)/i.test(source)) return source;
+
+  const [link] = find(source, null, { defaultProtocol: 'https' });
+  return link?.value === source ? link.href : null;
+};
 
 const MarkdownInput = ({
   control,
@@ -72,14 +80,17 @@ const MarkdownInput = ({
     event.preventDefault();
     event.stopPropagation();
     const { label, url, start, end, source } = linkDraft;
-    const destination = url.trim();
+    const enteredAddress = url.trim();
+    const destination = normalizeLinkDestination(enteredAddress);
     if (!resolveMarkdownLink(destination, globalThis.location?.href)) {
       setLinkDraft(previous => ({ ...previous, isInvalid: true }));
       addressInput.current?.focus();
       return;
     }
-    const text = (label.trim() || destination).replace(/[\\[\]]/g, '\\$&');
-    const address = destination.replaceAll(' ', '%20').replace(/[()]/g, '\\$&');
+    const text = (label.trim() || enteredAddress).replace(/[\\[\]]/g, '\\$&');
+    const address = destination
+      .replaceAll(' ', '%20')
+      .replace(/[\\()]/g, '\\$&');
     const markdown = `[${text}](${address})`;
     setValue('body', source.slice(0, start) + markdown + source.slice(end), {
       shouldDirty: true,

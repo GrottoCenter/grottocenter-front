@@ -19,6 +19,16 @@ it('uses a staging basename for relative app paths and preserves explicit absolu
   });
 });
 
+it('recognizes entity links using the legacy www host', () => {
+  const legacyUrl = new URL('https://grottocenter.org/ui/entrances/170585');
+  legacyUrl.hostname = ['www', legacyUrl.hostname].join('.');
+  expect(resolveMarkdownLink(legacyUrl.href, staging)).toEqual({
+    to: null,
+    href: legacyUrl.href,
+    icon: 'entrances'
+  });
+});
+
 it.each([
   ['https://grottocenter.org/ui/caves/7', 'caves'],
   ['https://grottocenter.org/ui/countries/FR/regions/FR-04', 'regions'],
