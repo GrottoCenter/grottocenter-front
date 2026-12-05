@@ -92,6 +92,6 @@ it('keeps reference IDs unique across contributions', () => {
     );
     const label = document.getElementById(ref.getAttribute('aria-describedby'));
     expect(label).toHaveTextContent('Footnotes');
-    expect(label).toHaveStyle({ position: 'absolute' });
+    expect(label).toHaveStyle({ position: 'absolute', margin: '-1px' });
   });
 });
