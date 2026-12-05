@@ -174,6 +174,7 @@ const AppBar = () => {
                 '& > [data-app-bar-controls]': { m: 0, gap: 0, minWidth: 0 },
                 [`& > [data-app-bar-controls] > .${iconButtonClasses.root}`]: {
                   width: 44,
+                  flexShrink: 1,
                   // A scrollbar can leave less than 316px for seven buttons
                   // and the toolbar padding in a 320px window.
                   minWidth: 42,

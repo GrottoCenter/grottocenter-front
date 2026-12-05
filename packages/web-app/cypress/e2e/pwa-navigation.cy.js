@@ -100,6 +100,10 @@ describe('PWA navigation and detail breadcrumbs', () => {
     cy.document().then(doc => {
       doc.documentElement.style.setProperty('scrollbar-width', 'none');
     });
+    // Reserve the width of a classic scrollbar even on overlay-scrollbar systems.
+    cy.viewport(305, 720);
+    checkToolbar(42);
+    cy.viewport(320, 720);
     checkToolbar(44);
   });
 
