@@ -128,6 +128,61 @@ const renderForm = initialValues =>
     </DocumentFormProvider>,
     { messages }
   );
+const renderArticleAnalysis = pageOffset =>
+  renderWithProviders(
+    <DocumentFormProvider>
+      <DocumentPdfAnalysis
+        file={hostedFile}
+        articlePages="10-12"
+        pageOffset={pageOffset}
+      />
+    </DocumentFormProvider>,
+    { messages }
+  );
+
+it('prefills the mapped PDF pages and lets the contributor correct them', () => {
+  renderArticleAnalysis(4);
+  fireEvent.click(
+    screen.getByRole('button', { name: messages['documentAi.analyze'] })
+  );
+  expect(
+    screen.getByRole('dialog', { name: messages['documentAi.analyzeArticle'] })
+  ).toBeVisible();
+  const pages = screen.getByRole('textbox', {
+    name: messages['documentAi.articlePdfPages']
+  });
+  const submit = screen.getByTestId('document-ai-confirm');
+  expect(pages).toHaveValue('14-16');
+  expect(screen.getByText(messages['documentAi.articleConsent'])).toBeVisible();
+  fireEvent.change(pages, { target: { value: '' } });
+  expect(pages).toHaveValue('');
+  expect(submit).toBeDisabled();
+  fireEvent.change(pages, { target: { value: '15' } });
+  expect(pages).toHaveValue('15');
+  expect(submit).toBeEnabled();
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+it.each([null, -20])(
+  'requires actual PDF pages when the offset %s gives no usable range',
+  pageOffset => {
+    renderArticleAnalysis(pageOffset);
+    fireEvent.click(
+      screen.getByRole('button', { name: messages['documentAi.analyze'] })
+    );
+    const pages = screen.getByRole('textbox', {
+      name: messages['documentAi.articlePdfPages']
+    });
+    const submit = screen.getByTestId('document-ai-confirm');
+    expect(pages).toHaveValue('');
+    expect(submit).toBeDisabled();
+    fireEvent.change(pages, { target: { value: '16-14' } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(pages, { target: { value: '14-16' } });
+    expect(submit).toBeEnabled();
+    expect(fetch).not.toHaveBeenCalled();
+  }
+);
 const answer = (descriptions, date = '2010', metadata = {}) =>
   new Response(
     JSON.stringify({
@@ -190,7 +245,7 @@ it('explains AI and all limits before requesting authorization or uploading', ()
   );
 });
 
-it('explicitly selects summary and date and synchronizes the mounted date precision', async () => {
+it('explicitly selects summary and date and updates the mounted date input', async () => {
   renderForm();
   fireEvent.click(screen.getByText('Set existing date'));
   fireEvent.change(screen.getByLabelText('Summary'), {
@@ -212,8 +267,8 @@ it('explicitly selects summary and date and synchronizes the mounted date precis
   expect(screen.getByTestId('publication-date')).toHaveTextContent('2010');
   await waitFor(() =>
     expect(
-      screen.getByRole('button', { name: 'Year', exact: true })
-    ).toHaveAttribute('aria-pressed', 'true')
+      screen.getByRole('textbox', { name: 'Publication date' })
+    ).toHaveValue('2010')
   );
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -408,7 +463,7 @@ it('uses outlined relaunch and a short apply label with icons', async () => {
   const relaunch = screen.getByRole('button', {
     name: messages['documentAi.newAnalysis']
   });
-  expect(relaunch).toHaveClass('MuiButton-outlined');
+  expect(relaunch).toHaveClass('MuiButton-outlined', 'MuiButton-colorWarning');
   expect(relaunch.querySelector('svg')).not.toBeNull();
   expect(screen.getByTestId('document-ai-apply')).toHaveTextContent('Apply');
   expect(
@@ -461,7 +516,9 @@ it('stops waiting and ignores a late response', async () => {
   renderForm();
   startAnalysis();
   await waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const cancel = screen.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveClass('MuiButton-outlined', 'MuiButton-colorError');
+  fireEvent.click(cancel);
   expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);
   await act(async () => resolve(answer(['Too late'])));
   await waitFor(() =>

@@ -52,6 +52,10 @@ describe('Article PDF from its parent', () => {
       { body: { documents: [] } }
     );
     cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/8' },
+      { body: { ...document.parent, license: 'CC-BY' } }
+    ).as('issue');
+    cy.intercept(
       { method: 'GET', pathname: '/api/v1/languages' },
       { body: { languages: [] } }
     );
@@ -70,6 +74,7 @@ describe('Article PDF from its parent', () => {
 
   it('uses the parent URL identifier when the article has no PDF', () => {
     visitArticle();
+    cy.wait('@issue');
 
     cy.get('object[type="application/pdf"]').should(
       'have.attr',
@@ -83,6 +88,7 @@ describe('Article PDF from its parent', () => {
           '[role="alert"]',
           'This PDF is displayed from an external website.'
         ).should('be.visible');
+        cy.contains('Issue license').should('not.exist');
       });
     // Native viewer failures do not reveal object children. Keep this link
     // visible outside the object even when the browser has a PDF handler.
@@ -100,20 +106,28 @@ describe('Article PDF from its parent', () => {
       .and('have.attr', 'target', '_blank');
   });
 
-  it('uses the hosted parent PDF even without valid article pages', () => {
+  it('uses the hosted parent PDF and shows the issue license without valid article pages', () => {
     const hostedUrl = 'https://documents.example.org/hosted.pdf';
-    visitArticle({
-      pages: 'iv',
-      parent: {
-        ...document.parent,
-        files: [{ fileName: 'hosted.pdf', completePath: hostedUrl }]
-      }
-    });
+    const parent = {
+      ...document.parent,
+      files: [{ fileName: 'hosted.pdf', completePath: hostedUrl }]
+    };
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/8' },
+      { body: { ...parent, license: 'CC-BY' } }
+    );
+    visitArticle({ pages: 'iv', parent });
     cy.get('object[type="application/pdf"]').should(
       'have.attr',
       'data',
       hostedUrl
     );
+    cy.contains('h2', 'Metadata')
+      .parent('section')
+      .within(() => {
+        cy.contains('Issue license').should('be.visible');
+        cy.get('img[alt="CC-BY"]').should('be.visible');
+      });
     cy.contains('This PDF is displayed from an external website.').should(
       'not.exist'
     );
@@ -163,6 +177,7 @@ describe('Article PDF from its parent', () => {
   it('renders the article page in the PDF.js viewer used on mobile', () => {
     cy.viewport(390, 844);
     visitArticle({}, false);
+    cy.wait('@issue');
 
     cy.get('canvas[aria-label="Page 2 of 3"]', { timeout: 30000 })
       .should('be.visible')
@@ -179,6 +194,10 @@ describe('Article PDF from its parent', () => {
         expect(Array.from(pixel)).to.deep.equal([0, 255, 0, 255]);
       });
     cy.contains('Page 2 of 3').should('be.visible');
+    cy.contains('h2', 'Metadata')
+      .parent('section')
+      .contains('Issue license')
+      .should('not.exist');
     cy.get('object[type="application/pdf"]').should('not.exist');
     cy.get('[data-testid="pdf-fallback-open"]').should('not.exist');
   });

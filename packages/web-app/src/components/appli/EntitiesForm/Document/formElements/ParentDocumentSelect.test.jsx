@@ -12,6 +12,7 @@ import messages from '@/../public/lang/en.json';
 import DocumentFormProvider, { DocumentFormContext } from '../Provider';
 import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from './AddFileForm/FileHelpers';
 import ParentDocumentSelect from './ParentDocumentSelect';
+import PublicationDatePicker from './PublicationDatePicker';
 
 vi.mock('@/api/client', () => ({
   apiGet: vi.fn(),
@@ -40,11 +41,13 @@ const secondParent = {
 };
 const details = {
   ...firstParent,
+  datePublication: '2020-06',
   mainLanguage: 'fra',
   license: 'CC-BY',
   editor: { id: 20, name: 'Inherited publisher' },
   library: { id: 21, name: 'Inherited library' },
-  authorizationDocument: permission
+  authorizationDocument: permission,
+  option: DOCUMENT_AUTHORIZE_TO_PUBLISH
 };
 
 const Form = () => {
@@ -132,9 +135,10 @@ beforeEach(() => {
         ]
       };
     if (url.includes('/licenses')) return { licenses: [license] };
-    if (url === `${getDocumentDetailsUrl}90`) return permission;
+    if (url === `${getDocumentDetailsUrl}90`)
+      return { ...permission, license: license.name, isValidated: true };
     if (url === `${getDocumentDetailsUrl}11`)
-      return { ...secondParent, mainLanguage: 'eng' };
+      return { ...secondParent, mainLanguage: 'eng', datePublication: '2021' };
     return details;
   });
 });
@@ -150,6 +154,45 @@ it('displays an existing parent without inheriting its metadata again', async ()
   ).toBe(false);
 });
 
+it('updates the default article date when the issue changes and preserves an explicitly cleared date', async () => {
+  renderWithProviders(
+    <DocumentFormProvider
+      creationContext={{ type: 'Article', parent: { id: 10 } }}>
+      <Form />
+      <PublicationDatePicker />
+    </DocumentFormProvider>,
+    { messages }
+  );
+  const date = screen.getByRole('textbox', { name: 'Publication date' });
+  await waitFor(() => expect(date).toHaveValue('2020-06'));
+
+  const user = await search('Second');
+  await user.click(
+    await screen.findByRole('option', { name: /Second journal/ })
+  );
+  await waitFor(() => expect(date).toHaveValue('2021'));
+  await user.clear(date);
+
+  await search('First');
+  await user.click(
+    await screen.findByRole('option', { name: /First journal/ })
+  );
+  await waitFor(() => expect(getDocument().isParentPending).toBe(false));
+  expect(getDocument().parent.id).toBe(10);
+  expect(date).toHaveValue('');
+});
+
+it('keeps an existing article date empty when an issue is selected in edit mode', async () => {
+  renderForm();
+  const user = await search('First');
+  await user.click(
+    await screen.findByRole('option', { name: /First journal/ })
+  );
+  await waitFor(() => expect(getDocument().isParentPending).toBe(false));
+  expect(getDocument().parent.id).toBe(10);
+  expect(getDocument().datePublication).toBe('');
+});
+
 it.each([undefined, null, ''])(
   'can open the suggestions for a parent with title %s',
   async title => {
@@ -157,7 +200,7 @@ it.each([undefined, null, ''])(
     await userEvent.setup().click(input());
     const option = await screen.findByRole('option', { name: /10/ });
     expectTypeIcon(option, NewspaperIcon);
-    expect(input()).toHaveValue('');
+    expect(input()).toHaveValue('10');
     expect(getDocument().parent.id).toBe(10);
   }
 );
@@ -166,7 +209,7 @@ it.each([
   ['Article', 'Issue', NewspaperIcon],
   ['Issue', 'Collection', BookmarksIcon]
 ])(
-  'searches allowed parents for %s, excludes itself and uses the type icon',
+  'shows the parent type icon before selection, searches allowed parents for %s and excludes itself',
   async (type, parentType, icon) => {
     const defaultGet = apiGet.getMockImplementation();
     apiGet.mockImplementation(url =>
@@ -181,6 +224,7 @@ it.each([
       ]
     });
     renderForm({ type });
+    expectTypeIcon(screen.getByTestId('document-parent'), icon);
     const user = await search('Fi');
     const option = await screen.findByRole('option', { name: /First journal/ });
     expect(option).not.toHaveTextContent(`[${parentType}]`);
@@ -198,23 +242,23 @@ it.each([
       filter: { type: parentType }
     });
     await user.keyboard('{ArrowDown}{Enter}');
-    await waitFor(() =>
-      expect(getDocument().authorizationDocument).toEqual(permission)
-    );
+    await waitFor(() => expect(getDocument().isParentPending).toBe(false));
     expect(getDocument().parent.id).toBe(10);
-    expect(getDocument().mainLanguage).toBe('fra');
-    expect(getDocument().mainLanguageName).toBe('French');
-    expect(getDocument().license).toEqual(license);
-    expect(getDocument().editor).toEqual(details.editor);
-    expect(getDocument().library).toEqual(details.library);
-    expect(getDocument().selectOptionAuthorizationDocument).toBe(
-      DOCUMENT_AUTHORIZE_TO_PUBLISH
-    );
+    expect(getDocument().mainLanguage).toBe('eng');
+    expect(getDocument().editor.name).toBe('Original publisher');
+    expect(getDocument().authorizationDocument).toBeNull();
+    expect(getDocument().selectOptionAuthorizationDocument).toBeNull();
   }
 );
 
 it('transmits collection rights through a newly saved issue to a new article without files', async () => {
-  const collection = { ...details, id: 12, type: 'Collection' };
+  const collection = {
+    ...details,
+    id: 12,
+    type: 'Collection',
+    option: undefined,
+    license: 'CC-BY-SA'
+  };
   let savedIssue;
   const defaultGet = apiGet.getMockImplementation();
   apiGet.mockImplementation(url => {
@@ -230,6 +274,7 @@ it('transmits collection rights through a newly saved issue to a new article wit
       type: body.get('type'),
       title: body.get('title'),
       license: body.get('license[name]'),
+      option: body.get('option'),
       authorizationDocument: {
         id: Number(body.get('authorizationDocument[id]'))
       }
@@ -246,18 +291,20 @@ it('transmits collection rights through a newly saved issue to a new article wit
     );
 
   const issueForm = renderCreation('Issue', { id: 12 });
+  const issueSubmit = screen.getByRole('button', { name: 'Save' });
   await waitFor(() =>
-    expect(getDocument().authorizationDocument).toEqual(permission)
+    expect(getDocument().authorizationDocument?.id).toBe(permission.id)
   );
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.setup().click(issueSubmit);
   await waitFor(() => expect(savedIssue).toBeDefined());
   issueForm.unmount();
 
   renderCreation('Article', { id: savedIssue.id });
+  const articleSubmit = screen.getByRole('button', { name: 'Save' });
   await waitFor(() =>
-    expect(getDocument().authorizationDocument).toEqual(permission)
+    expect(getDocument().authorizationDocument?.id).toBe(permission.id)
   );
-  await userEvent.setup().click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.setup().click(articleSubmit);
   await waitFor(() => expect(apiPostForm).toHaveBeenCalledTimes(2));
   for (const [, body] of apiPostForm.mock.calls) {
     expect(body.get('authorizationDocument[id]')).toBe('90');
@@ -308,13 +355,15 @@ it('ignores a previous parent authorization when another parent is chosen', asyn
         })
       : defaultGet(url)
   );
-  renderForm();
-  const user = await search('First');
-  await user.click(
-    await screen.findByRole('option', { name: /First journal/ })
+  renderWithProviders(
+    <DocumentFormProvider
+      creationContext={{ type: 'Article', parent: { id: 10 } }}>
+      <Form />
+    </DocumentFormProvider>,
+    { messages }
   );
   await waitFor(() => expect(resolvePermission).toBeDefined());
-  await search('Second');
+  const user = await search('Second');
   await user.click(
     await screen.findByRole('option', { name: /Second journal/ })
   );

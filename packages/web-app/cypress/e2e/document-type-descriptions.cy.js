@@ -1,5 +1,6 @@
 import messages from '../../public/lang/fr.json';
 import { documentTypes } from '../fixtures/document-types.json';
+import { mockDocumentFormApis } from '../support/mocks';
 
 // Replaying React timers after a screenshot can trigger error #177 on Firefox.
 // Keep timers running for these diagnostic captures.
@@ -9,34 +10,109 @@ const SCREENSHOT_OPTIONS = {
 };
 
 describe('Document type descriptions', () => {
-  beforeEach(() => {
-    cy.disableServiceWorker();
-    cy.mockApiCatchAll();
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/account' },
-      { body: { id: 1, nickname: 'TestCaver', language: 'fra' } }
-    );
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/documents/types' },
-      { fixture: 'document-types.json' }
-    );
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/languages' },
-      { body: { languages: [{ id: 'fra', part1: 'fr', refName: 'French' }] } }
-    );
-    [
-      ['documents/identifierTypes', 'identifierTypes'],
-      ['documents/subjects', 'subjects'],
-      ['file-formats', 'fileFormats'],
-      ['licenses', 'licenses'],
-      ['documents', 'documents']
-    ].forEach(([path, key]) => {
-      cy.intercept(
-        { method: 'GET', pathname: `/api/v1/${path}` },
-        { body: { [key]: [] } }
-      );
+  beforeEach(mockDocumentFormApis);
+
+  it('accepts a file dropped on an article when the issue already has a PDF', () => {
+    cy.viewport(1280, 900);
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      id: 42,
+      title: 'Journal issue',
+      type: 'Issue',
+      identifierType: 'url',
+      identifier: 'https://example.test/issue.pdf'
     });
-    cy.loginAs();
+    cy.intercept('GET', '**/api/v1/file-formats', {
+      fileFormats: [{ mimeType: 'application/pdf', extension: 'pdf' }]
+    });
+    cy.visit('/entity/add/document?type=Article&parentId=42', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    });
+    cy.contains(messages['documentForm.articlePagesSuffice']).should(
+      'be.visible'
+    );
+    cy.get('[data-testid="file-dropzone"]').should('not.exist');
+    const disclosure = messages['documentForm.addArticleFiles'];
+    cy.contains('button', disclosure)
+      .should('have.attr', 'aria-expanded', 'false')
+      .click();
+    cy.contains('button', disclosure).should(
+      'have.attr',
+      'aria-expanded',
+      'true'
+    );
+    cy.get('[data-testid="file-dropzone"]')
+      .should(([zone]) => {
+        expect(zone.getAttribute('aria-label')).to.equal(
+          messages['Drop files here or click to select']
+        );
+        expect(zone.getAttribute('aria-disabled')).to.equal('false');
+      })
+      .selectFile(
+        {
+          contents: Cypress.Buffer.from('%PDF-1.4 test'),
+          fileName: 'article.pdf',
+          mimeType: 'application/pdf'
+        },
+        { action: 'drag-drop' }
+      );
+    cy.get('[data-testid="selected-file-article.pdf"]').should('be.visible');
+  });
+
+  it('labels and validates a report page count in the form and displays it in its metadata', () => {
+    cy.viewport(1280, 900);
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      id: 42,
+      type: 'Report',
+      title: 'Expedition report',
+      isValidated: true,
+      mainLanguage: 'fra',
+      pages: '24',
+      files: []
+    });
+    const language = {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    };
+    cy.visit('/documents/42', language);
+    cy.contains(messages['Number of pages']).should('be.visible');
+    cy.contains(/^24$/).should('be.visible');
+
+    cy.visit('/entity/add/document', language);
+    cy.get('[data-testid="document-type-21"]').click();
+    cy.get('[data-document-field="pages"]').within(() => {
+      cy.contains('label', messages['Number of pages']).should('be.visible');
+      cy.get('input').type('10-12');
+      cy.get('input').should('have.attr', 'aria-invalid', 'true');
+      cy.contains(messages['documentForm.invalidPageCount']).should(
+        'be.visible'
+      );
+      cy.get('input').clear();
+      cy.get('input').type('24');
+      cy.get('input').should('have.attr', 'aria-invalid', 'false');
+    });
+  });
+
+  it('shows all types in one disclosure when editing on mobile', () => {
+    cy.viewport(390, 844);
+    cy.intercept('GET', '**/api/v1/documents/7', {
+      id: 7,
+      type: 'Book',
+      title: 'Book to edit',
+      files: [],
+      authors: [],
+      authorsOrganization: []
+    });
+    cy.visit('/documents/7/edit');
+    cy.get('[data-testid="document-change-type"]')
+      .should('have.attr', 'aria-expanded', 'false')
+      .click();
+    cy.get('[data-testid="document-other-types-toggle"]').should('not.exist');
+    cy.get('[data-testid="document-type-search"]').should('not.exist');
+    cy.get('[data-testid="document-type-2"]').should('be.visible').click();
+    cy.get('[data-testid="document-change-type"]').should(
+      'have.attr',
+      'aria-expanded',
+      'false'
+    );
   });
 
   [390, 1280].forEach(width => {
@@ -80,35 +156,36 @@ describe('Document type descriptions', () => {
         });
       });
       cy.screenshot(`document-types-initial-${width}`, SCREENSHOT_OPTIONS);
-      if (width < 600) {
-        cy.get('[data-testid="document-other-types-toggle"]').click();
-      }
+      cy.get('[data-testid="document-other-types-toggle"]').click();
 
-      cy.get('#document-other-types [aria-pressed]').should(cards => {
-        const names = Array.from(
-          cards,
-          card =>
-            card.querySelector('[data-testid="document-type-name"]').textContent
-        );
-        expect(names).to.deep.equal([
-          'Article',
-          'Livre',
-          'Collection',
-          'Numéro',
-          'Texte',
-          'Carte',
-          'Données topographiques',
-          'Jeu de données',
-          'Vidéo',
-          'Audio',
-          'Ressource interactive',
-          'Logiciel',
-          'Objet physique',
-          'Évènement',
-          'Service',
-          'Autorisation de publication'
-        ]);
-      });
+      cy.get('[data-testid="document-other-types"] [aria-pressed]').should(
+        cards => {
+          const names = Array.from(
+            cards,
+            card =>
+              card.querySelector('[data-testid="document-type-name"]')
+                .textContent
+          );
+          expect(names).to.deep.equal([
+            'Article',
+            'Livre',
+            'Collection',
+            'Numéro',
+            'Texte',
+            'Carte',
+            'Données topographiques',
+            'Jeu de données',
+            'Vidéo',
+            'Audio',
+            'Ressource interactive',
+            'Logiciel',
+            'Objet physique',
+            'Évènement',
+            'Service',
+            'Autorisation de publication'
+          ]);
+        }
+      );
 
       documentTypes.forEach(docType => {
         cy.get(`[data-testid="document-type-${docType.id}"]`).scrollIntoView();
@@ -170,24 +247,16 @@ describe('Document type descriptions', () => {
       );
       cy.get('[role="tooltip"]').should('not.exist');
       cy.screenshot(`document-type-descriptions-${width}`, SCREENSHOT_OPTIONS);
+      cy.get('[data-testid="document-type-search"]').should('not.exist');
       cy.get('[data-testid="document-type-2"]').click();
-      cy.get('[data-testid="document-type-2"]')
-        .should('have.attr', 'aria-pressed', 'true')
-        .find('[data-testid="document-type-selected"]')
-        .should('be.visible');
-      if (width < 600) {
-        cy.get('[data-testid="document-other-types-toggle"]')
-          .should('have.attr', 'aria-expanded', 'true')
-          .and('contain.text', 'Jeu de données')
-          .click();
-        cy.get('[data-testid="document-other-types-toggle"]')
-          .should('have.attr', 'aria-expanded', 'false')
-          .and('contain.text', 'Jeu de données');
-        cy.get('[data-testid="document-type-2"]').should('not.be.visible');
-        cy.get('[data-testid="document-other-types-toggle"]').click();
-      }
+      cy.get('[data-testid="document-other-types-toggle"]')
+        .should('have.attr', 'aria-expanded', 'false')
+        .and('contain.text', 'Jeu de données');
+      cy.get('[data-testid="document-type-2"]').should('not.be.visible');
+      cy.get('[data-testid="document-other-types-toggle"]').click();
       cy.get('[data-testid="document-type-2"]')
         .should('be.visible')
+        .and('have.attr', 'aria-pressed', 'true')
         .find('[data-testid="document-type-name"]')
         .should(([name]) => {
           expect(

@@ -1,8 +1,10 @@
-const authorizationOption = 'Authorization present in Grottocenter';
+const authorizationOption = 'Authorization present in GrottoCenter';
 const permission = {
   id: 99,
   type: 'Authorization To Publish',
-  title: 'Publication permission'
+  title: 'Publication permission',
+  isValidated: true,
+  license: 'CC-BY'
 };
 const collection = {
   id: 41,
@@ -27,22 +29,26 @@ const document = {
 };
 const licenses = [
   { id: 1, name: 'CC-BY-SA' },
-  { id: 2, name: 'CC-BY' }
+  { id: 2, name: 'CC-BY', url: 'https://creativecommons.org/licenses/by/4.0/' }
 ];
 
-const addFile = () =>
-  cy
-    .get('[data-testid="file-dropzone"]')
-    .should('have.attr', 'aria-disabled', 'false')
-    .find('input[type="file"]')
-    .selectFile(
-      {
-        contents: Cypress.Buffer.from('%PDF-1.4 test'),
-        fileName: 'issue.pdf',
-        mimeType: 'application/pdf'
-      },
-      { force: true }
+const addFile = ({ mobile = false } = {}) => {
+  if (mobile) cy.get('[data-testid="file-picker"]').should('be.enabled');
+  else
+    cy.get('[data-testid="file-dropzone"]').should(
+      'have.attr',
+      'aria-disabled',
+      'false'
     );
+  cy.get('[data-testid="file-input"]').selectFile(
+    {
+      contents: Cypress.Buffer.from('%PDF-1.4 test'),
+      fileName: 'issue.pdf',
+      mimeType: 'application/pdf'
+    },
+    { force: true }
+  );
+};
 
 const expectMultipartValue = (body, field, value) => {
   expect(body).to.include(`name="${field}"\r\n\r\n${value}\r\n`);
@@ -56,13 +62,15 @@ const mockParentSearch = () =>
     });
   });
 
-const mockAuthorizationSearch = () =>
+const mockAuthorizationSearch = (title = permission.title) =>
   cy.intercept('POST', '**/api/v1/search', request => {
     const matches = request.body.query === 'Publication';
     if (matches) request.alias = 'authorizationSearch';
     request.reply({
       body: {
-        results: matches ? [{ ...permission, id: String(permission.id) }] : []
+        results: matches
+          ? [{ ...permission, title, id: String(permission.id) }]
+          : []
       }
     });
   });
@@ -79,7 +87,9 @@ describe('Editing a document with publication authorization', () => {
     cy.intercept('GET', '**/api/v1/documents/41', { body: collection }).as(
       'parent'
     );
-    cy.intercept('GET', '**/api/v1/documents/99', { body: permission });
+    cy.intercept('GET', '**/api/v1/documents/99', { body: permission }).as(
+      'grant'
+    );
     cy.intercept('GET', '**/api/v1/languages*', {
       body: { languages: [{ id: 'eng', part1: 'en', refName: 'English' }] }
     });
@@ -101,7 +111,7 @@ describe('Editing a document with publication authorization', () => {
     cy.loginAs({ nickname: 'Original author' });
   });
 
-  it('saves the file and original license without reselecting the parent', () => {
+  it('saves the file and granted license without reselecting the parent', () => {
     cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } }).as(
       'licenses'
     );
@@ -111,9 +121,9 @@ describe('Editing a document with publication authorization', () => {
     cy.wait('@formats');
     addFile();
     cy.get('[data-testid="selected-file-issue.pdf"]').should('be.visible');
-    cy.get('[data-testid="publication-authorization"]')
-      .should('be.checked')
-      .and('be.disabled');
+    cy.get('[data-testid="document-sharing-basis"]').should('not.exist');
+    cy.contains('button', 'Replace authorization').should('be.enabled');
+    cy.get('[data-testid="document-inherited-sharing"]').should('not.exist');
     cy.wait('@licenses');
     cy.get('[data-testid="document-submit"]').should('be.enabled').click();
     cy.wait('@save').then(({ request }) => {
@@ -126,9 +136,45 @@ describe('Editing a document with publication authorization', () => {
     });
   });
 
-  it('associates optional collection rights without offering files or author declarations', () => {
+  it('inherits the collection authorization when adding the first file on mobile', () => {
+    cy.viewport(390, 667);
     cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
-    mockAuthorizationSearch();
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      body: {
+        ...document,
+        parent: { id: collection.id, type: collection.type },
+        license: 'CC-BY-SA',
+        authorizationDocument: null
+      }
+    });
+    cy.visit('/documents/42/edit', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.wait('@formats');
+    addFile({ mobile: true });
+    const inheritedSharing = '[data-testid="document-inherited-sharing"]';
+    cy.get(inheritedSharing).scrollIntoView();
+    cy.get(inheritedSharing).should(
+      'contain.text',
+      'These sharing conditions come from Test collection.'
+    );
+    cy.get(
+      '[data-testid="authorization-granted-license"] img[alt="CC-BY"]'
+    ).should('be.visible');
+    cy.get('[data-testid="document-submit"]').click();
+    cy.wait('@save').then(({ request }) => {
+      expectMultipartValue(request.body, 'option', authorizationOption);
+      expectMultipartValue(request.body, 'authorizationDocument[id]', '99');
+      expectMultipartValue(request.body, 'license[id]', '2');
+      expect(request.body).to.include('filename="issue.pdf"');
+    });
+  });
+
+  it('associates optional collection rights without offering files or author declarations', () => {
+    const permissionTitle =
+      'Publication permission for the collection of regional cave surveys and reports';
+    cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
+    mockAuthorizationSearch(permissionTitle);
     cy.intercept('GET', '**/api/v1/documents/types*', {
       body: {
         documentTypes: [
@@ -149,12 +195,14 @@ describe('Editing a document with publication authorization', () => {
     cy.visit('/documents/42/edit', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
+    cy.get('[data-testid="document-change-type"]').click();
     cy.get('[data-testid="document-type-5"]').click();
     cy.get('[data-testid="file-dropzone"]').should(
       'have.attr',
       'aria-disabled',
       'false'
     );
+    cy.get('[data-testid="document-change-type"]').click();
     cy.get('[data-testid="document-type-4"]').click();
     cy.get('[data-testid="file-dropzone"]').should('not.exist');
     cy.get('[data-testid="publication-author-rights"]').should('not.exist');
@@ -168,19 +216,12 @@ describe('Editing a document with publication authorization', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
       );
     });
-    cy.get('[data-testid="document-advanced-metadata"]')
-      .contains('button', 'Advanced metadata')
-      .click();
-    cy.get('[data-testid="collection-publication-rights"]').should($rights => {
-      expect(
-        $rights[0].previousElementSibling.getAttribute('data-testid')
-      ).to.equal('document-authors');
-      expect(
-        $rights[0].nextElementSibling.querySelector(
-          '[data-testid="document-editor"]'
-        )
-      ).not.to.equal(null);
-    });
+    cy.get('[data-testid="collection-publication-rights"]').should(
+      'be.visible'
+    );
+    cy.get('[data-testid="document-advanced-metadata"] button')
+      .first()
+      .should('have.attr', 'aria-expanded', 'false');
     cy.get('[data-testid="document-authors"] input[role="combobox"]').should(
       'not.have.attr',
       'required'
@@ -197,19 +238,44 @@ describe('Editing a document with publication authorization', () => {
         query: 'Publication',
         filter: { type: ['Authorization To Publish'] }
       });
-    cy.contains('[role="option"]', permission.title)
+    cy.contains('[role="option"]', permissionTitle)
       .find('[data-testid="document-type-icon"]')
       .should('be.visible')
       .and('have.attr', 'role', 'img')
       .find('title')
       .should('have.text', 'Authorization To Publish');
-    cy.contains('[role="option"]', permission.title).click();
+    cy.contains('[role="option"]', permissionTitle).click();
     cy.get('[data-testid="collection-publication-rights"]')
       .find('[data-testid="authorization-type-icon"]')
       .should('be.visible');
-    cy.get('[data-testid="document-submit"]').should('be.disabled');
-    cy.get('[data-testid="document-license"] [role="combobox"]').click();
-    cy.get('[data-testid="document-license-option-2"]').click();
+    [1280, 390].forEach(width => {
+      cy.viewport(width, 900);
+      cy.contains(
+        '[data-testid="collection-publication-rights"] button',
+        'Replace authorization'
+      )
+        .parent()
+        .should($actions => {
+          const [replace, remove] = $actions[0].querySelectorAll('button');
+          expect(remove?.textContent, 'Remove button').to.equal('Remove');
+          const range = $actions[0].ownerDocument.createRange();
+          range.selectNodeContents(replace.firstChild);
+          expect(range.getClientRects()).to.have.length(1);
+          const replaceTop = range.getBoundingClientRect().top;
+          range.selectNodeContents(remove.firstChild);
+          expect(range.getClientRects()).to.have.length(1);
+          expect(range.getBoundingClientRect().top).to.be.closeTo(
+            replaceTop,
+            1
+          );
+        });
+    });
+    cy.viewport(1280, 1000);
+    cy.wait('@grant');
+    cy.get('[data-testid="authorization-granted-license"]')
+      .find('img[alt="CC-BY"]')
+      .should('be.visible');
+    cy.get('[data-testid="document-license"]').should('not.exist');
     cy.get('[data-testid="document-submit"]').should('be.enabled').click();
     cy.wait('@save').then(({ request }) => {
       expectMultipartValue(request.body, 'license[id]', '2');
@@ -220,7 +286,7 @@ describe('Editing a document with publication authorization', () => {
     });
   });
 
-  it('keeps publication inheritance working when selecting the parent', () => {
+  it('preserves the document?s own rights when a parent is reselected', () => {
     cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
     mockParentSearch();
     cy.visit('/documents/42/edit', {
@@ -233,9 +299,9 @@ describe('Editing a document with publication authorization', () => {
     cy.contains('[role="option"]', 'Test collection').click();
     cy.wait('@parent');
     addFile();
-    cy.get('[data-testid="publication-authorization"]')
-      .should('be.checked')
-      .and('be.disabled');
+    cy.get('[data-testid="document-sharing-basis"]').should('not.exist');
+    cy.contains('button', 'Replace authorization').should('be.enabled');
+    cy.get('[data-testid="document-inherited-sharing"]').should('not.exist');
     cy.get('[data-testid="document-submit"]').should('be.enabled').click();
     cy.wait('@save').then(({ request }) => {
       expectMultipartValue(request.body, 'license[id]', '2');
@@ -322,11 +388,11 @@ describe('Editing a document with publication authorization', () => {
           .click({ scrollBehavior: 'center' });
         cy.get('[data-testid="document-editor"] input[role="combobox"]').should(
           'have.value',
-          'Inherited publisher'
+          ''
         );
         cy.get(
           '[data-testid="document-library"] input[role="combobox"]'
-        ).should('have.value', 'Inherited library');
+        ).should('have.value', '');
         cy.get('[data-testid="document-editor"] input[role="combobox"]').then(
           $editor => {
             const editorHeight =
@@ -360,49 +426,81 @@ describe('Editing a document with publication authorization', () => {
           'have.value',
           ''
         );
-        cy.get('[data-testid="document-parent"]')
-          .find(icon)
-          .should('not.exist');
+        cy.get('@parentIconPath').then(path => {
+          cy.get('[data-testid="document-parent"]')
+            .find(`${icon} path`)
+            .should('have.attr', 'd', path);
+        });
       });
     });
   });
 
-  it('allows correcting an unknown license inherited when selecting a parent', () => {
+  it('refreshes the license from the authorization on mobile', () => {
+    cy.viewport(390, 667);
     cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
-    cy.intercept('GET', '**/api/v1/documents/41', {
-      body: { ...collection, license: 'Historical license' }
-    }).as('unknownParent');
-    mockParentSearch();
+    cy.intercept('GET', '**/api/v1/documents/99', {
+      body: { ...permission, license: 'CC-BY-SA' }
+    }).as('updatedGrant');
     cy.visit('/documents/42/edit', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
-    cy.wait('@formats');
-    cy.get('[data-testid="document-parent-search"]').clear();
-    cy.get('[data-testid="document-parent-search"]').type('Test coll');
-    cy.wait('@parentSearch');
-    cy.contains('[role="option"]', 'Test collection').click();
-    cy.wait('@unknownParent');
-    addFile();
-    cy.get('[data-testid="publication-authorization"]')
-      .should('be.checked')
-      .and('be.disabled');
-    cy.get('[data-testid="document-submit"]').should('be.disabled');
-    cy.get('[data-testid="document-license"]')
-      .should('contain', 'Historical license')
-      .click();
-    cy.get('[data-testid="document-license-option-2"]').click();
-    cy.get('[data-testid="document-license"]')
-      .find('[role="combobox"]')
-      .should('not.have.attr', 'aria-disabled', 'true')
-      .and('not.have.attr', 'aria-describedby');
-    cy.get('[data-testid="document-license"]')
-      .find('[role="combobox"]')
-      .click();
-    cy.get('[data-testid="document-license-option-1"]').click();
+    cy.wait('@updatedGrant');
+    cy.get('[data-testid="authorization-granted-license"]').scrollIntoView();
+    cy.get('[data-testid="authorization-granted-license"]')
+      .find('img[alt="CC-BY-SA"]')
+      .should('be.visible');
+    cy.get('[data-testid="document-license"]').should('not.exist');
     cy.get('[data-testid="document-submit"]').should('be.enabled').click();
     cy.wait('@save').then(({ request }) => {
       expectMultipartValue(request.body, 'license[id]', '1');
       expectMultipartValue(request.body, 'authorizationDocument[id]', '99');
+    });
+  });
+
+  it('shows the scope before the granted license and marks the external link', () => {
+    cy.intercept('GET', '**/api/v1/licenses', { body: { licenses } });
+    cy.intercept('GET', '**/api/v1/documents/types*', {
+      body: { documentTypes: [{ id: 20, name: 'Authorization To Publish' }] }
+    });
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      body: {
+        ...document,
+        type: permission.type,
+        parent: null,
+        authorizationDocument: null,
+        license: null
+      }
+    });
+    cy.visit('/documents/42/edit', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('[data-testid="document-submit"]').should('be.enabled');
+    cy.get('[data-testid="document-license"] [role="combobox"]').should(
+      $select => {
+        const guidance = $select[0].ownerDocument.getElementById(
+          $select.attr('aria-describedby')
+        );
+        expect(guidance.textContent).to.include(
+          'documents covered by this publication authorization'
+        );
+        expect(guidance.compareDocumentPosition($select[0])).to.equal(
+          Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      }
+    );
+    cy.get('[data-testid="document-license"] [role="combobox"]').click();
+    cy.get('[data-testid="document-license-option-2"]').click();
+    cy.contains('a', 'See the full license').as('licenseDeed');
+    cy.get('@licenseDeed').should('have.attr', 'target', '_blank');
+    cy.get('@licenseDeed')
+      .find('[data-testid="document-license-external-icon"]')
+      .should('be.visible');
+    cy.get('[data-testid="document-submit"]').should('be.enabled').click();
+    cy.contains('[role="dialog"] button', 'Submit anyway').click();
+    cy.wait('@save').then(({ request }) => {
+      expectMultipartValue(request.body, 'license[id]', '2');
+      expect(request.body).not.to.include('name="authorizationDocument[id]"');
+      expect(request.body).not.to.include('name="option"');
     });
   });
 });

@@ -151,6 +151,7 @@ const DocumentsHandler = ({
         pages,
         library: getIdOrUndefined(library),
         type: type.id,
+        typeName: type.name,
         parent: getIdOrUndefined(parent),
         license: license.id,
         authors: onlyIfFilled(previousAuthors),

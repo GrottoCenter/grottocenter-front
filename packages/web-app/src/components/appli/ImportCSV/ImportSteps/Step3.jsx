@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { ImportPageContentContext } from '../Provider';
 import { DOCUMENT } from '../constants';
@@ -6,32 +6,23 @@ import EntityTable from '../../../common/EntityTable';
 
 const Step3 = () => {
   const { formatMessage } = useIntl();
-  const { importData, selectedType } = useContext(ImportPageContentContext);
+  const { fileSelection, selectedType } = useContext(ImportPageContentContext);
+  const rows = fileSelection?.rows ?? [];
 
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(20);
 
-  const getpageRows = () =>
-    importData.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage);
+  const entityType =
+    selectedType === DOCUMENT ? 'csvImportDocuments' : 'csvImportEntrances';
 
-  const [currentData, updateCurrentData] = useState(getpageRows());
-
-  useEffect(() => {
-    updateCurrentData(getpageRows());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rowsPerPage, page, importData]);
-
-  let entityType = 'csvImportEntrances';
-  if (selectedType === DOCUMENT) entityType = 'csvImportDocuments';
-
-  return importData.length === 0 ? (
+  return rows.length === 0 ? (
     formatMessage({ id: 'No result.' })
   ) : (
     <EntityTable
       entityType={entityType}
       isLoading={false}
-      pageRows={currentData}
-      nbTotalRows={importData.length}
+      pageRows={rows.slice(page * rowsPerPage, (page + 1) * rowsPerPage)}
+      nbTotalRows={rows.length}
       onPageChange={(pageNum, pageSize) => {
         setPage(pageNum);
         setRowsPerPage(pageSize);

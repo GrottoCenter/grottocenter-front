@@ -1,10 +1,44 @@
+import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
 import {
   DocumentTypes,
   filterDocumentPayload,
   filterParentDocumentResults,
+  getDocumentLicenseSource,
+  getDocumentTypeRules,
   hasSameDocumentId,
   isDocumentSelfParent
 } from './documentTypeHelpers';
+
+describe('document license source', () => {
+  const sharingChoice = {
+    selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
+  };
+
+  it.each([
+    [DocumentTypes.AUTHORIZATION_TO_PUBLISH, sharingChoice, true, 'granted'],
+    [DocumentTypes.COLLECTION, sharingChoice, false, 'sharing'],
+    [DocumentTypes.ARTICLE, sharingChoice, true, 'sharing'],
+    [
+      DocumentTypes.ARTICLE,
+      { ...sharingChoice, authorizationDocument: { id: 2 } },
+      false,
+      'sharing'
+    ],
+    [DocumentTypes.EVENT, { id: 1, ...sharingChoice }, false, 'stored'],
+    [DocumentTypes.ARTICLE, sharingChoice, false, null]
+  ])(
+    'chooses the license source for %s (%j, file retained %s)',
+    (type, document, hasRetainedFile, expected) => {
+      expect(
+        getDocumentLicenseSource(
+          document,
+          getDocumentTypeRules(type),
+          hasRetainedFile
+        )
+      ).toBe(expected);
+    }
+  );
+});
 
 describe('document parent safeguards', () => {
   it('compares ids independently of their route/API representation', () => {
@@ -14,12 +48,27 @@ describe('document parent safeguards', () => {
   });
 
   describe('document payload metadata', () => {
+    it('retains the granted license on a publication authorization record', () => {
+      expect(
+        filterDocumentPayload({
+          type: DocumentTypes.AUTHORIZATION_TO_PUBLISH,
+          license: { id: 2 },
+          authorizationDocument: { id: 99 },
+          selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH,
+          files: [{ id: 7 }],
+          parent: { id: 3 }
+        })
+      ).toEqual({
+        type: DocumentTypes.AUTHORIZATION_TO_PUBLISH,
+        license: { id: 2 },
+        files: [{ id: 7 }]
+      });
+    });
     it('retains collection publication rights but never attachments', () => {
       const rights = {
         license: { id: 2, name: 'CC-BY' },
         authorizationDocument: { id: 99 },
-        selectOptionAuthorizationDocument:
-          'Authorization present in Grottocenter'
+        selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH
       };
       expect(
         filterDocumentPayload({
@@ -79,5 +128,26 @@ describe('document parent safeguards', () => {
       results[0],
       results[2]
     ]);
+  });
+});
+
+describe('document attachment rules', () => {
+  it.each([
+    DocumentTypes.TOPOGRAPHIC_DATA,
+    DocumentTypes.INTERACTIVE_RESOURCE,
+    DocumentTypes.AUTHORIZATION_TO_PUBLISH
+  ])(
+    'allows a submission without a file but warns before submitting %s',
+    type =>
+      expect(getDocumentTypeRules(type)).toMatchObject({
+        allowsFiles: true,
+        expectFile: true
+      })
+  );
+
+  it('allows a book file or a cover image', () => {
+    expect(getDocumentTypeRules(DocumentTypes.BOOK).accept.extensions).toEqual(
+      expect.arrayContaining(['pdf', 'jpeg', 'png'])
+    );
   });
 });

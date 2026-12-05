@@ -39,6 +39,7 @@ const associateAll = async (entities, urlFor) => {
 export const useLinkDocumentToEntrance = () => {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { errorPresentation: 'inline' },
     mutationFn: ({ entranceId, document }) =>
       apiPut(associateDocumentToEntranceUrl(entranceId, document.id)),
     onSuccess: (_data, { entranceId, document }) =>

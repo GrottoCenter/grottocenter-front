@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import {
@@ -7,27 +7,22 @@ import {
   Card,
   CardActionArea,
   CardContent,
-  Collapse,
   Grid,
   Skeleton,
-  Typography,
-  useMediaQuery,
-  useTheme
+  Typography
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 
+import FetchErrorState from '@/components/common/FetchErrorState';
 import {
   DocumentTypes,
   DOCUMENT_TYPE_ICONS,
-  DOCUMENT_TYPE_FALLBACK_ICON,
-  documentTypeHelpers
+  DOCUMENT_TYPE_FALLBACK_ICON
 } from '../../../../../utils/documentTypeHelpers';
 import { DocumentFormContext } from '../Provider';
 import { useDocumentTypes } from '../../../../../hooks';
-
-const { isArticle, isIssue } = documentTypeHelpers;
 
 const FEATURED_TYPES = [
   DocumentTypes.IMAGE,
@@ -161,7 +156,12 @@ const TypeCard = ({ docType, selected, onClick, isFeatured = false }) => {
         onClick={onClick}
         sx={{
           height: '100%',
-          color: selected ? 'primary.main' : 'text.primary'
+          color: selected ? 'primary.main' : 'text.primary',
+          '&.Mui-focusVisible': {
+            outline: '2px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: '-2px'
+          }
         }}>
         <CardContent
           sx={{
@@ -215,31 +215,41 @@ TypeCard.propTypes = {
   isFeatured: PropTypes.bool
 };
 
-const DocumentTypeSelect = () => {
-  const { document, updateAttribute, selectParent } =
-    useContext(DocumentFormContext);
-  const { formatMessage } = useIntl();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-  const { data: documentTypes = [], isPending } = useDocumentTypes();
+const DocumentTypeSelect = ({ onTypeChange, errorId }) => {
+  const { document, isNewDocument } = useContext(DocumentFormContext);
+  const { formatMessage, formatNumber } = useIntl();
+  const {
+    data: documentTypes = [],
+    isPending,
+    isPaused,
+    error,
+    refetch
+  } = useDocumentTypes();
   const [othersOpen, setOthersOpen] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
+  const catalogId = useId();
+  const otherTypesId = useId();
+  const labelId = useId();
+  const catalogButton = useRef(null);
+  const othersButton = useRef(null);
+  const restoreFocus = useRef(null);
+  const hasSummary = !isNewDocument && document.type !== DocumentTypes.UNKNOWN;
+  const showCatalog = !hasSummary || catalogOpen;
 
-  useEffect(() => {
-    if (document.type !== -1 && !FEATURED_TYPES.includes(document.type)) {
-      setOthersOpen(true);
-    }
-  }, [document.type]);
+  useLayoutEffect(() => {
+    restoreFocus.current?.current?.focus({ preventScroll: true });
+    restoreFocus.current = null;
+  }, [catalogOpen, othersOpen]);
 
-  const handleSelect = newDocType => {
-    if (newDocType === document.type) return;
-    updateAttribute('type', newDocType);
+  const handleSelect = (newDocType, event) => {
     if (
-      newDocType !== DocumentTypes.COLLECTION &&
-      !isArticle(newDocType) &&
-      !isIssue(newDocType)
-    ) {
-      selectParent(null);
-    }
+      event.detail === 0 &&
+      (hasSummary || (othersOpen && !FEATURED_TYPES.includes(newDocType)))
+    )
+      restoreFocus.current = hasSummary ? catalogButton : othersButton;
+    setCatalogOpen(false);
+    setOthersOpen(false);
+    if (newDocType !== document.type) onTypeChange(newDocType, event);
   };
 
   const featured = documentTypes.filter(dt => FEATURED_TYPES.includes(dt.name));
@@ -252,131 +262,200 @@ const DocumentTypeSelect = () => {
     );
 
   const selectedOther = others.find(dt => dt.name === document.type);
+  const SummaryIcon =
+    DOCUMENT_TYPE_ICONS[document.type] ?? DOCUMENT_TYPE_FALLBACK_ICON;
   const SelectedOtherIcon = selectedOther
     ? (DOCUMENT_TYPE_ICONS[selectedOther.name] ?? DOCUMENT_TYPE_FALLBACK_ICON)
     : null;
 
-  if (isPending) {
-    return (
-      <Box sx={{ mt: 1 }}>
-        <Grid container spacing={1}>
-          {[0, 1, 2].map(i => (
-            <Grid size={4} key={i}>
-              <Skeleton variant="rounded" height={160} />
+  return (
+    <Box
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={errorId}
+      sx={{ mt: 1 }}>
+      <Typography id={labelId} variant="h5" component="h2" sx={{ mb: 1 }}>
+        {formatMessage({ id: 'Document type' })}
+        {' *'}
+      </Typography>
+      {hasSummary && (
+        <Button
+          ref={catalogButton}
+          fullWidth
+          variant="outlined"
+          color="inherit"
+          type="button"
+          aria-expanded={catalogOpen}
+          aria-controls={catalogId}
+          data-testid="document-change-type"
+          onClick={() => setCatalogOpen(open => !open)}
+          sx={{
+            justifyContent: 'space-between',
+            gap: 1,
+            minHeight: 48,
+            textTransform: 'none',
+            borderColor: 'divider',
+            textAlign: 'start',
+            mb: catalogOpen ? 1 : 0
+          }}>
+          <Box
+            component="span"
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
+            <SummaryIcon color="primary" fontSize="small" />
+            <Typography component="span" variant="body2" fontWeight={600}>
+              {formatMessage({ id: document.type })}
+            </Typography>
+          </Box>
+          <Box
+            component="span"
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 0.5,
+              color: 'primary.main'
+            }}>
+            {formatMessage({ id: 'documentForm.changeType' })}
+            {catalogOpen ? (
+              <ExpandLessIcon fontSize="small" />
+            ) : (
+              <ExpandMoreIcon fontSize="small" />
+            )}
+          </Box>
+        </Button>
+      )}
+      <Box id={catalogId} hidden={!showCatalog}>
+        {documentTypes.length === 0 && (error || isPaused) && (
+          <FetchErrorState
+            error={error}
+            isPaused={isPaused}
+            messageId="genericError"
+            onRetry={refetch}
+          />
+        )}
+        <Grid
+          container
+          spacing={1}
+          aria-busy={isPending && !isPaused}
+          sx={{
+            alignItems: 'stretch'
+          }}>
+          {isPending &&
+            !isPaused &&
+            [0, 1, 2].map(i => (
+              <Grid size={4} key={i}>
+                <Skeleton variant="rounded" height={128} />
+              </Grid>
+            ))}
+          {featured.map(dt => (
+            <Grid size={4} key={dt.id}>
+              <TypeCard
+                isFeatured
+                docType={dt}
+                selected={document.type === dt.name}
+                onClick={event => handleSelect(dt.name, event)}
+              />
             </Grid>
           ))}
         </Grid>
-      </Box>
-    );
-  }
-
-  return (
-    <Box sx={{ mt: 1 }}>
-      <Typography
-        variant="subtitle2"
-        component="p"
-        sx={{ mb: 0.5, color: 'text.secondary' }}>
-        {formatMessage({ id: 'Document type' })}
-        <Box component="span" sx={{ color: 'error.main', ml: 0.5 }}>
-          *
-        </Box>
-      </Typography>
-      <Grid
-        container
-        spacing={0.5}
-        sx={{
-          alignItems: 'stretch'
-        }}>
-        {featured.map(dt => (
-          <Grid size={4} key={dt.id}>
-            <TypeCard
-              isFeatured
-              docType={dt}
-              selected={document.type === dt.name}
-              onClick={() => handleSelect(dt.name)}
-            />
-          </Grid>
-        ))}
-      </Grid>
-      {others.length > 0 && (
-        <Box sx={{ mt: 1 }}>
-          {isMobile && (
-            <Button
-              variant="outlined"
-              color="inherit"
-              data-testid="document-other-types-toggle"
-              aria-expanded={othersOpen}
-              aria-controls="document-other-types"
-              onClick={() => setOthersOpen(o => !o)}
-              sx={{
-                display: 'flex',
-                width: '100%',
-                textTransform: 'none',
-                alignItems: 'center',
-                gap: 0.5,
-                cursor: 'pointer',
-                border: '1px solid',
-                borderColor: selectedOther ? 'primary.main' : 'divider',
-                color: selectedOther ? 'primary.main' : 'text.primary',
-                boxShadow: 'none',
-                borderRadius: 1,
-                px: 1,
-                py: 0.5,
-                bgcolor: selectedOther ? 'action.selected' : 'background.paper',
-                '&:hover': {
-                  borderColor: selectedOther
-                    ? 'primary.main'
-                    : 'text.secondary',
-                  bgcolor: 'action.hover'
-                },
-                userSelect: 'none',
-                mb: 0.5
-              }}>
-              {SelectedOtherIcon && <SelectedOtherIcon fontSize="small" />}
-              <Typography variant="body2" sx={{ flex: 1, textAlign: 'start' }}>
-                {formatMessage({ id: selectedOther?.name ?? 'Other types' })}
-              </Typography>
-              <Typography
-                variant="caption"
+        {others.length > 0 && (
+          <Box sx={{ mt: 1 }}>
+            {isNewDocument && (
+              <Button
+                ref={othersButton}
+                variant="outlined"
+                color="inherit"
+                data-testid="document-other-types-toggle"
+                aria-expanded={othersOpen}
+                aria-controls={otherTypesId}
+                onClick={() => setOthersOpen(o => !o)}
                 sx={{
-                  bgcolor: 'action.selected',
-                  borderRadius: 10,
-                  px: 0.5,
-                  fontWeight: 600
+                  display: 'flex',
+                  width: '100%',
+                  textTransform: 'none',
+                  alignItems: 'center',
+                  minHeight: 44,
+                  gap: 0.5,
+                  cursor: 'pointer',
+                  border: '1px solid',
+                  borderColor: selectedOther ? 'primary.main' : 'divider',
+                  color: selectedOther ? 'primary.main' : 'text.primary',
+                  boxShadow: 'none',
+                  borderRadius: 1,
+                  px: 1,
+                  py: 0.5,
+                  bgcolor: selectedOther
+                    ? 'action.selected'
+                    : 'background.paper',
+                  '&:hover': {
+                    borderColor: selectedOther
+                      ? 'primary.main'
+                      : 'text.secondary',
+                    bgcolor: 'action.hover'
+                  },
+                  userSelect: 'none',
+                  mb: 0.5
                 }}>
-                {others.length}
-              </Typography>
-              {othersOpen ? (
-                <ExpandLessIcon
-                  fontSize="small"
-                  sx={{ color: 'text.secondary' }}
-                />
-              ) : (
-                <ExpandMoreIcon
-                  fontSize="small"
-                  sx={{ color: 'text.secondary' }}
-                />
-              )}
-            </Button>
-          )}
-
-          <Collapse id="document-other-types" in={isMobile ? othersOpen : true}>
-            <Grid container spacing={0.5}>
-              {others.map(dt => (
-                <Grid size={{ xs: 6, sm: 4, md: 3 }} key={dt.id}>
-                  <TypeCard
-                    docType={dt}
-                    selected={document.type === dt.name}
-                    onClick={() => handleSelect(dt.name)}
+                {SelectedOtherIcon && <SelectedOtherIcon fontSize="small" />}
+                <Typography
+                  variant="body2"
+                  sx={{ flex: 1, textAlign: 'start' }}>
+                  {formatMessage({ id: selectedOther?.name ?? 'Other types' })}
+                </Typography>
+                <Typography
+                  component="span"
+                  variant="caption"
+                  data-testid="document-other-types-count"
+                  sx={{
+                    bgcolor: 'action.selected',
+                    color: 'text.primary',
+                    borderRadius: 2,
+                    px: 0.75,
+                    fontVariantNumeric: 'tabular-nums'
+                  }}>
+                  {formatNumber(others.length)}
+                </Typography>
+                {othersOpen ? (
+                  <ExpandLessIcon
+                    fontSize="small"
+                    sx={{ color: 'text.secondary' }}
                   />
-                </Grid>
-              ))}
-            </Grid>
-          </Collapse>
-        </Box>
-      )}
+                ) : (
+                  <ExpandMoreIcon
+                    fontSize="small"
+                    sx={{ color: 'text.secondary' }}
+                  />
+                )}
+              </Button>
+            )}
+
+            <Box
+              id={otherTypesId}
+              data-testid="document-other-types"
+              sx={{
+                display: isNewDocument && !othersOpen ? 'none' : 'block'
+              }}>
+              <Grid container spacing={1}>
+                {others.map(dt => (
+                  <Grid size={{ xs: 6, sm: 4, md: 3 }} key={dt.id}>
+                    <TypeCard
+                      docType={dt}
+                      selected={document.type === dt.name}
+                      onClick={event => handleSelect(dt.name, event)}
+                    />
+                  </Grid>
+                ))}
+              </Grid>
+            </Box>
+          </Box>
+        )}
+      </Box>
     </Box>
   );
+};
+
+DocumentTypeSelect.propTypes = {
+  errorId: PropTypes.string,
+  onTypeChange: PropTypes.func.isRequired
 };
 
 export default DocumentTypeSelect;

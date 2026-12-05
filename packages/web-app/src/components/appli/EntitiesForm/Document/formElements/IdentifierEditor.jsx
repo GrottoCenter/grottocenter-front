@@ -1,4 +1,4 @@
-import { useContext, useMemo } from 'react';
+import { useContext, useId, useMemo } from 'react';
 import { styled } from '@mui/material/styles';
 import {
   Fade,
@@ -12,6 +12,7 @@ import { useIntl } from 'react-intl';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import { isPdfUrl } from '@/utils/pdfUrl';
 import PdfPageOffsetEditor from './PdfPageOffsetEditor';
+import DocumentFieldError from '../DocumentFieldError';
 
 import Translate from '../../../../common/Translate';
 import { DocumentFormContext } from '../Provider';
@@ -23,22 +24,25 @@ const InlineWrapper = styled('div')`
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
+  gap: ${({ theme }) => theme.spacing(1)};
 `;
 
 const IdentifierContainer = styled('div')`
   flex: 12;
-  min-width: 300px;
+  min-width: min(100%, 300px);
 `;
 
 const IdentifierTypeContainer = styled('div')`
   flex: 5;
-  min-width: 200px;
+  min-width: min(100%, 200px);
 `;
 
 const IdentifierEditor = () => {
   const { data: allIdentifierTypes = [] } = useIdentifierTypes();
   const { formatMessage } = useIntl();
-  const { document, updateAttribute } = useContext(DocumentFormContext);
+  const { document, invalidField, updateAttribute } =
+    useContext(DocumentFormContext);
+  const identifierTypeLabel = useId();
 
   const identifierType = useMemo(() => {
     if (!document.identifierType) return null;
@@ -96,7 +100,10 @@ const IdentifierEditor = () => {
             maxLength={TEXT_LENGTH_LIMITS.DOCUMENT_IDENTIFIER}
             valueName={formatMessage({ id: 'Identifier' })}
             required={identifierType !== null}
-            hasError={identifierType !== null && !isRegexpValid}
+            hasError={
+              (identifierType !== null && !isRegexpValid) ||
+              (invalidField === 'identifier' && !document.identifier)
+            }
           />
         </IdentifierContainer>
 
@@ -116,10 +123,11 @@ const IdentifierEditor = () => {
                 required={document.identifier}
                 fullWidth
                 error={!identifierType}>
-                <InputLabel htmlFor="identifier-type">
+                <InputLabel id={identifierTypeLabel}>
                   <Translate>Identifier Type</Translate>
                 </InputLabel>
                 <Select
+                  labelId={identifierTypeLabel}
                   value={identifierType?.id ?? -1}
                   onChange={event =>
                     handleIdentifierTypeChange(event.target.value)
@@ -150,6 +158,9 @@ const IdentifierEditor = () => {
           </Fade>
         )}
       </InlineWrapper>
+      {isRegexpValid && (
+        <DocumentFieldError field="identifier" label="Identifier" />
+      )}
       {identifierType?.id === 'url' && isPdfUrl(document.identifier) && (
         <PdfPageOffsetEditor
           key={document.identifier}

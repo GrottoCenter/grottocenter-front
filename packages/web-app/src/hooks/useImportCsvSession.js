@@ -29,6 +29,12 @@ const importUrlFor = selectedType => {
   return null;
 };
 
+const restoreSourceLines = (entries, sourceLines) =>
+  entries?.map(entry => ({
+    ...entry,
+    line: sourceLines[entry.line - 2] ?? entry.line
+  }));
+
 /**
  * One-shot CSV import session, wrapping the check → import → poll flow.
  *
@@ -64,10 +70,20 @@ export const useImportCsvSession = () => {
   });
 
   const importMutation = useMutation({
-    mutationFn: ({ selectedType, rows }) => {
+    mutationFn: async ({ selectedType, rows, sourceLines }) => {
       const url = importUrlFor(selectedType);
       if (!url) throw new Error('Invalid type of rows.');
-      return apiPost(url, { data: rows });
+      const result = await apiPost(url, { data: rows });
+      // Only synchronous document imports supply the physical CSV line numbers.
+      if (!result?.total || !sourceLines) return result;
+      return {
+        ...result,
+        failureImport: restoreSourceLines(result.failureImport, sourceLines),
+        successfulImportAsDuplicates: restoreSourceLines(
+          result.successfulImportAsDuplicates,
+          sourceLines
+        )
+      };
     },
     onSuccess: result => {
       // The entrance import is being migrated to an async job queue. Until
@@ -159,8 +175,8 @@ export const useImportCsvSession = () => {
   );
 
   const importRows = useCallback(
-    (selectedType, rows) =>
-      importMutationRef.current.mutate({ selectedType, rows }),
+    (selectedType, rows, sourceLines) =>
+      importMutationRef.current.mutate({ selectedType, rows, sourceLines }),
     []
   );
 

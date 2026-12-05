@@ -119,6 +119,7 @@ const FileSelectorInput = ({
   files = [],
   onFilesAdd,
   onFileRemove,
+  allowFileAdd = true,
   onFileRejections,
   accept,
   extensions,
@@ -263,8 +264,9 @@ const FileSelectorInput = ({
   // path is bypassed by useDropzone when the ref-less input is present).
   const inputEl = <input {...getInputProps({ 'data-testid': 'file-input' })} />;
 
+  if (!allowFileAdd) return selectedFiles;
+
   if (isMobile) {
-    // The touch layout is picker-only, so it intentionally omits drop handlers.
     return (
       <Stack>
         {inputEl}
@@ -298,13 +300,13 @@ const FileSelectorInput = ({
 
   return (
     <Stack>
+      {inputEl}
       <DropZone
         {...rootProps}
         $isDragging={isDragActive}
         $isDragAccept={isDragAccept}
         $isDragReject={isDragReject}
         data-testid="file-dropzone">
-        {inputEl}
         <CloudUploadIcon
           sx={{
             fontSize: 40,
@@ -321,23 +323,26 @@ const FileSelectorInput = ({
           {t('Drag and drop files here', 'Drag and drop a file here')}
         </Typography>
         <Typography
+          component="div"
+          aria-hidden="true"
           variant="caption"
-          sx={{
-            color: 'text.disabled',
-            display: 'block'
-          }}>
+          color="text.secondary">
           {formatMessage({ id: 'or' })}
         </Typography>
-        <Button
-          size="small"
-          variant="outlined"
-          disabled={disabled}
-          aria-hidden="true"
-          tabIndex={-1}
-          type="button"
-          sx={{ mt: 0.5, pointerEvents: 'none', textTransform: 'none' }}>
+        <Typography
+          component="span"
+          variant="body2"
+          sx={{
+            display: 'inline-block',
+            mt: 0.5,
+            px: 1.25,
+            py: 0.5,
+            border: 1,
+            borderRadius: 1,
+            color: disabled ? 'text.disabled' : 'primary.main'
+          }}>
           {t('Choose files', 'Choose a file')}
-        </Button>
+        </Typography>
         {extensionsList}
       </DropZone>
       {selectedFiles}
@@ -357,6 +362,7 @@ FileSelectorInput.propTypes = {
   ),
   onFilesAdd: PropTypes.func.isRequired,
   onFileRemove: PropTypes.func,
+  allowFileAdd: PropTypes.bool,
   onFileRejections: PropTypes.func,
   accept: PropTypes.oneOfType([
     PropTypes.string,

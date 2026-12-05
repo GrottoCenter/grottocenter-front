@@ -139,10 +139,7 @@ describe('UploadStep', () => {
   // Requirements: 2.9
   it('should accept only .csv, .tsv, .txt file extensions', () => {
     renderComponent();
-    const dropzone = screen.getByRole('button', {
-      name: 'Drop a file here or click to select'
-    });
-    const fileInput = dropzone.querySelector('input[type="file"]');
+    const fileInput = screen.getByTestId('file-input');
     const acceptedTypes = fileInput.getAttribute('accept').split(',');
 
     expect(acceptedTypes).toEqual(

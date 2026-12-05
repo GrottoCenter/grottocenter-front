@@ -1,23 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { apiGet } from '@/api/client';
-import { documentKeys } from '@/api/queryKeys';
-import { getDocumentDetailsUrl } from '@/conf/apiRoutes';
-import { STALE } from '@/conf/queryClient';
-import { useLanguages, useLicenses, findLicenseByName } from '@/hooks';
-import { getLicenseName } from '@/components/common/LicenseTag/helpers';
+import { documentQueryOptions } from '@/api/documentQueryOptions';
+import { useLanguages } from '@/hooks';
+import { normalizePublicationDate } from '@/utils/documentDate';
 import {
   DocumentTypes,
   getParentDocumentType
 } from '@/utils/documentTypeHelpers';
-import { DOCUMENT_AUTHORIZE_TO_PUBLISH } from './formElements/AddFileForm/FileHelpers';
-
-const fetchDocumentDetail = (queryClient, id) =>
-  queryClient.fetchQuery({
-    queryKey: documentKeys.detail(id),
-    queryFn: () => apiGet(`${getDocumentDetailsUrl}${id}`),
-    staleTime: STALE.STANDARD
-  });
+import { EMPTY_PARENT_SELECTION } from './documentDraft';
 
 // Only an explicit parent selection inherits metadata. Merely displaying an
 // existing document's parent must not overwrite its edited fields.
@@ -30,9 +20,7 @@ const useParentDocumentSelection = ({
 }) => {
   const queryClient = useQueryClient();
   const { data: languages, refetch: fetchLanguages } = useLanguages();
-  const { data: licenses, refetch: fetchLicenses } = useLicenses();
   const selectionVersionRef = useRef(0);
-  const previousTypeRef = useRef(document.type);
   const { type } = document;
   const isMountedRef = useRef(false);
   const isInitializedRef = useRef(false);
@@ -44,22 +32,8 @@ const useParentDocumentSelection = ({
     };
   }, []);
 
-  useEffect(() => {
-    if (previousTypeRef.current !== document.type) {
-      selectionVersionRef.current += 1;
-      if (isNewDocument && previousTypeRef.current === DocumentTypes.ISSUE) {
-        setDocument(current =>
-          current.title && current.title === current.parent?.title
-            ? { ...current, title: '' }
-            : current
-        );
-      }
-      previousTypeRef.current = document.type;
-    }
-  }, [document.type, isNewDocument, setDocument]);
-
   const selectParent = useCallback(
-    async selection => {
+    async (selection, { inheritOrganizations = true } = {}) => {
       const version = ++selectionVersionRef.current;
       const attributeVersions = { ...attributeVersionsRef.current };
       // Only replace an empty title or the untouched collection-name prefill.
@@ -70,56 +44,54 @@ const useParentDocumentSelection = ({
         (!document.title || document.title === document.parent?.title);
       setDocument(current => ({
         ...current,
-        parent: selection,
+        ...EMPTY_PARENT_SELECTION,
         ...(!selection && shouldPrefillTitle ? { title: '' } : {}),
-        authorizationDocument:
-          current.parent?.id === selection?.id
-            ? current.authorizationDocument
-            : null
+        parent: selection,
+        isParentPending: !!selection
       }));
       if (!selection) return;
 
-      const isCurrent = () =>
-        isMountedRef.current &&
-        version === selectionVersionRef.current &&
-        attributeVersions.parent === attributeVersionsRef.current.parent;
-      // A late inheritance response must not overwrite fields edited meanwhile.
-      const applyAttributes = attributes => {
+      const isUnchanged = field =>
+        attributeVersions[field] === attributeVersionsRef.current[field];
+      // Resolve the selection and its inherited metadata in one draft update.
+      const finishSelection = attributes => {
         setDocument(current => {
           if (
-            !isCurrent() ||
+            !isMountedRef.current ||
+            version !== selectionVersionRef.current ||
+            !isUnchanged('type') ||
+            !isUnchanged('parent') ||
             current.type !== type ||
             current.parent?.id !== selection.id
           )
             return current;
-          const unchanged = Object.fromEntries(
-            Object.entries(attributes).filter(
-              ([field]) =>
-                attributeVersions[field] === attributeVersionsRef.current[field]
-            )
+          const inheritedAttributes = Object.fromEntries(
+            Object.entries(attributes).filter(([field]) => isUnchanged(field))
           );
-          return { ...current, ...unchanged };
+          return {
+            ...current,
+            ...inheritedAttributes,
+            isParentPending: false
+          };
         });
       };
 
-      let hasResolvedParent = false;
       try {
-        const [details, languageResult, licenseResult] = await Promise.all([
-          fetchDocumentDetail(queryClient, selection.id),
-          languages ? { data: languages } : fetchLanguages(),
-          licenses ? { data: licenses } : fetchLicenses()
+        const [details, languageResult] = await Promise.all([
+          queryClient.fetchQuery(documentQueryOptions(selection.id)),
+          languages ? { data: languages } : fetchLanguages()
         ]);
-        if (!isCurrent()) return;
-
         const expectedParentType = getParentDocumentType(type);
         if (
           details.isDeleted ||
           (expectedParentType && details.type !== expectedParentType)
         ) {
-          applyAttributes({ parent: null });
+          finishSelection({
+            parent: null,
+            parentSelectionError: { message: 'documentForm.invalidParent' }
+          });
           return;
         }
-        hasResolvedParent = true;
 
         const attributes = {
           parent: { ...selection, title: details.title, type: details.type }
@@ -128,42 +100,39 @@ const useParentDocumentSelection = ({
           attributes.title = details.title;
         // Contextual links may only supply an ID. Resolve the selector's label
         // through the same detail request used for inheritance.
-        if (typeof details.mainLanguage === 'string' && details.mainLanguage) {
+        if (
+          isNewDocument &&
+          typeof details.mainLanguage === 'string' &&
+          details.mainLanguage
+        ) {
           attributes.mainLanguage = details.mainLanguage;
           attributes.mainLanguageName =
             languageResult.data?.find(
               language => language.id === details.mainLanguage
             )?.refName ?? details.mainLanguage;
         }
-        if (details.license) {
-          attributes.license =
-            findLicenseByName(
-              licenseResult.data,
-              getLicenseName(details.license)
-            ) ?? details.license;
+        if (isNewDocument && inheritOrganizations) {
+          attributes.editor = details.editor ?? null;
+          attributes.library = details.library ?? null;
         }
-        attributes.editor = details.editor ?? null;
-        attributes.library = details.library ?? null;
-        attributes.selectOptionAuthorizationDocument =
-          details.authorizationDocument ? DOCUMENT_AUTHORIZE_TO_PUBLISH : null;
-        applyAttributes(attributes);
-        if (details.authorizationDocument) {
-          const authorization = await fetchDocumentDetail(
-            queryClient,
-            details.authorizationDocument.id
+        if (isNewDocument && type === DocumentTypes.ARTICLE) {
+          attributes.parentPublicationDate = normalizePublicationDate(
+            details.datePublication
           );
-          if (!isCurrent()) return;
-          applyAttributes({ authorizationDocument: authorization });
-        } else {
-          applyAttributes({ authorizationDocument: null });
         }
+        finishSelection(attributes);
       } catch (error) {
-        if (!isCurrent()) return;
-        console.error('Error fetching parent document details:', error);
-        // Preserve a visible selection, including a resolved parent whose
-        // authorization request failed, but never keep an invisible URL ID.
-        if (!hasResolvedParent && !selection.title)
-          applyAttributes({ parent: null });
+        const unavailable = [403, 404].includes(error.status);
+        const canKeepSelection = !unavailable && !!selection.title;
+        finishSelection({
+          parent: canKeepSelection ? selection : null,
+          parentSelectionError: {
+            message: unavailable
+              ? 'documentForm.invalidParent'
+              : 'documentForm.parentLoadFailed',
+            retrySelection: unavailable ? null : selection
+          }
+        });
       }
     },
     [
@@ -175,9 +144,7 @@ const useParentDocumentSelection = ({
       attributeVersionsRef,
       queryClient,
       languages,
-      licenses,
-      fetchLanguages,
-      fetchLicenses
+      fetchLanguages
     ]
   );
 

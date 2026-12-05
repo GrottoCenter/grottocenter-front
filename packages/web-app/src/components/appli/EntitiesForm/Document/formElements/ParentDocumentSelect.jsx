@@ -1,7 +1,14 @@
 import { useContext, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Autocomplete, Box } from '@mui/material';
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Stack,
+  Typography
+} from '@mui/material';
 import FieldHelperText from '@/components/common/Form/FieldHelperText';
 import EntityAutocompleteInput from '@/components/common/AutoCompleteSearch/EntityAutocompleteInput';
 import { entityOptionForSelector } from '@/helpers/Entity';
@@ -15,7 +22,7 @@ import {
 import { DocumentFormContext } from '../Provider';
 
 const DOCUMENTS = ['documents'];
-const getDocumentName = document => document.title || '';
+const getDocumentName = document => document.title || String(document.id);
 
 const ParentDocumentSelect = ({
   helperContent,
@@ -24,12 +31,15 @@ const ParentDocumentSelect = ({
   searchLabelText
 }) => {
   const { formatMessage } = useIntl();
-  const { document, selectParent } = useContext(DocumentFormContext);
+  const { document, invalidField, selectParent } =
+    useContext(DocumentFormContext);
   const value = document.parent;
-  const filter = useMemo(() => {
-    const parentType = getParentDocumentType(document.type);
-    return parentType ? { type: parentType } : {};
-  }, [document.type]);
+  const { parentSelectionError, isParentPending } = document;
+  const parentType = getParentDocumentType(document.type);
+  const filter = useMemo(
+    () => (parentType ? { type: parentType } : {}),
+    [parentType]
+  );
   const { inputValue, setInputValue, results, isLoading, hasError } =
     useEntitySearch(DOCUMENTS, {
       filter,
@@ -39,7 +49,7 @@ const ParentDocumentSelect = ({
     value && !results.some(option => String(option.id) === String(value.id))
       ? [value, ...results]
       : results;
-  const TypeIcon = getDocumentTypeIcon(value?.type);
+  const TypeIcon = getDocumentTypeIcon(parentType ?? value?.type);
   const emptyText =
     inputValue.trim().length >= AUTOCOMPLETE_MIN_CHARACTERS
       ? formatMessage({ id: 'No results' })
@@ -85,10 +95,18 @@ const ParentDocumentSelect = ({
             placeholder={searchLabelText}
             required={required && !value}
             hasError={hasError}
+            errorMessage={
+              invalidField === 'parent'
+                ? formatMessage(
+                    { id: 'documentForm.checkField' },
+                    { field: labelText }
+                  )
+                : undefined
+            }
             loading={isLoading}
             testId="document-parent-search"
             selectedIcon={
-              value && (
+              (parentType || value) && (
                 <TypeIcon
                   fontSize="small"
                   color="primary"
@@ -99,6 +117,33 @@ const ParentDocumentSelect = ({
           />
         )}
       />
+      {isParentPending && (
+        <Alert role="status" severity="info" sx={{ mt: 1 }}>
+          {formatMessage({ id: 'documentForm.loadingParent' })}
+        </Alert>
+      )}
+      {parentSelectionError && (
+        <Alert severity="warning" sx={{ mt: 1 }}>
+          <Stack spacing={0.5}>
+            <Typography variant="body2">
+              {formatMessage({ id: parentSelectionError.message })}
+            </Typography>
+            {parentSelectionError.retrySelection && (
+              <Button
+                type="button"
+                size="small"
+                sx={{ alignSelf: 'flex-start', minHeight: { xs: 44, sm: 32 } }}
+                onClick={() =>
+                  selectParent(parentSelectionError.retrySelection, {
+                    isAutomatic: true
+                  })
+                }>
+                {formatMessage({ id: 'Retry' })}
+              </Button>
+            )}
+          </Stack>
+        </Alert>
+      )}
     </Box>
   );
 };

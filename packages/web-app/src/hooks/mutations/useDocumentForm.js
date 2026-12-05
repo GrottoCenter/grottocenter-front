@@ -1,6 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { getDocumentPanoramaError } from '@/utils/documentPanorama';
+import { normalizeDocumentPagesForType } from '@/utils/documentPages';
+import {
+  filterDocumentPayload,
+  getDocumentLicenseSource,
+  getDocumentTypeRules
+} from '@/utils/documentTypeHelpers';
 import {
   postDocumentUrl,
   putDocumentUrl,
@@ -9,11 +15,12 @@ import {
 import { apiPostForm, apiPutForm, apiPut } from '../../api/client';
 import { documentKeys, entranceKeys } from '../../api/queryKeys';
 import { buildFormData } from '../../actions/Document/utils';
-import { filterDocumentPayload } from '../../utils/documentTypeHelpers';
 import {
+  DOCUMENT_AUTHORIZE_TO_PUBLISH,
   IS_DELETED,
   IS_MODIFIED,
-  IS_NEW
+  IS_NEW,
+  isRetainedFile
 } from '../../components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
 
 // Map an HTTP error to the same message strings the legacy reducer produced,
@@ -42,14 +49,51 @@ const buildDocErrorMessages = (verb, error) => {
 
 const buildDocumentFormData = docAttributes => {
   const filtered = filterDocumentPayload(docAttributes);
-  const { files = [], selectOptionAuthorizationDocument, ...rest } = filtered;
-  const attributes = { ...rest, option: selectOptionAuthorizationDocument };
+  const rules = getDocumentTypeRules(docAttributes.type);
+  const {
+    files = [],
+    selectOptionAuthorizationDocument: option,
+    license,
+    authorizationDocument,
+    ...attributes
+  } = filtered;
+  const licenseSource = getDocumentLicenseSource(
+    docAttributes,
+    rules,
+    files.some(isRetainedFile)
+  );
+  if (licenseSource === 'granted') {
+    attributes.license = license;
+  } else if (licenseSource === 'sharing') {
+    attributes.license = license;
+    attributes.option = option;
+    if (option === DOCUMENT_AUTHORIZE_TO_PUBLISH)
+      attributes.authorizationDocument = authorizationDocument;
+  } else if (licenseSource === 'stored') {
+    // The multipart API defaults an omitted license to CC BY-SA.
+    attributes.license = docAttributes.storedLicense ?? license;
+  }
+  if (docAttributes.id && !rules.hasDate) {
+    // The multipart API clears an omitted date, including on collections.
+    attributes.datePublication = docAttributes.datePublication;
+  }
+  // Both update endpoints clear parents for types other than Article and Issue.
+  if (docAttributes.id && !rules.parentType)
+    attributes.library = docAttributes.library;
   if (Object.hasOwn(attributes, 'identifierPdfPageOffset')) {
     attributes.identifierPdfPageOffset ??= '';
   }
+  attributes.pages = normalizeDocumentPagesForType(attributes.pages, rules);
   const formData = new FormData();
   buildFormData(formData, attributes);
-  return { formData, files };
+  return {
+    formData,
+    files: rules.allowsFiles
+      ? files
+      : (docAttributes.files ?? []).filter(
+          file => file.id && file.state === IS_DELETED
+        )
+  };
 };
 
 const appendNewFiles = (formData, files) => {
@@ -85,10 +129,16 @@ export const useCreateDocument = () => {
   return useMutation({
     mutationFn: async docAttributes => {
       const { formData, files } = buildDocumentFormData(docAttributes);
-      appendNewFiles(formData, files);
+      appendNewFiles(formData, files.filter(isRetainedFile));
       try {
         const body = await apiPostForm(postDocumentUrl, formData);
-        return body?.document;
+        return {
+          document: body?.document,
+          failedFiles:
+            body?.status?.errorCode === 'FileNotImported'
+              ? (body.status.content ?? []).map(file => file.fileName)
+              : []
+        };
       } catch (err) {
         err.fileError = getDocumentPanoramaError(err, files);
         err.errorMessages = buildDocErrorMessages('create', err);
@@ -171,9 +221,28 @@ export const useUpdateDocumentWithNewEntities = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ document, newAuthors, newDescriptions }) => {
+      // The name selects the form rules. The numeric ID is the API value.
+      const { typeName, ...payload } = document;
+      if (typeof typeName !== 'string' || !typeName.trim()) {
+        throw new Error(
+          'Document type name is required for duplicate resolution'
+        );
+      }
+      const rules = getDocumentTypeRules(typeName);
       try {
-        return await apiPut(putDocumentyWithNewEntitiesUrl(document.id), {
-          document: filterDocumentPayload(document),
+        return await apiPut(putDocumentyWithNewEntitiesUrl(payload.id), {
+          document: {
+            // Duplicate resolution offers advanced metadata for every type.
+            ...filterDocumentPayload(
+              { ...payload, type: typeName },
+              { preserveAdvancedMetadata: true }
+            ),
+            type: payload.type,
+            datePublication: payload.datePublication,
+            library: payload.library,
+            license: payload.license,
+            pages: normalizeDocumentPagesForType(payload.pages, rules)
+          },
           newAuthors,
           newDescriptions
         });

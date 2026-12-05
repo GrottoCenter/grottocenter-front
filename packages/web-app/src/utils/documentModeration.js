@@ -2,6 +2,7 @@ import {
   IS_DELETED,
   IS_MODIFIED
 } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
+import { documentTypeHelpers } from './documentTypeHelpers';
 import { getSubjectCode } from './subjectHelpers';
 
 // This determines whether the moderation preview shows a diff, not its status.
@@ -97,6 +98,10 @@ export const prepareDocumentEdit = (current, proposed) => {
   const preview = prepareDocumentPreview(current, proposed);
   return {
     ...preview,
+    option: proposed.option ?? current.option,
+    license: proposed.license ?? current.license,
+    authorizationDocument:
+      proposed.authorizationDocument ?? current.authorizationDocument,
     files: [
       ...preview.files.map(file => ({
         ...file,
@@ -129,6 +134,7 @@ const TEXT_FIELDS = [
   ['pages', 'Pages'],
   ['issue', 'Issue'],
   ['license', 'License'],
+  ['option', 'Licensing type'],
   ['mainLanguage', 'Title and description language']
 ];
 
@@ -173,7 +179,13 @@ export const getDocumentChanges = (current, proposed) => {
     if (!Object.hasOwn(proposed, field)) return [];
     const oldText = String(current[field] ?? '');
     const newText = String(proposed[field] ?? '');
-    return oldText === newText ? [] : [{ field, label, oldText, newText }];
+    if (oldText === newText) return [];
+    const changeLabel =
+      field === 'license' &&
+      documentTypeHelpers.isAuthorizationToPublish(preview.type)
+        ? 'documentForm.grantedLicense'
+        : label;
+    return [{ field, label: changeLabel, oldText, newText }];
   });
 
   COLLECTION_FIELDS.forEach(({ field, label, identity, text }) => {
@@ -198,6 +210,7 @@ export const getDocumentChanges = (current, proposed) => {
 
   [
     ['parent', 'Parent document'],
+    ['authorizationDocument', 'Authorization from authors'],
     ['editor', 'Editor'],
     ['library', 'Library']
   ].forEach(([field, label]) => {

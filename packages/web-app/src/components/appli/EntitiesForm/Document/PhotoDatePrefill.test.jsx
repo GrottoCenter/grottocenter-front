@@ -1,14 +1,8 @@
 import { useContext } from 'react';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor
-} from '@testing-library/react';
-import { IntlProvider } from 'react-intl';
+import { act, screen, waitFor } from '@testing-library/react';
 
 import messages from '@/../public/lang/en.json';
+import { renderWithProviders } from '@/test/renderWithProviders';
 import { readPhotoDate } from '@/utils/photoDate';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import DocumentFormProvider, { DocumentFormContext } from './Provider';
@@ -17,6 +11,7 @@ import { IS_INTACT, IS_NEW } from './formElements/AddFileForm/FileHelpers';
 
 vi.mock('@/utils/photoDate', () => ({ readPhotoDate: vi.fn() }));
 vi.mock('./useParentDocumentSelection', () => ({ default: () => vi.fn() }));
+vi.mock('./useGrantedPublicationLicense', () => ({ default: () => ({}) }));
 
 let context;
 const FormState = () => {
@@ -31,7 +26,7 @@ const photo = name => ({
 });
 
 const renderForm = overrides =>
-  render(
+  renderWithProviders(
     <DocumentFormProvider
       initialValues={{ type: DocumentTypes.IMAGE, ...overrides }}>
       <FormState />
@@ -55,18 +50,19 @@ it('prefills an empty date when a new photo is attached', async () => {
   await expectDate('2012-02-29');
 });
 
-it('prefills after selecting full-date precision on an empty field', async () => {
-  render(
-    <IntlProvider locale="en" messages={messages}>
-      <DocumentFormProvider initialValues={{ type: DocumentTypes.IMAGE }}>
-        <FormState />
-        <PublicationDatePicker />
-      </DocumentFormProvider>
-    </IntlProvider>
+it('shows the inferred precision after prefilling the date', async () => {
+  renderWithProviders(
+    <DocumentFormProvider initialValues={{ type: DocumentTypes.IMAGE }}>
+      <FormState />
+      <PublicationDatePicker />
+    </DocumentFormProvider>,
+    { messages }
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Full Date' }));
   setFiles([photo('capture.jpg')]);
   await expectDate('2012-02-29');
+  expect(screen.getByRole('textbox', { name: 'Publication date' })).toHaveValue(
+    '2012-02-29'
+  );
 });
 
 it.each(['2010', '2010-04', '2010-04-15'])(
@@ -112,6 +108,21 @@ it('does not overwrite an automatic prefill when another image is added', async 
   setFiles([first, photo('second.jpg')]);
   expect(readPhotoDate).toHaveBeenCalledTimes(1);
   await expectDate('2012-02-29');
+});
+
+it('replaces the inferred date when its source is removed', async () => {
+  readPhotoDate
+    .mockResolvedValueOnce('2012-02-29')
+    .mockResolvedValueOnce('2015-05-10');
+  renderForm();
+  const first = photo('first.jpg');
+  const second = photo('second.jpg');
+  setFiles([first, second]);
+  await expectDate('2012-02-29');
+  setFiles([second]);
+  await expectDate('2015-05-10');
+  setFiles([]);
+  await expectDate('');
 });
 
 it.each(['2018-07-10', ''])(

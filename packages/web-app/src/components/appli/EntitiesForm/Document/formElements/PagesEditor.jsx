@@ -1,28 +1,43 @@
 import { useContext } from 'react';
+import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import StringInput from '@/components/common/Form/StringInput';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
-import { DocumentFormContext, isDocumentPagesFormatValid } from '../Provider';
+import {
+  isDocumentPageCountValid,
+  isDocumentPagesFormatValid
+} from '@/utils/documentPages';
+import { DocumentFormContext } from '../Provider';
 
-const PagesEditor = () => {
+const PagesEditor = ({ isPageCount = false }) => {
   const { formatMessage } = useIntl();
-  const { document, updateAttribute } = useContext(DocumentFormContext);
+  const { document, initialReportPages, updateAttribute } =
+    useContext(DocumentFormContext);
   const pages = document.pages ?? '';
+  const label = formatMessage({
+    id: isPageCount ? 'Number of pages' : 'Pages (e.g. 10 or 10-12)'
+  });
+  const isValid = isPageCount
+    ? isDocumentPageCountValid(pages, initialReportPages)
+    : isDocumentPagesFormatValid(pages);
+  const errorId = isPageCount
+    ? 'documentForm.invalidPageCount'
+    : 'documentForm.invalidPages';
 
   return (
     <StringInput
-      helperText={formatMessage({
-        id: 'Enter the page or page range where the article appears, using the page numbers printed in the document.'
-      })}
-      valueName={formatMessage({ id: 'Pages (e.g. 10 or 10-12)' })}
+      valueName={label}
       value={pages}
       maxLength={TEXT_LENGTH_LIMITS.DOCUMENT_PAGES}
-      hasError={!isDocumentPagesFormatValid(pages)}
-      onValueChange={value => {
-        if (/^(\d+-?\d*)?$/.test(value)) updateAttribute('pages', value);
-      }}
+      errorText={isValid ? undefined : formatMessage({ id: errorId })}
+      slotProps={isPageCount ? { input: { inputMode: 'numeric' } } : undefined}
+      onValueChange={value => updateAttribute('pages', value)}
     />
   );
+};
+
+PagesEditor.propTypes = {
+  isPageCount: PropTypes.bool
 };
 
 export default PagesEditor;

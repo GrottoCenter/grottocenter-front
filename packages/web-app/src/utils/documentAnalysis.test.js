@@ -53,6 +53,22 @@ it('offers a date even when no summary is available', () => {
   });
 });
 
+it.each([
+  [' 24 ', '24'],
+  ['10-12', undefined],
+  ['0', undefined],
+  ['1'.repeat(21), undefined]
+])(
+  'uses %s as a page count only when it is a valid whole number',
+  (input, expected) => {
+    const analysis = normalizeDocumentAnalysis({
+      message: 'success',
+      document_metadata: [{ pages: input }, { pages: '3' }]
+    });
+    expect(analysis.pages).toBe(expected);
+  }
+);
+
 it('normalizes the title and ISO language IDs of the principal document', () => {
   expect(
     normalizeDocumentAnalysis({

@@ -118,7 +118,8 @@ describe('API text length limits in entity and account forms', () => {
       .should('have.attr', 'maxlength', '300')
       .and('have.attr', 'aria-invalid', 'true');
     cy.contains('Maximum 300 characters (301 entered).').should('be.visible');
-    cy.contains('button', 'Update').should('be.disabled');
+    cy.get('[data-testid="document-submit"]').click();
+    cy.get('[data-testid="document-title"] input').should('be.focused');
     cy.get('@saveDocument.all').should('have.length', 0);
 
     correctOversizedInput('document-title');

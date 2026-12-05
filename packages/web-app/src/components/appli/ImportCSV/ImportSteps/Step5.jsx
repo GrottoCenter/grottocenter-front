@@ -9,6 +9,7 @@ import ReplayIcon from '@mui/icons-material/Replay';
 import HomeIcon from '@mui/icons-material/Home';
 import NotificationsActiveOutlinedIcon from '@mui/icons-material/NotificationsActiveOutlined';
 import { FormattedMessage, useIntl } from 'react-intl';
+import ResponsiveActionRow from '@/components/common/ResponsiveActionRow';
 import { ImportPageContentContext } from '../Provider';
 import ActionButton from '../../../common/ActionButton';
 import AppLink from '../../../common/AppLink';
@@ -177,6 +178,7 @@ const Step5 = () => {
               <DownloadButton
                 data={resultImport.successfulImportAsDuplicates}
                 filename={SUCCESS_IMPORT}
+                label={formatMessage({ id: 'csvImport.downloadDuplicates' })}
               />
             }
           />
@@ -197,6 +199,7 @@ const Step5 = () => {
             <DownloadButton
               data={resultImport.successfulImport}
               filename={SUCCESS_IMPORT}
+              label={formatMessage({ id: 'csvImport.downloadSuccess' })}
             />
           }
         />
@@ -217,19 +220,14 @@ const Step5 = () => {
             <DownloadButton
               data={resultImport.failureImport}
               filename={FAILURE_IMPORT}
+              label={formatMessage({ id: 'csvImport.downloadFailures' })}
             />
           }
         />
       )}
 
       {isDone && (
-        <Box
-          sx={{
-            mt: 2,
-            display: 'flex',
-            justifyContent: 'center',
-            gap: 2
-          }}>
+        <ResponsiveActionRow sx={{ mt: 2, justifyContent: 'center' }}>
           <ActionButton
             data-testid="csv-import-new-import-button"
             variant="outlined"
@@ -249,7 +247,7 @@ const Step5 = () => {
             label={formatMessage({ id: 'Go to home page' })}
             icon={<HomeIcon />}
           />
-        </Box>
+        </ResponsiveActionRow>
       )}
     </>
   );

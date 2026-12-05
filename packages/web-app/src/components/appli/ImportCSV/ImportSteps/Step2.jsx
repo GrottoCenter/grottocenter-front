@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'react';
-import { usePapaParse } from 'react-papaparse';
+import Papa from 'papaparse';
 import { useIntl } from 'react-intl';
 import { Box, Typography } from '@mui/material';
 import Alert from '../../../common/Alert';
@@ -7,87 +7,115 @@ import FileSelectorInput, {
   REJECTION_REASONS
 } from '../../../common/FileSelectorInput';
 import { ImportPageContentContext } from '../Provider';
-import checkData from '../checkData';
+import checkData, { getRequiredColumns } from '../checkData';
 import formatBytes from '../../../../utils/formatBytes';
 
 const ACCEPT = { 'text/csv': ['.csv'] };
 const EXTENSIONS = ['.csv'];
+const countLineBreaks = value => value.match(/\r\n|\n|\r/g)?.length ?? 0;
+
+const delimiters = [',', '\t', '|', ';', Papa.RECORD_SEP, Papa.UNIT_SEP];
+
+const getCsvDelimiter = (text, selectedType) => {
+  const [firstLine] = text.trimStart().split(/\r\n|\n|\r/, 1);
+  const requiredColumns = getRequiredColumns(selectedType);
+  // A complete header identifies the delimiter even when a data row is malformed.
+  const matches = delimiters.filter(delimiter => {
+    if (!firstLine.includes(delimiter)) return false;
+    const {
+      data: [header],
+      errors
+    } = Papa.parse(firstLine, { delimiter });
+    return (
+      errors.length === 0 &&
+      requiredColumns.every(column =>
+        header?.some(field => field.trim() === column)
+      )
+    );
+  });
+  return matches.length === 1 ? matches[0] : undefined;
+};
+
+const parseCsv = (text, selectedType, formatMessage) => {
+  const rows = [];
+  const sourceLines = [];
+  const rowErrors = [];
+  let cursor = 0;
+  let line = 1;
+  Papa.parse(text, {
+    delimiter: getCsvDelimiter(text, selectedType),
+    transformHeader: header => header.trim(),
+    header: true,
+    skipEmptyLines: true,
+    step: ({ data, errors, meta }) => {
+      line += countLineBreaks(text.slice(cursor, meta.cursor));
+      cursor = meta.cursor;
+      const embeddedBreaks = Object.values(data)
+        .flat()
+        .reduce((count, value) => count + countLineBreaks(value), 0);
+      const sourceLine =
+        line - embeddedBreaks - Number(text.endsWith(meta.linebreak, cursor));
+      rows.push(data);
+      sourceLines.push(sourceLine);
+      errors.forEach(error =>
+        rowErrors.push({
+          errorMessage: `Import error ${error.message}`,
+          row: sourceLine
+        })
+      );
+    }
+  });
+  checkData(rows, selectedType, formatMessage).forEach(error =>
+    rowErrors.push({ ...error, row: sourceLines[error.row - 2] })
+  );
+  return rowErrors.length
+    ? { rows: [], sourceLines: [], rowErrors }
+    : { rows, sourceLines, rowErrors };
+};
 
 const Step2 = () => {
-  const { updateAttribute, selectedType, importSession } = useContext(
+  const { fileSelection, selectedType, updateFileSelection } = useContext(
     ImportPageContentContext
   );
-  const { reset: resetImportSession } = importSession;
   const { formatMessage } = useIntl();
-  const { readString } = usePapaParse();
-
-  const [rowErrors, setRowErrors] = useState([]);
   const [rejectionError, setRejectionError] = useState(null);
-  const [selectedFile, setSelectedFile] = useState(null);
   const parseGenerationRef = useRef(0);
+  const { file: selectedFile, rowErrors = [] } = fileSelection ?? {};
 
-  const resetCurrentImport = () => {
-    updateAttribute('importData', undefined);
-    updateAttribute('fileImported', false);
-    resetImportSession();
-  };
-
-  // Clear any residual import state whenever the step mounts, so a batchId /
-  // progress / result from a previous run does not leak into the next one.
-  useEffect(() => {
-    updateAttribute('importData', undefined);
-    updateAttribute('fileImported', false);
-    resetImportSession();
-    // Both callbacks have stable identities, so this remains a mount-only
-    // reset without suppressing the exhaustive-deps check.
-  }, [updateAttribute, resetImportSession]);
+  // A file read kicked off on this step cannot update a later import session.
+  useEffect(
+    () => () => {
+      parseGenerationRef.current += 1;
+    },
+    []
+  );
 
   const clearImportedFile = () => {
     parseGenerationRef.current += 1;
-    setSelectedFile(null);
-    setRowErrors([]);
-    resetCurrentImport();
+    setRejectionError(null);
+    updateFileSelection(null);
   };
 
   const parseFile = async file => {
-    const parseGeneration = parseGenerationRef.current + 1;
-    parseGenerationRef.current = parseGeneration;
-    setRejectionError(null);
-    setRowErrors([]);
-    resetCurrentImport();
-    const text = await file.text();
-    if (parseGeneration !== parseGenerationRef.current) return;
-    readString(text, {
-      transformHeader: header => header.trim(),
-      header: true,
-      skipEmptyLines: true,
-      complete: results => {
-        if (parseGeneration !== parseGenerationRef.current) return;
-        const errors = [
-          ...results.errors.map(e => ({
-            errorMessage: `Import error ${e.message}`,
-            row: e.row + 2
-          })),
-          ...checkData(results.data, selectedType, formatMessage)
-        ];
-        const isValid = errors.length === 0;
-        // Commit the visible file and its parsed data under the same guard
-        // above.
-        setSelectedFile(file);
-        setRowErrors(errors);
-        updateAttribute('importData', isValid ? results.data : undefined);
-        updateAttribute('fileImported', isValid);
-      }
-    });
+    clearImportedFile();
+    const parseGeneration = parseGenerationRef.current;
+    try {
+      const text = (await file.text()).replace(/^\uFEFF/, '');
+      if (parseGeneration !== parseGenerationRef.current) return;
+      const parsed = parseCsv(text, selectedType, formatMessage);
+      updateFileSelection({ file, ...parsed });
+      if (!parsed.rows.length && !parsed.rowErrors.length)
+        setRejectionError(formatMessage({ id: 'No result.' }));
+    } catch {
+      if (parseGeneration === parseGenerationRef.current)
+        setRejectionError(formatMessage({ id: 'This file was rejected.' }));
+    }
   };
 
   const handleFileRejections = rejections => {
     const [rejection] = rejections;
     if (!rejection) return;
-    parseGenerationRef.current += 1;
-    setSelectedFile(null);
-    setRowErrors([]);
-    resetCurrentImport();
+    clearImportedFile();
     const messageId = rejection.reasons.includes(
       REJECTION_REASONS.TYPE_NOT_ACCEPTED
     )

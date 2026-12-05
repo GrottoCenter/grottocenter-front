@@ -19,6 +19,7 @@ import AutoAwesomeOutlined from '@mui/icons-material/AutoAwesomeOutlined';
 import RefreshOutlined from '@mui/icons-material/RefreshOutlined';
 import CheckOutlined from '@mui/icons-material/CheckOutlined';
 import PictureAsPdfOutlined from '@mui/icons-material/PictureAsPdfOutlined';
+import AppLink from '@/components/common/AppLink';
 import StandardDialog from '@/components/common/StandardDialog';
 import ResponsiveActionRow from '@/components/common/ResponsiveActionRow';
 
@@ -28,8 +29,11 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { useLanguages } from '@/hooks/queries/useLanguages';
 import {
   DOCUMENT_AI_LIMITS,
-  DOCUMENT_AI_MAX_FILE_SIZE
+  DOCUMENT_AI_MAX_FILE_SIZE,
+  formatAnalysisPageRanges,
+  parseAnalysisPageRanges
 } from '@/utils/documentAnalysis';
+import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import { DocumentFormContext } from '../Provider';
 import { analysisFileType } from '../types';
 import DocumentAiSuggestion, {
@@ -51,19 +55,21 @@ const EMPTY_SELECTION = {
   title: false,
   mainLanguage: false,
   description: false,
-  datePublication: false
+  datePublication: false,
+  pages: false
 };
 
 const getFileIdentity = file =>
   file instanceof File ? file : file?.completePath;
 
-const PdfAnalysisRequest = ({ file, disabled }) => {
+const PdfAnalysisRequest = ({ file, disabled, articlePages, pageOffset }) => {
   const { formatMessage, formatNumber } = useIntl();
   const { document, updateAttribute } = useContext(DocumentFormContext);
   const analysis = useAnalyzeDocument();
   const controller = useRef(null);
   const session = useSelector(state => state.login.authToken);
   const [isOpen, setIsOpen] = useState(false);
+  const [pdfPagesDraft, setPdfPagesDraft] = useState(null);
   const [selection, setSelection] = useState(EMPTY_SELECTION);
   const [descriptionIndex, setDescriptionIndex] = useState(0);
   const [selectedLanguageId, setSelectedLanguageId] = useState('');
@@ -75,6 +81,20 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
   const fileId = useId();
   const descriptionId = useId();
   const fileIdentity = getFileIdentity(file);
+  const isArticleExcerpt = articlePages !== undefined;
+  const hasPageOffset = Number.isSafeInteger(pageOffset);
+  const pdfPages =
+    pdfPagesDraft ??
+    (hasPageOffset
+      ? formatAnalysisPageRanges(
+          parseAnalysisPageRanges(articlePages ?? '', pageOffset)
+        )
+      : '');
+  const confirmedRanges = parseAnalysisPageRanges(pdfPages);
+  const needsPdfPages = isArticleExcerpt && !confirmedRanges;
+  const analysisTitle = isArticleExcerpt
+    ? 'documentAi.analyzeArticle'
+    : 'documentAi.analyze';
 
   useEffect(() => () => controller.current?.abort(), [fileIdentity, session]);
 
@@ -104,8 +124,12 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
     proposedLanguages.length > 0 && areLanguagesPending;
   const description = suggestions?.descriptions[descriptionIndex] ?? '';
   const datePublication = suggestions?.datePublication ?? '';
+  const pages =
+    document.type === DocumentTypes.REPORT && !isArticleExcerpt
+      ? (suggestions?.pages ?? '')
+      : '';
   const hasResult = suggestions !== undefined;
-  const values = { title, mainLanguage, description, datePublication };
+  const values = { title, mainLanguage, description, datePublication, pages };
   const hasSuggestions = Object.values(values).some(Boolean);
   const shouldApply = field =>
     selection[field] && !!values[field] && values[field] !== document[field];
@@ -131,8 +155,12 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
   const fieldLabels = {
     title: 'Title',
     mainLanguage: 'Document main language',
-    description: 'Summary of document content',
-    datePublication: 'Publication Date'
+    description:
+      document.type === DocumentTypes.ARTICLE
+        ? 'documentForm.articleSummary'
+        : 'Summary of document content',
+    datePublication: 'Publication Date',
+    pages: 'Number of pages'
   };
   const currentValues = {
     title: document.title ?? '',
@@ -141,7 +169,8 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
         ? languageName(currentLanguage) || document.mainLanguage
         : '',
     description: document.description ?? '',
-    datePublication: document.datePublication ?? ''
+    datePublication: document.datePublication ?? '',
+    pages: document.pages ?? ''
   };
   const displayValues = { ...values, mainLanguage: languageName(language) };
   const valueControls = {
@@ -167,7 +196,7 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
           select
           fullWidth
           size="small"
-          label={formatMessage({ id: 'Summary of document content' })}
+          label={formatMessage({ id: fieldLabels.description })}
           value={descriptionIndex}
           disabled={disabled}
           onChange={event => setDescriptionIndex(Number(event.target.value))}
@@ -187,13 +216,17 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
   };
 
   const handleAnalyze = () => {
-    if (disabled || isPending || isTooLarge) return;
+    if (disabled || isPending || isTooLarge || needsPdfPages) return;
     setSelection(EMPTY_SELECTION);
     setDescriptionIndex(0);
     setSelectedLanguageId('');
     controller.current?.abort();
     controller.current = new AbortController();
-    analysis.mutate({ file, signal: controller.current.signal });
+    analysis.mutate({
+      file,
+      signal: controller.current.signal,
+      ...(isArticleExcerpt && { pageRanges: confirmedRanges })
+    });
   };
   const handleClose = () => {
     if (isPending) {
@@ -215,7 +248,7 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
       type="button"
       size="small"
       variant="outlined"
-      color="primary"
+      color={isPending ? 'error' : 'primary'}
       sx={{ flexShrink: 0 }}
       onClick={handleClose}>
       {formatMessage({ id: isPending ? 'Cancel' : 'Close' })}
@@ -232,6 +265,7 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
           type="button"
           size="small"
           variant="outlined"
+          color="warning"
           startIcon={<RefreshOutlined />}
           aria-label={formatMessage({ id: 'documentAi.newAnalysis' })}
           disabled={disabled}
@@ -262,7 +296,9 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
       variant="contained"
       disabled={
         disabled ||
-        (hasSuggestions ? !canApply : isTooLarge || isLoadingLanguages)
+        (hasSuggestions
+          ? !canApply
+          : isTooLarge || isLoadingLanguages || needsPdfPages)
       }
       startIcon={hasSuggestions ? <CheckOutlined /> : <AutoAwesomeOutlined />}
       onClick={hasSuggestions ? handleApply : handleAnalyze}
@@ -280,7 +316,10 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
       <Tooltip title={actionLabel}>
         <Box
           component="span"
-          sx={{ display: 'inline-flex' }}
+          sx={{
+            display: 'inline-flex',
+            my: isArticleExcerpt ? 0.5 : undefined
+          }}
           data-testid="document-ai">
           <Button
             type="button"
@@ -294,8 +333,8 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
             data-testid="document-ai-analyze"
             sx={{
               textTransform: 'none',
-              minWidth: { xs: 32, sm: 'auto' },
-              height: 32,
+              minWidth: { xs: 44, sm: 'auto' },
+              height: isArticleExcerpt ? 'auto' : { xs: 44, sm: 32 },
               px: { xs: 0.5, sm: 1.5 },
               py: 0.5,
               whiteSpace: 'nowrap',
@@ -320,7 +359,7 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
         dividers
         stackActionsOnMobile={false}
         title={formatMessage({
-          id: hasSuggestions ? 'documentAi.choose' : 'documentAi.analyze'
+          id: hasSuggestions ? 'documentAi.choose' : analysisTitle
         })}
         actions={
           <Box sx={{ width: '100%' }}>
@@ -379,7 +418,16 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
             id={fileId}
             variant="body2"
             sx={{ overflowWrap: 'anywhere', minWidth: 0 }}>
-            {file.name ?? file.fileName}
+            {isArticleExcerpt && file.completePath ? (
+              <AppLink
+                href={file.completePath}
+                target="_blank"
+                rel="noopener noreferrer">
+                {file.fileName}
+              </AppLink>
+            ) : (
+              (file.name ?? file.fileName)
+            )}
           </Typography>
         </Box>
         {isPending && (
@@ -395,8 +443,30 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
         {!isPending && !hasResult && (
           <Stack spacing={2}>
             <Typography id={descriptionId} variant="body1">
-              {formatMessage({ id: 'documentAi.consent' })}
+              {formatMessage({
+                id: isArticleExcerpt
+                  ? 'documentAi.articleConsent'
+                  : 'documentAi.consent'
+              })}
             </Typography>
+            {isArticleExcerpt && (
+              <TextField
+                fullWidth
+                required
+                label={formatMessage({ id: 'documentAi.articlePdfPages' })}
+                value={pdfPages}
+                onChange={event => {
+                  setPdfPagesDraft(event.target.value);
+                  if (error) analysis.reset();
+                }}
+                error={needsPdfPages && !!pdfPages}
+                helperText={
+                  !hasPageOffset &&
+                  formatMessage({ id: 'documentAi.articlePdfPagesHelp' })
+                }
+                slotProps={{ htmlInput: { maxLength: 80 } }}
+              />
+            )}
             <Box sx={{ bgcolor: 'background.default', p: 2, borderRadius: 1 }}>
               <Typography variant="h5" component="h3" sx={{ mb: 1 }}>
                 {formatMessage({ id: 'documentAi.limits' })}
@@ -517,10 +587,17 @@ const PdfAnalysisRequest = ({ file, disabled }) => {
 
 PdfAnalysisRequest.propTypes = {
   file: analysisFileType.isRequired,
-  disabled: PropTypes.bool.isRequired
+  disabled: PropTypes.bool.isRequired,
+  articlePages: PropTypes.string,
+  pageOffset: PropTypes.number
 };
 
-const DocumentPdfAnalysis = ({ file, disabled = false }) => {
+const DocumentPdfAnalysis = ({
+  file,
+  disabled = false,
+  articlePages,
+  pageOffset
+}) => {
   const { isAuth } = usePermissions();
   const isOnline = useOnlineStatus();
   const userId = useSelector(state => state.login.authTokenDecoded?.id);
@@ -530,13 +607,17 @@ const DocumentPdfAnalysis = ({ file, disabled = false }) => {
       key={userId}
       file={file}
       disabled={disabled || !isOnline}
+      articlePages={articlePages}
+      pageOffset={pageOffset}
     />
   );
 };
 
 DocumentPdfAnalysis.propTypes = {
   file: analysisFileType.isRequired,
-  disabled: PropTypes.bool
+  disabled: PropTypes.bool,
+  articlePages: PropTypes.string,
+  pageOffset: PropTypes.number
 };
 
 export default DocumentPdfAnalysis;

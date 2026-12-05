@@ -1,6 +1,7 @@
 import { useContext } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 
+import { renderWithProviders as render } from '@/test/renderWithProviders';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import {
   AUTHORIZATION_FROM_AUTHOR,
@@ -9,13 +10,20 @@ import {
   IS_NEW,
   LICENSE_IN_FILE
 } from './formElements/AddFileForm/FileHelpers';
-import DocumentFormProvider, {
-  DocumentFormContext,
-  getDocumentLengthErrors
-} from './Provider';
+import DocumentFormProvider, { DocumentFormContext } from './Provider';
+import { validateDocumentForm } from './documentFormValidation';
 
 // Validation is independent of the server-backed parent selection mechanism.
+vi.mock('@/api/client', async importOriginal => ({
+  ...(await importOriginal()),
+  apiGet: async () => ({})
+}));
 vi.mock('./useParentDocumentSelection', () => ({ default: () => vi.fn() }));
+vi.mock('./useGrantedPublicationLicense', () => ({
+  default: id => ({
+    license: id === 99 ? { id: 2, name: 'CC-BY' } : undefined
+  })
+}));
 
 const ValidationState = () => {
   const { isFormValid } = useContext(DocumentFormContext);
@@ -75,6 +83,9 @@ const DocumentTypeSelector = () => {
           </button>
         )
       )}
+      <button type="button" onClick={() => updateAttribute('files', [])}>
+        Remove files
+      </button>
       <ValidationState />
     </>
   );
@@ -195,15 +206,20 @@ describe('DocumentFormProvider length validation', () => {
     await waitFor(() => expect(screen.getByText('valid')).toBeInTheDocument());
   });
 
-  it.each([19, 20])('accepts pages of %i characters', async length => {
-    renderValidation({
-      ...validDocument,
-      type: DocumentTypes.ARTICLE,
-      pages: '1'.repeat(length)
-    });
+  it.each(['123456789-234567890', '123456789-2345678901'])(
+    'accepts a long valid page range (%s)',
+    async pages => {
+      renderValidation({
+        ...validDocument,
+        type: DocumentTypes.ARTICLE,
+        pages
+      });
 
-    await waitFor(() => expect(screen.getByText('valid')).toBeInTheDocument());
-  });
+      await waitFor(() =>
+        expect(screen.getByText('valid')).toBeInTheDocument()
+      );
+    }
+  );
 
   it('rejects an oversized new file even when its display name is empty', async () => {
     renderValidation({
@@ -224,10 +240,10 @@ describe('DocumentFormProvider length validation', () => {
 
   it('identifies the oversized field so the form can explain the blocked save', () => {
     expect(
-      getDocumentLengthErrors({
-        ...validDocument,
-        identifier: 'x'.repeat(251)
-      })
+      validateDocumentForm(
+        { ...validDocument, files: [], identifier: 'x'.repeat(251) },
+        { isNewDocument: false, hasStoredAuthorization: false }
+      ).lengthErrors
     ).toEqual([
       {
         field: 'identifier',
@@ -303,7 +319,7 @@ describe('DocumentFormProvider publication authorization', () => {
       renderValidation({
         ...validDocument,
         type: DocumentTypes.COLLECTION,
-        authorizationDocument: { id: 99 },
+        authorizationDocument: { id: 100 },
         license
       });
       await waitFor(() =>
@@ -354,7 +370,7 @@ describe('DocumentFormProvider publication authorization', () => {
   );
 
   it.each([AUTHORIZATION_FROM_AUTHOR, LICENSE_IN_FILE])(
-    'preserves the explicit option %s',
+    'uses an attached authorization in place of the saved option %s',
     option => {
       render(
         <DocumentFormProvider
@@ -366,7 +382,9 @@ describe('DocumentFormProvider publication authorization', () => {
           <PublicationOption />
         </DocumentFormProvider>
       );
-      expect(screen.getByText(option)).toBeInTheDocument();
+      expect(
+        screen.getByText(DOCUMENT_AUTHORIZE_TO_PUBLISH)
+      ).toBeInTheDocument();
     }
   );
 
@@ -385,7 +403,8 @@ describe('DocumentFormProvider publication authorization', () => {
       renderValidation({
         ...validDocument,
         license,
-        authorizationDocument: { id: 99, title: 'Permission' },
+        authorizationDocument: null,
+        option: LICENSE_IN_FILE,
         files: [{ fileName: 'issue.pdf' }]
       });
       await waitFor(() =>
@@ -413,20 +432,22 @@ describe('DocumentFormProvider publication authorization', () => {
     await waitFor(() => expect(screen.getByText('valid')).toBeInTheDocument());
   });
 
-  it('does not require a license for an authorization document', async () => {
+  it('requires a granted license for an authorization document', async () => {
     renderValidation({
       ...validDocument,
       type: DocumentTypes.AUTHORIZATION_TO_PUBLISH,
       license: null,
       files: [{ fileName: 'permission.pdf' }]
     });
-    await waitFor(() => expect(screen.getByText('valid')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText('invalid')).toBeInTheDocument()
+    );
   });
 });
 
 describe('DocumentFormProvider PDF pagination validation', () => {
   it.each([DocumentTypes.COLLECTION, DocumentTypes.EVENT])(
-    'ignores an invalid file offset when switching to %s and validates it again on return',
+    'requires removal of attachments when switching to %s',
     async type => {
       render(
         <DocumentFormProvider
@@ -444,14 +465,9 @@ describe('DocumentFormProvider PDF pagination validation', () => {
       expect(screen.getByText('invalid')).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole('button', { name: type }));
-      await waitFor(() =>
-        expect(screen.getByText('valid')).toBeInTheDocument()
-      );
-
-      fireEvent.click(screen.getByRole('button', { name: DocumentTypes.BOOK }));
-      await waitFor(() =>
-        expect(screen.getByText('invalid')).toBeInTheDocument()
-      );
+      expect(screen.getByText('invalid')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove files' }));
+      expect(screen.getByText('valid')).toBeInTheDocument();
     }
   );
 });

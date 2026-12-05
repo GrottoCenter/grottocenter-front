@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Alert, Button, CircularProgress, Stack } from '@mui/material';
+import { Alert, Button, Skeleton, Stack } from '@mui/material';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import FetchErrorState from '@/components/common/FetchErrorState';
@@ -11,6 +11,7 @@ import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 const DocumentEdit = ({
   onSuccessfulUpdate,
   onCancel,
+  onDraftStateChange,
   id,
   requireUpdate = false,
   allowEntityCreation = true
@@ -26,7 +27,7 @@ const DocumentEdit = ({
     isPaused,
     refetch
   } = useDocument(documentId, { requireUpdate });
-  const currentQuery = useDocument(documentId);
+  const currentQuery = useDocument(requireUpdate ? documentId : null);
 
   // Either the parent (DocumentValidation modal) handles the success — closing
   // the modal — or we navigate to the freshly saved document. DocumentSubmission
@@ -36,31 +37,39 @@ const DocumentEdit = ({
     else navigate(`/ui/documents/${documentId}`);
   };
 
+  let content;
   if (
-    error ||
-    isPaused ||
-    (requireUpdate && (currentQuery.error || currentQuery.isPaused))
+    (!details?.id && (error || isPaused)) ||
+    (requireUpdate &&
+      !currentQuery.data?.id &&
+      (currentQuery.error || currentQuery.isPaused))
   ) {
-    return (
+    content = (
       <FetchErrorState
         error={error || currentQuery.error}
         isPaused={isPaused || currentQuery.isPaused}
         messageId="Error, the document data you are looking for is not available."
         onRetry={() => {
           refetch();
-          currentQuery.refetch();
+          if (requireUpdate) currentQuery.refetch();
         }}
       />
     );
-  }
-  if (isPending || !details?.id || (requireUpdate && currentQuery.isPending)) {
-    return <CircularProgress />;
-  }
-  // PUT replaces the entire pending snapshot and only accepts new files as
-  // uploads. Re-saving stored newFiles would silently drop them. Keep this
-  // exceptional case read-only rather than introducing download/reupload here.
-  if (requireUpdate && details.newFiles?.length) {
-    return (
+  } else if (
+    isPending ||
+    !details?.id ||
+    (requireUpdate && currentQuery.isPending)
+  ) {
+    content = (
+      <Stack spacing={2} aria-busy="true">
+        <Skeleton variant="rounded" height={48} />
+        <Skeleton variant="rounded" height={56} />
+        <Skeleton variant="rounded" height={104} />
+      </Stack>
+    );
+  } else if (requireUpdate && details.newFiles?.length) {
+    // Saving a pending snapshot with uploaded files would drop those files.
+    content = (
       <Stack spacing={1}>
         <Alert severity="info">
           {formatMessage({ id: 'documentModeration.pendingFilesEdit' })}
@@ -68,30 +77,35 @@ const DocumentEdit = ({
         <Button onClick={onCancel}>{formatMessage({ id: 'Cancel' })}</Button>
       </Stack>
     );
+  } else {
+    content = (
+      <DocumentSubmission
+        key={documentId}
+        allowEntityCreation={allowEntityCreation}
+        persistedDocument={requireUpdate ? currentQuery.data : undefined}
+        initialValues={
+          requireUpdate
+            ? prepareDocumentEdit(currentQuery.data, details)
+            : details
+        }
+        onCancel={onCancel}
+        onDraftStateChange={onDraftStateChange}
+        onSuccess={handleSuccess}
+      />
+    );
   }
 
-  return (
-    <Layout
-      title={formatMessage({ id: 'BBS document submission form' })}
-      content={
-        <DocumentSubmission
-          allowEntityCreation={allowEntityCreation}
-          initialValues={
-            requireUpdate
-              ? prepareDocumentEdit(currentQuery.data, details)
-              : details
-          }
-          onCancel={onCancel}
-          onSuccess={handleSuccess}
-        />
-      }
-    />
+  return documentIdFromRoute ? (
+    <Layout title={formatMessage({ id: 'Edit document' })} content={content} />
+  ) : (
+    content
   );
 };
 
 DocumentEdit.propTypes = {
   onSuccessfulUpdate: PropTypes.func,
   onCancel: PropTypes.func,
+  onDraftStateChange: PropTypes.func,
   id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   requireUpdate: PropTypes.bool,
   allowEntityCreation: PropTypes.bool

@@ -1,4 +1,3 @@
-import { isNil } from 'ramda';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 
 // Those constants represent the state of the file.
@@ -8,10 +7,15 @@ export const IS_MODIFIED = 'IS_MODIFIED';
 export const IS_DELETED = 'IS_DELETED';
 export const IS_INTACT = 'IS_INTACT';
 
+export const isRetainedFile = file => file.state !== IS_DELETED;
+
 export const AUTHORIZATION_FROM_AUTHOR = 'Author created this document';
 export const LICENSE_IN_FILE = 'License in files';
 export const DOCUMENT_AUTHORIZE_TO_PUBLISH =
-  'Authorization present in Grottocenter';
+  'Authorization present in GrottoCenter';
+export const isPublicationAuthorizationOption = option =>
+  typeof option === 'string' &&
+  option.toLowerCase() === DOCUMENT_AUTHORIZE_TO_PUBLISH.toLowerCase();
 
 /**
  * Validates and converts a File[] into the internal file entry format.
@@ -28,6 +32,9 @@ export const validateAndBuildFileEntries = (
 ) => {
   const filesArray = Array.from(newFiles);
   const errors = [];
+  const names = new Set(
+    existingFiles.filter(isRetainedFile).map(file => file.fileName)
+  );
   const entries = filesArray
     .filter(file => {
       if (file.name) {
@@ -53,7 +60,6 @@ export const validateAndBuildFileEntries = (
           );
           return false;
         }
-        const name = file.name.slice(0, dotIndex);
         const ext = file.name.slice(dotIndex + 1);
         if (
           allowedExtensions &&
@@ -70,14 +76,16 @@ export const validateAndBuildFileEntries = (
           );
           return false;
         }
-        return isNil(
-          existingFiles.find(
-            existing =>
-              existing.name === name &&
-              existing.extension === ext &&
-              existing.state === IS_NEW
-          )
-        );
+        if (names.has(file.name)) {
+          errors.push(
+            formatMessage(
+              { id: 'documentForm.duplicateFile' },
+              { file: file.name }
+            )
+          );
+          return false;
+        }
+        names.add(file.name);
       }
       return true;
     })

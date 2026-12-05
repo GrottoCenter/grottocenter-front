@@ -100,6 +100,42 @@ describe('Document children file availability', () => {
     cy.contains('h1', 'Test issue').should('be.visible');
   });
 
+  it('aligns the legend with the grid and uses the same file icon as the cards', () => {
+    visitDocument(1);
+    cy.wait('@collectionChildren');
+    const legend = '[data-testid="document-availability-legend"]';
+
+    [1280, 390].forEach(width => {
+      cy.viewport(width, 900);
+      cy.get(legend).should($legend => {
+        const row = $legend[0];
+        const grid = row.nextElementSibling;
+        const marker = grid.querySelector(
+          '[data-testid="document-availability-marker"]'
+        );
+        const bounds = row.getBoundingClientRect();
+        const label = row.firstElementChild;
+        const badge = row.lastElementChild.getBoundingClientRect();
+        const styles = row.ownerDocument.defaultView;
+        expect(label.getBoundingClientRect().right).to.be.at.most(badge.left);
+        expect(badge.right).to.be.closeTo(
+          grid.getBoundingClientRect().right,
+          1
+        );
+        expect(grid.getBoundingClientRect().top - bounds.bottom).to.be.at.least(
+          7
+        );
+        const iconColor = styles.getComputedStyle(
+          row.querySelector('svg')
+        ).color;
+        expect(iconColor).to.equal(
+          styles.getComputedStyle(marker.querySelector('svg')).color
+        );
+        expect(styles.getComputedStyle(label).color).to.equal(iconColor);
+      });
+    });
+  });
+
   it('marks available articles and respects false even with file metadata', () => {
     visitDocument(2);
     cy.wait('@issueChildren');

@@ -2,7 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import PropTypes from 'prop-types';
 
-import { apiPostForm, apiPutForm } from '@/api/client';
+import { apiPostForm, apiPutForm, apiPut } from '@/api/client';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import {
@@ -12,11 +12,16 @@ import {
   IS_NEW,
   DOCUMENT_AUTHORIZE_TO_PUBLISH
 } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
-import { useCreateDocument, useUpdateDocument } from './useDocumentForm';
+import {
+  useCreateDocument,
+  useUpdateDocument,
+  useUpdateDocumentWithNewEntities
+} from './useDocumentForm';
 
 vi.mock('@/api/client', () => ({
   apiPostForm: vi.fn(),
-  apiPutForm: vi.fn()
+  apiPutForm: vi.fn(),
+  apiPut: vi.fn()
 }));
 
 const renderMutation = hook => {
@@ -41,6 +46,163 @@ describe('document PDF pagination uploads', () => {
     apiPostForm.mockResolvedValue({ document: { id: 42 } });
     apiPutForm.mockResolvedValue({ id: 42 });
   });
+
+  it('keeps the created document and exposes rejected attachments from a partial upload', async () => {
+    apiPostForm.mockResolvedValue({
+      document: { id: 42 },
+      status: {
+        errorCode: 'FileNotImported',
+        content: [{ fileName: 'cover.jpg' }]
+      }
+    });
+    const { result } = renderMutation(useCreateDocument);
+    let response;
+    await act(async () => {
+      response = await result.current.mutateAsync({ type: DocumentTypes.BOOK });
+    });
+    expect(response).toEqual({
+      document: { id: 42 },
+      failedFiles: ['cover.jpg']
+    });
+  });
+
+  it('keeps existing attachment removals when changing to a type without files', async () => {
+    const { result } = renderMutation(useUpdateDocument);
+    await act(async () =>
+      result.current.mutateAsync({
+        id: 42,
+        type: DocumentTypes.EVENT,
+        files: [
+          { id: 5, fileName: 'guide.pdf', state: IS_DELETED },
+          newFile('draft.pdf')
+        ],
+        selectOptionAuthorizationDocument: DOCUMENT_AUTHORIZE_TO_PUBLISH,
+        authorizationDocument: { id: 99 },
+        license: { id: 1 }
+      })
+    );
+    const body = apiPutForm.mock.calls[0][1];
+    expect(body.get('deletedFiles[0][id]')).toBe('5');
+    expect(body.has('option')).toBe(false);
+    expect(body.has('license[id]')).toBe(false);
+    expect(body.has('authorizationDocument[id]')).toBe(false);
+    expect(body.has('files')).toBe(false);
+  });
+
+  it.each([DocumentTypes.COLLECTION, DocumentTypes.EVENT, DocumentTypes.BOOK])(
+    'preserves stored metadata on a file-free %s edit',
+    async type => {
+      const { result } = renderMutation(useUpdateDocument);
+      await act(async () =>
+        result.current.mutateAsync({
+          id: 42,
+          type,
+          storedLicense: { id: 2 },
+          datePublication: '1997',
+          library: { id: 8 },
+          parent: { id: 10 }
+        })
+      );
+      const body = apiPutForm.mock.calls[0][1];
+      expect(body.get('license[id]')).toBe('2');
+      expect(body.get('datePublication')).toBe('1997');
+      expect(body.get('library[id]')).toBe('8');
+      expect(body.has('parent[id]')).toBe(false);
+      expect(body.has('option')).toBe(false);
+    }
+  );
+
+  it.each([
+    [18, DocumentTypes.ARTICLE, '10 – 12', '10-12'],
+    [21, DocumentTypes.REPORT, ' 24 ', '24']
+  ])(
+    'sends normalized %s (%s) pages when resolving a duplicate',
+    async (type, typeName, pages, normalizedPages) => {
+      const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+      const metadata = {
+        id: 42,
+        type,
+        datePublication: '1997',
+        parent: 10,
+        library: 3
+      };
+      await act(async () =>
+        result.current.mutateAsync({
+          document: { ...metadata, typeName, pages }
+        })
+      );
+      expect(apiPut.mock.calls[0][1].document).toEqual({
+        ...metadata,
+        parent:
+          typeName === DocumentTypes.ARTICLE ? metadata.parent : undefined,
+        pages: normalizedPages
+      });
+    }
+  );
+
+  it('submits the number of pages of a report', async () => {
+    const { result } = renderMutation(useCreateDocument);
+    await act(async () =>
+      result.current.mutateAsync({ type: DocumentTypes.REPORT, pages: '24' })
+    );
+    expect(apiPostForm.mock.calls[0][1].get('pages')).toBe('24');
+  });
+
+  it('requires the type name before resolving a document duplicate', async () => {
+    const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          document: { id: 42, type: 18, parent: 10 }
+        })
+      ).rejects.toThrow('Document type name is required');
+    });
+    expect(apiPut).not.toHaveBeenCalled();
+  });
+
+  it('keeps selected collection metadata and removes disallowed fields', async () => {
+    const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+    const metadata = {
+      id: 42,
+      type: 1,
+      datePublication: '1997',
+      library: 3,
+      license: 2
+    };
+    await act(async () =>
+      result.current.mutateAsync({
+        document: {
+          ...metadata,
+          typeName: DocumentTypes.COLLECTION,
+          parent: 10,
+          files: [{ id: 4 }]
+        }
+      })
+    );
+    expect(apiPut.mock.calls[0][1].document).toEqual(metadata);
+  });
+
+  it.each([
+    [3, DocumentTypes.EVENT],
+    [20, DocumentTypes.AUTHORIZATION_TO_PUBLISH]
+  ])(
+    'forwards selected advanced metadata for duplicate type %s (%s)',
+    async (type, typeName) => {
+      const { result } = renderMutation(useUpdateDocumentWithNewEntities);
+      const metadata = {
+        id: 42,
+        type,
+        identifier: 'catalog-12',
+        identifierType: 2,
+        editor: 5,
+        subjects: ['Q12']
+      };
+      await act(async () =>
+        result.current.mutateAsync({ document: { ...metadata, typeName } })
+      );
+      expect(apiPut.mock.calls[0][1].document).toEqual(metadata);
+    }
+  );
 
   it.each([
     ['creation', useCreateDocument, apiPostForm],

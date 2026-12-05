@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useMediaQuery } from '@mui/material';
+import DiscardChangesDialog from '@/components/common/DiscardChangesDialog';
 import {
   ANOMALY_STATUSES,
   isDocumentProcessFinished
@@ -49,6 +50,8 @@ const DocumentValidationPage = () => {
   const [rowsPerPage, setRowsPerPage] = useState(20);
 
   const [editView, setEditView] = useState(null);
+  const [editDraft, setEditDraft] = useState(null);
+  const [isDiscardDialogOpen, setDiscardDialogOpen] = useState(false);
 
   const handleSelection = ids => {
     setModeration(state => ({
@@ -65,7 +68,16 @@ const DocumentValidationPage = () => {
     }));
   };
   const closeDetailedView = () => handlePreview(null);
-  const closeEditView = () => setEditView(null);
+  const closeEditView = () => {
+    setEditView(null);
+    setEditDraft(null);
+    setDiscardDialogOpen(false);
+  };
+  const requestCloseEditView = () => {
+    if (editDraft?.isSubmitting) return;
+    if (editDraft?.hasUnsavedChanges) setDiscardDialogOpen(true);
+    else closeEditView();
+  };
 
   const getDraft = ids =>
     ids
@@ -201,19 +213,28 @@ const DocumentValidationPage = () => {
         maxWidth="lg"
         fullScreen={isNarrowViewport}
         open={!!editView}
-        onClose={closeEditView}
+        onClose={requestCloseEditView}
+        isBusy={editDraft?.isSubmitting}
         title={formatMessage({ id: 'Edit document' })}>
         {editView && (
           <DocumentEdit
             key={editView}
             onSuccessfulUpdate={handleSuccessfulUpdate}
-            onCancel={closeEditView}
+            onCancel={requestCloseEditView}
+            onDraftStateChange={setEditDraft}
             id={editView}
             requireUpdate
             allowEntityCreation={false}
           />
         )}
       </StandardDialog>
+      {isDiscardDialogOpen && (
+        <DiscardChangesDialog
+          open
+          onKeepEditing={() => setDiscardDialogOpen(false)}
+          onDiscard={closeEditView}
+        />
+      )}
     </>
   );
 };

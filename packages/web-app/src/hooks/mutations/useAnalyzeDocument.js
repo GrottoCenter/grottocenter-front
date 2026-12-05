@@ -6,6 +6,7 @@ import { checkAndGetStatus } from '@/actions/utils';
 import { postLogout } from '@/actions/Login';
 import { analyzeDocumentUrl, ssoAuthTokenUrl } from '@/conf/apiRoutes';
 import store from '@/store';
+import { PDF_LIMITS } from '@/pdf/shared/limits';
 import { readTraceId } from '@/utils/traceId';
 import {
   DOCUMENT_AI_MAX_FILE_SIZE,
@@ -19,9 +20,9 @@ const fileSizeError = () =>
     status: 413
   });
 
-const loadAnalysisFile = async (file, signal) => {
+const loadAnalysisFile = async (file, signal, maxBytes) => {
   if (file instanceof File) {
-    if (file.size > DOCUMENT_AI_MAX_FILE_SIZE) throw fileSizeError();
+    if (file.size > maxBytes) throw fileSizeError();
     return file;
   }
   // Hosted attachments are downloaded only after confirmation. Never forward
@@ -31,9 +32,7 @@ const loadAnalysisFile = async (file, signal) => {
     credentials: 'omit'
   });
   await checkAndGetStatus(response);
-  if (
-    Number(response.headers.get('Content-Length')) > DOCUMENT_AI_MAX_FILE_SIZE
-  ) {
+  if (Number(response.headers.get('Content-Length')) > maxBytes) {
     await response.body?.cancel();
     throw fileSizeError();
   }
@@ -46,7 +45,7 @@ const loadAnalysisFile = async (file, signal) => {
       new WritableStream({
         write: chunk => {
           size += chunk.byteLength;
-          if (size > DOCUMENT_AI_MAX_FILE_SIZE) throw fileSizeError();
+          if (size > maxBytes) throw fileSizeError();
           chunks.push(chunk);
         }
       }),
@@ -65,7 +64,7 @@ export const useAnalyzeDocument = () =>
     // An expired AI token is independent of the Grottocenter session. SSO
     // failures below handle session loss; every other error stays in the form.
     meta: { skip401Logout: true, errorPresentation: 'inline' },
-    mutationFn: async ({ file, signal }) => {
+    mutationFn: async ({ file, signal, pageRanges }) => {
       const controller = new AbortController();
       const abort = () => controller.abort(signal.reason);
       signal.addEventListener('abort', abort, { once: true });
@@ -77,7 +76,23 @@ export const useAnalyzeDocument = () =>
       const authorization = store.getState().login.authorizationHeader;
       try {
         controller.signal.throwIfAborted();
-        const upload = await loadAnalysisFile(file, controller.signal);
+        let upload = await loadAnalysisFile(
+          file,
+          controller.signal,
+          pageRanges === undefined
+            ? DOCUMENT_AI_MAX_FILE_SIZE
+            : PDF_LIMITS.resourceBytes
+        );
+        if (pageRanges !== undefined) {
+          const { buildArticleAnalysisExcerpt } =
+            await import('@/pdf/shared/buildArticleAnalysisExcerpt');
+          upload = await buildArticleAnalysisExcerpt(
+            upload,
+            pageRanges,
+            controller.signal
+          );
+          if (upload.size > DOCUMENT_AI_MAX_FILE_SIZE) throw fileSizeError();
+        }
         controller.signal.throwIfAborted();
         let token;
         let traceId;
