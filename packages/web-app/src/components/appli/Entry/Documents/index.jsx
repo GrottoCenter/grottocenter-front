@@ -91,6 +91,7 @@ const Documents = ({ documents, entranceId, isEditAllowed, onMediaClick }) => {
       }
       content={
         <>
+          {documents?.length > 0 && <Divider aria-hidden sx={{ mb: 1 }} />}
           {isDocumentSearchOpen && (
             <>
               <SearchDocumentForm

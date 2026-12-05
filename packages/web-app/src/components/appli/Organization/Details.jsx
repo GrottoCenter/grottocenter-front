@@ -12,7 +12,9 @@ import { getOrganizationMarker } from '@/components/common/Maps/common/Markers/C
 import CustomIcon from '@/components/common/CustomIcon';
 import OrganizationIcon from '@/components/common/OrganizationIcon';
 import ProfileAvatar from '@/components/common/ProfileAvatar';
-import InfoPanel from '@/components/common/InfoPanel';
+import InfoPanel, {
+  INFO_SECTION_DIVIDER_SX
+} from '@/components/common/InfoPanel';
 import IconLabel from '@/components/common/IconLabel';
 import { Property } from '@/components/common/Properties';
 import {
@@ -78,12 +80,10 @@ const Details = ({ organization }) => {
   const documentsLabel = formatMessage({ id: 'Documents' });
 
   const hasLogo = Boolean(organization.avatarUrl);
-  const hasInfo = Boolean(
-    hasAddress ||
-    organization.mail ||
-    organization.url ||
-    organization.customMessage
+  const hasContact = Boolean(
+    hasAddress || organization.mail || organization.url
   );
+  const hasInfo = hasContact || Boolean(organization.customMessage);
   const hasPosition = position.length > 0;
   let mobileAreas = hasPosition ? '"summary" "map" "info"' : '"summary" "info"';
   let desktopAreas = hasPosition
@@ -97,6 +97,7 @@ const Details = ({ organization }) => {
   }
   const organizationSummary = (
     <InfoPanel
+      framed={false}
       testId="organization-summary"
       sx={{
         gridArea: hasLogo ? undefined : 'summary',
@@ -186,7 +187,7 @@ const Details = ({ organization }) => {
   return (
     <Box
       data-testid="organization-properties"
-      sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
       {hasLogo && (
         <Box
           data-testid="organization-presentation"
@@ -228,8 +229,9 @@ const Details = ({ organization }) => {
             sm: desktopAreas
           },
           gridTemplateRows: hasLogo ? undefined : { sm: 'auto 1fr' },
-          columnGap: { xs: 1, sm: 2 },
-          rowGap: 1
+          columnGap: { xs: 1.5, sm: 3 },
+          rowGap: 1.5,
+          ...(hasLogo && (hasPosition || hasInfo) && INFO_SECTION_DIVIDER_SX)
         }}>
         {!hasLogo && organizationSummary}
 
@@ -237,9 +239,16 @@ const Details = ({ organization }) => {
         {position.length > 0 && (
           <Box
             data-testid="organization-map"
-            sx={{ gridArea: 'map', minWidth: 0 }}>
+            sx={theme => ({
+              gridArea: 'map',
+              minWidth: 0,
+              ...(!hasLogo && {
+                [theme.breakpoints.down('sm')]: INFO_SECTION_DIVIDER_SX
+              })
+            })}>
             <CustomMapContainer
               wholePage={false}
+              rounded
               sx={{
                 minHeight: { xs: 240, sm: 400 },
                 height: { xs: 240, sm: '100%' }
@@ -262,17 +271,25 @@ const Details = ({ organization }) => {
         {/* Contact and description below the summary on desktop. */}
         {hasInfo && (
           <Box
-            sx={{
+            sx={theme => ({
               gridArea: 'info',
               minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
-              gap: 1
-            }}>
-            {(hasAddress || organization.mail || organization.url) && (
+              gap: 1.5,
+              '& > * + *': INFO_SECTION_DIVIDER_SX,
+              ...(!hasLogo && INFO_SECTION_DIVIDER_SX),
+              ...(hasLogo &&
+                hasPosition && {
+                  [theme.breakpoints.down('sm')]: INFO_SECTION_DIVIDER_SX
+                })
+            })}>
+            {hasContact && (
               <InfoPanel
+                framed={false}
                 testId="organization-contact"
-                title={formatMessage({ id: 'Contact' })}>
+                title={formatMessage({ id: 'Contact' })}
+                titleVariant="h4">
                 {hasAddress && (
                   <IconLabel
                     alignToFirstLine
@@ -321,7 +338,10 @@ const Details = ({ organization }) => {
             )}
 
             {organization.customMessage && (
-              <InfoPanel title={formatMessage({ id: 'Description' })}>
+              <InfoPanel
+                framed={false}
+                title={formatMessage({ id: 'Description' })}
+                titleVariant="h4">
                 <MultilinesTypography>
                   <Linkify options={linkifyOptions}>
                     {organization.customMessage}

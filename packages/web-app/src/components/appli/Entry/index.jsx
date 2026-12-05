@@ -1,33 +1,31 @@
-import React, { lazy, Suspense, useState, useMemo } from 'react';
+import React, { lazy, Suspense, useCallback, useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { useParams, useNavigate } from 'react-router-dom';
-import { styled } from '@mui/material/styles';
-import Skeleton from '@mui/material/Skeleton';
 import {
-  Box,
-  Breadcrumbs,
-  Card,
-  CircularProgress,
-  useMediaQuery,
-  useTheme
-} from '@mui/material';
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams
+} from 'react-router-dom';
+import Skeleton from '@mui/material/Skeleton';
+import { Box, Breadcrumbs, Card, CircularProgress } from '@mui/material';
 import { NavigateNext, Download } from '@mui/icons-material';
+import CheckIcon from '@mui/icons-material/Check';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
 import HistoryIcon from '@mui/icons-material/History';
 import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
-import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ShareIcon from '@mui/icons-material/Share';
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
 import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
+import { useExplored } from '@/hooks/useExplored';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import { getDocumentMedia } from '@/utils/mediaUtils';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
+import EntranceExploredButton from './EntranceExploredButton';
 import FeaturedImage from './FeaturedImage';
 import AppLink from '../../common/AppLink';
 
@@ -53,7 +51,6 @@ import {
   useRestoreEntrance,
   usePermissions,
   useUserProperties,
-  useExplored,
   useSharePage
 } from '../../../hooks';
 import useOpenLink from '../../../hooks/useOpenLink';
@@ -71,18 +68,6 @@ import {
 
 const PdfExport = lazy(() => import('@/components/appli/PdfExport'));
 
-const HalfSplitContainer = styled('div')`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: ${({ theme }) => theme.spacing(1)};
-
-  ${({ theme }) => theme.breakpoints.up('sm')} {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
-    gap: ${({ theme }) => theme.spacing(2)};
-  }
-`;
-
 export const Entry = ({
   isLoading,
   error,
@@ -93,9 +78,9 @@ export const Entry = ({
   isPreview = false
 }) => {
   const { formatMessage, locale } = useIntl();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const navigate = useNavigate();
+  const { key: navigationKey, state: navigationState } = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const openLink = useOpenLink();
   const { entranceId: routeEntranceId } = useParams();
   const entranceId = routeEntranceId ?? entrance?.id;
@@ -117,11 +102,35 @@ export const Entry = ({
     onDeleted(entityId, isPermanent);
   };
   const userId = useUserProperties()?.id ?? null;
-  const { isExplored, isExploredLoading, handleToggleExplored } = useExplored({
-    entranceId: entrance?.id,
-    userId: isPreview ? null : userId
-  });
   const mapPositions = useMemo(() => (entrance ? [entrance] : []), [entrance]);
+  const canViewLocation = !entrance?.isSensitive || isAdmin;
+  const canContribute =
+    !!entrance && isAuth && !isPreview && !entrance.isDeleted;
+  const canToggleExplored = canContribute && !!userId && !!entrance.cave?.id;
+  const exploration = useExplored({
+    entranceId: canToggleExplored ? entrance.id : null,
+    userId: canToggleExplored ? userId : null
+  });
+  const commentFormRequest =
+    canContribute &&
+    searchParams.get('tab') === 'comments' &&
+    navigationState?.openCommentFormFor === entrance.id
+      ? navigationKey
+      : null;
+  const clearCommentFormRequest = useCallback(() => {
+    setSearchParams(searchParams, {
+      replace: true,
+      preventScrollReset: true,
+      state: { ...navigationState, openCommentFormFor: null }
+    });
+  }, [navigationState, searchParams, setSearchParams]);
+  const openCommentForm = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set('tab', 'comments');
+    setSearchParams(nextParams, {
+      state: { ...navigationState, openCommentFormFor: entrance.id }
+    });
+  };
   const [gallery, setGallery] = useState(null);
   const [unavailableFeaturedImage, setUnavailableFeaturedImage] =
     useState(null);
@@ -165,17 +174,6 @@ export const Entry = ({
     restoreMutation.mutate({ id: entranceId });
   };
 
-  let ExploredIcon = <CircularProgress size={20} />;
-  if (!isExploredLoading) {
-    ExploredIcon = isExplored ? (
-      <CheckCircleIcon />
-    ) : (
-      <CheckCircleOutlinedIcon />
-    );
-  }
-
-  const canToggleExplored =
-    isAuth && entrance?.cave?.id && !entrance?.isDeleted;
   const canEdit = !isPreview && isAuth && entrance && !entrance.isDeleted;
 
   const isNetwork = entrance?.cave?.entrances?.length > 1;
@@ -188,30 +186,13 @@ export const Entry = ({
     <ResponsiveActions
       items={[
         {
-          key: 'explored',
-          icon: ExploredIcon,
-          label: formatMessage({
-            id: isExplored
-              ? 'Remove from my explored entrances'
-              : 'Add to my explored entrances'
-          }),
-          onClick: handleToggleExplored,
-          color: isExplored ? 'success' : 'primary',
-          hidden: !canToggleExplored
-        },
-        {
           key: 'pdf',
           icon: <Download />,
           label: formatMessage({ id: 'pdf.download' }),
           onClick: () => {
             setHasOpenedPdfExport(true);
             setIsPdfExportOpen(true);
-          },
-          // Splits the user-scoped "Add to my explored entrances" (which
-          // renders just above when visible) from the page-level routine
-          // actions. Harmless when explored is hidden: `startsGroup` on the
-          // first visible item is a no-op.
-          startsGroup: true
+          }
         },
         {
           key: 'share',
@@ -342,11 +323,38 @@ export const Entry = ({
     }
   ];
 
+  const entranceTitle = entrance?.name ?? (isLoading ? undefined : '');
+  const titleEnd = exploration.isExplored && entranceTitle?.match(/\S+\s*$/);
+
   return (
     <PageContainer>
       <div>
         <PageHeader
-          title={entrance?.name ?? (isLoading ? undefined : '')}
+          title={
+            titleEnd ? (
+              <>
+                {entranceTitle.slice(0, titleEnd.index)}
+                <Box
+                  component="span"
+                  sx={{ display: 'inline-block', maxWidth: '100%' }}>
+                  {titleEnd[0]}
+                  <CheckIcon
+                    titleAccess={formatMessage({ id: 'entrance.explored' })}
+                    sx={{
+                      marginInlineStart: 0.5,
+                      verticalAlign: 'middle',
+                      bgcolor: 'success.main',
+                      color: 'success.contrastText',
+                      borderRadius: '50%',
+                      fontSize: '0.875rem'
+                    }}
+                  />
+                </Box>
+              </>
+            ) : (
+              entranceTitle
+            )
+          }
           icon={<CustomIcon type="entrance" />}
           subheader={breadcrumb}
           actions={isPreview ? null : actions}
@@ -423,61 +431,43 @@ export const Entry = ({
                 <ScrollableContent
                   content={
                     <>
-                      <HalfSplitContainer
-                        sx={{
-                          gridTemplateAreas: {
-                            xs:
-                              hasFeaturedImage && isMobile
-                                ? '"photo" "map" "properties"'
-                                : '"map" "properties"',
-                            sm: '"map properties"'
-                          }
-                        }}>
-                        {isMobile && featuredImage}
-                        <Box
-                          sx={{
-                            gridArea: 'map',
-                            flex: 1,
-                            minHeight: 200,
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 1
-                          }}>
-                          {/* Non-admins see SensitiveLocationPlaceholder below,
-                              so only admins reach this lock indicator. */}
-                          {entrance.isSensitive && isAdmin && (
-                            <SensitiveCaveWarning
-                              isLocked={!!entrance.isSensitiveLocked}
+                      <Properties
+                        entrance={entrance}
+                        dataQuality={entrance.dataQuality}
+                        onComment={canContribute ? openCommentForm : undefined}
+                        canAddImage={canContribute}
+                        canViewLocation={canViewLocation}
+                        exploredAction={
+                          canToggleExplored ? (
+                            <EntranceExploredButton
+                              key={`${userId}-${entrance.id}`}
+                              entranceId={entrance.id}
+                              userId={userId}
+                              exploration={exploration}
                             />
-                          )}
-                          {!entrance.isSensitive || isAdmin ? (
-                            <Box sx={{ flex: 1, display: 'flex' }}>
+                          ) : null
+                        }
+                        featuredImage={featuredImage}
+                        map={
+                          !canViewLocation ? (
+                            <SensitiveLocationPlaceholder />
+                          ) : (
+                            <>
+                              {entrance.isSensitive && (
+                                <SensitiveCaveWarning
+                                  isLocked={!!entrance.isSensitiveLocked}
+                                />
+                              )}
                               <Map
                                 positions={mapPositions}
-                                loading={isLoading}
+                                sx={{
+                                  minHeight: 'var(--entrance-map-min-height)'
+                                }}
                               />
-                            </Box>
-                          ) : (
-                            <SensitiveLocationPlaceholder />
-                          )}
-                        </Box>
-                        <Box
-                          data-testid="entrance-properties"
-                          sx={{
-                            gridArea: 'properties',
-                            minWidth: 0,
-                            overflow: 'auto'
-                          }}>
-                          <Properties
-                            entrance={entrance}
-                            featuredImage={isMobile ? null : featuredImage}
-                            dataQuality={entrance.dataQuality}
-                            canComment={
-                              !isPreview && isAuth && !entrance.isDeleted
-                            }
-                          />
-                        </Box>
-                      </HalfSplitContainer>
+                            </>
+                          )
+                        }
+                      />
                       <ContributionMetadata
                         createdBy={entrance.author}
                         createdAt={entrance.dateInscription}
@@ -569,9 +559,12 @@ export const Entry = ({
             {entrance && (
               <SectionStack>
                 <Comments
+                  key={entrance.id}
                   comments={entrance.comments}
                   entranceId={entrance.id}
                   isEditAllowed={!isPreview && !entrance.isDeleted}
+                  openFormRequest={commentFormRequest}
+                  onFormRequestHandled={clearCommentFormRequest}
                 />
               </SectionStack>
             )}

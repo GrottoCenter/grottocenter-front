@@ -172,6 +172,7 @@ const Country = ({
                         forceCentering
                         scrollWheelZoom={false}
                         wholePage={false}
+                        rounded
                         shouldChangeControlInFullscreen={false}
                         zoom={4}>
                         <Marker icon={CoordinatesMarker} position={position} />

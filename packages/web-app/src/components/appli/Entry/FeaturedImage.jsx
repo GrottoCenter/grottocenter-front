@@ -5,54 +5,64 @@ import Visibility from '@mui/icons-material/Visibility';
 import { useIntl } from 'react-intl';
 import FileImage from '@/components/common/DocumentsList/FileImage';
 import { FilePropTypes } from '@/types/document.type';
+import { getEntranceThumbnailFrame } from '@/utils/entranceThumbnail';
 
 const FeaturedImage = ({ file, entranceName, onClick, onUnavailable }) => {
   const { formatMessage } = useIntl();
-  const [aspectRatio, setAspectRatio] = useState(null);
-  const shortSide =
-    aspectRatio === null ? null : Math.min(aspectRatio, 1 / aspectRatio);
-  const isCompact = shortSide !== null && shortSide < 1 / 1.5;
+  const [imageRatio, setImageRatio] = useState(3 / 4);
+  const { ratio: frameRatio, objectFit } =
+    getEntranceThumbnailFrame(imageRatio);
+  const isPortrait = frameRatio < 1;
+  const isLandscape = frameRatio > 1;
+  const isCompact = Math.min(frameRatio, 1 / frameRatio) < 1 / 1.5;
+  let widthLimit = '320px';
+  let heightLimit = '176px';
+  if (isLandscape) {
+    widthLimit = 'var(--featured-landscape-width, 320px)';
+    heightLimit = 'var(--featured-landscape-height, 176px)';
+  }
+  if (isPortrait) {
+    widthLimit = 'var(--featured-portrait-width, 120px)';
+    heightLimit = 'var(--featured-portrait-height, 160px)';
+  }
 
   return (
     <ButtonBase
       data-testid="entrance-featured-image"
+      data-photo-orientation={isPortrait ? 'portrait' : 'landscape'}
       onClick={onClick}
       aria-label={formatMessage({ id: 'featuredImage.openGallery' })}
       sx={{
         position: 'relative',
-        gridArea: 'photo',
-        width: aspectRatio
-          ? {
-              xs: `min(100%, ${240 * aspectRatio}px)`,
-              sm: `min(96px, ${144 * aspectRatio}px)`,
-              md: `min(120px, ${144 * aspectRatio}px)`,
-              lg: `min(128px, ${144 * aspectRatio}px)`
-            }
-          : { xs: '100%', sm: 96, md: 120, lg: 128 },
-        ...(aspectRatio
-          ? { aspectRatio, maxHeight: { xs: 240, sm: 144 } }
-          : { height: { xs: 180, sm: 144 } }),
+        width: `min(${widthLimit}, calc(${heightLimit} * ${frameRatio}))`,
+        aspectRatio: frameRatio,
+        maxWidth: '100%',
+        maxHeight: heightLimit,
         // Keep extreme ratios reachable without cropping the image.
         minWidth: 24,
         minHeight: 24,
+        '@media (pointer: coarse)': { minWidth: 44, minHeight: 44 },
         justifySelf: 'center',
-        flexShrink: 0,
         borderRadius: 2,
         overflow: 'hidden',
-        boxShadow: '0 0 0 1px rgba(0,0,0,0.12)',
+        bgcolor: 'action.hover',
+        outline: '1px solid',
+        outlineColor: 'divider',
+        outlineOffset: -1,
         '&.Mui-focusVisible': {
           outline: '3px solid',
-          outlineColor: 'primary.main'
+          outlineColor: 'primary.main',
+          outlineOffset: 2
         }
       }}>
       <FileImage
         file={file}
         alt={entranceName}
-        sizes="(max-width: 599px) 100vw, 128px"
+        sizes="(min-width: 56rem) 224px, (max-width: 448px) 100vw, 448px"
         loading="eager"
         onLoad={({ currentTarget }) => {
           if (currentTarget.naturalWidth && currentTarget.naturalHeight) {
-            setAspectRatio(
+            setImageRatio(
               currentTarget.naturalWidth / currentTarget.naturalHeight
             );
           }
@@ -63,7 +73,7 @@ const FeaturedImage = ({ file, entranceName, onClick, onUnavailable }) => {
           width: '100%',
           height: '100%',
           borderRadius: 'inherit',
-          objectFit: 'contain'
+          objectFit
         }}
       />
       <Box

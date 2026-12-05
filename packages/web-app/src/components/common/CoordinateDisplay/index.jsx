@@ -15,7 +15,6 @@ import {
 } from '@mui/material';
 import {
   ContentCopy,
-  Map as MapIcon,
   OpenInNew,
   Place,
   TravelExplore,
@@ -27,15 +26,12 @@ import {
   formatWGS84
 } from '../../../helpers/coordinateConvert';
 import CRSMenu from '../CRSMenu';
-import AppLink from '../AppLink';
 
 import {
   useNotification,
   useCoordinatePreference,
   useProjections
 } from '../../../hooks';
-
-const GROTTOCENTER_LINK_ZOOM = 16;
 
 // Precision is expressed in meters (lower = more accurate).
 // error   : unknown (null/undefined), invalid (0), or imprecise (>= 100 m)
@@ -52,9 +48,7 @@ const CoordinateDisplay = ({
   longitude,
   precision,
   showMapLinks = false,
-  compact = false,
-  entityType = null,
-  entityId = null
+  compact = false
 }) => {
   const { formatMessage } = useIntl();
   const { onSuccess } = useNotification();
@@ -103,10 +97,6 @@ const CoordinateDisplay = ({
       '_blank',
       'noopener,noreferrer'
     );
-  const grottoMapPopup =
-    entityType && entityId ? `?entity=${entityType}:${entityId}` : '';
-  const grottoMapUrl = `/ui/map/${latitude},${longitude},${GROTTOCENTER_LINK_ZOOM}${grottoMapPopup}`;
-
   const precisionSeverity = computePrecisionSeverity(precision);
   // A precision of exactly 0 marks a restricted entrance, not a perfect fix.
   let precisionText = null;
@@ -206,17 +196,6 @@ const CoordinateDisplay = ({
             open={Boolean(mapLinksMenuAnchor)}
             onClose={() => setMapLinksMenuAnchor(null)}>
             <MenuItem
-              component={AppLink}
-              nativeButton={false}
-              to={grottoMapUrl}
-              openInNewTabDesktop
-              onClick={() => setMapLinksMenuAnchor(null)}>
-              <ListItemIcon>
-                <MapIcon />
-              </ListItemIcon>
-              <ListItemText primary="Grottocenter" />
-            </MenuItem>
-            <MenuItem
               onClick={() => {
                 openOSM();
                 setMapLinksMenuAnchor(null);
@@ -255,9 +234,7 @@ CoordinateDisplay.propTypes = {
   longitude: PropTypes.number.isRequired,
   precision: PropTypes.number,
   showMapLinks: PropTypes.bool,
-  compact: PropTypes.bool,
-  entityType: PropTypes.string,
-  entityId: PropTypes.number
+  compact: PropTypes.bool
 };
 
 export default CoordinateDisplay;

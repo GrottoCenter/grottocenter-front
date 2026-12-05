@@ -41,6 +41,7 @@ const EntrancesList = ({
       dense
       disablePadding
       sx={{
+        mt: inline ? 1 : undefined,
         '& .MuiListItemButton-root': { py: 0.25, pl: 0.25, minHeight: 0 },
         '& .MuiListItemIcon-root': { minWidth: 32 }
       }}>
@@ -112,7 +113,10 @@ const EntrancesList = ({
   if (inline) {
     return (
       <Box sx={{ height: '100%', overflow: 'auto' }}>
-        <InfoPanel title={formatMessage({ id: 'Entrances' })}>
+        <InfoPanel
+          framed={false}
+          title={formatMessage({ id: 'Entrances' })}
+          titleVariant="h4">
           {listContent}
         </InfoPanel>
       </Box>

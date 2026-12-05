@@ -3,8 +3,13 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useParams } from 'react-router-dom';
 import Skeleton from '@mui/material/Skeleton';
-import { Box, Breadcrumbs, Card, CircularProgress } from '@mui/material';
-import { styled } from '@mui/material/styles';
+import {
+  Box,
+  Breadcrumbs,
+  Card,
+  CircularProgress,
+  useMediaQuery
+} from '@mui/material';
 import { NavigateNext, Download } from '@mui/icons-material';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -13,6 +18,7 @@ import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import NetworkDefinitionHelp from '@/components/common/NetworkDefinitionHelp';
+import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import { useUserProperties } from '@/hooks/useUserProperties';
 import AppLink from '../../common/AppLink';
 
@@ -31,7 +37,7 @@ import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
 import CustomIcon from '../../common/CustomIcon';
 import GuidelinesGrouped from '../Guidelines/GuidelinesGrouped';
 import EntrancesMap from './EntrancesMap';
-import Properties from './Properties';
+import Properties, { ExploringOrganizations } from './Properties';
 import Science from '../Science';
 import { NetworkForm } from '../EntitiesForm';
 import StandardDialog from '../../common/StandardDialog';
@@ -48,18 +54,6 @@ import {
 
 const PdfExport = lazy(() => import('@/components/appli/PdfExport'));
 
-const HalfSplitContainer = styled('div')`
-  display: flex;
-  flex-direction: column;
-  gap: ${({ theme }) => theme.spacing(1)};
-
-  ${({ theme }) => theme.breakpoints.up('sm')} {
-    flex-direction: row;
-    align-items: stretch;
-    gap: ${({ theme }) => theme.spacing(2)};
-  }
-`;
-
 export const Network = ({
   isLoading,
   error,
@@ -69,6 +63,7 @@ export const Network = ({
   isPreview = false
 }) => {
   const { formatMessage } = useIntl();
+  const isCompact = useMediaQuery(theme => theme.breakpoints.down('sm'));
   const { caveId: routeCaveId } = useParams();
   const caveId = routeCaveId ?? cave?.id;
   const { isAuth, isAdmin, isModerator } = usePermissions();
@@ -114,6 +109,23 @@ export const Network = ({
   };
 
   const canEdit = !isPreview && isAuth && cave && !cave.isDeleted;
+
+  const entrancesMap = (
+    <EntrancesMap
+      key="map"
+      isLoading={isLoading}
+      entrances={cave?.entrances ?? []}
+      selectedEntrancesId={selectedEntrancesId}
+    />
+  );
+  const overviewProperties = (
+    <Properties
+      key="properties"
+      isLoading={isLoading}
+      cave={cave}
+      showOrganizations={!isCompact}
+    />
+  );
 
   const actions = cave ? (
     <ResponsiveActions
@@ -300,22 +312,28 @@ export const Network = ({
                 <ScrollableContent
                   content={
                     <>
-                      <HalfSplitContainer>
+                      <Box
+                        sx={theme => ({
+                          display: 'flex',
+                          flexDirection: { xs: 'column', sm: 'row' },
+                          gap: { xs: 1.5, sm: 3 },
+                          [theme.breakpoints.down('sm')]: {
+                            '& > :not(:empty) + *': INFO_SECTION_DIVIDER_SX
+                          }
+                        })}>
                         <Box
                           sx={{
                             flex: 1,
+                            minWidth: 0,
                             display: 'flex',
                             flexDirection: 'column',
-                            gap: 1
+                            gap: 1.5,
+                            '&:empty': { display: { xs: 'none', sm: 'flex' } },
+                            '& > * + *': INFO_SECTION_DIVIDER_SX
                           }}>
-                          <Box sx={{ minHeight: 200 }}>
-                            <EntrancesMap
-                              isLoading={isLoading}
-                              entrances={cave?.entrances ?? []}
-                              selectedEntrancesId={selectedEntrancesId}
-                            />
-                          </Box>
-                          <Properties isLoading={isLoading} cave={cave ?? {}} />
+                          {isCompact
+                            ? [overviewProperties, entrancesMap]
+                            : [entrancesMap, overviewProperties]}
                         </Box>
                         <Box sx={{ flex: 1, overflow: 'auto' }}>
                           <EntrancesList
@@ -326,7 +344,12 @@ export const Network = ({
                             onToggleSelection={handleToggleSelection}
                           />
                         </Box>
-                      </HalfSplitContainer>
+                        {isCompact && (
+                          <ExploringOrganizations
+                            organizations={cave.exploringOrganizations}
+                          />
+                        )}
+                      </Box>
                       <ContributionMetadata
                         createdBy={cave.author}
                         createdAt={cave.dateInscription}

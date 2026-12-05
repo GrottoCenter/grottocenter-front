@@ -16,7 +16,7 @@ import {
 } from './formElements/AddFileForm/FileHelpers';
 import { EMPTY_PARENT_SELECTION, getPublicationRights } from './documentDraft';
 import { validateDocumentForm } from './documentFormValidation';
-import { defaultDocumentValuesTypes } from './types';
+import { defaultDocumentValuesTypes, simpleCaverType } from './types';
 import useGrantedPublicationLicense from './useGrantedPublicationLicense';
 import useParentDocumentSelection from './useParentDocumentSelection';
 import usePhotoDatePrefill from './usePhotoDatePrefill';
@@ -61,6 +61,7 @@ export const DocumentFormContext = createContext({
   blocksTypeChange: false,
   incompatibleFiles: [],
   allowEntityCreation: true,
+  prefilledPhotoAuthor: null,
   isDirty: false,
   isFormValid: true,
   blockingField: null,
@@ -186,16 +187,20 @@ const Provider = ({
   creationContext,
   allowEntityCreation = true
 }) => {
-  const [formState, setFormState] = useState(() =>
-    createFormState({
+  const [formState, setFormState] = useState(() => {
+    const creation = initialValues ? null : creationContext;
+    const photo = creation?.photo;
+    const prefilledPhotoAuthor = photo ? creation.photoAuthor : null;
+    const state = createFormState({
       ...defaultDocAttributes,
-      ...(!initialValues && creationContext
-        ? { type: creationContext.type }
-        : {}),
+      ...(creation && { type: creation.type }),
+      ...(photo && { files: [photo] }),
+      ...(prefilledPhotoAuthor && { authors: [prefilledPhotoAuthor] }),
       ...normalizeInitialValues(initialValues)
-    })
-  );
-  const { document: draft } = formState;
+    });
+    return { ...state, isDirty: !!photo, prefilledPhotoAuthor };
+  });
+  const { document: draft, prefilledPhotoAuthor } = formState;
   const isNewDocument = !initialValues;
   const rules = getDocumentTypeRules(draft.type);
   // The multipart API cannot clear a stored publication option.
@@ -442,6 +447,7 @@ const Provider = ({
       storedLicense,
       initialReportPages,
       allowEntityCreation,
+      prefilledPhotoAuthor,
       isDirty: formState.isDirty,
       isFormValid: !validation.blockingField,
       ...validation,
@@ -463,6 +469,7 @@ const Provider = ({
       storedLicense,
       initialReportPages,
       allowEntityCreation,
+      prefilledPhotoAuthor,
       formState.isDirty,
       validation,
       validationAttempt,
@@ -486,9 +493,18 @@ Provider.propTypes = {
   initialValues: defaultDocumentValuesTypes,
   persistedDocument: defaultDocumentValuesTypes,
   creationContext: PropTypes.shape({
-    type: PropTypes.oneOf([DocumentTypes.ARTICLE, DocumentTypes.ISSUE])
-      .isRequired,
-    parent: PropTypes.shape({ id: PropTypes.number.isRequired }).isRequired
+    type: PropTypes.oneOf([
+      DocumentTypes.ARTICLE,
+      DocumentTypes.ISSUE,
+      DocumentTypes.IMAGE
+    ]).isRequired,
+    parent: PropTypes.shape({ id: PropTypes.number.isRequired }),
+    photo: PropTypes.shape({
+      file: PropTypes.instanceOf(File).isRequired,
+      fileName: PropTypes.string.isRequired,
+      state: PropTypes.oneOf([IS_NEW]).isRequired
+    }),
+    photoAuthor: simpleCaverType
   }),
   allowEntityCreation: PropTypes.bool
 };

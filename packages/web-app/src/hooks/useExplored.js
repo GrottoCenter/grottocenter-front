@@ -1,4 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { personKeys } from '@/api/queryKeys';
 import {
   useLinkExploredEntrance,
   useUnlinkExploredEntrance
@@ -15,34 +17,55 @@ import { usePerson } from './queries/usePerson';
  * @param {number|null} userId     - The current user ID, or null if not logged in.
  */
 const useExplored = ({ entranceId, userId }) => {
-  const [isExplored, setIsExplored] = useState(false);
-  const [isExploredLoading, setIsExploredLoading] = useState(false);
-  const { data: person } = usePerson(userId);
+  const [confirmed, setConfirmed] = useState(null);
+  const requestsInFlight = useRef(new Set());
+  const explorationKey = `${userId}-${entranceId}`;
+  const queryClient = useQueryClient();
+  const personQuery = usePerson(userId);
+  const { data: person } = personQuery;
   const linkMutation = useLinkExploredEntrance();
   const unlinkMutation = useUnlinkExploredEntrance();
 
-  useEffect(() => {
-    if (!entranceId) return;
-    setIsExplored(!!person?.exploredEntrances?.some(e => e?.id === entranceId));
-  }, [person, entranceId]);
+  // Show the confirmed write while the invalidated profile is being fetched.
+  // A new profile also reflects changes made elsewhere, such as via comments.
+  const isExplored =
+    confirmed?.key === explorationKey && confirmed.person === person
+      ? confirmed.isExplored
+      : (person?.exploredEntrances ?? []).some(
+          entrance => String(entrance?.id) === String(entranceId)
+        );
 
-  const handleToggleExplored = async () => {
-    if (!userId || !entranceId) return;
-    setIsExploredLoading(true);
+  const updateExplored = async shouldBeExplored => {
+    if (requestsInFlight.current.has(explorationKey)) return false;
+    requestsInFlight.current.add(explorationKey);
     try {
-      const mutation = isExplored ? unlinkMutation : linkMutation;
-      // Both mutations invalidate personKeys.detail(userId) in their
-      // onSuccess, so no manual invalidation is needed here.
+      const mutation = shouldBeExplored ? linkMutation : unlinkMutation;
       await mutation.mutateAsync({ entranceId, caverId: userId });
-      setIsExplored(prev => !prev);
-    } catch (err) {
-      console.error('Error toggling explored status:', err);
+      setConfirmed({
+        key: explorationKey,
+        person: queryClient.getQueryData(personKeys.detail(userId)),
+        isExplored: shouldBeExplored
+      });
+      return true;
     } finally {
-      setIsExploredLoading(false);
+      requestsInFlight.current.delete(explorationKey);
     }
   };
 
-  return { isExplored, isExploredLoading, handleToggleExplored };
+  const isExploredLoading = [linkMutation, unlinkMutation].some(
+    ({ isPending, variables }) =>
+      isPending &&
+      variables?.entranceId === entranceId &&
+      variables?.caverId === userId
+  );
+
+  return {
+    isExplored: person ? isExplored : null,
+    isExploredLoading,
+    isProfileError: !person && personQuery.isError && !personQuery.isFetching,
+    retryProfile: personQuery.refetch,
+    updateExplored
+  };
 };
 
 export { useExplored };

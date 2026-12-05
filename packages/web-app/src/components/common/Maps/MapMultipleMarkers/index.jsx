@@ -54,7 +54,7 @@ MultipleMarkers.propTypes = {
   validPositions: PropTypes.arrayOf(PropTypes.shape({})).isRequired
 };
 
-const MapMultipleMarkers = ({ style, zoom, positions }) => {
+const MapMultipleMarkers = ({ style, sx, zoom, positions }) => {
   const validPositions = useMemo(
     () => filterValidPositions(positions),
     [positions]
@@ -64,9 +64,11 @@ const MapMultipleMarkers = ({ style, zoom, positions }) => {
   return (
     <CustomMapContainer
       wholePage={false}
+      rounded
       dragging={!isMobile} // For usability only use two fingers drag/zoom on mobile
       scrollWheelZoom={false}
       style={style}
+      sx={sx}
       zoom={zoom || 14}
       // Field-navigation helpers, only in fullscreen. The compass part of the
       // control self-degrades on non-touch devices.
@@ -81,6 +83,7 @@ const MapMultipleMarkers = ({ style, zoom, positions }) => {
 MapMultipleMarkers.propTypes = {
   positions: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   style: PropTypes.shape({}),
+  sx: PropTypes.shape({}),
   zoom: PropTypes.number
 };
 

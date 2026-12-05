@@ -1,10 +1,11 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
+import { Divider } from '@mui/material';
 
-import { EntityIcon } from '../../../pages/EntityCreation/entityConfig';
+import SectionCreateButton from '@/components/common/SectionCreateButton';
+import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
 import Alert from '../../common/Alert';
-import NewEntityButton from '../../common/NewEntityButton';
 
 const ScienceSection = ({ caveId }) => {
   const { formatMessage } = useIntl();
@@ -16,20 +17,23 @@ const ScienceSection = ({ caveId }) => {
       defaultExpanded
       title={formatMessage({ id: 'Science' })}
       icon={
-        <NewEntityButton
+        <SectionCreateButton
           to={`/ui/observations/import?caveId=${caveId}&locked=true`}
-          size="small"
+          label={formatMessage({ id: 'New' })}
           tooltip={formatMessage({ id: 'Import observations' })}
           icon={<EntityIcon iconType="scientific_observation" size={20} />}
         />
       }
       content={
-        <Alert
-          severity="info"
-          content={formatMessage({
-            id: 'Science data integration in progress.'
-          })}
-        />
+        <>
+          <Divider aria-hidden sx={{ mb: 1 }} />
+          <Alert
+            severity="info"
+            content={formatMessage({
+              id: 'Science data integration in progress.'
+            })}
+          />
+        </>
       }
     />
   );

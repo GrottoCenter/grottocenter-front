@@ -116,13 +116,8 @@ export const overridings = {
   // weight — relying on MUI's defaults left h1/h2 at 300 (light), which read as
   // washed out at large sizes.
   //
-  // Only h1 is fluid. It is the one level whose range is wide enough (26->32)
-  // for the stepping to be visible while resizing; every level below spans two
-  // pixels at most, where a clamp() costs a three-number contract and buys
-  // nothing you can see. Keeping the rest static also removes a whole class of
-  // bug: with a fluid level, it is its *minimum* — not its maximum — that has
-  // to clear the static level below, and getting that wrong inverts the
-  // hierarchy on phones only.
+  // Only h1 is fluid. The smaller heading roles use fixed sizes per breakpoint.
+  // The h1 minimum stays above the largest section title.
   //
   // The middle term mixes `rem` with `vw` (never `vw` alone) so browser zoom and
   // the user's default font size still scale the text — a `vw`-only value would
@@ -135,15 +130,17 @@ export const overridings = {
   typography: {
     fontFamily,
     h1: {
-      // 24.4 at 360px, 32 from 1200px up. The floor stays above h2 (23).
       fontSize: 'clamp(1.525rem, 1.26rem + 0.72vw, 2rem)',
       fontWeight: 600,
       lineHeight: 1.2
     },
     h2: {
-      fontSize: '1.4375rem', // 23
+      fontSize: '1.3125rem', // 21
       fontWeight: 550,
-      lineHeight: 1.2
+      lineHeight: 1.2,
+      '@media (min-width:600px)': {
+        fontSize: '1.4375rem' // 23
+      }
     },
     h3: {
       fontSize: '1.25rem', // 20

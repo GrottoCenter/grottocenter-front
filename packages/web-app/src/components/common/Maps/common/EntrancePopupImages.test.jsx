@@ -445,23 +445,28 @@ it('adapts portraits to the map width and remeasures the open popup after loadin
 });
 
 it.each([
-  [640, 320],
-  [320, 320]
-])('keeps a %s × %s image above the information', async (width, height) => {
-  apiGet.mockResolvedValue({ id: 1, name: 'Landscape', featuredFile: file });
-  mount();
-  open(1);
-  const image = await screen.findByAltText('Landscape');
-  Object.defineProperties(image, {
-    naturalWidth: { value: width },
-    naturalHeight: { value: height }
-  });
-  fireEvent.load(image);
-  expect(screen.getByTestId('entrance-popup')).toHaveAttribute(
-    'data-photo-layout',
-    'top'
-  );
-});
+  [640, 320, 2, 'contain'],
+  [320, 320, 1, 'cover'],
+  [600, 400, 4 / 3, 'cover']
+])(
+  'keeps a %s × %s image above the information',
+  async (width, height, aspectRatio, objectFit) => {
+    apiGet.mockResolvedValue({ id: 1, name: 'Landscape', featuredFile: file });
+    mount();
+    open(1);
+    const image = await screen.findByAltText('Landscape');
+    Object.defineProperties(image, {
+      naturalWidth: { value: width },
+      naturalHeight: { value: height }
+    });
+    fireEvent.load(image);
+    expect(screen.getByTestId('entrance-popup')).toHaveAttribute(
+      'data-photo-layout',
+      'top'
+    );
+    expect(image).toHaveStyle({ aspectRatio: String(aspectRatio), objectFit });
+  }
+);
 
 it('measures during an ongoing pan and waits for moveend before enabling autopan', async () => {
   apiGet.mockResolvedValue({ id: 1, name: 'Landscape', featuredFile: file });

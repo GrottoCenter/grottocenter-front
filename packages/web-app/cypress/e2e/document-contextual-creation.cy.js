@@ -164,14 +164,7 @@ describe('Contextual document creation', () => {
       cy.contains('[role="option"]', 'Test author').click();
       // Filling the form lets the query retry window elapse before this guard.
       cy.get('[data-testid="app-snackbar"]').should('not.exist');
-      // FixedContent scrolls smoothly. Finish scrolling before the click and
-      // prevent Cypress from starting another scroll in its nested container.
-      cy.get('[data-testid="document-submit"]').then(([button]) => {
-        button.scrollIntoView({ behavior: 'instant', block: 'center' });
-      });
-      cy.get('[data-testid="document-submit"]')
-        .should('be.visible')
-        .click({ scrollBehavior: false });
+      cy.clickDocumentSubmit();
       cy.wait('@createDocument')
         .its('request.body')
         .should(

@@ -19,7 +19,7 @@ const TitleRow = styled(Box)`
  * (page title / section title / subsection title).
  *
  * Size and outline level are deliberately decoupled:
- * - `variant="h5"` (16px/600) is the *visual* scale — the same token as
+ * - `titleVariant` defaults to `h5` (16px), the same visual scale as
  *   `FormSection` in the entity forms, which labels the equivalent thing (a
  *   group of fields vs. a group of properties). Keep the two in step.
  * - `component` is the *outline* level, and defaults to `h3` — correct inside a
@@ -29,7 +29,9 @@ const TitleRow = styled(Box)`
 const InfoSection = ({
   title,
   icon = null,
+  titleAction = null,
   titleColor = undefined,
+  titleVariant = 'h5',
   component = 'h3',
   children
 }) => (
@@ -37,9 +39,13 @@ const InfoSection = ({
     {title && (
       <TitleRow>
         {icon}
-        <Typography variant="h5" component={component} color={titleColor}>
+        <Typography
+          variant={titleVariant}
+          component={component}
+          color={titleColor}>
           {title}
         </Typography>
+        {titleAction}
       </TitleRow>
     )}
     {children}
@@ -49,7 +55,9 @@ const InfoSection = ({
 InfoSection.propTypes = {
   title: PropTypes.string,
   icon: PropTypes.node,
+  titleAction: PropTypes.node,
   titleColor: PropTypes.string,
+  titleVariant: PropTypes.oneOf(['h4', 'h5']),
   component: PropTypes.elementType,
   children: PropTypes.node.isRequired
 };

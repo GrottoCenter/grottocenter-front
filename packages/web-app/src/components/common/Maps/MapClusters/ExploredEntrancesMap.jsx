@@ -63,7 +63,7 @@ const ExploredEntrancesMap = ({ userId }) => {
       <Skeleton
         variant="rectangular"
         height={400}
-        sx={{ mb: 2, borderRadius: 1 }}
+        sx={{ mb: 2, borderRadius: 2 }}
       />
     );
   }
@@ -73,6 +73,7 @@ const ExploredEntrancesMap = ({ userId }) => {
     <Box sx={{ mb: 2 }}>
       <CustomMapContainer
         wholePage={false}
+        rounded
         center={initialCenter}
         zoom={5} // placeholder until BoundsFitter fits to the points
         dragging={!isMobile}

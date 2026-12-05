@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useParams, useNavigate } from 'react-router-dom';
 import Skeleton from '@mui/material/Skeleton';
-import { Button, Card, CircularProgress } from '@mui/material';
+import { Box, Button, Card, CircularProgress } from '@mui/material';
 import { useIntl } from 'react-intl';
 import { Download } from '@mui/icons-material';
 import CreateIcon from '@mui/icons-material/Create';
@@ -269,7 +269,12 @@ const Massif = ({
                   massif?.names?.[0]?.language) && (
                   <ScrollableContent
                     content={
-                      <>
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 1.5
+                        }}>
                         {massif.isSensitive && (
                           <Alert
                             icon={
@@ -287,6 +292,7 @@ const Massif = ({
                           <MapMassif
                             massifId={massifIdInt}
                             geogPolygon={massif?.geogPolygon}
+                            title={formatMessage({ id: 'Location' })}
                           />
                         )}
                         <ContributionMetadata
@@ -297,8 +303,9 @@ const Massif = ({
                           language={
                             massif?.language ?? massif?.names?.[0]?.language
                           }
+                          sx={{ mt: 0 }}
                         />
-                      </>
+                      </Box>
                     }
                   />
                 )}

@@ -7,6 +7,7 @@ import { DocumentFileErrorPropTypes } from '@/types/document.type';
 import { useFileFormats } from '@/hooks';
 import ErrorsList from './ErrorsList';
 import {
+  getFileSizeError,
   IS_DELETED,
   isRetainedFile,
   IS_NEW,
@@ -83,17 +84,7 @@ const AddFileForm = ({
   const handleRejections = rejections => {
     const messages = rejections.map(({ fileName, reasons }) => {
       if (reasons.includes(REJECTION_REASONS.TOO_LARGE)) {
-        return formatMessage(
-          {
-            id: 'error on file size',
-            defaultMessage:
-              'The following file is too big: {file}. Max accepted size: {maxSize}'
-          },
-          {
-            file: fileName,
-            maxSize: `${MAX_SIZE_OF_UPLOADED_FILES / 1000000} Mo`
-          }
-        );
+        return getFileSizeError(fileName, formatMessage);
       }
       if (reasons.includes(REJECTION_REASONS.TYPE_NOT_ACCEPTED)) {
         return formatMessage(

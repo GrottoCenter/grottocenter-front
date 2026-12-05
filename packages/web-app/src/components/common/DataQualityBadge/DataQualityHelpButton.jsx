@@ -7,11 +7,13 @@ import DataQualityComputeDetails from './DataQualityComputeDetails';
 const DataQualityHelpButton = () => {
   const [anchor, setAnchor] = useState(null);
   const { formatMessage } = useIntl();
+  const title = formatMessage({ id: 'Data quality computation' });
 
   return (
     <>
       <IconButton
         size="small"
+        aria-label={title}
         sx={{ color: 'text.secondary' }}
         onClick={e => setAnchor(e.currentTarget)}>
         <HelpOutlineOutlinedIcon fontSize="small" />
@@ -28,7 +30,7 @@ const DataQualityHelpButton = () => {
             pt: 1
           }}>
           <Typography variant="h4" component="h2">
-            {formatMessage({ id: 'Data quality computation' })}
+            {title}
           </Typography>
         </Box>
         <Divider />
