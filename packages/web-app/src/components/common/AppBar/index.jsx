@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
-import { matchPath, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar as MuiAppBar,
   Box,
@@ -16,10 +16,7 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { alpha, styled } from '@mui/material/styles';
 
-import getRouterBasename, {
-  getRouterRelativePathname
-} from '@/utils/getRouterBasename';
-import { isInstalledApp } from '@/utils/installedApp';
+import { hasPreviousAppPage, isInstalledApp } from '@/utils/installedApp';
 import {
   displayLoginDialog,
   hideLoginDialog,
@@ -114,29 +111,6 @@ const ActionsGroup = styled('div')(({ theme }) => ({
   }
 }));
 
-const hasPreviousAppPage = () => {
-  const { history, location, navigation } = window;
-  if (!navigation) {
-    // React Router starts its index at zero on a fresh page and increments
-    // it on push. The history length also counts entries ahead of this one.
-    return history.state?.idx > 0;
-  }
-
-  if (!navigation.canGoBack) return false;
-  const previousUrl =
-    navigation.entries()[navigation.currentEntry.index - 1]?.url;
-  if (!previousUrl) return false;
-
-  const previous = new URL(previousUrl);
-  const relativePath = getRouterRelativePathname(previous.pathname);
-  return (
-    previous.origin === location.origin &&
-    getRouterBasename(previous.pathname) ===
-      getRouterBasename(location.pathname) &&
-    (relativePath === '/' || matchPath('/ui/*', relativePath) !== null)
-  );
-};
-
 const AppBar = () => {
   const dispatch = useDispatch();
   const { formatMessage } = useIntl();
@@ -150,7 +124,8 @@ const AppBar = () => {
   const { width: sideMenuOffset, transition } = useSideMenuOffset();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const isInstalled = isInstalledApp();
-  const showPreviousPage = !isSearchOpen && isInstalled && hasPreviousAppPage();
+  const showPreviousPage =
+    !isSearchOpen && isInstalled && hasPreviousAppPage(window);
   const previousPageLabel = formatMessage({ id: 'Previous page' });
 
   const openSearch = useCallback(() => setIsSearchOpen(true), []);
@@ -196,8 +171,11 @@ const AppBar = () => {
               // Seven controls can share the toolbar when signed in offline.
               [theme.breakpoints.down(420)]: {
                 px: 0.5,
-                '& > [data-app-bar-controls]': { m: 0, gap: 0 },
+                '& > [data-app-bar-controls]': { m: 0, gap: 0, minWidth: 0 },
                 [`& > [data-app-bar-controls] > .${iconButtonClasses.root}`]: {
+                  width: 44,
+                  // A scrollbar can leave less than 316px for seven buttons
+                  // and the toolbar padding in a 320px window.
                   minWidth: 42,
                   minHeight: 44,
                   m: 0,

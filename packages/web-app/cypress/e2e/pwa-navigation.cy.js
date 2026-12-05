@@ -75,21 +75,32 @@ describe('PWA navigation and detail breadcrumbs', () => {
       Object.defineProperty(win.navigator, 'onLine', { value: false });
       win.dispatchEvent(new win.Event('offline'));
     });
-    cy.get(previousPageButton)
-      .closest('header')
-      .should(([header]) => {
-        const { left, right } = header.getBoundingClientRect();
-        const viewportRight = header.ownerDocument.documentElement.clientWidth;
-        const controls = header.querySelectorAll(
-          '[data-app-bar-controls] > :is(button, a[href])'
-        );
-        expect(controls.length).to.equal(7);
-        controls.forEach(control => {
-          const bounds = control.getBoundingClientRect();
-          expect(bounds.left).to.be.at.least(left);
-          expect(bounds.right).to.be.at.most(Math.min(right, viewportRight));
+    const checkToolbar = minWidth => {
+      cy.get(previousPageButton)
+        .closest('header')
+        .should(([header]) => {
+          const { left, right } = header.getBoundingClientRect();
+          const viewportRight =
+            header.ownerDocument.documentElement.clientWidth;
+          const controls = header.querySelectorAll(
+            '[data-app-bar-controls] > :is(button, a[href])'
+          );
+          expect(controls.length).to.equal(7);
+          controls.forEach(control => {
+            const bounds = control.getBoundingClientRect();
+            expect(bounds.width).to.be.at.least(minWidth);
+            expect(bounds.height).to.be.at.least(44);
+            expect(bounds.left).to.be.at.least(left);
+            expect(bounds.right).to.be.at.most(Math.min(right, viewportRight));
+          });
         });
-      });
+    };
+
+    checkToolbar(42);
+    cy.document().then(doc => {
+      doc.documentElement.style.setProperty('scrollbar-width', 'none');
+    });
+    checkToolbar(44);
   });
 
   it('keeps the previous page button out of a regular browser tab', () => {

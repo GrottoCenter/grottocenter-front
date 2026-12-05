@@ -16,6 +16,7 @@ import PageTabs from '@/components/common/Layouts/PageTabs';
 import RecentChangesSection from '@/components/appli/RecentChanges/Section';
 import { useRecentChangesTabs } from '@/hooks/useRecentChangesTabs';
 import { getRegionIsoCode } from '@/utils/recentChanges';
+import getLocalizedCountryName from '@/helpers/countryName';
 import CustomIcon from '../../common/CustomIcon';
 
 import Guidelines from '../Guidelines';
@@ -27,7 +28,6 @@ import SectionStack from '../../common/Layouts/SectionStack';
 import ResponsiveActions from '../../common/Layouts/ResponsiveActions';
 import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
 import FetchErrorState from '../../common/FetchErrorState';
-import getLocalizedCountryName from '../../../helpers/countryName';
 import GuidelinePropTypes from '../../../types/guideline.type';
 import { CoordinatesMarker } from '../../common/Maps/common/Markers/Components';
 import {
