@@ -28,7 +28,12 @@ vi.mock('@/hooks', () => ({
 }));
 
 vi.mock('@/components/common/Layouts/PageHeader', () => ({
-  default: ({ actions }) => <div>{actions}</div>
+  default: ({ actions, subheader }) => (
+    <div>
+      {subheader}
+      {actions}
+    </div>
+  )
 }));
 
 vi.mock('@/components/common/Layouts/ResponsiveActions', () => ({
@@ -57,6 +62,20 @@ vi.mock('@/components/common/card/Deleted', () => ({
 
 vi.mock('./AuthorBody', () => ({ default: () => null }));
 vi.mock('./CaverBody', () => ({ default: () => null }));
+
+it.each([
+  [9, true],
+  [42, false]
+])('shows the profile label for the owner only (person %s)', (id, isOwner) => {
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <Person isLoading={false} person={{ id, type: 'CAVER' }} />
+    </IntlProvider>
+  );
+
+  expect(screen.getByRole('button', { name: 'Edit properties' })).toBeVisible();
+  expect(Boolean(screen.queryByText(messages['Your profile']))).toBe(isOwner);
+});
 
 describe('Person permanent deletion', () => {
   beforeEach(() => {

@@ -140,22 +140,6 @@ const Person = ({
   const canMessage =
     !canEdit && userId && !isAuthor && !person?.isBanned && !person?.isDeleted;
 
-  let titleAdornment = null;
-  if (canEdit) {
-    titleAdornment = (
-      <Chip
-        label={formatMessage({ id: 'You' }).toUpperCase()}
-        color="secondary"
-        sx={{
-          fontSize: '0.875rem',
-          letterSpacing: 1.5,
-          color: '#fff',
-          fontWeight: 700
-        }}
-      />
-    );
-  }
-
   const actions = person ? (
     <ResponsiveActions
       items={[
@@ -197,13 +181,24 @@ const Person = ({
     <PageContainer>
       {/* Keep the header whenever we have a person to describe (even if a
           subsequent fetch errored on a stale entity) or while loading — so
-          the user retains title, chip and actions. Only hide it when there's
+          the user retains the title and actions. Only hide it when there's
           nothing to show: an error with no person in the store. */}
       {(isLoading || person) && (
         <PageHeader
           title={isLoading ? undefined : title}
           icon={<CustomIcon type="person" />}
-          titleAdornment={titleAdornment}
+          subheader={
+            canEdit &&
+            !isLoading && (
+              <Chip
+                label={formatMessage({ id: 'Your profile' })}
+                size="small"
+                variant="outlined"
+                color="primary"
+                sx={{ alignSelf: 'flex-start' }}
+              />
+            )
+          }
           actions={actions}
         />
       )}
