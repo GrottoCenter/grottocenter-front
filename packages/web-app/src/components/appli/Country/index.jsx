@@ -4,13 +4,14 @@ import Skeleton from '@mui/material/Skeleton';
 import { useIntl } from 'react-intl';
 import { Marker } from 'react-leaflet';
 import { Box, Button, Card, CircularProgress } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Download } from '@mui/icons-material';
 import ShareIcon from '@mui/icons-material/Share';
 import { useNavigate } from 'react-router-dom';
 import { isMobile } from 'react-device-detect';
 import { useUserProperties } from '@/hooks/useUserProperties';
 import { useSubscriptionAction } from '@/hooks/useSubscriptionAction';
+import AppLink from '@/components/common/AppLink';
+import PageBreadcrumbs from '@/components/common/Layouts/PageBreadcrumbs';
 import PageTabs from '@/components/common/Layouts/PageTabs';
 import RecentChangesSection from '@/components/appli/RecentChanges/Section';
 import { useRecentChangesTabs } from '@/hooks/useRecentChangesTabs';
@@ -117,15 +118,12 @@ const Country = ({
     />
   ) : null;
 
-  const subheader = (
-    <Button
-      variant="outlined"
-      onClick={() => navigate('/ui/countries')}
-      startIcon={<ArrowBackIcon />}
-      size="small"
-      color="primary">
-      {formatMessage({ id: 'Back to List' })}
-    </Button>
+  const breadcrumb = (
+    <PageBreadcrumbs>
+      <AppLink to="/ui/countries" underline="hover" color="inherit">
+        {formatMessage({ id: 'Countries' })}
+      </AppLink>
+    </PageBreadcrumbs>
   );
 
   const tabs = useRecentChangesTabs();
@@ -136,7 +134,7 @@ const Country = ({
         <PageHeader
           title={title}
           icon={<CustomIcon type="country" />}
-          subheader={subheader}
+          subheader={breadcrumb}
           actions={actions}
         />
         {isLoading && (

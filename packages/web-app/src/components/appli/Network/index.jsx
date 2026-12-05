@@ -3,14 +3,8 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useParams } from 'react-router-dom';
 import Skeleton from '@mui/material/Skeleton';
-import {
-  Box,
-  Breadcrumbs,
-  Card,
-  CircularProgress,
-  useMediaQuery
-} from '@mui/material';
-import { NavigateNext, Download } from '@mui/icons-material';
+import { Box, Card, CircularProgress, useMediaQuery } from '@mui/material';
+import { Download } from '@mui/icons-material';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ShareIcon from '@mui/icons-material/Share';
@@ -18,6 +12,9 @@ import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import NetworkDefinitionHelp from '@/components/common/NetworkDefinitionHelp';
+import PageBreadcrumbs, {
+  BREADCRUMB_ROW_SX
+} from '@/components/common/Layouts/PageBreadcrumbs';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import { useUserProperties } from '@/hooks/useUserProperties';
 import AppLink from '../../common/AppLink';
@@ -166,28 +163,19 @@ export const Network = ({
 
   const breadcrumb =
     country || (cave?.massifs?.length ?? 0) > 0 ? (
-      <Breadcrumbs separator={<NavigateNext fontSize="inherit" />}>
+      <PageBreadcrumbs>
         {country && (
           <AppLink
             to={`/ui/countries/${country}`}
             underline="hover"
             color="inherit"
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: { xs: '2px', md: '4px' }
-            }}>
+            sx={BREADCRUMB_ROW_SX}>
             <CustomIcon type="country" size={16} />
             {country}
           </AppLink>
         )}
         {(cave?.massifs?.length ?? 0) > 0 && (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: { xs: '2px', md: '4px' }
-            }}>
+          <Box sx={BREADCRUMB_ROW_SX}>
             {cave.massifs.map((massif, index) => (
               <React.Fragment key={massif.id}>
                 {index > 0 && <span>·</span>}
@@ -195,11 +183,7 @@ export const Network = ({
                   to={`/ui/massifs/${massif.id}`}
                   underline="hover"
                   color="inherit"
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: { xs: '2px', md: '4px' }
-                  }}>
+                  sx={BREADCRUMB_ROW_SX}>
                   <CustomIcon type="massif" size={16} />
                   {massif.name}
                 </AppLink>
@@ -207,7 +191,7 @@ export const Network = ({
             ))}
           </Box>
         )}
-      </Breadcrumbs>
+      </PageBreadcrumbs>
     ) : null;
 
   const tabs = [

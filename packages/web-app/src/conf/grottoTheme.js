@@ -229,14 +229,6 @@ export const overridings = {
         // nested media query for phones, which reading a single key drops.
         root: ({ theme }) => ({
           ...theme.typography.body2
-        }),
-        separator: ({ theme }) => ({
-          marginLeft: theme.spacing(0.25),
-          marginRight: theme.spacing(0.25),
-          [theme.breakpoints.up('md')]: {
-            marginLeft: theme.spacing(1),
-            marginRight: theme.spacing(1)
-          }
         })
       }
     },

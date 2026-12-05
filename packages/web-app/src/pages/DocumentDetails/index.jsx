@@ -1,13 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
-import {
-  Box,
-  Breadcrumbs,
-  Divider,
-  Skeleton,
-  Stack,
-  Typography
-} from '@mui/material';
+import { Box, Divider, Skeleton, Stack, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
@@ -18,10 +11,13 @@ import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 import NewspaperIcon from '@mui/icons-material/Newspaper';
 import ShareIcon from '@mui/icons-material/Share';
 import LinkIcon from '@mui/icons-material/Link';
-import { NavigateNext } from '@mui/icons-material';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
+import PageBreadcrumbs, {
+  BREADCRUMB_ROW_SX
+} from '@/components/common/Layouts/PageBreadcrumbs';
+import { PAGE_TITLE_STACK_SX } from '@/components/common/Layouts/PageTitle';
 import OrganizationIcon from '@/components/common/OrganizationIcon';
 import { LicenseBadge } from '@/components/common/LicenseTag';
 import { DEFAULT_DOCUMENT_LICENSE } from '@/components/common/LicenseTag/helpers';
@@ -514,20 +510,16 @@ const Document = ({
       DOCUMENT_TYPE_ICONS[documentData.parent.type]) ||
     DOCUMENT_TYPE_FALLBACK_ICON;
   const breadcrumb = documentData?.parent ? (
-    <Breadcrumbs separator={<NavigateNext fontSize="inherit" />}>
+    <PageBreadcrumbs>
       <AppLink
         to={`/ui/documents/${documentData.parent.id}`}
         underline="hover"
         color="inherit"
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: { xs: '4px', md: '6px' }
-        }}>
+        sx={BREADCRUMB_ROW_SX}>
         <ParentTypeIcon sx={{ fontSize: 'inherit' }} />
         {documentData.parent.title}
       </AppLink>
-    </Breadcrumbs>
+    </PageBreadcrumbs>
   ) : null;
 
   // A collection is the root of its hierarchy, so its subheader slot is free for
@@ -645,7 +637,7 @@ const Document = ({
   return (
     <DocumentContainer>
       {isPreview ? (
-        <Box sx={{ mb: 1.5 }}>
+        <Box sx={{ ...PAGE_TITLE_STACK_SX, mb: 1.5 }}>
           <Box
             sx={{
               display: 'flex',
