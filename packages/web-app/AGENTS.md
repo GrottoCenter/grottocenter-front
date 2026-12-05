@@ -499,6 +499,9 @@ const MyComponent = () => {
   sit bottom-right; below `sm`, the row reverses the **DOM order** and stacks
   full-width buttons, primary first, with at least 44px touch targets. Do not
   recreate this with CSS ordering, button widths, or local footer margins.
+- In dialog and form footers, use `variant="outlined"` for secondary actions,
+  including Cancel, and `variant="contained"` for the primary action. Set the
+  variants explicitly when supplying custom MUI buttons.
 - When `actions` already contains `FormActionRow` or `ResponsiveActionRow`,
   set `stackActionsOnMobile={false}` on the shell to avoid double ordering.
 - Use `ConfirmationDialog`'s `isBusy`, `disabled`, `confirmLabel`, and `color`

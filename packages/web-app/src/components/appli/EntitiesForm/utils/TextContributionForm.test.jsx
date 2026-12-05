@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { configureStore } from '@reduxjs/toolkit';
+import messages from '@/../public/lang/en.json';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import CreateDescriptionForm from '../Description';
@@ -16,19 +17,6 @@ vi.mock('@/hooks', () => ({
     ]
   })
 }));
-
-const messages = {
-  Title: 'Title',
-  Text: 'Text',
-  Language: 'Language',
-  Required: 'Required',
-  Create: 'Create',
-  Update: 'Update',
-  Cancel: 'Cancel',
-  English: 'English',
-  French: 'French',
-  'form.maxLength': 'Maximum {limit} characters ({count} entered).'
-};
 
 const forms = [
   ['description', CreateDescriptionForm],
@@ -107,6 +95,132 @@ describe.each(forms)('%s text contribution form', (name, Component) => {
       )
     );
   });
+});
+
+it('preserves the source when previewing and submits a labeled link', async () => {
+  const onSubmit = vi.fn();
+  renderForm(
+    <CreateLocationForm
+      isNewLocation={false}
+      values={{
+        title: 'Approach',
+        body: '# Route\n\nReach the entrance.',
+        language: 'eng'
+      }}
+      onSubmit={onSubmit}
+    />
+  );
+  const body = screen.getByRole('textbox', { name: /Text/ });
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(
+    screen.getByRole('heading', { name: 'Route', level: 5 })
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('tab', { name: 'Write' }));
+  expect(body).toHaveValue('# Route\n\nReach the entrance.');
+  body.setSelectionRange(19, 27);
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+  expect(screen.getByRole('textbox', { name: /Address/ })).toBeVisible();
+  fireEvent.change(screen.getByRole('textbox', { name: 'Text' }), {
+    target: { value: 'porche' }
+  });
+  fireEvent.change(screen.getByRole('textbox', { name: /Address/ }), {
+    target: { value: '/ui/entrances/170585' }
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(onSubmit).not.toHaveBeenCalled();
+  const expected = '# Route\n\nReach the [porche](/ui/entrances/170585).';
+  expect(body).toHaveValue(expected);
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(screen.getByRole('link', { name: 'porche' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+  await waitFor(() =>
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ body: expected }),
+      expect.anything()
+    )
+  );
+});
+
+it('reveals and focuses a required body when submitting from an empty preview', async () => {
+  const onSubmit = vi.fn();
+  renderForm(<CreateHistoryForm isNewHistory onSubmit={onSubmit} />);
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(screen.getByText('Nothing to preview yet.')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+  const body = await screen.findByRole('textbox', { name: /Text/ });
+  expect(body).toHaveFocus();
+  expect(body).toHaveAttribute('aria-invalid', 'true');
+  expect(onSubmit).not.toHaveBeenCalled();
+
+  fireEvent.change(body, { target: { value: 'Corrected body' } });
+  await waitFor(() => expect(body).toHaveAttribute('aria-invalid', 'false'));
+  expect(body).toBeVisible();
+  expect(screen.getByRole('tab', { name: 'Write' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  );
+});
+
+it.each([
+  ['www.example.org', 'https://www.example.org', 'https://www.example.org/'],
+  [
+    'person@example.org',
+    'mailto:person@example.org',
+    'mailto:person@example.org'
+  ],
+  [
+    'https://example.org/cave(1).pdf',
+    'https://example.org/cave\\(1\\).pdf',
+    'https://example.org/cave(1).pdf'
+  ]
+])('inserts a usable link for %s', (address, markdownAddress, href) => {
+  renderForm(<CreateHistoryForm isNewHistory onSubmit={vi.fn()} />);
+  const body = screen.getByRole('textbox', { name: /Text/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+  const addressField = screen.getByRole('textbox', { name: /Address/ });
+
+  fireEvent.change(addressField, { target: { value: 'not an address' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(addressField).toHaveAttribute('aria-invalid', 'true');
+  expect(body).toHaveValue('');
+
+  fireEvent.change(addressField, { target: { value: address } });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(body).toHaveValue(`[${address}](${markdownAddress})`);
+  fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+  expect(screen.getByRole('link', { name: address })).toHaveAttribute(
+    'href',
+    href
+  );
+});
+
+it('inserts a link at the textarea selection in a contribution with Windows line endings', () => {
+  renderForm(
+    <CreateHistoryForm
+      isNewHistory={false}
+      values={{
+        body: 'Before\r\n\r\nFirst line\r\n\r\nsecond line after.',
+        language: 'eng'
+      }}
+      onSubmit={vi.fn()}
+    />
+  );
+  const body = screen.getByRole('textbox', { name: /Text/ });
+  body.setSelectionRange(
+    body.value.indexOf('First'),
+    body.value.indexOf(' after')
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Link' }));
+  expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue(
+    'First line second line'
+  );
+  fireEvent.change(screen.getByRole('textbox', { name: /Address/ }), {
+    target: { value: '/ui/entrances/170585' }
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Insert link' }));
+  expect(body).toHaveValue(
+    'Before\n\n[First line second line](/ui/entrances/170585) after.'
+  );
 });
 
 it('rejects empty required fields, focuses the title and allows correction', async () => {

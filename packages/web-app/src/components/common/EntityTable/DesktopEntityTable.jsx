@@ -29,6 +29,7 @@ import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import SearchOffIcon from '@mui/icons-material/SearchOff';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import ViewListIcon from '@mui/icons-material/ViewList';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 import { useMeasuredHeight } from '../../../hooks';
 import useOpenLink from '../../../hooks/useOpenLink';
 
@@ -64,21 +65,6 @@ const INLINE_PAGINATION_SX = {
   [`& .${tablePaginationClasses.toolbar} .${tablePaginationClasses.actions}`]: {
     ml: 0
   }
-};
-
-// MUI ships this as `visuallyHidden`, but only from @mui/utils, which is a
-// transitive dependency here — inlined rather than promoting a whole package to
-// a direct one for a single style object.
-const VISUALLY_HIDDEN = {
-  border: 0,
-  clip: 'rect(0 0 0 0)',
-  height: '1px',
-  margin: -1,
-  overflow: 'hidden',
-  padding: 0,
-  position: 'absolute',
-  whiteSpace: 'nowrap',
-  width: '1px'
 };
 
 // Nearest ancestor that actually scrolls vertically. The table sits in one on

@@ -21,6 +21,8 @@ const fontSources = Object.fromEntries(
   Object.entries({
     regular: 'NotoSans-Regular',
     bold: 'NotoSans-Bold',
+    italic: 'NotoSans-Italic',
+    boldItalic: 'NotoSans-BoldItalic',
     arabic: 'NotoSansArabic-Regular',
     hebrew: 'NotoSansHebrew-Regular',
     japanese: 'NotoSansJP',
@@ -32,6 +34,102 @@ const fontSources = Object.fromEntries(
   ])
 );
 const intl = createIntl({ locale: 'en', messages });
+
+it('renders Markdown, preserving link destinations and line height with inline icons', async () => {
+  const relativeUrl =
+    'https://staging.grottocenter.org/pr/1688/ui/entrances/170585';
+  const absoluteUrl = 'https://grottocenter.org/ui/entrances/170585';
+  const body = [
+    '# Smaller heading',
+    '',
+    'Baseline first',
+    'Relative [porche](/ui/entrances/170585)',
+    'Baseline middle',
+    'Absolute [porche](https://grottocenter.org/ui/entrances/170585)',
+    'Baseline last',
+    '',
+    '- **Bold** and *italic notes*',
+    '',
+    '| Location | Time |',
+    '| --- | ---: |',
+    '| Village | 15 min |',
+    '',
+    ...Array.from(
+      { length: 60 },
+      (_line, index) => `Approach line ${index + 1}`
+    ),
+    '',
+    'Further details[^survey]',
+    '',
+    '[^survey]: Survey note'
+  ].join('\n');
+  const model = buildMassifPdfModel({
+    entity: {
+      id: 1,
+      name: 'Example massif',
+      descriptions: [{ id: 1, title: 'Description title', body }]
+    },
+    sections: { descriptions: true },
+    documents: [],
+    attachments: [],
+    intl
+  });
+  model.source = 'https://staging.grottocenter.org/pr/1688/ui/massifs/1';
+  const icon = await sharp(path.resolve('src/assets/icons/entrance.svg'))
+    .resize(48, 48)
+    .png()
+    .toBuffer();
+  model.brand = {
+    inlineIcons: {
+      entrances: `data:image/png;base64,${icon.toString('base64')}`
+    }
+  };
+
+  const task = getDocument({
+    data: await generateEntityPdf(model, [], { fontSources }),
+    standardFontDataUrl: `${path.resolve('../../node_modules/pdfjs-dist/standard_fonts')}/`
+  });
+  try {
+    const pdf = await task.promise;
+    expect(pdf.numPages).toBeGreaterThan(1);
+    const first = await pdf.getPage(1);
+    const { items } = await first.getTextContent();
+    const names = items
+      .map(item => item.str)
+      .join(' ')
+      .replace(/\s+/g, ' ');
+    expect(names).toContain('Smaller heading');
+    expect(names).toContain('Bold and italic notes');
+    expect(names).toContain('Village');
+    expect(names).not.toContain('**Bold**');
+    expect(
+      items.find(item => item.str === 'Smaller heading').height
+    ).toBeLessThan(items.find(item => item.str === 'Description title').height);
+    const lineY = label =>
+      items.find(item => item.str.startsWith(label)).transform[5];
+    const leading = lineY('Baseline first') - lineY('Relative');
+    expect(lineY('Relative') - lineY('Baseline middle')).toBeCloseTo(leading);
+    expect(lineY('Baseline middle') - lineY('Absolute')).toBeCloseTo(leading);
+    expect(lineY('Absolute') - lineY('Baseline last')).toBeCloseTo(leading);
+    const links = await first.getAnnotations();
+    for (const url of [relativeUrl, absoluteUrl]) {
+      const annotations = links.filter(link => link.url === url);
+      expect(
+        annotations.some(({ rect }) => Math.abs(rect[2] - rect[0] - 7) < 0.1)
+      ).toBe(true);
+      expect(annotations.some(({ rect }) => rect[2] - rect[0] > 15)).toBe(true);
+    }
+    const last = await pdf.getPage(pdf.numPages);
+    const lastPageText = (await last.getTextContent()).items
+      .map(item => item.str)
+      .join(' ');
+    expect(lastPageText).toContain('Approach line 60');
+    expect(lastPageText).toContain('Survey note');
+    expect(lastPageText).not.toContain('Footnotes');
+  } finally {
+    await task.destroy();
+  }
+}, 20000);
 
 it.each([0, 2])(
   'renders every statistics count without duplicate keys when all counts equal %s',
