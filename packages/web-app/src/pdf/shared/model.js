@@ -3,6 +3,7 @@ import { formatDocumentReference } from '@/utils/documentReference';
 import { findDocumentPdfUrl, isPdfUrl } from '@/utils/pdfUrl';
 import { getMediaThumbnailSources, isGalleryFile } from '@/utils/mediaUtils';
 import { withBase } from '@/utils/publicUrl';
+import { parseContributionMarkdown } from '@/utils/contributionMarkdown';
 import {
   decodeFileName,
   isImageFile,
@@ -10,6 +11,8 @@ import {
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 export const active = items => (items ?? []).filter(item => !item.isDeleted);
+export const isMarkdownPdfSection = key =>
+  ['descriptions', 'locations', 'histories', 'comments'].includes(key);
 export const entityUrl = (
   route,
   id,
@@ -141,7 +144,7 @@ export const getPdfInlineDocuments = (documents, intl, origin) =>
     }
   );
 
-export const contribution = (item, intl) => {
+export const contribution = (item, intl, withMarkdown = false) => {
   const date = value => {
     if (!value) return '';
     const parsed = new Date(value);
@@ -150,7 +153,14 @@ export const contribution = (item, intl) => {
   return {
     id: item.id,
     title: item.title ?? '',
-    body: item.body ?? '',
+    // The browser Markdown parser uses the DOM to decode HTML entities.
+    // Pass its tree as the body so the PDF worker only handles layout.
+    body:
+      withMarkdown && item.body
+        ? parseContributionMarkdown(item.body, {
+            footnotesLabel: intl.formatMessage({ id: 'markdown.footnotes' })
+          })
+        : (item.body ?? ''),
     metadata: [
       item.author &&
         `${personName(item.author)} (${date(item.dateInscription)})`,
@@ -232,7 +242,9 @@ export const makePdfBlock = (key, label, items, intl) => ({
   key,
   type: 'contributions',
   title: intl.formatMessage({ id: label }),
-  items: active(items).map(item => contribution(item, intl))
+  items: active(items).map(item =>
+    contribution(item, intl, isMarkdownPdfSection(key))
+  )
 });
 
 export const makeEntityPdfModel = ({

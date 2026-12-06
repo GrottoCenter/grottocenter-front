@@ -153,6 +153,7 @@ const Comment = ({
             }
             secondary={
               <Contribution
+                markdownHeadingLevel={comment.title ? 5 : 3}
                 author={comment.author}
                 body={comment.body}
                 dateInscription={comment.dateInscription}

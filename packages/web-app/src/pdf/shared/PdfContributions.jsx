@@ -1,6 +1,7 @@
 import { View, Text, Link } from '@react-pdf/renderer';
 import PropTypes from 'prop-types';
 import { PdfBlockType, PdfContributionType, PdfModelType } from './pdfTypes';
+import { PdfContributionMarkdown } from './PdfContributionMarkdown';
 import { PdfGraphic } from './PdfGraphic';
 import { Heading, LinkedText } from './PdfText';
 import { usePdfStyles } from './styles';
@@ -93,43 +94,60 @@ export const Blocks = ({ blocks, model }) => {
       {block.type === 'links' ? (
         <EntityLinks items={block.items} model={model} />
       ) : (
-        block.items.map(item => (
-          <View key={item.id} style={styles.contribution}>
-            {item.title && (
-              <Text style={styles.subheading} minPresenceAhead={24}>
-                {item.title}
-              </Text>
-            )}
-            {item.body && <LinkedText>{item.body}</LinkedText>}
-            {item.details?.map(detail => (
-              <View
-                key={detail.key ?? detail.label}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 5,
-                  marginTop: 3
-                }}
-                wrap={false}>
-                <PdfGraphic
-                  graphic={model.brand?.icons?.[detail.icon]}
-                  size={16}
-                />
-                <Text style={styles.propertyLabelText}>{detail.label}</Text>
-                <Text style={{ fontSize: 10, flex: 1 }}>{detail.value}</Text>
-              </View>
-            ))}
-            {item.obstacles.length > 0 && (
-              <View>
-                <RiggingRows item={item} />
-                <Text style={styles.metadata}>
-                  {model.labels['Notation legends']}: {model.legends}
+        block.items.map(item => {
+          const hasMarkdown = item.body?.type === 'root';
+          return (
+            <View key={item.id} style={styles.contribution}>
+              {item.title && (
+                <Text
+                  style={[
+                    styles.subheading,
+                    hasMarkdown && styles.markdownContributionTitle
+                  ]}
+                  minPresenceAhead={24}>
+                  {item.title}
                 </Text>
-              </View>
-            )}
-            <Text style={styles.metadata}>{item.metadata}</Text>
-          </View>
-        ))
+              )}
+              {item.body &&
+                (hasMarkdown ? (
+                  <PdfContributionMarkdown
+                    tree={item.body}
+                    pageUrl={model.source}
+                    icons={model.brand?.inlineIcons}
+                  />
+                ) : (
+                  <LinkedText>{item.body}</LinkedText>
+                ))}
+              {item.details?.map(detail => (
+                <View
+                  key={detail.key ?? detail.label}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    marginTop: 3
+                  }}
+                  wrap={false}>
+                  <PdfGraphic
+                    graphic={model.brand?.icons?.[detail.icon]}
+                    size={16}
+                  />
+                  <Text style={styles.propertyLabelText}>{detail.label}</Text>
+                  <Text style={{ fontSize: 10, flex: 1 }}>{detail.value}</Text>
+                </View>
+              ))}
+              {item.obstacles.length > 0 && (
+                <View>
+                  <RiggingRows item={item} />
+                  <Text style={styles.metadata}>
+                    {model.labels['Notation legends']}: {model.legends}
+                  </Text>
+                </View>
+              )}
+              <Text style={styles.metadata}>{item.metadata}</Text>
+            </View>
+          );
+        })
       )}
     </View>
   ));

@@ -36,9 +36,12 @@ export const usePdfExport = () => {
       setIsGenerating(true);
       let resource = model.title ?? '';
       try {
+        const hasMarkdown = model.blocks?.some(block =>
+          block.items.some(item => item.body?.type === 'root')
+        );
         const prepared = {
           ...model,
-          brand: await getPdfBrand(signal, palette)
+          brand: await getPdfBrand(signal, palette, Boolean(hasMarkdown))
         };
         if (model.coordinates) {
           resource = model.labels.Map;

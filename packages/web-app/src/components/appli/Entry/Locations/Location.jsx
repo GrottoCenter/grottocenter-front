@@ -105,6 +105,7 @@ const Location = ({
         />
       }>
       <Contribution
+        markdownHeadingLevel={location.title ? 5 : 3}
         author={location.author}
         reviewer={location.reviewer}
         body={location.body}

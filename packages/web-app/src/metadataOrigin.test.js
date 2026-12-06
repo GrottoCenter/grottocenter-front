@@ -34,7 +34,10 @@ const isLocalFile = name =>
 // Paths (relative to packages/web-app, with `/` separators) allowed to mention
 // the www host, e.g. a doc explaining that www 301s to the apex. Keep it empty
 // unless a legitimate mention exists; do not disable the guard instead.
-const ALLOWED_FILES = [];
+const ALLOWED_FILES = [
+  // Recognizes the old host in links written by contributors.
+  'src/utils/contributionMarkdownLinks.js'
+];
 
 const readIndexHtml = () =>
   new DOMParser().parseFromString(

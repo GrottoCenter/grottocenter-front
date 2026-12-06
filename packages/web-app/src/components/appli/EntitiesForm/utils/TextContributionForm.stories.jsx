@@ -49,7 +49,7 @@ export const Editing = {
     isNew: false,
     values: {
       title: 'Example contribution',
-      body: 'An existing contribution ready to edit.',
+      body: '# Approach\n\n- Follow the marked trail.\n- Reach the [entrance](/ui/entrances/170585).',
       language: 'fra'
     }
   }

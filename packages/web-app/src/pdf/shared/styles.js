@@ -52,6 +52,67 @@ export const makeStyles = colors =>
       marginBottom: 5
     },
     link: { color: colors.primary, textDecoration: 'none' },
+    markdownContributionTitle: { fontSize: 12 },
+    markdownHeading: {
+      fontSize: 11,
+      fontWeight: 700,
+      marginTop: 6,
+      marginBottom: 3
+    },
+    markdownSubheading: { fontSize: 10 },
+    markdownParagraph: { marginBottom: 4 },
+    markdownLink: { color: colors.primary, textDecoration: 'underline' },
+    markdownLinkIcon: { width: 7, height: 7 },
+    markdownStrong: { fontWeight: 700 },
+    markdownEmphasis: { fontStyle: 'italic' },
+    markdownStrike: { textDecoration: 'line-through' },
+    markdownCode: { backgroundColor: colors.tableStripe },
+    markdownCodeBlock: {
+      backgroundColor: colors.tableStripe,
+      padding: 5,
+      marginBottom: 5,
+      fontSize: 10
+    },
+    markdownSuperscript: { fontSize: 8, verticalAlign: 'super' },
+    markdownQuote: {
+      borderLeftWidth: 1,
+      borderLeftColor: colors.border,
+      paddingLeft: 8,
+      marginBottom: 4,
+      color: colors.muted
+    },
+    markdownList: { marginBottom: 4 },
+    markdownListItem: { flexDirection: 'row' },
+    markdownMarker: { minWidth: 16, paddingRight: 4, textAlign: 'right' },
+    markdownListBody: { flex: 1, minWidth: 0 },
+    markdownTable: {
+      marginBottom: 6,
+      borderTopWidth: 0.5,
+      borderColor: colors.border
+    },
+    markdownTableRow: {
+      flexDirection: 'row',
+      borderLeftWidth: 0.5,
+      borderColor: colors.border
+    },
+    markdownTableCell: {
+      flex: 1,
+      padding: 4,
+      fontSize: 9,
+      borderBottomWidth: 0.5,
+      borderRightWidth: 0.5,
+      borderColor: colors.border
+    },
+    markdownTableHeader: {
+      fontWeight: 700,
+      backgroundColor: colors.tableStripe
+    },
+    markdownRule: {
+      borderTopWidth: 0.5,
+      borderTopColor: colors.border,
+      marginVertical: 5
+    },
+    markdownFootnotes: { marginTop: 5, fontSize: 9 },
     footer: {
       position: 'absolute',
       bottom: 18,

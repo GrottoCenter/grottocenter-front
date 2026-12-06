@@ -4,6 +4,7 @@ import { Typography } from '@mui/material';
 import Linkify from 'linkify-react';
 import MultilinesTypography from '../MultilinesTypography';
 import ContributionMetadata from './ContributionMetadata';
+import ContributionMarkdown from './ContributionMarkdown';
 import authorType from '../../../types/author.type';
 import linkifyOptions from '../../../helpers/linkifyOptions';
 
@@ -26,6 +27,7 @@ const Contribution = ({
   withHours = false,
   isDeleted = false,
   isDeletedWithHeader = false,
+  markdownHeadingLevel = null,
   hideAttribution = false
 }) => {
   const { formatMessage } = useIntl();
@@ -35,7 +37,7 @@ const Contribution = ({
     bodyStyle = { fontStyle: 'italic', opacity: 0.6 };
   return (
     <>
-      {body && isDeletedWithHeader && (
+      {body && isDeletedWithHeader && !markdownHeadingLevel && (
         <Typography
           variant="body1"
           component="span"
@@ -44,7 +46,17 @@ const Contribution = ({
           [{formatMessage({ id: 'deleted' })}]&nbsp;
         </Typography>
       )}
-      {body && (
+      {body && markdownHeadingLevel && (
+        <ContributionMarkdown
+          body={body}
+          headingLevel={markdownHeadingLevel}
+          isDeleted={isDeleted || isDeletedWithHeader}
+          deletedLabel={
+            isDeletedWithHeader ? `[${formatMessage({ id: 'deleted' })}]` : null
+          }
+        />
+      )}
+      {body && !markdownHeadingLevel && (
         <MultilinesTypography variant="body1" component="span" sx={bodyStyle}>
           <Linkify options={linkifyOptions}>{body}</Linkify>
         </MultilinesTypography>
@@ -82,6 +94,7 @@ Contribution.propTypes = {
   withHours: PropTypes.bool,
   isDeleted: PropTypes.bool,
   isDeletedWithHeader: PropTypes.bool,
+  markdownHeadingLevel: PropTypes.oneOf([3, 5]),
   hideAttribution: PropTypes.bool
 };
 

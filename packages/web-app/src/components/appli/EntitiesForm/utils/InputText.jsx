@@ -8,12 +8,16 @@ const InputText = ({
   control,
   formKey,
   labelName,
+  id,
+  isLabelHidden = false,
   validatorFn,
   onChangeAdditionalFn,
   isError,
   type = 'text',
+  variant,
   helperText,
   minRows,
+  sx,
   testId,
   maxLength = undefined,
   characterLimit = undefined,
@@ -22,6 +26,7 @@ const InputText = ({
   isDisabled = false
 }) => {
   const { formatMessage } = useIntl();
+  const label = formatMessage({ id: labelName });
   return (
     <Controller
       name={formKey}
@@ -77,28 +82,28 @@ const InputText = ({
 
         return (
           <TextField
+            id={id}
             name={name}
             data-testid={testId}
             fullWidth
-            label={formatMessage({ id: labelName })}
+            label={isLabelHidden ? undefined : label}
             type={type}
+            variant={variant}
             error={isError || isTooLong}
             required={isRequired}
             helperText={displayedHelperText}
             disabled={isDisabled ? true : undefined}
             multiline={minRows ? true : undefined}
             minRows={minRows || undefined}
-            slotProps={
-              characterLimit || maxLength
-                ? {
-                    htmlInput: {
-                      maxLength: characterLimit
-                        ? characterLimit + characterLimitOverflow
-                        : maxLength
-                    }
-                  }
-                : undefined
-            }
+            sx={sx}
+            slotProps={{
+              htmlInput: {
+                'aria-label': isLabelHidden ? label : undefined,
+                maxLength: characterLimit
+                  ? characterLimit + characterLimitOverflow
+                  : maxLength
+              }
+            }}
             inputRef={ref}
             onBlur={onBlur}
             value={value}
@@ -117,12 +122,16 @@ InputText.propTypes = {
   control: PropTypes.shape({}).isRequired,
   formKey: PropTypes.string.isRequired,
   labelName: PropTypes.string.isRequired,
+  id: PropTypes.string,
+  isLabelHidden: PropTypes.bool,
   isError: PropTypes.bool.isRequired,
   validatorFn: PropTypes.func,
   onChangeAdditionalFn: PropTypes.func,
   type: PropTypes.string,
+  variant: PropTypes.oneOf(['filled', 'outlined', 'standard']),
   helperText: PropTypes.node,
   minRows: PropTypes.number,
+  sx: PropTypes.shape({}),
   testId: PropTypes.string,
   maxLength: PropTypes.number,
   characterLimit: PropTypes.number,
