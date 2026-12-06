@@ -5,14 +5,14 @@ import { styled } from '@mui/material/styles';
 const Row = styled('div')(({ theme }) => ({
   display: 'flex',
   alignItems: 'flex-start',
-  justifyContent: 'space-between',
   gap: theme.spacing(0.5)
 }));
 
-const TitleGroup = styled('div')({
-  flex: 1,
-  minWidth: 0
-});
+export const PAGE_TITLE_STACK_SX = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 0.5
+};
 
 const TitleHeading = styled(Typography)({
   display: 'inline',
@@ -42,21 +42,12 @@ const Actions = styled('div')({
   flexShrink: 0
 });
 
-// The title collapses its leading (`lineHeight: 1` above) so the inline icon
-// centers on the em-box — which also removes the space that used to separate it
-// from the subheader. Put it back here, on the container, like Row does.
-const Root = styled('div')(({ theme }) => ({
-  display: 'flex',
-  flexDirection: 'column',
-  gap: theme.spacing(0.5)
-}));
-
 const PageTitle = ({ title, icon, titleAdornment, subheader, actions }) => {
   const hasTitle = title !== undefined && title !== null;
   return (
-    <Root>
-      <Row>
-        <TitleGroup>
+    <Row>
+      <Box sx={{ ...PAGE_TITLE_STACK_SX, flex: 1, minWidth: 0 }}>
+        <div>
           {hasTitle ? (
             <TitleHeading variant="h1" color="secondary">
               {icon && <TitleIcon>{icon}</TitleIcon>}
@@ -74,11 +65,11 @@ const PageTitle = ({ title, icon, titleAdornment, subheader, actions }) => {
               {titleAdornment}
             </Box>
           )}
-        </TitleGroup>
-        {actions && <Actions>{actions}</Actions>}
-      </Row>
-      {subheader}
-    </Root>
+        </div>
+        {subheader}
+      </Box>
+      {actions && <Actions>{actions}</Actions>}
+    </Row>
   );
 };
 

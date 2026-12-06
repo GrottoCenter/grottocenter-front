@@ -41,6 +41,7 @@ describe('Person family identity and record type', () => {
           .should('contain.text', 'Marie Dupont')
           .and('not.contain.text', 'Author');
         cy.get('h1').find('img').should('have.attr', 'alt', 'Person');
+        cy.contains('Your profile').should('not.exist');
         cy.get('[data-testid="person-properties"]')
           .should('contain.text', 'Type')
           .and('contain.text', label);
@@ -66,21 +67,21 @@ describe('Person family identity and record type', () => {
     });
   });
 
-  it('retains the You badge on the current account', () => {
-    visitPerson('CAVER', 42);
-    cy.get('h1')
-      .should('not.contain.text', 'YOU')
-      .parent()
-      .contains('YOU')
-      .should('be.visible')
-      .should($badge => {
-        const heading = $badge[0].ownerDocument.querySelector('h1');
-        const badge = $badge[0].getBoundingClientRect();
-        expect(badge.left).to.be.closeTo(
-          heading.getBoundingClientRect().right + 4,
-          1
-        );
-      });
-    cy.get('[data-testid="person-type-label"]').should('have.text', 'Caver');
+  [1280, 390].forEach(width => {
+    it(`shows the owner badge below the name at ${width}px`, () => {
+      cy.viewport(width, 900);
+      visitPerson('CAVER', 42);
+      cy.get('h1').should('not.contain.text', 'Your profile');
+      cy.contains(/^Your profile$/)
+        .should('be.visible')
+        .should(([label]) => {
+          const heading = label.ownerDocument.querySelector('main h1');
+          const badge = label.getBoundingClientRect();
+          expect(badge.top).to.be.greaterThan(
+            heading.getBoundingClientRect().bottom
+          );
+        });
+      cy.get('[data-testid="person-type-label"]').should('have.text', 'Caver');
+    });
   });
 });

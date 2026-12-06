@@ -8,8 +8,8 @@ import {
   useSearchParams
 } from 'react-router-dom';
 import Skeleton from '@mui/material/Skeleton';
-import { Box, Breadcrumbs, Card, CircularProgress } from '@mui/material';
-import { NavigateNext, Download } from '@mui/icons-material';
+import { Box, Card, CircularProgress } from '@mui/material';
+import { Download } from '@mui/icons-material';
 import CheckIcon from '@mui/icons-material/Check';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -23,6 +23,9 @@ import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
 import { useExplored } from '@/hooks/useExplored';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
+import PageBreadcrumbs, {
+  BREADCRUMB_ROW_SX
+} from '@/components/common/Layouts/PageBreadcrumbs';
 import { getDocumentMedia } from '@/utils/mediaUtils';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import EntranceExploredButton from './EntranceExploredButton';
@@ -232,28 +235,19 @@ export const Entry = ({
   ) : null;
 
   const breadcrumb = entrance ? (
-    <Breadcrumbs separator={<NavigateNext fontSize="inherit" />}>
+    <PageBreadcrumbs>
       {entrance.country && (
         <AppLink
           to={`/ui/countries/${entrance.country}`}
           underline="hover"
           color="inherit"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: { xs: '2px', md: '4px' }
-          }}>
+          sx={BREADCRUMB_ROW_SX}>
           <CustomIcon type="country" size={16} />
           {entrance.country}
         </AppLink>
       )}
       {entrance.massifs?.length > 0 && (
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: { xs: '2px', md: '4px' }
-          }}>
+        <Box sx={BREADCRUMB_ROW_SX}>
           {entrance.massifs.map((massif, index) => (
             <React.Fragment key={massif.id}>
               {index > 0 && <span>·</span>}
@@ -261,11 +255,7 @@ export const Entry = ({
                 to={`/ui/massifs/${massif.id}`}
                 underline="hover"
                 color="inherit"
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: { xs: '2px', md: '4px' }
-                }}>
+                sx={BREADCRUMB_ROW_SX}>
                 <CustomIcon type="massif" size={16} />
                 {massif.name}
               </AppLink>
@@ -278,16 +268,12 @@ export const Entry = ({
           to={`/ui/caves/${entrance.cave.id}`}
           underline="hover"
           color="inherit"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: { xs: '2px', md: '4px' }
-          }}>
+          sx={BREADCRUMB_ROW_SX}>
           <CustomIcon type="network" size={16} />
           {entrance.cave.name}
         </AppLink>
       )}
-    </Breadcrumbs>
+    </PageBreadcrumbs>
   ) : null;
 
   const tabs = [

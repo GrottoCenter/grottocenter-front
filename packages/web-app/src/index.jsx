@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { isStandaloneApp } from './utils/installedApp';
 import { ensurePersistentStorage } from './utils/offlineCache';
 
 // The service worker is registered — and its updates prompted — by
@@ -19,7 +20,4 @@ createRoot(document.getElementById('root')).render(
 // Firefox's permission prompt, since Chrome (the TWA runtime) never prompts
 // and grants installed apps by heuristic anyway. Fire-and-forget: nothing in
 // the UI depends on the outcome.
-const isInstalledApp =
-  window.matchMedia?.('(display-mode: standalone)').matches ||
-  window.navigator.standalone === true;
-if (isInstalledApp) ensurePersistentStorage();
+if (isStandaloneApp()) ensurePersistentStorage();

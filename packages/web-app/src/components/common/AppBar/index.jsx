@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
-import { AppBar as MuiAppBar, Box, Toolbar, IconButton } from '@mui/material';
+import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  AppBar as MuiAppBar,
+  Box,
+  Toolbar,
+  IconButton,
+  iconButtonClasses,
+  Tooltip
+} from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import { alpha, styled } from '@mui/material/styles';
 
+import { hasPreviousAppPage, isInstalledApp } from '@/utils/installedApp';
 import {
   displayLoginDialog,
   hideLoginDialog,
@@ -104,12 +114,19 @@ const ActionsGroup = styled('div')(({ theme }) => ({
 const AppBar = () => {
   const dispatch = useDispatch();
   const { formatMessage } = useIntl();
+  const navigate = useNavigate();
+  // Recheck the browser history after each router navigation.
+  useLocation();
   const permissions = usePermissions();
   const authState = useSelector(state => state.login);
   const isExpanded = useSelector(state => state.sideMenu.isExpanded);
   const isDesktop = useIsDesktopLayout();
   const { width: sideMenuOffset, transition } = useSideMenuOffset();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const isInstalled = isInstalledApp();
+  const showPreviousPage =
+    !isSearchOpen && isInstalled && hasPreviousAppPage(window);
+  const previousPageLabel = formatMessage({ id: 'Previous page' });
 
   const openSearch = useCallback(() => setIsSearchOpen(true), []);
   const closeSearch = useCallback(() => setIsSearchOpen(false), []);
@@ -146,8 +163,29 @@ const AppBar = () => {
       <StyledMuiAppBar $offset={sideMenuOffset} $transition={transition}>
         {/* `relative` so search mode can cover the bar instead of replacing its
             content — see MobileSearch. */}
-        <Toolbar variant="dense" sx={{ position: 'relative' }}>
-          <NavigationGroup>
+        <Toolbar
+          variant="dense"
+          sx={theme => ({
+            position: 'relative',
+            ...(isInstalled && {
+              // Seven controls can share the toolbar when signed in offline.
+              [theme.breakpoints.down(420)]: {
+                px: 0.5,
+                '& > [data-app-bar-controls]': { m: 0, gap: 0, minWidth: 0 },
+                [`& > [data-app-bar-controls] > .${iconButtonClasses.root}`]: {
+                  width: 44,
+                  flexShrink: 1,
+                  // A scrollbar can leave less than 316px for seven buttons
+                  // and the toolbar padding in a 320px window.
+                  minWidth: 42,
+                  minHeight: 44,
+                  m: 0,
+                  p: 0.25
+                }
+              }
+            })
+          })}>
+          <NavigationGroup data-app-bar-controls>
             {/* A chevron, not a burger: on desktop the menu never goes away,
                     the button only folds it into its rail. No `edge="start"`
                     here — its negative margin would push the ring against the
@@ -171,6 +209,23 @@ const AppBar = () => {
                 <MenuIcon sx={{ fontSize: APP_BAR_ICON_SIZE }} />
               </IconButton>
             )}
+            {showPreviousPage && (
+              <Tooltip title={previousPageLabel}>
+                <IconButton
+                  color="inherit"
+                  aria-label={previousPageLabel}
+                  data-testid="previous-page-button"
+                  onClick={() => navigate(-1)}
+                  size="large">
+                  <ArrowBackIcon
+                    sx={{
+                      fontSize: APP_BAR_ICON_SIZE,
+                      '[dir="rtl"] &': { transform: 'scaleX(-1)' }
+                    }}
+                  />
+                </IconButton>
+              </Tooltip>
+            )}
             {/* Next to the burger rather than among the actions on the
                     right: search is navigation, not an account-side action. */}
             {!isDesktop && <MobileSearchTrigger onClick={openSearch} />}
@@ -189,7 +244,7 @@ const AppBar = () => {
           ) : (
             <Spacer />
           )}
-          <ActionsGroup>
+          <ActionsGroup data-app-bar-controls>
             <OfflineIndicator />
             <NotificationMenu />
             <MessagesIcon />

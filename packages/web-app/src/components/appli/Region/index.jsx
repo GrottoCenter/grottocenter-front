@@ -3,7 +3,6 @@ import Skeleton from '@mui/material/Skeleton';
 import { useIntl } from 'react-intl';
 import { Marker } from 'react-leaflet';
 import { Button, Card, CircularProgress } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Download } from '@mui/icons-material';
 import ShareIcon from '@mui/icons-material/Share';
 import { useNavigate } from 'react-router-dom';
@@ -11,10 +10,13 @@ import PropTypes from 'prop-types';
 import { isMobile } from 'react-device-detect';
 import { useUserProperties } from '@/hooks/useUserProperties';
 import { useSubscriptionAction } from '@/hooks/useSubscriptionAction';
+import AppLink from '@/components/common/AppLink';
+import PageBreadcrumbs from '@/components/common/Layouts/PageBreadcrumbs';
 import PageTabs from '@/components/common/Layouts/PageTabs';
 import RecentChangesSection from '@/components/appli/RecentChanges/Section';
 import { useRecentChangesTabs } from '@/hooks/useRecentChangesTabs';
 import { getRegionIsoCode } from '@/utils/recentChanges';
+import getLocalizedCountryName from '@/helpers/countryName';
 import CustomIcon from '../../common/CustomIcon';
 
 import Guidelines from '../Guidelines';
@@ -51,7 +53,7 @@ const Region = ({
   countryId,
   regionId
 }) => {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const navigate = useNavigate();
   const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
   const [hasOpenedPdfExport, setHasOpenedPdfExport] = useState(false);
@@ -117,15 +119,18 @@ const Region = ({
     />
   ) : null;
 
-  const subheader = (
-    <Button
-      variant="outlined"
-      onClick={() => navigate(`/ui/countries/${countryId}`)}
-      startIcon={<ArrowBackIcon />}
-      size="small"
-      color="primary">
-      {formatMessage({ id: 'Back to Country' })}
-    </Button>
+  const breadcrumb = (
+    <PageBreadcrumbs>
+      <AppLink to="/ui/countries" underline="hover" color="inherit">
+        {formatMessage({ id: 'Countries' })}
+      </AppLink>
+      <AppLink
+        to={`/ui/countries/${countryId}`}
+        underline="hover"
+        color="inherit">
+        {getLocalizedCountryName(countryId, locale, countryId)}
+      </AppLink>
+    </PageBreadcrumbs>
   );
 
   const tabs = useRecentChangesTabs();
@@ -135,7 +140,7 @@ const Region = ({
       <div>
         <PageHeader
           title={region?.name ?? (isLoading ? undefined : '')}
-          subheader={subheader}
+          subheader={breadcrumb}
           actions={actions}
         />
         {isLoading && (

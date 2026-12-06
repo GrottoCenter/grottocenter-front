@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
-import { useParams, useLocation, useNavigate } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button, Card, CardContent, Skeleton } from '@mui/material';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { Card, CardContent, Skeleton } from '@mui/material';
 import HistoryIcon from '@mui/icons-material/History';
 import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 
+import AppLink from '@/components/common/AppLink';
+import PageBreadcrumbs from '@/components/common/Layouts/PageBreadcrumbs';
 import PageContainer from '../../../common/Layouts/PageContainer';
 import PageHeader from '../../../common/Layouts/PageHeader';
 import SectionStack from '../../../common/Layouts/SectionStack';
@@ -47,7 +48,6 @@ const SUB_ENTITY_TYPES = [
 
 const SnapshotPage = () => {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { formatMessage } = useIntl();
   const location = useLocation();
   const queryParameters = new URLSearchParams(location.search);
@@ -225,29 +225,25 @@ const SnapshotPage = () => {
 
   // Prefer the exact page the history was opened from (passed as `backTo`).
   // Fall back to a rebuilt URL for older links that predate the param.
-  const backTarget =
-    backTo ||
-    (parentId && parentType
+  const entityPath =
+    parentId && parentType
       ? `/ui/${parentType}/${parentId}`
-      : `/ui/${type}/${id}`);
-  const backLabel = formatMessage(
-    { id: 'Back to {type}' },
-    {
-      type: formatMessage({
-        id: TYPE_SINGULAR[parentType ?? type] ?? capitalize(parentType ?? type)
-      })
-    }
-  );
+      : `/ui/${type}/${id}`;
+  const backTarget = /^\/ui\//i.test(backTo ?? '') ? backTo : entityPath;
+  const backType = parentType ?? type;
+  const backName = isSubEntityType
+    ? parentData?.name
+    : (entityName ?? currentPerson?.nickname);
+  const backLabel =
+    backName ||
+    formatMessage({ id: TYPE_SINGULAR[backType] ?? capitalize(backType) });
 
-  const backLink = (
-    <Button
-      variant="outlined"
-      size="small"
-      color="primary"
-      startIcon={<ArrowBackIcon />}
-      onClick={() => navigate(backTarget)}>
-      {backLabel}
-    </Button>
+  const breadcrumb = (
+    <PageBreadcrumbs>
+      <AppLink to={backTarget} underline="hover" color="inherit">
+        {backLabel}
+      </AppLink>
+    </PageBreadcrumbs>
   );
 
   return (
@@ -261,7 +257,7 @@ const SnapshotPage = () => {
             <HistoryIcon fontSize="inherit" />
           )
         }
-        subheader={backLink}
+        subheader={breadcrumb}
       />
       <SectionStack>
         {isSensitive && <SensitiveCaveWarning />}
