@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Box, CircularProgress, Paper, Typography } from '@mui/material';
+import { Box, CircularProgress, Typography } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { useIntl } from 'react-intl';
@@ -23,12 +23,12 @@ import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
 import FetchErrorState from '@/components/common/FetchErrorState';
+import InfoPanel from '@/components/common/InfoPanel';
 import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
 import SectionStack from '@/components/common/Layouts/SectionStack';
 import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableContent';
 import Property from '@/components/common/Properties/Property';
 import CoordinatesProperty from '@/components/common/Properties/CoordinatesProperty';
-import InfoSection from '@/components/common/InfoSection';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
@@ -276,103 +276,92 @@ const Point = () => {
                           gap: 1
                         }}>
                         {hasSurfaceLocation && (
-                          <Paper
-                            variant="outlined"
-                            sx={{ p: 1, borderRadius: 2, bgcolor: 'grey.50' }}>
-                            <InfoSection
-                              component="h2"
-                              title={formatMessage({ id: 'Location' })}>
-                              <CoordinatesProperty
-                                latitude={point.latitude}
-                                longitude={point.longitude}
-                              />
-                            </InfoSection>
-                          </Paper>
+                          <InfoPanel title={formatMessage({ id: 'Location' })}>
+                            <CoordinatesProperty
+                              latitude={point.latitude}
+                              longitude={point.longitude}
+                            />
+                          </InfoPanel>
                         )}
                         {(point.underground === true ||
                           association ||
                           hasPositionDocuments) && (
-                          <Paper
-                            variant="outlined"
-                            sx={{ p: 1, borderRadius: 2, bgcolor: 'grey.50' }}>
-                            <InfoSection
-                              component="h2"
-                              title={formatMessage({ id: 'Characteristics' })}>
-                              {point.underground === true && (
-                                <Property
-                                  value={formatMessage({
-                                    id: 'points.underground'
-                                  })}
-                                  icon={<CustomIcon type="underground" />}
-                                  secondary
-                                />
-                              )}
-                              {association && (
-                                <Property
-                                  label={formatMessage({
-                                    id:
-                                      association.type === 'entrance'
-                                        ? 'Entrance'
-                                        : 'Network'
-                                  })}
-                                  value={
-                                    association.name ?? String(association.id)
-                                  }
-                                  url={
+                          <InfoPanel
+                            title={formatMessage({ id: 'Characteristics' })}>
+                            {point.underground === true && (
+                              <Property
+                                value={formatMessage({
+                                  id: 'points.underground'
+                                })}
+                                icon={<CustomIcon type="underground" />}
+                                secondary
+                              />
+                            )}
+                            {association && (
+                              <Property
+                                label={formatMessage({
+                                  id:
                                     association.type === 'entrance'
-                                      ? `/ui/entrances/${association.id}`
-                                      : `/ui/caves/${association.id}`
-                                  }
-                                  icon={<CustomIcon type={association.type} />}
-                                />
-                              )}
-                              {hasPositionDocuments && (
-                                <Property
-                                  label={formatMessage({
-                                    id: 'points.appearsOn'
-                                  })}
-                                  icon={<CustomIcon type="bibliography" />}
-                                  value={
-                                    <Box
-                                      data-testid="point-position-documents"
-                                      sx={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: 0.5
-                                      }}>
-                                      {documentPositions.map(position => (
-                                        <AppLink
-                                          key={position.documentId}
-                                          to={`/ui/documents/${position.documentId}`}>
-                                          {position.document?.title?.trim() ||
-                                            String(position.documentId)}
-                                        </AppLink>
-                                      ))}
-                                      {hasPartialPositions &&
-                                        positionsQuery.isFetching && (
-                                          <CircularProgress
-                                            size={20}
-                                            aria-label={formatMessage({
-                                              id: 'Loading ...'
-                                            })}
-                                          />
-                                        )}
-                                      {hasPartialPositions &&
-                                        (positionsQuery.error ||
-                                          positionsQuery.isPaused) && (
-                                          <FetchErrorState
-                                            error={positionsQuery.error}
-                                            isPaused={positionsQuery.isPaused}
-                                            messageId="points.positionDocumentsFetchError"
-                                            onRetry={positionsQuery.refetch}
-                                          />
-                                        )}
-                                    </Box>
-                                  }
-                                />
-                              )}
-                            </InfoSection>
-                          </Paper>
+                                      ? 'Entrance'
+                                      : 'Network'
+                                })}
+                                value={
+                                  association.name ?? String(association.id)
+                                }
+                                url={
+                                  association.type === 'entrance'
+                                    ? `/ui/entrances/${association.id}`
+                                    : `/ui/caves/${association.id}`
+                                }
+                                icon={<CustomIcon type={association.type} />}
+                              />
+                            )}
+                            {hasPositionDocuments && (
+                              <Property
+                                label={formatMessage({
+                                  id: 'points.appearsOn'
+                                })}
+                                icon={<CustomIcon type="bibliography" />}
+                                value={
+                                  <Box
+                                    data-testid="point-position-documents"
+                                    sx={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: 0.5
+                                    }}>
+                                    {documentPositions.map(position => (
+                                      <AppLink
+                                        key={position.documentId}
+                                        to={`/ui/documents/${position.documentId}`}>
+                                        {position.document?.title?.trim() ||
+                                          String(position.documentId)}
+                                      </AppLink>
+                                    ))}
+                                    {hasPartialPositions &&
+                                      positionsQuery.isFetching && (
+                                        <CircularProgress
+                                          size={20}
+                                          aria-label={formatMessage({
+                                            id: 'Loading ...'
+                                          })}
+                                        />
+                                      )}
+                                    {hasPartialPositions &&
+                                      (positionsQuery.error ||
+                                        positionsQuery.isPaused) && (
+                                        <FetchErrorState
+                                          error={positionsQuery.error}
+                                          isPaused={positionsQuery.isPaused}
+                                          messageId="points.positionDocumentsFetchError"
+                                          onRetry={positionsQuery.refetch}
+                                        />
+                                      )}
+                                  </Box>
+                                }
+                              />
+                            )}
+                          </InfoPanel>
                         )}
                       </Box>
                     </Box>
