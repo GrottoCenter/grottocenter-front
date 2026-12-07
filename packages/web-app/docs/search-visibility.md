@@ -14,8 +14,9 @@ The two files that keep the SPA out of search indexes are:
 - `packages/web-app/index.html`: `<meta name="robots" content="noindex, nofollow" />`
 - `packages/web-app/public/robots.txt`: `User-agent: *` / `Disallow: /`, plus an
   `Allow` line for each type whose generated pages are live at the edge
-  (organizations so far) and for the sitemap files (`/sitemap.xml`, `/sitemap-`),
-  which sit at the site root where `Disallow: /` would block them
+  (organizations and massifs so far) and for the sitemap files
+  (`/sitemap.xml`, `/sitemap-`), which sit at the site root where
+  `Disallow: /` would block them
 
 `src/crawlPosture.test.js` fails if either file drifts from this posture
 ([#1500](https://github.com/GrottoCenter/grottocenter-front/issues/1500)).
