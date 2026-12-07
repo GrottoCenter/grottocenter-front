@@ -27,7 +27,6 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
   } = useForm({
     mode: 'onTouched',
     reValidateMode: 'onChange',
-    shouldUnregister: true,
     defaultValues: {
       label: values?.label ?? '',
       underground: values?.underground ?? false,

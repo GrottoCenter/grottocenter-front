@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
+import { Controller } from 'react-hook-form';
 import messages from '@/../public/lang/en.json';
 import PointForm from './index';
 
@@ -36,7 +37,20 @@ vi.mock(
 );
 
 vi.mock('../utils/CoordinateFormSection', () => ({
-  default: () => null
+  default: ({ control, formLatitudeKey, formLongitudeKey }) => (
+    <>
+      <Controller
+        control={control}
+        name={formLatitudeKey}
+        render={({ field }) => <input aria-label="Latitude" {...field} />}
+      />
+      <Controller
+        control={control}
+        name={formLongitudeKey}
+        render={({ field }) => <input aria-label="Longitude" {...field} />}
+      />
+    </>
+  )
 }));
 
 const renderForm = values => {
@@ -113,5 +127,32 @@ describe('underground point cave validation', () => {
     submit();
     await waitFor(() => expect(caveInput()).toHaveFocus());
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('preserves surface coordinates across classification changes', async () => {
+    const onSubmit = renderForm();
+    fireEvent.change(screen.getByTestId('point-label').querySelector('input'), {
+      target: { value: 'Surface station' }
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Latitude' }), {
+      target: { value: '45.5' }
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Longitude' }), {
+      target: { value: '6.5' }
+    });
+
+    selectUnderground();
+    selectUnderground();
+    submit();
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        label: 'Surface station',
+        underground: false,
+        caveId: null,
+        latitude: 45.5,
+        longitude: 6.5
+      })
+    );
   });
 });
