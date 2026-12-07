@@ -57,10 +57,7 @@ it('distinguishes preview-relative, explicit absolute and legacy links without c
   );
   const emailLink = screen.getByRole('link', { name: 'person@example.org' });
   expect(emailLink).toHaveAttribute('href', 'mailto:person@example.org');
-  expect(emailLink).toHaveAttribute(
-    'rel',
-    'ugc nofollow noopener noreferrer'
-  );
+  expect(emailLink).toHaveAttribute('rel', 'ugc nofollow noopener noreferrer');
   expect(
     within(emailLink).queryByTestId('markdown-external-link-icon')
   ).toBeNull();
