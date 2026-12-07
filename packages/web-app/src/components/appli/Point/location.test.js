@@ -1,4 +1,16 @@
-import { getUndergroundLocation } from './location';
+import { getLocatedEntrances, getUndergroundLocation } from './location';
+
+it('shows only valid entrances whose coordinates the viewer can access', () => {
+  const entrances = [
+    { id: 1, latitude: 0, longitude: 0 },
+    { id: 2, latitude: 48, longitude: 10, isSensitive: true },
+    { id: 3, latitude: 49, longitude: 11, isDeleted: true },
+    { id: 4, latitude: 91, longitude: 10 },
+    { id: 5, latitude: 48, longitude: null }
+  ];
+  expect(getLocatedEntrances(entrances)).toEqual([entrances[0]]);
+  expect(getLocatedEntrances(entrances, true)).toEqual(entrances.slice(0, 2));
+});
 
 describe('underground point location', () => {
   it.each([false, true])(

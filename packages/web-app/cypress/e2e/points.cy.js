@@ -108,6 +108,10 @@ describe('Point management', () => {
   it('shows surface coordinates beside the map and stacks them on mobile', () => {
     visit('/points/6');
     cy.wait('@surfacePoint');
+    cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.get('[data-testid="point-map"] img[alt="entranceIcon"]').should(
+      'not.exist'
+    );
     cy.get('[data-testid="point-properties"]', { timeout: 15000 }).should(
       'contain',
       'Coordinates (WGS84)'
@@ -134,6 +138,70 @@ describe('Point management', () => {
         const bounds = properties[0].getBoundingClientRect();
         expect(bounds.top).to.be.greaterThan(mapBounds.bottom);
         expect(bounds.right).to.be.at.most(375);
+      });
+    });
+  });
+
+  it('distinguishes a surface point from an entrance with the same id and coordinates', () => {
+    const entrance = {
+      id: surfacePoint.id,
+      name: 'Cave entrance',
+      latitude: surfacePoint.latitude,
+      longitude: surfacePoint.longitude
+    };
+    cy.intercept('GET', '**/api/v1/points/6', {
+      body: { ...surfacePoint, entrance }
+    });
+    cy.intercept('GET', '**/api/v1/entrances/6', { body: entrance });
+    visit('/points/6');
+
+    cy.get('[data-testid="point-map"]').should($map => {
+      const point = $map[0].querySelector('.point-marker');
+      const entry = $map[0].querySelector('img[alt="entranceIcon"]');
+      expect(point).not.to.equal(null);
+      expect(entry).not.to.equal(null);
+      expect(entry.getBoundingClientRect().left).to.be.greaterThan(
+        point.getBoundingClientRect().right
+      );
+    });
+  });
+
+  it('keeps the surface point visible and fits the public network entrances once they load', () => {
+    let releaseCave;
+    const caveReady = new Cypress.Promise(resolve => {
+      releaseCave = resolve;
+    });
+    cy.intercept('GET', '**/api/v1/points/6', {
+      body: { ...surfacePoint, caveId: 11 }
+    });
+    cy.intercept('GET', '**/api/v1/caves/11', req =>
+      caveReady.then(() =>
+        req.reply({
+          ...cave,
+          entrances: [
+            { id: 101, name: 'East entrance', latitude: 0, longitude: 0.05 },
+            { id: 102, name: 'West entrance', latitude: 0, longitude: -0.05 },
+            { id: 103, latitude: 1, longitude: 1, isSensitive: true },
+            { id: 104, latitude: 2, longitude: 2, isDeleted: true }
+          ]
+        })
+      )
+    ).as('network');
+    visit('/points/6');
+    cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.then(releaseCave);
+    cy.wait('@network');
+
+    cy.get('[data-testid="point-map"]').should($map => {
+      const bounds = $map[0].getBoundingClientRect();
+      const entrances = $map[0].querySelectorAll('img[alt="entranceIcon"]');
+      const point = $map[0].querySelector('.point-marker');
+      expect(entrances).to.have.length(2);
+      expect(point).not.to.equal(null);
+      [point, ...entrances].forEach(marker => {
+        const markerBounds = marker.getBoundingClientRect();
+        expect(markerBounds.left).to.be.greaterThan(bounds.left);
+        expect(markerBounds.right).to.be.lessThan(bounds.right);
       });
     });
   });

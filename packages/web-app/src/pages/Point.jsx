@@ -4,9 +4,13 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { useIntl } from 'react-intl';
 import { useNavigate, useParams } from 'react-router-dom';
+import { divIcon } from 'leaflet';
 
 import PointDocuments from '@/components/appli/Point/PointDocuments';
-import { getUndergroundLocation } from '@/components/appli/Point/location';
+import {
+  getLocatedEntrances,
+  getUndergroundLocation
+} from '@/components/appli/Point/location';
 import { getPointAssociation } from '@/components/appli/Point/association';
 import Descriptions from '@/components/appli/Descriptions';
 import SensitiveCaveWarning from '@/components/appli/Entry/SensitiveCaveWarning';
@@ -31,10 +35,11 @@ import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableConte
 import Property from '@/components/common/Properties/Property';
 import CoordinatesProperty from '@/components/common/Properties/CoordinatesProperty';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
+import { EntranceMarker } from '@/components/common/Maps/common/Markers/Components/EntranceMarker';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
 import { getDeletedEntityRedirectUrl } from '@/utils/deletedEntityRedirect';
-import { pointIcon } from '@/assets/icons';
+import { entranceIcon, pointIcon } from '@/assets/icons';
 import {
   useCave,
   useEntrance,
@@ -46,7 +51,22 @@ import {
   useOnlineStatus
 } from '@/hooks';
 
-const pointTooltip = point => makeIconTooltip(pointIcon, point.label);
+// Keep both icons visible when the entrance and point share coordinates.
+const coincidentEntranceMarker = divIcon({
+  ...EntranceMarker.options,
+  iconAnchor: [-12, 25],
+  tooltipAnchor: [18, -25]
+});
+
+const getPointMapIcon = position => {
+  if (!position.isEntrance) return PointMarker;
+  return position.isAtPoint ? coincidentEntranceMarker : EntranceMarker;
+};
+
+const pointMapTooltip = position =>
+  position.isEntrance
+    ? makeIconTooltip(entranceIcon, position.name)
+    : makeIconTooltip(pointIcon, position.label);
 
 const Point = () => {
   const { pointId } = useParams();
@@ -85,15 +105,16 @@ const Point = () => {
     : embeddedPositions;
   const hasPositionDocuments =
     documentPositions.length > 0 || hasPartialPositions;
-  const undergroundLocation = useMemo(
+  const relatedEntrances = useMemo(
     () =>
-      getUndergroundLocation(
-        point?.entrance
-          ? [entranceQuery.data].filter(Boolean)
-          : cave?.entrances,
-        permissions.isAdmin
-      ),
-    [point?.entrance, entranceQuery.data, cave, permissions.isAdmin]
+      point?.entrance
+        ? [entranceQuery.data].filter(Boolean)
+        : (cave?.entrances ?? []),
+    [point?.entrance, entranceQuery.data, cave?.entrances]
+  );
+  const undergroundLocation = useMemo(
+    () => getUndergroundLocation(relatedEntrances, permissions.isAdmin),
+    [relatedEntrances, permissions.isAdmin]
   );
   const hasCoordinates =
     Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude);
@@ -102,10 +123,30 @@ const Point = () => {
   const location = isUnderground
     ? undergroundLocation.coordinates
     : hasSurfaceLocation && point;
-  const positions = useMemo(
-    () => (location ? [{ ...point, ...location }] : []),
-    [point, location]
-  );
+  const positions = useMemo(() => {
+    if (!location) return [];
+    const pointPosition = { ...point, ...location };
+    if (!hasSurfaceLocation) return [pointPosition];
+
+    const entrances = getLocatedEntrances(relatedEntrances, permissions.isAdmin)
+      .filter(entrance => entrance.id != null)
+      .map(entrance => ({
+        ...entrance,
+        id: `entrance-${entrance.id}`,
+        isEntrance: true,
+        isAtPoint:
+          entrance.latitude === pointPosition.latitude &&
+          entrance.longitude === pointPosition.longitude,
+        name: entrance.name ?? `#${entrance.id}`
+      }));
+    return [pointPosition, ...entrances];
+  }, [
+    hasSurfaceLocation,
+    location,
+    permissions.isAdmin,
+    point,
+    relatedEntrances
+  ]);
   const hasLocationSource = Boolean(
     point?.entrance?.id || point?.network?.id || legacyCaveId
   );
@@ -178,8 +219,8 @@ const Point = () => {
       <Box data-testid="point-map" sx={{ flex: 1, display: 'flex' }}>
         <Map
           positions={positions}
-          markerIcon={PointMarker}
-          tooltipContent={pointTooltip}
+          markerIcon={getPointMapIcon}
+          tooltipContent={pointMapTooltip}
           style={{ minHeight: 300 }}
         />
       </Box>
