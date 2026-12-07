@@ -100,6 +100,7 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
           <DocumentsList
             documents={pageDocuments}
             isLoading={documentsQuery.isPending}
+            itemsPerPage={PAGE_SIZE}
             defaultSortOrder={DOCUMENT_SORT_ORDERS.TYPE}
             showBibliographicReferences
             emptyMessageComponent={
@@ -114,7 +115,7 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
                 : null
             }
           />
-          {total > PAGE_SIZE && (
+          {documentsQuery.data && total > PAGE_SIZE && (
             <Pagination
               page={page}
               count={Math.ceil(total / PAGE_SIZE)}
