@@ -17,7 +17,7 @@ describe('Page tabs on narrow screens', () => {
       });
       cy.wait('@missingEntity');
       cy.get('[role="tab"][aria-label="Information"]')
-        .find('[data-testid="ExploreOutlinedIcon"]')
+        .find('svg')
         .should('be.visible');
       cy.get('[data-testid="entity-page-state"]')
         .filter(':visible')
@@ -76,7 +76,13 @@ describe('Page tabs on narrow screens', () => {
         cy.contains('Science data integration in progress.').should(
           'be.visible'
         );
-        cy.contains('button', 'New').should('be.visible');
+        cy.contains('a', 'New')
+          .should('be.visible')
+          .and(
+            'have.attr',
+            'href',
+            '/ui/observations/import?caveId=11&locked=true'
+          );
       });
     cy.get('[data-testid="entity-page-state"]').should('not.exist');
   });

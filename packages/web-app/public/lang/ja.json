@@ -2517,7 +2517,7 @@
   "points.notFound": "地点が見つかりません。",
   "points.positionDocumentsFetchError": "このポイントが掲載されている文書を読み込めませんでした。",
   "points.surface": "地表",
-  "points.unclassified": "この地点はまだ地下または地表に分類されていません。",
+  "points.unclassified": "未分類",
   "points.underground": "地下",
   "Poland": "ポーランド",
   "Pollution risk": "汚染リスク",

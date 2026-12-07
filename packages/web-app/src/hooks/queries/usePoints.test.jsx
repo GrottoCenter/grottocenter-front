@@ -78,6 +78,8 @@ it('sends search, classification, administrative and pagination filters', async 
         underground: 'null',
         country: 'FR',
         region: 'Occitanie',
+        county: 'Ariège',
+        city: 'Tarascon-sur-Ariège',
         page: 2,
         size: 50
       }),
@@ -87,7 +89,7 @@ it('sends search, classification, administrative and pagination filters', async 
 
   expect(result.current.data).toEqual(response);
   expect(apiGet).toHaveBeenCalledExactlyOnceWith(
-    `${pointsUrl}?query=Sink&underground=null&country=FR&region=Occitanie&page=2&size=50`
+    `${pointsUrl}?query=Sink&underground=null&country=FR&region=Occitanie&county=Ari%C3%A8ge&city=Tarascon-sur-Ari%C3%A8ge&page=2&size=50`
   );
 });
 

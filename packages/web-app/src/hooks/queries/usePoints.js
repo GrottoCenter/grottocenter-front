@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiGet } from '@/api/client';
 import { pointKeys } from '@/api/queryKeys';
@@ -139,6 +139,7 @@ export const usePointDocuments = (
   return useQuery({
     queryKey: pointKeys.documents(id, criteria),
     queryFn: () => apiGet(`${pointDocumentsUrl(id)}?page=${page}&size=${size}`),
+    placeholderData: keepPreviousData,
     enabled: enabled && id != null && id !== '',
     staleTime: STALE.STANDARD,
     meta: { errorPresentation: 'inline' }

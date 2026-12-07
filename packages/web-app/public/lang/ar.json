@@ -2517,7 +2517,7 @@
   "points.notFound": "لم يتم العثور على النقطة.",
   "points.positionDocumentsFetchError": "تعذر تحميل المستندات التي تظهر عليها هذه النقطة.",
   "points.surface": "على السطح",
-  "points.unclassified": "لم تُصنّف هذه النقطة بعد على أنها تحت الأرض أو على السطح.",
+  "points.unclassified": "غير مصنّف",
   "points.underground": "تحت الأرض",
   "Poland": "بولندا",
   "Pollution risk": "خطر التلوث",

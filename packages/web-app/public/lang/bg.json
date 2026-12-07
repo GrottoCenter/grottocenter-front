@@ -2517,7 +2517,7 @@
   "points.notFound": "Точката не е намерена.",
   "points.positionDocumentsFetchError": "Документите, в които е показана тази точка, не могат да бъдат заредени.",
   "points.surface": "На повърхността",
-  "points.unclassified": "Тази точка все още не е определена като подземна или повърхностна.",
+  "points.unclassified": "Некласифицирана",
   "points.underground": "Под земята",
   "Poland": "Полша",
   "Pollution risk": "Риск от замърсяване",

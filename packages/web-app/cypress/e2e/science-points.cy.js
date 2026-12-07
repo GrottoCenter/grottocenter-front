@@ -89,10 +89,10 @@ describe('Associated points in Science', () => {
       cy.get('[data-testid="science-points"]').within(() => {
         cy.contains('td', /^Station 1$/).should('be.visible');
         cy.contains('21 results').should('be.visible');
-        cy.get('th').should('have.length', 2);
-        cy.get('[data-testid="CheckCircleOutlinedIcon"]').should('exist');
-        cy.get('[data-testid="CancelIcon"]').should('exist');
-        cy.contains('td', '-').should('exist');
+        cy.get('th').should('have.length', 3);
+        cy.contains('td', /^Underground$/).should('be.visible');
+        cy.contains('td', /^Surface$/).should('be.visible');
+        cy.contains('td', /^Unclassified$/).should('be.visible');
         cy.get('button[aria-label="Next page"]').click();
       });
       cy.wait('@associatedPoints').its('request.query.page').should('eq', '2');

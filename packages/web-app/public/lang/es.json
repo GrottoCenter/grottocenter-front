@@ -2517,7 +2517,7 @@
   "points.notFound": "Punto no encontrado.",
   "points.positionDocumentsFetchError": "No se han podido cargar los documentos en los que aparece este punto.",
   "points.surface": "En superficie",
-  "points.unclassified": "Este punto aún no se ha clasificado como subterráneo o de superficie.",
+  "points.unclassified": "Sin clasificar",
   "points.underground": "Subterráneo",
   "Poland": "Polonia",
   "Pollution risk": "Riesgo de contaminación",

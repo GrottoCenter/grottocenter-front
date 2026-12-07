@@ -2517,7 +2517,7 @@
   "points.notFound": "Point not found.",
   "points.positionDocumentsFetchError": "Unable to load the documents on which this point appears.",
   "points.surface": "Surface",
-  "points.unclassified": "This point has not yet been classified as underground or surface.",
+  "points.unclassified": "Unclassified",
   "points.underground": "Underground",
   "Poland": "Poland",
   "Pollution risk": "Pollution risk",

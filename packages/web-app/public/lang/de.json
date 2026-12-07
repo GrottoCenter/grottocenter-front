@@ -2517,7 +2517,7 @@
   "points.notFound": "Punkt nicht gefunden.",
   "points.positionDocumentsFetchError": "Die Dokumente, auf denen dieser Punkt dargestellt ist, konnten nicht geladen werden.",
   "points.surface": "Oberirdisch",
-  "points.unclassified": "Dieser Punkt wurde noch nicht als unterirdisch oder oberirdisch eingestuft.",
+  "points.unclassified": "Nicht klassifiziert",
   "points.underground": "Unterirdisch",
   "Poland": "Polen",
   "Pollution risk": "Verschmutzungsrisiko",

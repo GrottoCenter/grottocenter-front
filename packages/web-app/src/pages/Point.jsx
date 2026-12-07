@@ -447,6 +447,7 @@ const Point = () => {
           ),
           documents: point && (
             <PointDocuments
+              key={point.id}
               pointId={point.id}
               documents={point.documents ?? []}
               isDeleted={isDeleted}

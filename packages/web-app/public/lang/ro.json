@@ -2517,7 +2517,7 @@
   "points.notFound": "Punctul nu a fost găsit.",
   "points.positionDocumentsFetchError": "Nu s-au putut încărca documentele pe care apare acest punct.",
   "points.surface": "La suprafață",
-  "points.unclassified": "Acest punct nu a fost încă clasificat ca subteran sau de suprafață.",
+  "points.unclassified": "Neclasificat",
   "points.underground": "Subteran",
   "Poland": "Polonia",
   "Pollution risk": "Risc de poluare",

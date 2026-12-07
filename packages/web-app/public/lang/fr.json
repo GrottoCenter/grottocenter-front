@@ -2517,7 +2517,7 @@
   "points.notFound": "Point introuvable.",
   "points.positionDocumentsFetchError": "Impossible de charger les documents sur lesquels ce point apparaît.",
   "points.surface": "En surface",
-  "points.unclassified": "Ce point n’a pas encore été classé comme souterrain ou de surface.",
+  "points.unclassified": "Non classé",
   "points.underground": "Souterrain",
   "Poland": "Pologne",
   "Pollution risk": "Risque de pollution",

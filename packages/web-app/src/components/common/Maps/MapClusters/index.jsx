@@ -614,6 +614,7 @@ const Index = ({
   networkMarkers,
   organizations,
   organizationMarkers,
+  pointMarkers,
   massifs,
   massifPolygons,
   onUpdate
@@ -657,6 +658,7 @@ const Index = ({
           networkMarkers={networkMarkers}
           organizations={organizations}
           organizationMarkers={organizationMarkers}
+          pointMarkers={pointMarkers}
           massifs={massifs}
           massifPolygons={massifPolygons}
           onUpdate={onUpdate}
