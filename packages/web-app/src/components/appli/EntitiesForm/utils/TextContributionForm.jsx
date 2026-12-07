@@ -5,6 +5,7 @@ import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import { FormContainer, FormActionRow, FormRow } from './FormContainers';
 import InputText from './InputText';
 import InputLanguage from './InputLanguage';
+import MarkdownInput from './MarkdownInput';
 
 const TextContributionForm = ({
   closeForm,
@@ -17,8 +18,11 @@ const TextContributionForm = ({
   const {
     handleSubmit,
     control,
+    setValue,
     formState: { errors, isSubmitting }
   } = useForm({
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
     defaultValues: values ?? {
       ...(hasTitle ? { title: '' } : {}),
       body: '',
@@ -28,7 +32,7 @@ const TextContributionForm = ({
 
   return (
     <FormContainer sx={{ mt: 1 }}>
-      <form autoComplete="off" onSubmit={handleSubmit(onSubmit)}>
+      <form autoComplete="off" noValidate onSubmit={handleSubmit(onSubmit)}>
         <FormRow>
           {hasTitle && (
             <InputText
@@ -46,13 +50,10 @@ const TextContributionForm = ({
             isError={!!errors?.language}
           />
         </FormRow>
-        <InputText
-          formKey="body"
-          labelName="Text"
-          minRows={3}
+        <MarkdownInput
           control={control}
-          isError={!!errors?.body}
-          isRequired
+          setValue={setValue}
+          hasTitle={hasTitle}
         />
         <FormActionRow
           isNew={isNew}

@@ -18,7 +18,8 @@ import {
   active,
   contribution,
   makeEntityPdfModel,
-  getWgs84Coordinates
+  getWgs84Coordinates,
+  isMarkdownPdfSection
 } from '../shared/model';
 
 export { getPdfAttachments } from '../shared/model';
@@ -211,7 +212,7 @@ export const buildEntrancePdfModel = ({
     type: section.key === 'riggings' ? 'rigging' : 'contributions',
     title: t(section.label),
     items: sortByRelevance(active(entrance[section.key])).map(item => ({
-      ...contribution(item, intl),
+      ...contribution(item, intl, isMarkdownPdfSection(section.key)),
       ...(section.key === 'comments'
         ? { details: getCommentDetails(item, intl) }
         : {})

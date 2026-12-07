@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, decodePDFRawStream } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, decodePDFRawStream } from 'pdf-lib';
 
 const originalUrl = new URL(
   '/__pdf-fixtures/survey.pdf',
@@ -127,6 +127,48 @@ describe('entrance PDF download', PDF_EXPORT_TEST_OPTIONS, () => {
       fixture: 'entrance-pdf-survey.pdf,null'
     });
     cy.loginAs();
+  });
+
+  it('exports relative and absolute Markdown links with clickable entity icons', () => {
+    const name = 'Markdown export fixture';
+    const destination = 'https://grottocenter.org/ui/entrances/170585';
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/entrances/1' },
+      {
+        body: {
+          ...entrance,
+          name,
+          comments: [
+            {
+              id: 5,
+              title: 'Approach',
+              body: `# Leaving the village\n\n- [Relative porche](/ui/entrances/170585)\n- [Absolute porche](${destination})`
+            }
+          ]
+        }
+      }
+    );
+    visitEntrance();
+    cy.get('[data-testid="pdf-download"]').click();
+    readDownloadedPdf(name).then(output => {
+      const links = output
+        .getPages()
+        .flatMap(page =>
+          (page.node.Annots()?.asArray() ?? []).map(ref =>
+            output.context
+              .lookup(ref, PDFDict)
+              .lookupMaybe(PDFName.of('A'), PDFDict)
+              ?.lookup(PDFName.of('URI'))
+              ?.decodeText()
+          )
+        );
+      for (const url of [appPageUrl('/entrances/170585'), destination]) {
+        expect(
+          links.filter(link => link === url),
+          url
+        ).to.have.length.at.least(2);
+      }
+    });
   });
 
   ['country', 'region'].forEach(entityType => {

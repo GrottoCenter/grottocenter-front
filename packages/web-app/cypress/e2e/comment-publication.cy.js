@@ -86,6 +86,83 @@ describe('Comment publication and explored entrances', () => {
     cy.get(form).should('be.visible');
   });
 
+  it('previews Markdown links and formats text with the compact toolbar', () => {
+    visitComments();
+    cy.viewport(360, 800);
+    cy.get('[data-testid="create-comment"]').click();
+    cy.get('[data-testid="comment-title"] input').type(COMMENT.title);
+    const source =
+      '# Approach\n\n- [Relative porche](/ui/entrances/170585)\n- [Absolute porche](https://grottocenter.org/ui/entrances/170585)\n- Plain porche\n\nFollow the trail to [**Foussoubie** entrance](/ui/entrances/170585).\n\nFootpath';
+    const input = '[data-testid="comment-body"] textarea';
+    cy.get(input).first().type(source);
+    cy.get('button[aria-label="Bold"]').should('be.visible');
+    cy.get('button[aria-label="Link"]').should('be.visible');
+    cy.get('button[aria-label="More formatting options"]').click();
+    cy.contains('[role="menuitem"]', 'Italic').should('be.visible');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.contains('[role="menuitem"]', 'Italic').should('not.exist');
+    cy.get(input)
+      .first()
+      .then(([element]) =>
+        element.setSelectionRange(
+          source.length - 'Footpath'.length,
+          source.length
+        )
+      );
+    cy.get('button[aria-label="Bold"]').click();
+    cy.get(input)
+      .first()
+      .should('have.value', source.replace('Footpath', '**Footpath**'));
+    cy.contains('[role="tab"]', 'Preview').click();
+    cy.get('[role="tabpanel"]:visible')
+      .contains('h5', 'Approach')
+      .should('be.visible');
+    cy.get('button[aria-label="Bold"]').should('not.exist');
+    cy.contains('a', 'Relative porche').should(
+      'have.attr',
+      'href',
+      '/ui/entrances/170585'
+    );
+    cy.contains('a', 'Absolute porche').should(
+      'have.attr',
+      'href',
+      'https://grottocenter.org/ui/entrances/170585'
+    );
+    cy.get('a')
+      .contains('Relative porche')
+      .then(([anchor]) => {
+        const icon = anchor.querySelector(
+          '[data-testid="markdown-entity-icon"]'
+        );
+        const style = anchor.ownerDocument.defaultView.getComputedStyle(icon);
+        expect(style.backgroundImage).to.match(/entrance|data:image/);
+        const heights = [...anchor.closest('ul').children].map(
+          item => item.getBoundingClientRect().height
+        );
+        expect(heights[0]).to.be.closeTo(heights[2], 0.1);
+        expect(heights[1]).to.be.closeTo(heights[2], 0.1);
+      });
+    cy.contains('a', 'Foussoubie entrance').then(([anchor]) => {
+      const paragraph = anchor.closest('p');
+      const range = anchor.ownerDocument.createRange();
+      range.selectNode(paragraph.firstChild);
+      paragraph.style.inlineSize = `${Math.ceil(range.getBoundingClientRect().width) + 22}px`;
+      const icon = anchor.querySelector('[data-testid="markdown-entity-icon"]');
+      const firstWord = anchor.querySelector('strong');
+      expect(icon.getBoundingClientRect().top).to.be.greaterThan(
+        range.getBoundingClientRect().top
+      );
+      expect(icon.getBoundingClientRect().top).to.be.closeTo(
+        firstWord.getBoundingClientRect().top,
+        1
+      );
+    });
+    cy.contains('[role="tab"]', 'Write').click();
+    cy.get(input)
+      .first()
+      .should('have.value', source.replace('Footpath', '**Footpath**'));
+  });
+
   it('preserves a failed publication and retries exploration without publishing twice', () => {
     visitComments();
     let publications = 0;

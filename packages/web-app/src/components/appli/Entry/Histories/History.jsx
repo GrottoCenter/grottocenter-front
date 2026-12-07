@@ -96,6 +96,7 @@ const History = ({
         />
       }>
       <Contribution
+        markdownHeadingLevel={3}
         body={history.body}
         author={history.author}
         reviewer={history.reviewer}

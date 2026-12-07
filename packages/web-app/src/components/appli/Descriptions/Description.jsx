@@ -106,6 +106,7 @@ const Description = ({
         />
       }>
       <Contribution
+        markdownHeadingLevel={description.title ? 5 : 3}
         body={description.body}
         author={description.author}
         reviewer={description.reviewer}

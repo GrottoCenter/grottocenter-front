@@ -42,7 +42,15 @@ describe('entrance PDF model', () => {
       'Altitude'
     );
     expect(model.blocks.map(block => block.key)).not.toContain('locations');
-    expect(model.blocks[0].items[0].body).toBe('Avalanche danger');
+    expect(model.blocks[0].items[0].body).toMatchObject({
+      type: 'root',
+      children: [
+        {
+          tagName: 'p',
+          children: [{ type: 'text', value: 'Avalanche danger' }]
+        }
+      ]
+    });
     expect(entrance).toEqual(before);
   });
 

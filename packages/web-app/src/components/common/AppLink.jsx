@@ -95,6 +95,7 @@ const AppLink = React.forwardRef(
       to = null,
       href = null,
       openInNewTabDesktop = false,
+      isUserGenerated = false,
       children,
       nativeButton: _nativeButton,
       ...rest
@@ -134,7 +135,11 @@ const AppLink = React.forwardRef(
           href={url}
           {...rest}
           target="_blank"
-          rel="noopener noreferrer">
+          rel={
+            isUserGenerated
+              ? 'ugc nofollow noopener noreferrer'
+              : 'noopener noreferrer'
+          }>
           {children}
         </MuiLink>
       );
@@ -167,6 +172,8 @@ AppLink.propTypes = {
   href: PropTypes.string,
   // For internal links only: open a new tab on desktop instead of same-tab nav.
   openInNewTabDesktop: PropTypes.bool,
+  // Adds search-engine safeguards to external user-generated links.
+  isUserGenerated: PropTypes.bool,
   // Consumed by MUI button components that render this link.
   nativeButton: PropTypes.bool,
   children: PropTypes.node.isRequired

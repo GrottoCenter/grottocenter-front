@@ -105,6 +105,19 @@ describe('AppLink', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
+  it('marks an external user-generated URL for search engines', () => {
+    renderLink(
+      <AppLink href="https://example.org" isUserGenerated>
+        Example
+      </AppLink>
+    );
+
+    expect(screen.getByRole('link', { name: 'Example' })).toHaveAttribute(
+      'rel',
+      'ugc nofollow noopener noreferrer'
+    );
+  });
+
   // The destination decides, not the prop name — this is what makes AppLink
   // immune to MUI's polymorphic components deriving an `href` from a `to`
   // (ListItemButton: "href: other.href || other.to"), which is what turned the
