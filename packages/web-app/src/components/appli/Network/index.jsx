@@ -195,7 +195,7 @@ export const Network = ({
     },
     // FIXME: 'science' tab is admin-only until the Science API is available.
     // Remove the isAdmin filter once the API is integrated.
-    ...(isAdmin
+    ...(!isPreview && isAdmin
       ? [
           {
             id: 'science'
@@ -217,6 +217,7 @@ export const Network = ({
 
         <EntityPageTabs
           tabs={tabs}
+          isPreview={isPreview}
           isLoading={isLoading}
           error={error}
           isPaused={isPaused}

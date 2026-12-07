@@ -34,14 +34,15 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
   const canAssociate = permissions.isAuth && !isDeleted;
 
   useEffect(() => {
-    setPage(1);
-    setSearchOpen(false);
-  }, [pointId]);
-
-  useEffect(() => {
     const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    if (page > lastPage) setPage(lastPage);
-  }, [page, total]);
+    if (
+      documentsQuery.data &&
+      !documentsQuery.isPlaceholderData &&
+      page > lastPage
+    ) {
+      setPage(lastPage);
+    }
+  }, [documentsQuery.data, documentsQuery.isPlaceholderData, page, total]);
 
   return (
     <ScrollableContent

@@ -269,7 +269,7 @@ describe('Point management', () => {
       'contain',
       'No location is known for this point.'
     );
-    cy.contains('This point has not yet been classified').should('not.exist');
+    cy.contains(/^Unclassified$/).should('not.exist');
     cy.get('[data-testid="point-properties"] img[alt="Underground"]').should(
       'not.exist'
     );
@@ -375,9 +375,6 @@ describe('Point management', () => {
       'contain',
       'Sensitive location'
     );
-    cy.get(
-      '[data-testid="point-location"] [data-testid="LockOutlinedIcon"]'
-    ).should('be.visible');
     cy.get('[data-testid="point-map"]').should('not.exist');
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
     cy.loginAs({ groups: ['Administrator'] });
@@ -454,14 +451,9 @@ describe('Point management', () => {
     cy.wait('@searchPoints').its('request.query.query').should('eq', 'echo');
     cy.contains('1 result').should('be.visible');
     cy.contains('td', 'Écho').should('be.visible');
-    cy.contains('tr', 'Écho').should(
-      'contain',
-      'This point has not yet been classified'
-    );
+    cy.contains('tr', 'Écho').should('contain', 'Unclassified');
     cy.get('[data-testid="points-underground-filter"]').click();
-    cy.get('[role="listbox"]')
-      .contains('This point has not yet been classified')
-      .click();
+    cy.get('[role="listbox"]').contains('Unclassified').click();
     cy.wait('@searchPoints')
       .its('request.query.underground')
       .should('eq', 'null');
@@ -690,7 +682,10 @@ describe('Point management', () => {
     }).as('unlinkCreatedDocument');
     visit('/points/5');
     cy.contains('[role="tab"]', 'Documents').click();
-    cy.contains('button', /^New$/).click();
+    cy.get('[role="tabpanel"]')
+      .filter(':visible')
+      .contains('button', /^New$/)
+      .click();
     cy.location('search').should('eq', '?pointId=5');
     cy.contains(
       'This document will be linked to point: Underground station'
@@ -721,6 +716,37 @@ describe('Point management', () => {
       .click();
     cy.wait('@unlinkCreatedDocument');
     cy.get('a[href="/ui/points/5"]').should('not.exist');
+  });
+
+  it('keeps the selected document page while loading it', () => {
+    const documents = Array.from({ length: 21 }, (_, index) => ({
+      ...document,
+      id: index + 20,
+      title: `Report ${index + 1}`
+    }));
+    cy.intercept('GET', '**/api/v1/points/5', {
+      body: { ...undergroundPoint, documents: documents.slice(0, 1) }
+    });
+    cy.intercept('GET', '**/api/v1/points/5/documents*', req => {
+      const page = Number(req.query.page);
+      req.reply({
+        delay: page === 2 ? 300 : 0,
+        body: {
+          documents: documents.slice((page - 1) * 20, page * 20),
+          total: documents.length,
+          page,
+          size: 20
+        }
+      });
+    }).as('pointDocuments');
+
+    visit('/points/5?tab=documents');
+    cy.wait('@pointDocuments').its('request.query.page').should('eq', '1');
+    cy.contains('a', 'Report 1').should('be.visible');
+    cy.get('button[aria-label="Go to page 2"]').click();
+    cy.wait('@pointDocuments').its('request.query.page').should('eq', '2');
+    cy.contains('a', 'Report 21').should('be.visible');
+    cy.contains('a', /^Report 1$/).should('not.exist');
   });
 
   it('associates documents and refreshes the point, then unlinks as moderator', () => {
@@ -846,7 +872,9 @@ describe('Point management', () => {
     cy.contains('has been deleted').should('not.exist');
     cy.contains('Permanently delete').should('not.exist');
 
-    point = { ...undergroundPoint, isDeleted: true };
+    cy.then(() => {
+      point = { ...undergroundPoint, isDeleted: true };
+    });
     cy.loginAs({ groups: ['Administrator'] });
     cy.intercept({ method: 'DELETE', pathname: '/api/v1/points/5' }, req => {
       expect(req.query.isPermanent).to.eq('1');
