@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { isMobile } from 'react-device-detect';
@@ -10,15 +10,25 @@ import WaypointControl from '../common/Waypoint/WaypointControl';
 
 export const filterValidPositions = positions =>
   (positions ?? []).filter(
-    e => typeof e.latitude === 'number' && typeof e.longitude === 'number'
+    e => Number.isFinite(e.latitude) && Number.isFinite(e.longitude)
   );
 
 const MultipleMarkers = ({ validPositions, markerIcon, tooltipContent }) => {
   const map = useMap();
+  const previousCoordinates = useRef(null);
+  const shouldReplaceMarker = useCallback(
+    (previous, next) =>
+      previous.latitude !== next.latitude ||
+      previous.longitude !== next.longitude ||
+      tooltipContent(previous) !== tooltipContent(next) ||
+      (typeof markerIcon === 'function' &&
+        markerIcon(previous) !== markerIcon(next)),
+    [markerIcon, tooltipContent]
+  );
   const updateMarkers = useMarkers({
     icon: markerIcon,
     tooltipContent,
-    shouldFitMapBound: true
+    shouldReplaceMarker
   });
 
   useEffect(() => {
@@ -28,6 +38,12 @@ const MultipleMarkers = ({ validPositions, markerIcon, tooltipContent }) => {
     const latLngs = validPositions.map(p => [p.latitude, p.longitude]);
     const fitBounds = () =>
       map.fitBounds(latLngs, { padding: [40, 40], maxZoom: 16 });
+    const coordinates = JSON.stringify(latLngs);
+    // Associated entrances can arrive after the initial point has been drawn.
+    if (previousCoordinates.current !== coordinates) {
+      previousCoordinates.current = coordinates;
+      fitBounds();
+    }
 
     const container = map.getContainer();
     let wasHidden = container.clientWidth === 0 || container.clientHeight === 0;
@@ -49,9 +65,14 @@ const MultipleMarkers = ({ validPositions, markerIcon, tooltipContent }) => {
   return null;
 };
 
+const markerIconType = PropTypes.oneOfType([
+  PropTypes.shape({}),
+  PropTypes.func
+]);
+
 MultipleMarkers.propTypes = {
   validPositions: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
-  markerIcon: PropTypes.shape({}).isRequired,
+  markerIcon: markerIconType.isRequired,
   tooltipContent: PropTypes.func.isRequired
 };
 
@@ -99,7 +120,7 @@ MapMultipleMarkers.propTypes = {
   style: PropTypes.shape({}),
   sx: PropTypes.shape({}),
   zoom: PropTypes.number,
-  markerIcon: PropTypes.shape({}),
+  markerIcon: markerIconType,
   tooltipContent: PropTypes.func
 };
 

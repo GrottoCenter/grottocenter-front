@@ -4,6 +4,14 @@ const hasCoordinates = entrance =>
   Number.isFinite(entrance.longitude) &&
   Math.abs(entrance.longitude) <= 180;
 
+export const getLocatedEntrances = (entrances = [], canViewSensitive = false) =>
+  entrances.filter(
+    entrance =>
+      !entrance.isDeleted &&
+      (canViewSensitive || !entrance.isSensitive) &&
+      hasCoordinates(entrance)
+  );
+
 // A network's provisional position is the centre of its public entrances.
 // A wholly protected location follows the entrance page's admin-only visibility.
 // Never use stored underground point coordinates: they may be obsolete or reveal
@@ -15,8 +23,10 @@ export const getUndergroundLocation = (
   const entrances = sourceEntrances.filter(e => !e.isDeleted);
   const publicEntrances = entrances.filter(e => !e.isSensitive);
   const isSensitive = entrances.length > 0 && publicEntrances.length === 0;
-  const candidates = isSensitive && isAdmin ? entrances : publicEntrances;
-  const locatedEntrances = candidates.filter(hasCoordinates);
+  const locatedEntrances = getLocatedEntrances(
+    entrances,
+    isSensitive && isAdmin
+  );
   let coordinates = null;
   if (locatedEntrances.length > 0) {
     const totals = locatedEntrances.reduce(
