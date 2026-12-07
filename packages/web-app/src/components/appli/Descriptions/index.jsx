@@ -139,7 +139,7 @@ const Descriptions = ({
 };
 
 Descriptions.propTypes = {
-  entityType: PropTypes.oneOf(['entrance', 'cave', 'massif']),
+  entityType: PropTypes.oneOf(['entrance', 'cave', 'massif', 'point']),
   entityId: PropTypes.number.isRequired,
   descriptions: PropTypes.arrayOf(DescriptionPropTypes),
   isEditAllowed: PropTypes.bool,

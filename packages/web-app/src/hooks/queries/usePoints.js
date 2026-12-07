@@ -5,34 +5,55 @@ import { pointKeys } from '@/api/queryKeys';
 import {
   pointsUrl,
   pointUrl,
+  pointDocumentsUrl,
   pointPositionsUrl,
   getMapPointsCoordinatesUrl
 } from '@/conf/apiRoutes';
 import { STALE } from '@/conf/queryClient';
 import { selectSurfacePointCoordinates } from '@/utils/points';
 
-const PAGE_SIZE = 100;
-
-const fetchPoints = async () => {
-  // Deliberate first-version tradeoff: there are very few points, so load ALL
-  // API pages and search the complete list in the browser. This is not server
-  // search: replace it with server-side filtering/pagination as the list grows.
-  // The API caps size at 100; one oversized request would truncate the list.
-  const first = await apiGet(`${pointsUrl}?page=1&size=${PAGE_SIZE}`);
-  const pageCount = Math.ceil(first.total / PAGE_SIZE);
-  const remaining = await Promise.all(
-    Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) =>
-      apiGet(`${pointsUrl}?page=${index + 2}&size=${PAGE_SIZE}`)
-    )
-  );
-  return [first, ...remaining].flatMap(result => result.points);
+const makePointsSearchUrl = criteria => {
+  const params = new URLSearchParams();
+  Object.entries(criteria).forEach(([key, value]) => {
+    if (value !== undefined && value !== '') params.set(key, String(value));
+  });
+  return `${pointsUrl}?${params}`;
 };
 
-export const usePoints = () =>
+export const usePoints = ({
+  query,
+  underground,
+  country,
+  region,
+  county,
+  city,
+  page = 1,
+  size = 20
+} = {}) => {
+  const criteria = {
+    query: query?.trim() || undefined,
+    underground,
+    country: country?.trim() || undefined,
+    region: region?.trim() || undefined,
+    county: county?.trim() || undefined,
+    city: city?.trim() || undefined,
+    page,
+    size
+  };
+  return useQuery({
+    queryKey: pointKeys.list(criteria),
+    queryFn: () => apiGet(makePointsSearchUrl(criteria)),
+    staleTime: STALE.VOLATILE,
+    meta: { errorPresentation: 'inline' }
+  });
+};
+
+export const usePoint = id =>
   useQuery({
-    queryKey: pointKeys.list(),
-    queryFn: fetchPoints,
-    staleTime: STALE.VOLATILE
+    queryKey: pointKeys.detail(id),
+    queryFn: () => apiGet(pointUrl(id)),
+    enabled: id != null && id !== '',
+    staleTime: STALE.STANDARD
   });
 
 const fetchAssociatedPoints = async ({
@@ -97,14 +118,6 @@ export const useAssociatedPoints = ({
   });
 };
 
-export const usePoint = id =>
-  useQuery({
-    queryKey: pointKeys.detail(id),
-    queryFn: () => apiGet(pointUrl(id)),
-    enabled: id != null && id !== '',
-    staleTime: STALE.STANDARD
-  });
-
 // Product limitation: a point is expected to appear on at most 100 documents.
 // Read only the first API page, capped at 100; deliberately no pagination or
 // requests for subsequent pages. Revisit this limit if that assumption changes.
@@ -118,11 +131,28 @@ export const usePointPositions = (id, { enabled = true } = {}) =>
     meta: { errorPresentation: 'inline' }
   });
 
+export const usePointDocuments = (
+  id,
+  { page = 1, size = 20, enabled = true } = {}
+) => {
+  const criteria = { page, size };
+  return useQuery({
+    queryKey: pointKeys.documents(id, criteria),
+    queryFn: () => apiGet(`${pointDocumentsUrl(id)}?page=${page}&size=${size}`),
+    enabled: enabled && id != null && id !== '',
+    staleTime: STALE.STANDARD,
+    meta: { errorPresentation: 'inline' }
+  });
+};
+
 export const useSurfacePointCoordinates = ({ enabled }) =>
   useQuery({
     queryKey: pointKeys.coordinates(),
     queryFn: ({ signal }) =>
-      apiGet(`${getMapPointsCoordinatesUrl}?underground=false`, { signal }),
+      apiGet(
+        `${getMapPointsCoordinatesUrl}?sw_lat=-90&sw_lng=-180&ne_lat=90&ne_lng=180&underground=false`,
+        { signal }
+      ),
     select: selectSurfacePointCoordinates,
     meta: { errorMessageId: 'points.fetchError' },
     enabled,

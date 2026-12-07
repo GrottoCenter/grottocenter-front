@@ -8,6 +8,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import PointDocuments from '@/components/appli/Point/PointDocuments';
 import { getUndergroundLocation } from '@/components/appli/Point/location';
 import { getPointAssociation } from '@/components/appli/Point/association';
+import Descriptions from '@/components/appli/Descriptions';
 import SensitiveCaveWarning from '@/components/appli/Entry/SensitiveCaveWarning';
 import SensitiveLocationPlaceholder from '@/components/appli/Entry/SensitiveLocationPlaceholder';
 import CustomIcon from '@/components/common/CustomIcon';
@@ -37,6 +38,7 @@ import {
   useCave,
   useEntrance,
   useDeletePoint,
+  useRestorePoint,
   usePoint,
   usePointPositions,
   usePermissions,
@@ -66,7 +68,9 @@ const Point = () => {
   const association = getPointAssociation(point, cave);
   const locationQuery = point?.entrance ? entranceQuery : caveQuery;
   const deleteMutation = useDeletePoint();
+  const restoreMutation = useRestorePoint();
   const [isDeleteOpen, setDeleteOpen] = useState(false);
+  const [isDeletePermanent, setDeletePermanent] = useState(false);
   const isDeleted = Boolean(point?.isDeleted);
   const canModerate = permissions.isModerator || permissions.isAdmin;
   const embeddedPositions = point?.positions ?? [];
@@ -113,12 +117,17 @@ const Point = () => {
   const isLocationProtected = isUnderground && undergroundLocation.isSensitive;
   const canShowLocation = !isLocationProtected || permissions.isAdmin;
   const hasError = query.error || query.isPaused;
+  const isActionLoading = deleteMutation.isPending || restoreMutation.isPending;
 
   const handleDelete = async () => {
-    await deleteMutation.mutateAsync({ id: pointId });
-    setDeleteOpen(false);
-    navigate('/ui/points', { replace: true });
+    await deleteMutation.mutateAsync({
+      id: pointId,
+      isPermanent: isDeletePermanent
+    });
+    if (isDeletePermanent) navigate('/ui/points', { replace: true });
   };
+
+  const handleRestore = () => restoreMutation.mutate({ id: pointId });
 
   if (isDeleted && !canModerate) {
     return <Deleted entityType={DELETED_ENTITIES.point} entity={point} />;
@@ -169,9 +178,6 @@ const Point = () => {
     );
   }
 
-  // The current Point API exposes documents and SVG positions, but no
-  // observations collection or read endpoint. Do not infer that none exist,
-  // or invent a request; observation browsing will follow its API contract.
   return (
     <PageContainer>
       <PageHeader
@@ -180,7 +186,7 @@ const Point = () => {
         actions={
           point ? (
             <ResponsiveActions
-              loading={deleteMutation.isPending}
+              loading={isActionLoading}
               loadingLabel={formatMessage({ id: 'Loading ...' })}
               items={[
                 {
@@ -195,7 +201,10 @@ const Point = () => {
                   key: 'delete',
                   icon: <DeleteIcon />,
                   label: formatMessage({ id: 'Delete' }),
-                  onClick: () => setDeleteOpen(true),
+                  onClick: () => {
+                    setDeletePermanent(false);
+                    setDeleteOpen(true);
+                  },
                   destructive: true,
                   hidden: !permissions.isAuth || !canModerate || isDeleted,
                   disabled: !isOnline
@@ -233,6 +242,17 @@ const Point = () => {
                 <DeletedCard
                   entityType={DELETED_ENTITIES.point}
                   entity={point}
+                  isLoading={isActionLoading}
+                  error={restoreMutation.error}
+                  onRestorePress={canModerate ? handleRestore : null}
+                  onPermanentDeletePress={
+                    permissions.isAdmin
+                      ? () => {
+                          setDeletePermanent(true);
+                          setDeleteOpen(true);
+                        }
+                      : null
+                  }
                 />
               )}
               <ScrollableContent
@@ -281,10 +301,39 @@ const Point = () => {
                               latitude={point.latitude}
                               longitude={point.longitude}
                             />
+                            {point.country && (
+                              <Property
+                                label={formatMessage({ id: 'Country' })}
+                                value={point.countryName ?? point.country}
+                                icon={<CustomIcon type="country" />}
+                              />
+                            )}
+                            {point.region && (
+                              <Property
+                                label={formatMessage({ id: 'Region' })}
+                                value={point.region}
+                                icon={<CustomIcon type="location" />}
+                              />
+                            )}
+                            {point.county && (
+                              <Property
+                                label={formatMessage({ id: 'County' })}
+                                value={point.county}
+                                icon={<CustomIcon type="location" />}
+                              />
+                            )}
+                            {point.city && (
+                              <Property
+                                label={formatMessage({ id: 'City' })}
+                                value={point.city}
+                                icon={<CustomIcon type="location" />}
+                              />
+                            )}
                           </InfoPanel>
                         )}
                         {(point.underground === true ||
                           association ||
+                          (point.names?.length ?? 0) > 0 ||
                           hasPositionDocuments) && (
                           <InfoPanel
                             title={formatMessage({ id: 'Characteristics' })}>
@@ -314,6 +363,15 @@ const Point = () => {
                                     : `/ui/caves/${association.id}`
                                 }
                                 icon={<CustomIcon type={association.type} />}
+                              />
+                            )}
+                            {(point.names?.length ?? 0) > 0 && (
+                              <Property
+                                label={formatMessage({ id: 'Names' })}
+                                value={point.names
+                                  .map(name => name.name)
+                                  .filter(Boolean)
+                                  .join(', ')}
                               />
                             )}
                             {hasPositionDocuments && (
@@ -374,6 +432,17 @@ const Point = () => {
                   </>
                 }
               />
+              {/* GrottoCenter/grottocenter-api#2103 embeds only the 20 most
+                  relevant descriptions. Product accepts that limit because a
+                  Point is not expected to exceed it. Do not add a client-side
+                  "load more": descriptionCount may be higher, but the API
+                  exposes no endpoint for retrieving the remaining records. */}
+              <Descriptions
+                descriptions={point.descriptions ?? []}
+                entityType="point"
+                entityId={point.id}
+                isEditAllowed={!isDeleted}
+              />
             </SectionStack>
           ),
           documents: point && (
@@ -393,9 +462,10 @@ const Point = () => {
           isOpen={isDeleteOpen}
           isLoading={deleteMutation.isPending}
           error={deleteMutation.error}
-          isPermanent={false}
+          isPermanent={isDeletePermanent}
           onClose={() => {
             setDeleteOpen(false);
+            setDeletePermanent(false);
             deleteMutation.reset();
           }}
           onConfirmation={handleDelete}
