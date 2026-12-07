@@ -1,36 +1,64 @@
-import { useMemo, useState } from 'react';
-import { Box, Divider } from '@mui/material';
+import { useEffect, useMemo, useState } from 'react';
+import { Box, Divider, MenuItem, TextField } from '@mui/material';
 import { useIntl } from 'react-intl';
 
-import { SearchBooleanToggle } from '@/components/appli/AdvancedSearch/SearchElements';
 import CustomIcon from '@/components/common/CustomIcon';
 import EntityTable from '@/components/common/EntityTable';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
 import NewEntityButton from '@/components/common/NewEntityButton';
 import SearchInput from '@/components/common/SearchInput';
-import { usePoints } from '@/hooks';
+import { useDebounce, usePoints } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 
-const normalize = value =>
-  String(value ?? '')
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase();
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 const Points = () => {
   const { formatMessage } = useIntl();
-  const { data = [], error, isFetching, isPaused, refetch } = usePoints();
   const [search, setSearch] = useState('');
-  const [underground, setUnderground] = useState(null);
-  const points = useMemo(() => {
-    const query = normalize(search.trim());
-    return data.filter(point => {
-      const matchesUnderground =
-        underground === null || point.underground === underground;
-      return matchesUnderground && normalize(point.label).includes(query);
-    });
-  }, [data, search, underground]);
+  const [underground, setUnderground] = useState('');
+  const [administrativeFilters, setAdministrativeFilters] = useState({
+    country: '',
+    region: '',
+    county: '',
+    city: ''
+  });
+  const [pagination, setPagination] = useState({ page: 1, size: 20 });
+  const [isNewQuery, setIsNewQuery] = useState(false);
+  const debouncedSearch = useDebounce(search.trim(), 300);
+  const debouncedAdministrativeFilters = useDebounce(
+    administrativeFilters,
+    300
+  );
+  const criteria = useMemo(
+    () => ({
+      query: debouncedSearch,
+      underground: underground === '' ? undefined : underground,
+      ...debouncedAdministrativeFilters,
+      country:
+        debouncedAdministrativeFilters.country.length === 2
+          ? debouncedAdministrativeFilters.country
+          : undefined,
+      ...pagination
+    }),
+    [debouncedAdministrativeFilters, debouncedSearch, pagination, underground]
+  );
+  const { data, error, isFetching, isPaused, refetch } = usePoints(criteria);
+  const points = data?.points ?? [];
+
+  useEffect(() => {
+    if (isNewQuery && !isFetching) setIsNewQuery(false);
+  }, [isFetching, isNewQuery]);
+
+  const resetPagination = () => {
+    setPagination(previous => ({ ...previous, page: 1 }));
+    setIsNewQuery(true);
+  };
+
+  const updateFilter = (field, value) => {
+    setAdministrativeFilters(previous => ({ ...previous, [field]: value }));
+    resetPagination();
+  };
 
   return (
     <Layout
@@ -46,17 +74,62 @@ const Points = () => {
         <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, my: 1 }}>
             <Box data-testid="points-search" sx={{ width: '100%' }}>
-              <SearchInput value={search} onChange={setSearch} />
-            </Box>
-            <Box data-testid="points-underground-filter">
-              <SearchBooleanToggle
-                label="points.underground"
-                icon={<CustomIcon type="underground" size={24} />}
-                value={underground}
-                onChange={setUnderground}
-                isInline
+              <SearchInput
+                value={search}
+                onChange={value => {
+                  setSearch(value);
+                  resetPagination();
+                }}
               />
             </Box>
+            <TextField
+              select
+              size="small"
+              label={formatMessage({ id: 'Type' })}
+              data-testid="points-underground-filter"
+              value={underground}
+              onChange={event => {
+                setUnderground(event.target.value);
+                resetPagination();
+              }}
+              sx={{ minWidth: 180 }}>
+              <MenuItem value="">{formatMessage({ id: 'All' })}</MenuItem>
+              <MenuItem value="false">
+                {formatMessage({ id: 'points.surface' })}
+              </MenuItem>
+              <MenuItem value="true">
+                {formatMessage({ id: 'points.underground' })}
+              </MenuItem>
+              <MenuItem value="null">
+                {formatMessage({ id: 'points.unclassified' })}
+              </MenuItem>
+            </TextField>
+            {Object.entries(administrativeFilters).map(([field, value]) => (
+              <TextField
+                key={field}
+                size="small"
+                label={formatMessage({
+                  id:
+                    field === 'country'
+                      ? 'Country code'
+                      : field[0].toUpperCase() + field.slice(1)
+                })}
+                value={value}
+                onChange={event =>
+                  updateFilter(
+                    field,
+                    field === 'country'
+                      ? event.target.value.toUpperCase()
+                      : event.target.value
+                  )
+                }
+                slotProps={
+                  field === 'country'
+                    ? { htmlInput: { maxLength: 2 } }
+                    : undefined
+                }
+              />
+            ))}
           </Box>
           <Divider sx={{ my: 1 }} />
           {error || isPaused ? (
@@ -70,8 +143,13 @@ const Points = () => {
             <EntityTable
               entityType="points"
               pageRows={points}
-              nbTotalRows={points.length}
+              nbTotalRows={data?.total ?? 0}
               isLoading={isFetching}
+              isNewQuery={isNewQuery}
+              pageSizeOptions={PAGE_SIZE_OPTIONS}
+              onPageChange={(page, size) =>
+                setPagination({ page: page + 1, size })
+              }
             />
           )}
         </>

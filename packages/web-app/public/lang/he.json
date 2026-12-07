@@ -964,6 +964,7 @@
   "descriptions.none.cave": "אין תיאור",
   "descriptions.none.entrance": "אין תיאור",
   "descriptions.none.massif": "אין תיאור",
+  "descriptions.none.point": "כרגע אין תיאור לנקודה זו.",
   "Detach entrance": "נתק כניסה",
   "Detach entrance from this cave": "נתק כניסה ממערה זו",
   "Detach from current network": "נתק מהרשת הנוכחית",

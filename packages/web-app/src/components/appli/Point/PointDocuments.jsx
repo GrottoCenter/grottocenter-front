@@ -1,21 +1,25 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Alert, Box, Divider } from '@mui/material';
+import { Alert, Box, Divider, Pagination } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import { useIntl } from 'react-intl';
 
 import SearchDocumentForm from '@/components/appli/SearchDocumentForm';
 import DocumentsList from '@/components/common/DocumentsList/DocumentsList';
+import FetchErrorState from '@/components/common/FetchErrorState';
 import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableContent';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import NewEntityButton from '@/components/common/NewEntityButton';
 import {
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint,
+  usePointDocuments,
   usePermissions
 } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import { DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
+
+const PAGE_SIZE = 20;
 
 const PointDocuments = ({ pointId, documents, isDeleted }) => {
   const { formatMessage } = useIntl();
@@ -23,7 +27,21 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
   const linkMutation = useLinkDocumentsToPoint();
   const unlinkMutation = useUnlinkDocumentFromPoint();
   const [isSearchOpen, setSearchOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const documentsQuery = usePointDocuments(pointId, { page });
+  const pageDocuments = documentsQuery.data?.documents ?? documents;
+  const total = documentsQuery.data?.total ?? documents.length;
   const canAssociate = permissions.isAuth && !isDeleted;
+
+  useEffect(() => {
+    setPage(1);
+    setSearchOpen(false);
+  }, [pointId]);
+
+  useEffect(() => {
+    const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    if (page > lastPage) setPage(lastPage);
+  }, [page, total]);
 
   return (
     <ScrollableContent
@@ -70,8 +88,17 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
               <Divider sx={{ my: 1 }} />
             </>
           )}
+          {(documentsQuery.error || documentsQuery.isPaused) && (
+            <FetchErrorState
+              error={documentsQuery.error}
+              isPaused={documentsQuery.isPaused}
+              messageId="points.fetchError"
+              onRetry={documentsQuery.refetch}
+            />
+          )}
           <DocumentsList
-            documents={documents}
+            documents={pageDocuments}
+            isLoading={documentsQuery.isPending}
             defaultSortOrder={DOCUMENT_SORT_ORDERS.TYPE}
             showBibliographicReferences
             emptyMessageComponent={
@@ -86,6 +113,14 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
                 : null
             }
           />
+          {total > PAGE_SIZE && (
+            <Pagination
+              page={page}
+              count={Math.ceil(total / PAGE_SIZE)}
+              onChange={(_event, nextPage) => setPage(nextPage)}
+              sx={{ mt: 1, display: 'flex', justifyContent: 'center' }}
+            />
+          )}
         </>
       }
     />

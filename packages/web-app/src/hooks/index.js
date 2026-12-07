@@ -256,6 +256,7 @@ export {
   usePoints,
   useAssociatedPoints,
   usePoint,
+  usePointDocuments,
   usePointPositions,
   useSurfacePointCoordinates
 } from './queries/usePoints';
@@ -263,6 +264,7 @@ export {
   useCreatePoint,
   useUpdatePoint,
   useDeletePoint,
+  useRestorePoint,
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint
 } from './mutations/usePoint';

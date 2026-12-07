@@ -964,6 +964,7 @@
   "descriptions.none.cave": "説明なし",
   "descriptions.none.entrance": "説明なし",
   "descriptions.none.massif": "説明なし",
+  "descriptions.none.point": "現在、このポイントの説明はありません。",
   "Detach entrance": "入口を切り離す",
   "Detach entrance from this cave": "この洞窟から入口を切り離す",
   "Detach from current network": "現在のネットワークから切り離す",

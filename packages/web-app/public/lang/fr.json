@@ -964,6 +964,7 @@
   "descriptions.none.cave": "Il n'y a actuellement aucune description pour cette cavité.",
   "descriptions.none.entrance": "Il n'y a actuellement aucune description pour cette entrée.",
   "descriptions.none.massif": "Il n'y a actuellement aucune description pour ce massif.",
+  "descriptions.none.point": "Il n’y a actuellement aucune description pour ce point.",
   "Detach entrance": "Détacher l'entrée",
   "Detach entrance from this cave": "Détacher l'entrée de cette cavité",
   "Detach from current network": "Détacher du réseau actuel",

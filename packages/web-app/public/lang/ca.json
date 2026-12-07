@@ -964,6 +964,7 @@
   "descriptions.none.cave": "Cap descripció",
   "descriptions.none.entrance": "Cap descripció",
   "descriptions.none.massif": "Cap descripció",
+  "descriptions.none.point": "Actualment no hi ha cap descripció per a aquest punt.",
   "Detach entrance": "Separar entrada",
   "Detach entrance from this cave": "Separar l'entrada d'aquesta cavitat",
   "Detach from current network": "Separar de la xarxa actual",

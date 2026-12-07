@@ -964,6 +964,7 @@
   "descriptions.none.cave": "لا يوجد وصف",
   "descriptions.none.entrance": "لا يوجد وصف",
   "descriptions.none.massif": "لا يوجد وصف",
+  "descriptions.none.point": "لا يوجد وصف حاليًا لهذه النقطة.",
   "Detach entrance": "فصل المدخل",
   "Detach entrance from this cave": "فصل المدخل عن هذا الكهف",
   "Detach from current network": "فصل عن الشبكة الحالية",

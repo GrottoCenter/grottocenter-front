@@ -15,6 +15,7 @@ import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import IconLabel from '@/components/common/IconLabel';
 import { isPersonType } from '@/utils/personTypes';
+import { getPointLocationMessageId } from '@/utils/points';
 import AppLink from '../AppLink';
 import Translate from '../Translate';
 import DataQualityBadge from '../DataQualityBadge';
@@ -871,6 +872,12 @@ const points = {
   columns: [
     {
       visible: true,
+      field: 'id',
+      label: 'Id',
+      sortable: false
+    },
+    {
+      visible: true,
       field: 'label',
       label: 'Name',
       sortable: false,
@@ -879,13 +886,47 @@ const points = {
     {
       visible: true,
       field: 'underground',
-      label: 'points.underground',
+      label: 'Type',
+      sortable: false,
+      render: value => <Translate>{getPointLocationMessageId(value)}</Translate>
+    },
+    {
+      visible: true,
+      field: 'dateInscription',
+      label: 'Creation date',
+      sortable: false,
+      render: cellsRender.date
+    },
+    {
+      visible: true,
+      field: 'dateReviewed',
+      label: 'Last update',
+      sortable: false,
+      render: cellsRender.date
+    },
+    {
+      visible: true,
+      field: 'countryName',
+      label: 'Country',
+      sortable: false,
+      render: (value, point) => value ?? point.country
+    },
+    {
+      visible: true,
+      field: 'region',
+      label: 'Region',
       sortable: false
     },
     {
       visible: true,
-      field: 'caveId',
-      label: 'Cave',
+      field: 'county',
+      label: 'County',
+      sortable: false
+    },
+    {
+      visible: true,
+      field: 'city',
+      label: 'City',
       sortable: false
     }
   ],
@@ -896,7 +937,9 @@ const o = {
   points,
   associatedPoints: {
     ...points,
-    columns: points.columns.filter(column => column.field !== 'caveId')
+    columns: points.columns.filter(column =>
+      ['id', 'label', 'underground'].includes(column.field)
+    )
   },
   placeholder,
   persons,

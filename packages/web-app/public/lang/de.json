@@ -964,6 +964,7 @@
   "descriptions.none.cave": "Derzeit gibt es keine Beschreibung für diese Höhle.",
   "descriptions.none.entrance": "Derzeit gibt es keine Beschreibung für diesen Eingang.",
   "descriptions.none.massif": "Derzeit gibt es keine Beschreibung für dieses Gebirgsmassiv.",
+  "descriptions.none.point": "Für diesen Punkt gibt es derzeit keine Beschreibung.",
   "Detach entrance": "Eingang abtrennen",
   "Detach entrance from this cave": "Eingang von dieser Höhle abtrennen",
   "Detach from current network": "Vom aktuellen Netzwerk abtrennen",

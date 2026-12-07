@@ -72,7 +72,7 @@ export const entranceKeys = {
 
 export const pointKeys = {
   all: ['point'],
-  list: () => [...pointKeys.all, 'list'],
+  list: criteria => [...pointKeys.all, 'list', criteria],
   associated: ({ entranceId, networkId, legacyCaveId, page, size }) => [
     ...pointKeys.all,
     'associated',
@@ -85,6 +85,7 @@ export const pointKeys = {
     }
   ],
   coordinates: () => [...pointKeys.all, 'coordinates', { underground: false }],
+  documents: (id, criteria) => [...pointKeys.detail(id), 'documents', criteria],
   positions: id => [...pointKeys.detail(id), 'positions'],
   detail: detailKey('point')
 };

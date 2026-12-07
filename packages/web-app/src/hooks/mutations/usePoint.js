@@ -3,7 +3,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiPost, apiPatch, apiDelete } from '@/api/client';
 import associateAll from '@/api/associateAll';
 import { documentKeys, pointKeys } from '@/api/queryKeys';
-import { pointsUrl, pointUrl, pointDocumentUrl } from '@/conf/apiRoutes';
+import {
+  pointsUrl,
+  pointUrl,
+  deletePointUrl,
+  restorePointUrl,
+  pointDocumentUrl
+} from '@/conf/apiRoutes';
+import {
+  completeEntityDeletion,
+  completeEntityRestoration
+} from '@/utils/entityDeletionCache';
 import { invalidateAll } from '@/utils/mapTileCache';
 
 const usePointMutation = mutationFn => {
@@ -25,12 +35,51 @@ export const useCreatePoint = () =>
 export const useUpdatePoint = () =>
   usePointMutation(({ id, ...body }) => apiPatch(pointUrl(id), body));
 
-export const useDeletePoint = () =>
-  usePointMutation(({ id }) => apiDelete(pointUrl(id)));
+const invalidatePointLists = queryClient =>
+  queryClient.invalidateQueries({
+    queryKey: pointKeys.all,
+    predicate: query => query.queryKey[1] !== 'detail'
+  });
+
+export const useDeletePoint = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, isPermanent = false }) =>
+      apiDelete(deletePointUrl(id, isPermanent)),
+    meta: { errorPresentation: 'inline' },
+    networkMode: 'always',
+    onSuccess: async (data, variables) => {
+      await completeEntityDeletion(queryClient, pointKeys, data, variables, [
+        documentKeys.all
+      ]);
+      invalidateAll('points', { discardData: true });
+      return invalidatePointLists(queryClient);
+    }
+  });
+};
+
+export const useRestorePoint = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }) => apiPost(restorePointUrl(id)),
+    meta: { errorPresentation: 'inline' },
+    networkMode: 'always',
+    onSuccess: async (data, variables) => {
+      await completeEntityRestoration(queryClient, pointKeys, data, variables, [
+        documentKeys.all
+      ]);
+      invalidateAll('points', { discardData: true });
+      return invalidatePointLists(queryClient);
+    }
+  });
+};
 
 const invalidateDocuments = (queryClient, pointId, documentIds) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: pointKeys.detail(pointId) }),
+    queryClient.invalidateQueries({
+      queryKey: [...pointKeys.detail(pointId), 'documents']
+    }),
     ...documentIds.map(id =>
       queryClient.invalidateQueries({ queryKey: documentKeys.detail(id) })
     )

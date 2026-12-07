@@ -964,6 +964,7 @@
   "descriptions.none.cave": "Няма описание",
   "descriptions.none.entrance": "Няма описание",
   "descriptions.none.massif": "Няма описание",
+  "descriptions.none.point": "Понастоящем няма описание за тази точка.",
   "Detach entrance": "Отдели вход",
   "Detach entrance from this cave": "Отдели входа от тази пещера",
   "Detach from current network": "Отдели от текущата мрежа",
