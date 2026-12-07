@@ -3,7 +3,8 @@ export const DELETED_ENTITY_REDIRECT_KINDS = {
   ENTRANCE: 'Entrance',
   NETWORK: 'Network',
   MASSIF: 'Massif',
-  ORGANIZATION: 'Organization'
+  ORGANIZATION: 'Organization',
+  POINT: 'Point'
 };
 
 export const getDeletedEntityRedirectUrl = (entityType, redirectId) => {
