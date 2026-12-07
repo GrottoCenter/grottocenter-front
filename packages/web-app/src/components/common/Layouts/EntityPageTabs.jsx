@@ -34,6 +34,7 @@ const TAB_DEFINITIONS = {
 const EntityPageTabs = ({
   tabs,
   panels,
+  isPreview = false,
   isLoading = false,
   error = null,
   isPaused = false,
@@ -69,19 +70,21 @@ const EntityPageTabs = ({
     count,
     disabled
   }));
+  const stateCard = state && (
+    <Card sx={{ p: 2 }} data-testid="entity-page-state">
+      {state}
+    </Card>
+  );
 
   return (
-    <PageTabs tabs={resolvedTabs}>
+    <PageTabs tabs={isPreview ? [] : resolvedTabs}>
+      {isPreview && stateCard}
       {/* Keep one panel per declared tab, even when its content is absent.
           Conditional Science content must never shift Comments into its place. */}
       {tabs.map(({ id }) => (
         <div key={id}>
           <SectionStack>
-            {state && (
-              <Card sx={{ p: 2 }} data-testid="entity-page-state">
-                {state}
-              </Card>
-            )}
+            {!isPreview && stateCard}
             {/* Preserve loaded content and in-progress forms on refetch errors. */}
             {panels[id]}
           </SectionStack>
@@ -100,6 +103,7 @@ EntityPageTabs.propTypes = {
     })
   ).isRequired,
   panels: PropTypes.objectOf(PropTypes.node).isRequired,
+  isPreview: PropTypes.bool,
   isLoading: PropTypes.bool,
   error: PropTypes.oneOfType([PropTypes.object, PropTypes.string]),
   isPaused: PropTypes.bool,
