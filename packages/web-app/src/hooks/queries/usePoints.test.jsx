@@ -6,6 +6,7 @@ import { apiGet } from '@/api/client';
 import {
   pointsUrl,
   pointUrl,
+  pointDocumentsUrl,
   pointPositionsUrl,
   getMapPointsCoordinatesUrl
 } from '@/conf/apiRoutes';
@@ -13,6 +14,7 @@ import { createTestQueryClient } from '@/test/renderWithProviders';
 import {
   useAssociatedPoints,
   usePoint,
+  usePointDocuments,
   usePointPositions,
   usePoints,
   useSurfacePointCoordinates
@@ -51,7 +53,7 @@ it('loads surface coordinates only after enabling the layer and excludes unclass
   rerender({ enabled: true });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   expect(apiGet).toHaveBeenCalledWith(
-    `${getMapPointsCoordinatesUrl}?underground=false`,
+    `${getMapPointsCoordinatesUrl}?sw_lat=-90&sw_lng=-180&ne_lat=90&ne_lng=180&underground=false`,
     { signal: expect.any(AbortSignal) }
   );
   expect(result.current.data).toEqual([
@@ -60,38 +62,49 @@ it('loads surface coordinates only after enabling the layer and excludes unclass
   ]);
 });
 
-it('loads every API page, including the final partial page, for local search', async () => {
-  const first = Array.from({ length: 100 }, (_, index) => ({ id: index + 1 }));
-  const last = [{ id: 101, label: 'Last point', underground: null }];
-  apiGet
-    .mockResolvedValueOnce({ points: first, total: 101, page: 1, size: 100 })
-    .mockResolvedValueOnce({ points: last, total: 101, page: 2, size: 100 });
+it('sends search, classification, administrative and pagination filters', async () => {
+  const response = {
+    points: [{ id: 101, label: 'Sink', underground: null }],
+    total: 1,
+    page: 2,
+    size: 50
+  };
+  apiGet.mockResolvedValue(response);
 
-  const { result } = renderHook(() => usePoints(), { wrapper: Wrapper });
+  const { result } = renderHook(
+    () =>
+      usePoints({
+        query: ' Sink ',
+        underground: 'null',
+        country: 'FR',
+        region: 'Occitanie',
+        page: 2,
+        size: 50
+      }),
+    { wrapper: Wrapper }
+  );
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-  expect(result.current.data).toEqual([...first, ...last]);
-  expect(apiGet.mock.calls).toEqual([
-    [`${pointsUrl}?page=1&size=100`],
-    [`${pointsUrl}?page=2&size=100`]
-  ]);
+  expect(result.current.data).toEqual(response);
+  expect(apiGet).toHaveBeenCalledExactlyOnceWith(
+    `${pointsUrl}?query=Sink&underground=null&country=FR&region=Occitanie&page=2&size=50`
+  );
 });
 
-it('does not present the first page as a complete list if a later page fails', async () => {
-  apiGet
-    .mockResolvedValueOnce({ points: [{ id: 1 }], total: 101 })
-    .mockRejectedValueOnce(new Error('Second page failed'));
+it('keeps a failed search available to inline error handling', async () => {
+  apiGet.mockRejectedValue(new Error('Search failed'));
   const { result } = renderHook(() => usePoints(), { wrapper: Wrapper });
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current.data).toBeUndefined();
 });
 
-it('handles an empty catalogue without requesting another page', async () => {
-  apiGet.mockResolvedValue({ points: [], total: 0 });
+it('uses the first API page and default page size without empty filters', async () => {
+  const response = { points: [], total: 0, page: 1, size: 20 };
+  apiGet.mockResolvedValue(response);
   const { result } = renderHook(() => usePoints(), { wrapper: Wrapper });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
-  expect(result.current.data).toEqual([]);
-  expect(apiGet).toHaveBeenCalledTimes(1);
+  expect(result.current.data).toEqual(response);
+  expect(apiGet).toHaveBeenCalledExactlyOnceWith(`${pointsUrl}?page=1&size=20`);
 });
 
 it('loads the detail independently of the catalogue and preserves zero coordinates', async () => {
@@ -141,6 +154,32 @@ describe('point positioning documents', () => {
 
   it('never requests positions before a point id is known', () => {
     renderHook(() => usePointPositions(null), { wrapper: Wrapper });
+    expect(apiGet).not.toHaveBeenCalled();
+  });
+});
+
+describe('point referenced documents', () => {
+  it('loads the requested page from the dedicated endpoint', async () => {
+    const response = {
+      documents: [{ id: 21, title: 'Survey' }],
+      total: 23,
+      page: 2,
+      size: 20
+    };
+    apiGet.mockResolvedValue(response);
+    const { result } = renderHook(() => usePointDocuments(5, { page: 2 }), {
+      wrapper: Wrapper
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toEqual(response);
+    expect(apiGet).toHaveBeenCalledExactlyOnceWith(
+      `${pointDocumentsUrl(5)}?page=2&size=20`
+    );
+  });
+
+  it('never requests documents before a Point id is known', () => {
+    renderHook(() => usePointDocuments(null), { wrapper: Wrapper });
     expect(apiGet).not.toHaveBeenCalled();
   });
 });

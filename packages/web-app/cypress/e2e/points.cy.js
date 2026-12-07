@@ -72,17 +72,22 @@ describe('Point management', () => {
         body: cave
       }
     );
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/points' },
-      {
-        body: {
-          points: [undergroundPoint, surfacePoint],
-          total: 2,
-          page: 1,
-          size: 100
-        }
-      }
-    ).as('points');
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
+      const query = String(req.query.query ?? '').toLowerCase();
+      const { underground } = req.query;
+      const points = [undergroundPoint, surfacePoint].filter(
+        point =>
+          point.label.toLowerCase().includes(query) &&
+          (underground === undefined ||
+            String(point.underground) === underground)
+      );
+      req.reply({
+        points,
+        total: points.length,
+        page: Number(req.query.page),
+        size: Number(req.query.size)
+      });
+    }).as('points');
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/5' },
       {
@@ -95,6 +100,9 @@ describe('Point management', () => {
         body: surfacePoint
       }
     ).as('surfacePoint');
+    cy.intercept('GET', '**/api/v1/points/*/documents*', {
+      body: { documents: [], total: 0, page: 1, size: 20 }
+    });
   });
 
   it('shows surface coordinates beside the map and stacks them on mobile', () => {
@@ -411,120 +419,63 @@ describe('Point management', () => {
     cy.get('[data-testid="point-map"]').should('not.exist');
   });
 
-  it('displays underground as a boolean and filters yes and no independently', () => {
+  it('displays Point types and filters them through the API', () => {
     visit('/points');
-    cy.contains('th', 'Underground').should('be.visible');
-    cy.contains('td', undergroundPoint.label)
-      .parent()
-      .find('td')
-      .eq(1)
-      .find('[data-testid="CheckCircleOutlinedIcon"]')
-      .should('be.visible');
-    cy.contains('td', surfacePoint.label)
-      .parent()
-      .find('td')
-      .eq(1)
-      .find('[data-testid="CancelIcon"]')
-      .should('be.visible');
-    cy.get('[data-testid="points-underground-filter"] [role="button"]')
-      .should('have.length', 2)
-      .and('have.attr', 'aria-pressed', 'false');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'Yes')
-      .click();
+    cy.wait('@points');
+    cy.contains('th', 'Type').should('be.visible');
+    cy.contains('tr', undergroundPoint.label).should('contain', 'Underground');
+    cy.contains('tr', surfacePoint.label).should('contain', 'Surface');
+    cy.get('[data-testid="points-underground-filter"]').click();
+    cy.get('[role="listbox"]').contains('Underground').click();
+    cy.wait('@points').its('request.query.underground').should('eq', 'true');
     cy.contains('td', undergroundPoint.label).should('exist');
     cy.contains('td', surfacePoint.label).should('not.exist');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
-      .click();
+    cy.get('[data-testid="points-underground-filter"]').click();
+    cy.get('[role="listbox"]').contains('Surface').click();
+    cy.wait('@points').its('request.query.underground').should('eq', 'false');
     cy.contains('td', surfacePoint.label).should('exist');
     cy.contains('td', undergroundPoint.label).should('not.exist');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
-      .click();
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
-      .should('have.attr', 'aria-pressed', 'false');
-    cy.contains('td', undergroundPoint.label).should('exist');
-    cy.contains('td', surfacePoint.label).should('exist');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'Yes')
-      .click();
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'Yes')
-      .should('have.attr', 'aria-pressed', 'true');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'Yes')
-      .click();
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'Yes')
-      .should('have.attr', 'aria-pressed', 'false');
-    cy.contains('td', undergroundPoint.label).should('exist');
-    cy.contains('td', surfacePoint.label).should('exist');
   });
 
-  it('loads the entire catalogue and filters later pages locally, including unclassified points', () => {
-    const firstPage = Array.from({ length: 100 }, (_, index) => ({
-      ...undergroundPoint,
-      id: index + 100,
-      label: `Station ${index + 1}`
-    }));
+  it('searches and filters unclassified Points on the server', () => {
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      const page = Number(req.query.page);
       req.reply({
-        points:
-          page === 1
-            ? firstPage
-            : [{ ...surfacePoint, id: 200, label: 'Écho', underground: null }],
-        total: 101,
-        page,
-        size: 100
+        points: [
+          { ...surfacePoint, id: 200, label: 'Écho', underground: null }
+        ],
+        total: 1,
+        page: Number(req.query.page),
+        size: Number(req.query.size)
       });
-    }).as('allPoints');
+    }).as('searchPoints');
     visit('/points');
-    cy.contains('101 results').should('be.visible');
-    cy.get('[data-testid="points-underground-filter"] [role="group"]')
-      .should('have.attr', 'aria-label', 'Underground')
-      .find('[role="button"]')
-      .should('have.length', 2)
-      .then(options => {
-        expect([...options].map(option => option.textContent)).to.deep.equal([
-          'Yes',
-          'No'
-        ]);
-      });
+    cy.wait('@searchPoints');
     cy.get('[data-testid="points-search"] input').type('echo');
+    cy.wait('@searchPoints').its('request.query.query').should('eq', 'echo');
     cy.contains('1 result').should('be.visible');
     cy.contains('td', 'Écho').should('be.visible');
-    cy.contains('td', 'Écho')
-      .parent()
-      .find('td')
-      .eq(1)
-      .should('have.text', '-');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
+    cy.contains('tr', 'Écho').should(
+      'contain',
+      'This point has not yet been classified'
+    );
+    cy.get('[data-testid="points-underground-filter"]').click();
+    cy.get('[role="listbox"]')
+      .contains('This point has not yet been classified')
       .click();
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
-      .should('have.attr', 'aria-pressed', 'true');
-    cy.contains('td', 'Écho').should('not.exist');
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
-      .click();
-    cy.get('[data-testid="points-underground-filter"]')
-      .contains('[role="button"]', 'No')
-      .should('have.attr', 'aria-pressed', 'false');
-    cy.contains('td', 'Écho').should('exist');
-    cy.get('@allPoints.all').should('have.length', 2);
+    cy.wait('@searchPoints')
+      .its('request.query.underground')
+      .should('eq', 'null');
   });
 
-  it('filters the complete catalogue on mobile', () => {
+  it('searches the server-side catalogue on mobile', () => {
     cy.viewport('iphone-x');
     visit('/points', { isMobile: true });
+    cy.wait('@points');
     cy.get('a[href="/ui/points/6"]').should('be.visible');
     cy.contains('Underground station').should('be.visible');
     cy.contains('Surface station').should('be.visible');
     cy.get('[data-testid="points-search"] input').type('Surface');
+    cy.wait('@points').its('request.query.query').should('eq', 'Surface');
     cy.contains('Underground station').should('not.exist');
     cy.contains('Surface station').should('be.visible');
   });
@@ -775,8 +726,13 @@ describe('Point management', () => {
   it('associates documents and refreshes the point, then unlinks as moderator', () => {
     cy.loginAs({ groups: ['Moderator'] });
     let documents = [];
-    cy.intercept({ method: 'GET', pathname: '/api/v1/points/5' }, req =>
-      req.reply({ ...undergroundPoint, documents })
+    cy.intercept('GET', '**/api/v1/points/5/documents*', req =>
+      req.reply({
+        documents,
+        total: documents.length,
+        page: 1,
+        size: 20
+      })
     );
     cy.intercept(
       { method: 'POST', pathname: '/api/v1/advanced-search' },
@@ -814,11 +770,16 @@ describe('Point management', () => {
     );
   });
 
-  it('restricts moderation actions and performs only soft deletion', () => {
+  it('soft-deletes as moderator and keeps the deleted Point restorable', () => {
     cy.loginAs({ groups: ['Moderator'] });
+    let point = undergroundPoint;
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points/5' }, req =>
+      req.reply(point)
+    );
     cy.intercept({ method: 'DELETE', pathname: '/api/v1/points/5' }, req => {
       expect(req.query).not.to.have.property('isPermanent');
-      req.reply({ ...undergroundPoint, isDeleted: true });
+      point = { ...undergroundPoint, isDeleted: true };
+      req.reply(point);
     }).as('delete');
     visit('/points/5');
     cy.get('button[aria-label="Delete"]').click();
@@ -826,7 +787,9 @@ describe('Point management', () => {
       .contains('button', /^Delete$/)
       .click();
     cy.wait('@delete');
-    cy.location('pathname').should('eq', '/ui/points');
+    cy.location('pathname').should('eq', '/ui/points/5');
+    cy.contains('has been deleted').should('be.visible');
+    cy.contains('button', 'Restore').should('be.visible');
 
     cy.loginAs({ groups: ['User'] });
     visit('/points/5');
@@ -866,16 +829,33 @@ describe('Point management', () => {
     );
   });
 
-  it('shows deleted points without restore or permanent-delete actions', () => {
+  it('restores deleted Points as moderator and permanently deletes as administrator', () => {
     cy.loginAs({ groups: ['Moderator'] });
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/points/5' },
-      { body: { ...undergroundPoint, isDeleted: true } }
+    let point = { ...undergroundPoint, isDeleted: true };
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points/5' }, req =>
+      req.reply(point)
     );
+    cy.intercept('POST', '**/api/v1/points/5/restore', req => {
+      point = { ...undergroundPoint, isDeleted: false };
+      req.reply(point);
+    }).as('restore');
     visit('/points/5');
     cy.contains('has been deleted').should('be.visible');
-    cy.contains('button', 'Restore').should('not.exist');
+    cy.contains('button', 'Restore').click();
+    cy.wait('@restore');
+    cy.contains('has been deleted').should('not.exist');
     cy.contains('Permanently delete').should('not.exist');
-    cy.get('a[href="/ui/points/5/edit"]').should('not.exist');
+
+    point = { ...undergroundPoint, isDeleted: true };
+    cy.loginAs({ groups: ['Administrator'] });
+    cy.intercept({ method: 'DELETE', pathname: '/api/v1/points/5' }, req => {
+      expect(req.query.isPermanent).to.eq('1');
+      req.reply(point);
+    }).as('permanentDelete');
+    visit('/points/5');
+    cy.contains('button', 'Permanently delete').click();
+    cy.get('[role="dialog"]').contains('button', 'Permanently delete').click();
+    cy.wait('@permanentDelete');
+    cy.location('pathname').should('eq', '/ui/points');
   });
 });

@@ -2,15 +2,21 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import PropTypes from 'prop-types';
 
-import { apiPut, apiDelete, apiPatch } from '@/api/client';
+import { apiPut, apiDelete, apiPatch, apiPost } from '@/api/client';
 import { documentKeys, pointKeys } from '@/api/queryKeys';
-import { pointDocumentUrl, pointUrl } from '@/conf/apiRoutes';
+import {
+  deletePointUrl,
+  pointDocumentUrl,
+  pointUrl,
+  restorePointUrl
+} from '@/conf/apiRoutes';
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import { invalidateAll } from '@/utils/mapTileCache';
 import {
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint,
   useDeletePoint,
+  useRestorePoint,
   useUpdatePoint
 } from './usePoint';
 
@@ -85,14 +91,59 @@ it('refreshes both sides after unlinking a document', async () => {
   expect(invalidate).toHaveBeenCalledWith({ queryKey: documentKeys.detail(2) });
 });
 
-it('soft-deletes without a permanent-delete option and refreshes the catalogue', async () => {
+it('soft-deletes and refreshes Point lists and map tiles', async () => {
   apiDelete.mockResolvedValue({ id: 5, isDeleted: true });
   const { result } = renderHook(() => useDeletePoint(), { wrapper: Wrapper });
   await act(async () => {
     await result.current.mutateAsync({ id: 5 });
   });
-  expect(apiDelete).toHaveBeenCalledWith(pointUrl(5));
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
+  expect(apiDelete).toHaveBeenCalledWith(deletePointUrl(5));
+  expect(invalidate).toHaveBeenCalledWith(
+    expect.objectContaining({ queryKey: pointKeys.all })
+  );
+  expect(invalidateAll).toHaveBeenCalledWith('points', { discardData: true });
+});
+
+it('permanently deletes with the explicit API flag', async () => {
+  apiDelete.mockResolvedValue({ id: 5, isDeleted: true });
+  const { result } = renderHook(() => useDeletePoint(), { wrapper: Wrapper });
+  await act(async () => {
+    await result.current.mutateAsync({ id: 5, isPermanent: true });
+  });
+  expect(apiDelete).toHaveBeenCalledWith(deletePointUrl(5, true));
+});
+
+it('preserves the permanent-delete dependency conflict for inline display', async () => {
+  const conflict = Object.assign(new Error('Point has dependencies'), {
+    status: 409,
+    body: {
+      code: 'E_POINT_HAS_DEPENDENCIES',
+      metadata: { observations: [8], riggings: [9], histories: [10] }
+    }
+  });
+  apiDelete.mockRejectedValue(conflict);
+  const { result } = renderHook(() => useDeletePoint(), { wrapper: Wrapper });
+
+  await act(async () => {
+    await expect(
+      result.current.mutateAsync({ id: 5, isPermanent: true })
+    ).rejects.toBe(conflict);
+  });
+
+  expect(result.current.error).toBe(conflict);
+  expect(invalidateAll).not.toHaveBeenCalled();
+});
+
+it('restores a Point and refreshes Point lists and map tiles', async () => {
+  apiPost.mockResolvedValue({ id: 5, isDeleted: false });
+  const { result } = renderHook(() => useRestorePoint(), { wrapper: Wrapper });
+  await act(async () => {
+    await result.current.mutateAsync({ id: 5 });
+  });
+  expect(apiPost).toHaveBeenCalledWith(restorePointUrl(5));
+  expect(invalidate).toHaveBeenCalledWith(
+    expect.objectContaining({ queryKey: pointKeys.all })
+  );
   expect(invalidateAll).toHaveBeenCalledWith('points', { discardData: true });
 });
 
