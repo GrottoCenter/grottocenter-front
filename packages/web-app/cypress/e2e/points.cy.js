@@ -655,10 +655,21 @@ describe('Point management', () => {
       label: undergroundPoint.label
     };
     cy.intercept('GET', '**/api/v1/documents/types*', {
-      body: { documentTypes: [{ id: 1, name: 'Topographic Drawing' }] }
+      body: { documentTypes: [{ id: 13, name: 'Topographic Drawing' }] }
     });
     cy.intercept('GET', '**/api/v1/languages*', {
       body: { languages: [{ id: 'eng', part1: 'en', refName: 'English' }] }
+    });
+    [
+      ['licenses', 'licenses'],
+      ['file-formats', 'fileFormats'],
+      ['documents/identifierTypes', 'identifierTypes'],
+      ['documents/subjects', 'subjects']
+    ].forEach(([path, key]) => {
+      cy.intercept(
+        { method: 'GET', pathname: `/api/v1/${path}` },
+        { body: { [key]: [] } }
+      );
     });
     cy.intercept('POST', '**/api/v1/documents', {
       body: {
@@ -680,12 +691,13 @@ describe('Point management', () => {
       referencedPoint = null;
       req.reply({ statusCode: 200, body: {} });
     }).as('unlinkCreatedDocument');
-    visit('/points/5');
-    cy.contains('[role="tab"]', 'Documents').click();
-    cy.get('[role="tabpanel"]')
-      .filter(':visible')
-      .contains('button', /^New$/)
-      .click();
+    visit('/points/5?tab=documents');
+    cy.get('#documents').within(() => {
+      cy.contains('There are no documents associated with this point.').should(
+        'be.visible'
+      );
+      cy.contains('button', /^New$/).click();
+    });
     cy.location('search').should('eq', '?pointId=5');
     cy.contains(
       'This document will be linked to point: Underground station'
@@ -695,8 +707,9 @@ describe('Point management', () => {
       'Topographic Drawing'
     ).click();
     cy.get('[data-testid="document-title"] input').type('New point document');
-    cy.get('[data-testid="document-submit"]').should('be.enabled').click();
-    cy.contains('button', 'Submit anyway').click();
+    cy.contains('button', 'Add me as an author').click();
+    cy.clickDocumentSubmit();
+    cy.get('[role="dialog"]').contains('button', 'Submit anyway').click();
     cy.wait('@createPointDocument');
     cy.wait('@linkCreatedDocument');
     cy.get('@linkCreatedDocument.all').should('have.length', 1);
@@ -742,7 +755,7 @@ describe('Point management', () => {
 
     visit('/points/5?tab=documents');
     cy.wait('@pointDocuments').its('request.query.page').should('eq', '1');
-    cy.contains('a', 'Report 1').should('be.visible');
+    cy.contains('a', /^Report 1$/).should('be.visible');
     cy.get('button[aria-label="Go to page 2"]').click();
     cy.wait('@pointDocuments').its('request.query.page').should('eq', '2');
     cy.contains('a', 'Report 21').should('be.visible');
