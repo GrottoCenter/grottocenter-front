@@ -33,6 +33,7 @@ import CoordinatesProperty from '@/components/common/Properties/CoordinatesPrope
 import Map from '@/components/common/Maps/MapMultipleMarkers';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
+import { getDeletedEntityRedirectUrl } from '@/utils/deletedEntityRedirect';
 import { pointIcon } from '@/assets/icons';
 import {
   useCave,
@@ -119,12 +120,19 @@ const Point = () => {
   const hasError = query.error || query.isPaused;
   const isActionLoading = deleteMutation.isPending || restoreMutation.isPending;
 
-  const handleDelete = async () => {
+  const handleDelete = async destination => {
     await deleteMutation.mutateAsync({
       id: pointId,
+      entityId: destination?.id,
       isPermanent: isDeletePermanent
     });
-    if (isDeletePermanent) navigate('/ui/points', { replace: true });
+    if (isDeletePermanent) {
+      navigate(
+        getDeletedEntityRedirectUrl(DELETED_ENTITIES.point, destination?.id) ??
+          '/ui/points',
+        { replace: true }
+      );
+    }
   };
 
   const handleRestore = () => restoreMutation.mutate({ id: pointId });
@@ -460,6 +468,7 @@ const Point = () => {
           entityType={DELETED_ENTITIES.point}
           entityId={point.id}
           entityName={point.label}
+          existingRedirectId={isDeleted ? point.redirectTo : null}
           isOpen={isDeleteOpen}
           isLoading={deleteMutation.isPending}
           error={deleteMutation.error}

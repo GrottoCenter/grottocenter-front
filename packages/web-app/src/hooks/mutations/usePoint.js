@@ -44,16 +44,27 @@ const invalidatePointLists = queryClient =>
 export const useDeletePoint = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, isPermanent = false }) =>
-      apiDelete(deletePointUrl(id, isPermanent)),
+    mutationFn: ({ id, entityId, isPermanent }) =>
+      apiDelete(deletePointUrl(id, { entityId, isPermanent })),
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
-    onSuccess: async (data, variables) => {
-      await completeEntityDeletion(queryClient, pointKeys, data, variables, [
-        documentKeys.all
-      ]);
+    onSuccess: async (data, { id, entityId, isPermanent }) => {
+      await completeEntityDeletion(
+        queryClient,
+        pointKeys,
+        data,
+        { id, isPermanent, entityId: data?.redirectTo },
+        [documentKeys.all]
+      );
       invalidateAll('points', { discardData: true });
-      return invalidatePointLists(queryClient);
+      await Promise.all([
+        invalidatePointLists(queryClient),
+        isPermanent && entityId != null
+          ? queryClient.invalidateQueries({
+              queryKey: pointKeys.detail(entityId)
+            })
+          : undefined
+      ]);
     }
   });
 };

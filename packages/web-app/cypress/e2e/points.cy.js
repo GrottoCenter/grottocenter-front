@@ -817,6 +817,7 @@ describe('Point management', () => {
     );
     cy.intercept({ method: 'DELETE', pathname: '/api/v1/points/5' }, req => {
       expect(req.query).not.to.have.property('isPermanent');
+      expect(req.query).not.to.have.property('entityId');
       point = { ...undergroundPoint, isDeleted: true };
       req.reply(point);
     }).as('delete');
@@ -834,6 +835,58 @@ describe('Point management', () => {
     visit('/points/5');
     cy.get('button[aria-label="Delete"]').should('not.exist');
     cy.contains('Permanently delete').should('not.exist');
+  });
+
+  it('redirects a soft-deleted point and prefills the destination for a permanent merge', () => {
+    cy.loginAs({ groups: ['Administrator'] });
+    let source = undergroundPoint;
+    cy.intercept('GET', '**/api/v1/points/5', req => req.reply(source));
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
+      req.reply({
+        points: [
+          undergroundPoint,
+          surfacePoint,
+          { ...surfacePoint, id: 8, label: 'Deleted station', isDeleted: true }
+        ],
+        total: 3,
+        page: 1,
+        size: 20
+      });
+    }).as('pointDestinations');
+    cy.intercept('DELETE', '**/api/v1/points/5*', req => {
+      expect(req.query.entityId).to.eq('6');
+      if (req.query.isPermanent === '1') {
+        req.alias = 'mergePoint';
+      } else {
+        req.alias = 'redirectPoint';
+        source = { ...source, isDeleted: true, redirectTo: 6 };
+      }
+      req.reply(source);
+    });
+
+    visit('/points/5');
+    cy.get('button[aria-label="Delete"]').click();
+    cy.get('[role="dialog"] input[role="combobox"]').type('Station');
+    cy.wait('@pointDestinations')
+      .its('request.query.query')
+      .should('eq', 'Station');
+    cy.contains('[role="option"]', 'Underground station').should('not.exist');
+    cy.contains('[role="option"]', 'Deleted station').should('not.exist');
+    cy.contains('[role="option"]', 'Surface station').click();
+    cy.get('[role="dialog"]')
+      .contains('button', /^Delete$/)
+      .click();
+    cy.wait('@redirectPoint');
+    cy.get('a[href="/ui/points/6"]').should('be.visible');
+
+    cy.contains('button', /^Permanently delete$/).click();
+    cy.get('[role="dialog"]').within(() => {
+      cy.contains('Surface station (#6)').should('be.visible');
+      cy.contains('button', 'Merge and permanently delete').click();
+    });
+    cy.wait('@mergePoint');
+    cy.location('pathname').should('eq', '/ui/points/6');
+    cy.get('h1').should('have.text', surfacePoint.label);
   });
 
   it('keeps the entity layout on a missing point and retries from the active tab', () => {
@@ -891,6 +944,7 @@ describe('Point management', () => {
     cy.loginAs({ groups: ['Administrator'] });
     cy.intercept({ method: 'DELETE', pathname: '/api/v1/points/5' }, req => {
       expect(req.query.isPermanent).to.eq('1');
+      expect(req.query).not.to.have.property('entityId');
       req.reply(point);
     }).as('permanentDelete');
     visit('/points/5');

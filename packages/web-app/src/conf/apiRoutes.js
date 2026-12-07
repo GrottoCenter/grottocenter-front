@@ -5,8 +5,12 @@ const API_BASE_PATH = `${API_URL}/api/${apiVersion}`;
 // ===== Points urls
 export const pointsUrl = `${API_BASE_PATH}/points`;
 export const pointUrl = id => `${pointsUrl}/${id}`;
-export const deletePointUrl = (id, isPermanent = false) =>
-  `${pointUrl(id)}${isPermanent ? '?isPermanent=1' : ''}`;
+export const deletePointUrl = (id, { entityId, isPermanent = false } = {}) => {
+  const params = new URLSearchParams();
+  if (isPermanent) params.set('isPermanent', '1');
+  if (entityId != null) params.set('entityId', entityId);
+  return params.size ? `${pointUrl(id)}?${params}` : pointUrl(id);
+};
 export const restorePointUrl = id => `${pointUrl(id)}/restore`;
 export const pointDocumentsUrl = id => `${pointUrl(id)}/documents`;
 export const pointPositionsUrl = id => `${pointUrl(id)}/positions`;

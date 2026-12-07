@@ -4,6 +4,7 @@ import { useEntrance } from './queries/useEntrance';
 import { useCave } from './queries/useCave';
 import { useMassif } from './queries/useMassif';
 import { useOrganization } from './queries/useOrganization';
+import { usePoint } from './queries/usePoints';
 
 export const useDeletedEntityRedirectTarget = (entityKind, redirectId) => {
   const document = useDocument(
@@ -29,6 +30,9 @@ export const useDeletedEntityRedirectTarget = (entityKind, redirectId) => {
       ? redirectId
       : undefined
   );
+  const point = usePoint(
+    entityKind === DELETED_ENTITY_REDIRECT_KINDS.POINT ? redirectId : undefined
+  );
 
   return (
     {
@@ -36,7 +40,8 @@ export const useDeletedEntityRedirectTarget = (entityKind, redirectId) => {
       [DELETED_ENTITY_REDIRECT_KINDS.ENTRANCE]: entrance,
       [DELETED_ENTITY_REDIRECT_KINDS.NETWORK]: cave,
       [DELETED_ENTITY_REDIRECT_KINDS.MASSIF]: massif,
-      [DELETED_ENTITY_REDIRECT_KINDS.ORGANIZATION]: organization
+      [DELETED_ENTITY_REDIRECT_KINDS.ORGANIZATION]: organization,
+      [DELETED_ENTITY_REDIRECT_KINDS.POINT]: point
     }[entityKind] ?? null
   );
 };
