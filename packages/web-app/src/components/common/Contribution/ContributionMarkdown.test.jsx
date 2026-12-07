@@ -55,9 +55,11 @@ it('distinguishes preview-relative, explicit absolute and legacy links without c
     'href',
     'https://grottocenter.org/ui/entrances/170585'
   );
+  const emailLink = screen.getByRole('link', { name: 'person@example.org' });
+  expect(emailLink).toHaveAttribute('href', 'mailto:person@example.org');
   expect(
-    screen.getByRole('link', { name: 'person@example.org' })
-  ).toHaveAttribute('href', 'mailto:person@example.org');
+    within(emailLink).queryByTestId('markdown-external-link-icon')
+  ).toBeNull();
   const externalLink = screen.getByRole('link', { name: 'www.example.org' });
   expect(externalLink).toHaveAttribute(
     'rel',

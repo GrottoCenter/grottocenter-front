@@ -29,6 +29,8 @@ const MarkdownAnchor = ({
   const isFragment = href.startsWith('#');
   const to = isFragment ? null : route;
   const targetHref = isFragment ? href : destination.href;
+  const hasExternalIcon =
+    destination.isExternal && /^https?:/.test(destination.href);
   return (
     <Link
       component={isFragment ? 'a' : AppLink}
@@ -52,7 +54,7 @@ const MarkdownAnchor = ({
         </Box>
       )}
       {children}
-      {destination.isExternal && (
+      {hasExternalIcon && (
         <OpenInNewIcon
           aria-hidden="true"
           data-testid="markdown-external-link-icon"
