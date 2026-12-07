@@ -58,8 +58,20 @@ it('distinguishes preview-relative, explicit absolute and legacy links without c
   expect(
     screen.getByRole('link', { name: 'person@example.org' })
   ).toHaveAttribute('href', 'mailto:person@example.org');
-  expect(screen.getByRole('link', { name: 'www.example.org' })).toBeVisible();
+  const externalLink = screen.getByRole('link', { name: 'www.example.org' });
+  expect(externalLink).toHaveAttribute(
+    'rel',
+    'ugc nofollow noopener noreferrer'
+  );
+  expect(
+    within(externalLink).getByTestId('markdown-external-link-icon')
+  ).toBeVisible();
   expect(screen.getByRole('link', { name: 'external image' })).toBeVisible();
+  expect(
+    within(screen.getByRole('link', { name: 'absolute' })).queryByTestId(
+      'markdown-external-link-icon'
+    )
+  ).toBeNull();
   expect(
     screen.getByText('<img src="https://example.org/raw.png">')
   ).toBeVisible();

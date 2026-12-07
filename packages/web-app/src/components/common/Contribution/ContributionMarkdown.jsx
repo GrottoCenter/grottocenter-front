@@ -4,6 +4,7 @@ import { useInRouterContext } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Box, Link, Typography } from '@mui/material';
+import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { toJsxRuntime } from 'hast-util-to-jsx-runtime';
 import { parseContributionMarkdown } from '@/utils/contributionMarkdown';
 import { MARKDOWN_ENTITY_ICONS } from '@/utils/contributionMarkdownIcons';
@@ -33,6 +34,7 @@ const MarkdownAnchor = ({
       component={isFragment ? 'a' : AppLink}
       href={to ? undefined : targetHref}
       to={to ?? undefined}
+      isUserGenerated={destination.isExternal || undefined}
       title={title}
       id={id}
       aria-label={ariaLabel}
@@ -50,6 +52,17 @@ const MarkdownAnchor = ({
         </Box>
       )}
       {children}
+      {destination.isExternal && (
+        <OpenInNewIcon
+          aria-hidden="true"
+          data-testid="markdown-external-link-icon"
+          sx={{
+            fontSize: '0.75em',
+            marginInlineStart: '0.2em',
+            verticalAlign: '-0.1em'
+          }}
+        />
+      )}
     </Link>
   );
 };

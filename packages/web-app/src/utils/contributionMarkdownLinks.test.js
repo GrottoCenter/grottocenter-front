@@ -8,14 +8,16 @@ it('uses a staging basename for relative app paths and preserves explicit absolu
   ).toEqual({
     to: '/ui/entrances/170585?tab=info#porch',
     href: 'https://staging.grottocenter.org/pr/1688/ui/entrances/170585?tab=info#porch',
-    icon: 'entrances'
+    icon: 'entrances',
+    isExternal: false
   });
   expect(
     resolveMarkdownLink('https://grottocenter.org/ui/entrances/170585', staging)
   ).toEqual({
     to: null,
     href: 'https://grottocenter.org/ui/entrances/170585',
-    icon: 'entrances'
+    icon: 'entrances',
+    isExternal: false
   });
 });
 
@@ -25,8 +27,19 @@ it('recognizes entity links using the legacy www host', () => {
   expect(resolveMarkdownLink(legacyUrl.href, staging)).toEqual({
     to: null,
     href: legacyUrl.href,
-    icon: 'entrances'
+    icon: 'entrances',
+    isExternal: false
   });
+});
+
+it.each([
+  ['https://example.org/reference', true],
+  ['mailto:person@example.org', true],
+  ['?tab=access', false],
+  ['#access', false],
+  ['https://grottocenter.org/ui/massifs/4', false]
+])('identifies user-generated external destinations (%s)', (url, expected) => {
+  expect(resolveMarkdownLink(url, staging).isExternal).toBe(expected);
 });
 
 it.each([

@@ -41,8 +41,9 @@ export const resolveMarkdownLink = (value, pageUrl = DEFAULT_PAGE) => {
 
   const sameOrigin = url.origin === page.origin;
   const isPageReference = /^[?#]/.test(source);
+  const isAppDestination = sameOrigin || APP_HOSTS.has(url.hostname);
   const icon =
-    !isPageReference && (sameOrigin || APP_HOSTS.has(url.hostname))
+    !isPageReference && isAppDestination
       ? getEntityRoute(url.pathname)
       : null;
   const relativePath = getRouterRelativePathname(url.pathname);
@@ -54,6 +55,7 @@ export const resolveMarkdownLink = (value, pageUrl = DEFAULT_PAGE) => {
   return {
     href: url.href,
     to: isAppRoute ? `${relativePath}${url.search}${url.hash}` : null,
-    icon
+    icon,
+    isExternal: !isPageReference && !isAppDestination
   };
 };
