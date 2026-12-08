@@ -6,6 +6,7 @@ import { Box, Checkbox, FormControlLabel } from '@mui/material';
 import CaveAutoCompleteSearch from '@/components/common/AutoCompleteSearch/CaveAutoCompleteSearch';
 import CustomIcon from '@/components/common/CustomIcon';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
+import { PointMarkerIcon } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { useCave } from '@/hooks';
 import pointType from '@/types/point.type';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
@@ -151,6 +152,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
               control={control}
               formLatitudeKey="latitude"
               formLongitudeKey="longitude"
+              markerIcon={<PointMarkerIcon />}
               required
               latitudeError={errors.latitude?.message}
               longitudeError={errors.longitude?.message}
