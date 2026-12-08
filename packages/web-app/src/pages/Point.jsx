@@ -35,7 +35,7 @@ import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableConte
 import Property from '@/components/common/Properties/Property';
 import CoordinatesProperty from '@/components/common/Properties/CoordinatesProperty';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
-import { EntranceMarker } from '@/components/common/Maps/common/Markers/Components/EntranceMarker';
+import { EntranceDiscMarker } from '@/components/common/Maps/common/Markers/Components/LocalEntranceMarker';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
 import { getDeletedEntityRedirectUrl } from '@/utils/deletedEntityRedirect';
@@ -53,14 +53,14 @@ import {
 
 // Keep both icons visible when the entrance and point share coordinates.
 const coincidentEntranceMarker = divIcon({
-  ...EntranceMarker.options,
-  iconAnchor: [-12, 25],
-  tooltipAnchor: [18, -25]
+  ...EntranceDiscMarker.options,
+  iconAnchor: [-13, 25],
+  tooltipAnchor: [24, -25]
 });
 
 const getPointMapIcon = position => {
   if (!position.isEntrance) return PointMarker;
-  return position.isAtPoint ? coincidentEntranceMarker : EntranceMarker;
+  return position.isAtPoint ? coincidentEntranceMarker : EntranceDiscMarker;
 };
 
 const pointMapTooltip = position =>

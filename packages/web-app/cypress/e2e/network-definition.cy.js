@@ -58,6 +58,11 @@ describe('Network definition', () => {
     cy.loginAs();
   });
 
+  it('shows the local entrance pin on the entrance detail map', () => {
+    visit('/entrances/1');
+    cy.get('[data-testid="entrance-pin-marker"]').should('be.visible');
+  });
+
   [1280, 390].forEach(width => {
     it(`keeps the network icon by the name and puts help by Characteristics at ${width}px`, () => {
       const name = 'A long network name with several words '.repeat(3).trim();
@@ -81,6 +86,16 @@ describe('Network definition', () => {
       it(`opens and closes the definition on ${path} at ${width}px`, () => {
         cy.viewport(width, 900);
         visit(path);
+        if (path !== '/caves/2') {
+          cy.get(
+            '[data-testid="coordinate-map-marker"] [data-testid="entrance-pin-marker"]'
+          ).should('exist');
+        } else {
+          cy.get('[data-testid="entrance-pin-marker"]').should(
+            'have.length',
+            2
+          );
+        }
         cy.get('[data-testid="network-definition-help"]').as('help');
         cy.get('[data-testid="network-definition"]').should('not.exist');
         if (path === '/entity/add/entrance') {

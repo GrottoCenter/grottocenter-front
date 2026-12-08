@@ -109,9 +109,9 @@ describe('Point management', () => {
     visit('/points/6');
     cy.wait('@surfacePoint');
     cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
-    cy.get('[data-testid="point-map"] img[alt="entranceIcon"]').should(
-      'not.exist'
-    );
+    cy.get(
+      '[data-testid="point-map"] [data-testid="entrance-disc-marker"]'
+    ).should('not.exist');
     cy.get('[data-testid="point-properties"]', { timeout: 15000 }).should(
       'contain',
       'Coordinates (WGS84)'
@@ -157,7 +157,9 @@ describe('Point management', () => {
 
     cy.get('[data-testid="point-map"]').should($map => {
       const point = $map[0].querySelector('.point-marker');
-      const entry = $map[0].querySelector('img[alt="entranceIcon"]');
+      const entry = $map[0].querySelector(
+        '[data-testid="entrance-disc-marker"]'
+      );
       expect(point).not.to.equal(null);
       expect(entry).not.to.equal(null);
       expect(entry.getBoundingClientRect().left).to.be.greaterThan(
@@ -194,7 +196,9 @@ describe('Point management', () => {
 
     cy.get('[data-testid="point-map"]').should($map => {
       const bounds = $map[0].getBoundingClientRect();
-      const entrances = $map[0].querySelectorAll('img[alt="entranceIcon"]');
+      const entrances = $map[0].querySelectorAll(
+        '[data-testid="entrance-disc-marker"]'
+      );
       const point = $map[0].querySelector('.point-marker');
       expect(entrances).to.have.length(2);
       expect(point).not.to.equal(null);
@@ -485,24 +489,52 @@ describe('Point management', () => {
   });
 
   it('displays Point types and filters them through the API', () => {
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/points', middleware: true },
+      req => {
+        req.on('before:response', res => {
+          if (req.query.underground === undefined) res.body.total = 42;
+        });
+      }
+    );
     visit('/points');
-    cy.wait('@points');
+    cy.wait('@points')
+      .its('request.query')
+      .should('not.have.property', 'underground');
     cy.contains('th', 'Type').should('be.visible');
     cy.contains('tr', undergroundPoint.label).should('contain', 'Underground');
     cy.contains('tr', surfacePoint.label).should('contain', 'Surface');
-    cy.get('[data-testid="points-underground-filter"]').click();
-    cy.get('[role="listbox"]').contains('Underground').click();
-    cy.wait('@points').its('request.query.underground').should('eq', 'true');
+    cy.get('button[aria-label="Next page"]').click();
+    cy.wait('@points').its('request.query.page').should('eq', '2');
+    cy.contains('button', 'Advanced filters')
+      .should('have.attr', 'aria-expanded', 'false')
+      .click();
+    cy.get('[role="group"][aria-label="Underground"]').as('undergroundFilter');
+    cy.get('@undergroundFilter')
+      .contains('[role="button"]', /^All$/)
+      .should('have.attr', 'aria-pressed', 'true');
+    cy.get('@undergroundFilter').should('not.contain.text', 'Unclassified');
+    cy.get('@undergroundFilter').contains('[role="button"]', /^Yes$/).click();
+    cy.contains('td', surfacePoint.label).should('exist');
+    cy.get('@points.all').should('have.length', 2);
+    cy.contains('button[type="submit"]', /^Search$/).click();
+    cy.wait('@points')
+      .its('request.query')
+      .should('include', { underground: 'true', page: '1' });
     cy.contains('td', undergroundPoint.label).should('exist');
     cy.contains('td', surfacePoint.label).should('not.exist');
-    cy.get('[data-testid="points-underground-filter"]').click();
-    cy.get('[role="listbox"]').contains('Surface').click();
+    cy.get('@undergroundFilter').contains('[role="button"]', /^No$/).click();
+    cy.contains('button[type="submit"]', /^Search$/).click();
     cy.wait('@points').its('request.query.underground').should('eq', 'false');
     cy.contains('td', surfacePoint.label).should('exist');
     cy.contains('td', undergroundPoint.label).should('not.exist');
+    cy.get('@undergroundFilter').contains('[role="button"]', /^All$/).click();
+    cy.contains('button[type="submit"]', /^Search$/).click();
+    cy.contains('td', undergroundPoint.label).should('exist');
+    cy.contains('td', surfacePoint.label).should('exist');
   });
 
-  it('searches and filters unclassified Points on the server', () => {
+  it('keeps unclassified points searchable with the type filter unset', () => {
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
       req.reply({
         points: [
@@ -515,16 +547,14 @@ describe('Point management', () => {
     }).as('searchPoints');
     visit('/points');
     cy.wait('@searchPoints');
-    cy.get('[data-testid="points-search"] input').type('echo');
-    cy.wait('@searchPoints').its('request.query.query').should('eq', 'echo');
+    cy.get('[data-testid="points-search"] input').type('echo{enter}');
+    cy.wait('@searchPoints')
+      .its('request.query')
+      .should('include', { query: 'echo' })
+      .and('not.have.property', 'underground');
     cy.contains('1 result').should('be.visible');
     cy.contains('td', 'Écho').should('be.visible');
     cy.contains('tr', 'Écho').should('contain', 'Unclassified');
-    cy.get('[data-testid="points-underground-filter"]').click();
-    cy.get('[role="listbox"]').contains('Unclassified').click();
-    cy.wait('@searchPoints')
-      .its('request.query.underground')
-      .should('eq', 'null');
   });
 
   it('searches the server-side catalogue on mobile', () => {
@@ -535,9 +565,27 @@ describe('Point management', () => {
     cy.contains('Underground station').should('be.visible');
     cy.contains('Surface station').should('be.visible');
     cy.get('[data-testid="points-search"] input').type('Surface');
-    cy.wait('@points').its('request.query.query').should('eq', 'Surface');
+    cy.contains('button', 'Advanced filters').click();
+    cy.get('[role="combobox"][aria-label="Country"]').click();
+    cy.contains('[role="option"]', /^France$/).click();
+    cy.get('input[aria-label="Region"]').type('Occitanie');
+    cy.contains('button[type="submit"]', /^Search$/).click();
+    cy.wait('@points').its('request.query').should('include', {
+      query: 'Surface',
+      country: 'FR',
+      region: 'Occitanie',
+      page: '1'
+    });
     cy.contains('Underground station').should('not.exist');
     cy.contains('Surface station').should('be.visible');
+    cy.contains('button', 'Clear all').click();
+    cy.contains('button', 'Advanced filters').should(
+      'have.attr',
+      'aria-expanded',
+      'false'
+    );
+    cy.contains('Underground station').should('exist');
+    cy.contains('Surface station').should('exist');
   });
 
   it('requires a cave for an underground point and never requests coordinates', () => {
@@ -602,6 +650,9 @@ describe('Point management', () => {
     ).as('create');
     visit('/entity/add/point');
     cy.get('[data-testid="point-label"] input').type('Surface station');
+    cy.get(
+      '[data-testid="coordinate-map-marker"] [data-testid="point-map-marker"] path'
+    ).should('have.attr', 'fill', '#7b1fa2');
     setUnderground(false);
     cy.get('[data-testid="point-submit"]').click();
     cy.get('@create.all').should('have.length', 0);
@@ -627,6 +678,11 @@ describe('Point management', () => {
       'fill',
       '#7b1fa2'
     );
+
+    visit('/points/6/edit');
+    cy.get(
+      '[data-testid="coordinate-map-marker"] [data-testid="point-map-marker"] path'
+    ).should('have.attr', 'fill', '#7b1fa2');
   });
 
   it('blocks editing an underground point when its cave is missing or cleared', () => {
