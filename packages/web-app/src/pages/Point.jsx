@@ -12,7 +12,6 @@ import {
   getUndergroundLocation
 } from '@/components/appli/Point/location';
 import { getPointAssociation } from '@/components/appli/Point/association';
-import Descriptions from '@/components/appli/Descriptions';
 import SensitiveCaveWarning from '@/components/appli/Entry/SensitiveCaveWarning';
 import SensitiveLocationPlaceholder from '@/components/appli/Entry/SensitiveLocationPlaceholder';
 import CustomIcon from '@/components/common/CustomIcon';
@@ -28,13 +27,18 @@ import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
 import FetchErrorState from '@/components/common/FetchErrorState';
-import InfoPanel from '@/components/common/InfoPanel';
+import InfoPanel, {
+  INFO_OVERVIEW_COLUMNS_SX,
+  INFO_SECTION_DIVIDER_SX,
+  WIDE_INFO_OVERVIEW
+} from '@/components/common/InfoPanel';
 import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
 import SectionStack from '@/components/common/Layouts/SectionStack';
 import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableContent';
 import Property from '@/components/common/Properties/Property';
 import CoordinatesProperty from '@/components/common/Properties/CoordinatesProperty';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
+import OpenMapButton from '@/components/common/Maps/OpenMapButton';
 import { EntranceDiscMarker } from '@/components/common/Maps/common/Markers/Components/LocalEntranceMarker';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
@@ -47,9 +51,12 @@ import {
   useRestorePoint,
   usePoint,
   usePointPositions,
+  useAnchorScroll,
   usePermissions,
   useOnlineStatus
 } from '@/hooks';
+
+const DESCRIPTION_ANCHOR = 'description';
 
 // Keep both icons visible when the entrance and point share coordinates.
 const coincidentEntranceMarker = divIcon({
@@ -76,6 +83,7 @@ const Point = () => {
   const isOnline = useOnlineStatus();
   const query = usePoint(pointId);
   const point = query.data;
+  useAnchorScroll(point ? DESCRIPTION_ANCHOR : undefined);
   // TEMPORARY https://github.com/GrottoCenter/grottocenter-api/issues/1978:
   // DELETE legacyCaveId, `?? legacyCaveId` and its hasLocationSource branch.
   // The new API rejects caveId; use only entrance/network association objects.
@@ -158,6 +166,27 @@ const Point = () => {
     (locationQuery.error || locationQuery.isPaused);
   const isLocationProtected = isUnderground && undergroundLocation.isSensitive;
   const canShowLocation = !isLocationProtected || permissions.isAdmin;
+  const showMap =
+    Boolean(location) &&
+    canShowLocation &&
+    !isLocationPending &&
+    !hasLocationError;
+  const showSensitiveWarning =
+    isLocationProtected &&
+    canShowLocation &&
+    !isLocationPending &&
+    !hasLocationError;
+  const territory = [
+    point?.city,
+    point?.county,
+    point?.region,
+    point?.countryName || point?.country
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const hasCharacteristics = Boolean(
+    isUnderground || association || point?.names?.length || hasPositionDocuments
+  );
   const hasError = query.error || query.isPaused;
   const isActionLoading = deleteMutation.isPending || restoreMutation.isPending;
 
@@ -182,29 +211,35 @@ const Point = () => {
     return <Deleted entityType={DELETED_ENTITIES.point} entity={point} />;
   }
 
-  let locationContent = (
-    <Box
-      sx={{
-        flex: 1,
-        display: 'grid',
-        placeItems: 'center',
-        bgcolor: 'secondary.veryLight',
-        borderRadius: 1,
-        p: 2
-      }}>
-      <Typography variant="body2" color="text.secondary">
-        {formatMessage({ id: 'points.noKnownLocation' })}
-      </Typography>
-    </Box>
+  const associationProperty = association && (
+    <Property
+      label={formatMessage({
+        id: association.type === 'entrance' ? 'Entrance' : 'Network'
+      })}
+      value={association.name ?? String(association.id)}
+      url={
+        association.type === 'entrance'
+          ? `/ui/entrances/${association.id}`
+          : `/ui/caves/${association.id}`
+      }
+      icon={<CustomIcon type={association.type} />}
+    />
+  );
+
+  let locationStatus = (
+    <Typography variant="body2" color="text.secondary">
+      {formatMessage({ id: 'points.noKnownLocation' })}
+    </Typography>
   );
   if (isLocationPending && !hasLocationError) {
-    locationContent = (
-      <Box sx={{ flex: 1, display: 'grid', placeItems: 'center' }}>
-        <CircularProgress aria-label={formatMessage({ id: 'Loading ...' })} />
-      </Box>
+    locationStatus = (
+      <CircularProgress
+        size={24}
+        aria-label={formatMessage({ id: 'Loading ...' })}
+      />
     );
   } else if (hasLocationError) {
-    locationContent = (
+    locationStatus = (
       <FetchErrorState
         error={locationQuery.error}
         isPaused={locationQuery.isPaused}
@@ -213,18 +248,7 @@ const Point = () => {
       />
     );
   } else if (!canShowLocation) {
-    locationContent = <SensitiveLocationPlaceholder />;
-  } else if (location) {
-    locationContent = (
-      <Box data-testid="point-map" sx={{ flex: 1, display: 'flex' }}>
-        <Map
-          positions={positions}
-          markerIcon={getPointMapIcon}
-          tooltipContent={pointMapTooltip}
-          style={{ minHeight: 300 }}
-        />
-      </Box>
-    );
+    locationStatus = <SensitiveLocationPlaceholder />;
   }
 
   return (
@@ -304,194 +328,214 @@ const Point = () => {
                   }
                 />
               )}
-              <ScrollableContent
-                collapsible={false}
-                content={
-                  <>
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        flexDirection: { xs: 'column', sm: 'row' },
-                        alignItems: 'stretch',
-                        gap: { xs: 1, sm: 2 }
-                      }}>
-                      <Box
-                        data-testid="point-location"
-                        sx={{
-                          flex: 1,
-                          minWidth: 0,
-                          minHeight: 300,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 1
-                        }}>
-                        {isLocationProtected &&
-                          permissions.isAdmin &&
-                          !isLocationPending &&
-                          !hasLocationError && (
-                            <SensitiveCaveWarning
-                              isLocked={undergroundLocation.isSensitiveLocked}
+              <ScrollableContent collapsible={false}>
+                <Box
+                  data-testid="point-properties"
+                  sx={{ containerType: 'inline-size' }}>
+                  <Box
+                    data-testid="point-overview"
+                    sx={{
+                      '--point-map-min-height': '248px',
+                      display: 'grid',
+                      gridTemplateColumns: 'minmax(0, 1fr)',
+                      alignItems: 'start',
+                      rowGap: 1.5,
+                      overflowWrap: 'anywhere',
+                      [WIDE_INFO_OVERVIEW]: {
+                        '--point-map-min-height': '320px',
+                        ...(showMap && {
+                          ...INFO_OVERVIEW_COLUMNS_SX,
+                          columnGap: 3
+                        })
+                      }
+                    }}>
+                    <InfoPanel
+                      framed={false}
+                      title={formatMessage({ id: 'Location' })}
+                      titleRowAlignItems="flex-start"
+                      titleVariant="h4"
+                      testId="point-location"
+                      titleAction={
+                        hasSurfaceLocation && (
+                          <OpenMapButton
+                            latitude={point.latitude}
+                            longitude={point.longitude}
+                            entityType="point"
+                            entityId={point.id}
+                          />
+                        )
+                      }>
+                      {hasSurfaceLocation && (
+                        <>
+                          <CoordinatesProperty
+                            latitude={point.latitude}
+                            longitude={point.longitude}
+                          />
+                          {territory && (
+                            <Property
+                              label={formatMessage({ id: 'Territory' })}
+                              value={territory}
+                              icon={<CustomIcon type="location" />}
+                              secondary
                             />
                           )}
-                        {locationContent}
-                      </Box>
-                      <Box
-                        data-testid="point-properties"
-                        sx={{
-                          flex: 1,
-                          minWidth: 0,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 1
-                        }}>
-                        {hasSurfaceLocation && (
-                          <InfoPanel title={formatMessage({ id: 'Location' })}>
-                            <CoordinatesProperty
-                              latitude={point.latitude}
-                              longitude={point.longitude}
+                        </>
+                      )}
+                      {showSensitiveWarning && (
+                        <SensitiveCaveWarning
+                          isLocked={undergroundLocation.isSensitiveLocked}
+                        />
+                      )}
+                      {!showMap && locationStatus}
+                      {showMap && (
+                        <Box
+                          component="figure"
+                          sx={{
+                            m: 0,
+                            minWidth: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 0.5
+                          }}>
+                          {isUnderground && (
+                            <Typography
+                              component="figcaption"
+                              variant="body2"
+                              color="text.secondary">
+                              {formatMessage({
+                                id: 'points.approximateLocation'
+                              })}
+                            </Typography>
+                          )}
+                          <Box data-testid="point-map">
+                            <Map
+                              positions={positions}
+                              markerIcon={getPointMapIcon}
+                              tooltipContent={pointMapTooltip}
+                              sx={{
+                                minHeight: 'var(--point-map-min-height)'
+                              }}
                             />
-                            {point.country && (
-                              <Property
-                                label={formatMessage({ id: 'Country' })}
-                                value={point.countryName ?? point.country}
-                                icon={<CustomIcon type="country" />}
-                              />
-                            )}
-                            {point.region && (
-                              <Property
-                                label={formatMessage({ id: 'Region' })}
-                                value={point.region}
-                                icon={<CustomIcon type="location" />}
-                              />
-                            )}
-                            {point.county && (
-                              <Property
-                                label={formatMessage({ id: 'County' })}
-                                value={point.county}
-                                icon={<CustomIcon type="location" />}
-                              />
-                            )}
-                            {point.city && (
-                              <Property
-                                label={formatMessage({ id: 'City' })}
-                                value={point.city}
-                                icon={<CustomIcon type="location" />}
-                              />
-                            )}
-                          </InfoPanel>
-                        )}
-                        {(point.underground === true ||
-                          association ||
-                          (point.names?.length ?? 0) > 0 ||
-                          hasPositionDocuments) && (
-                          <InfoPanel
-                            title={formatMessage({ id: 'Characteristics' })}>
-                            {point.underground === true && (
-                              <Property
-                                value={formatMessage({
-                                  id: 'points.underground'
+                          </Box>
+                        </Box>
+                      )}
+                    </InfoPanel>
+                    <Box
+                      sx={{
+                        display: 'grid',
+                        gap: 1.5,
+                        ...INFO_SECTION_DIVIDER_SX,
+                        ...(showMap && {
+                          [WIDE_INFO_OVERVIEW]: { borderTop: 0, pt: 0 }
+                        })
+                      }}>
+                      {hasCharacteristics && (
+                        <InfoPanel
+                          framed={false}
+                          title={formatMessage({ id: 'Characteristics' })}
+                          titleVariant="h4"
+                          testId="point-characteristics">
+                          {isUnderground && (
+                            <Property
+                              value={formatMessage({
+                                id: 'points.underground'
+                              })}
+                              icon={<CustomIcon type="underground" />}
+                              secondary
+                            />
+                          )}
+                          {associationProperty}
+                          {(point.names?.length ?? 0) > 0 && (
+                            <Property
+                              label={formatMessage({ id: 'Names' })}
+                              value={point.names
+                                .map(name => name.name)
+                                .filter(Boolean)
+                                .join(', ')}
+                            />
+                          )}
+                          {hasPositionDocuments && (
+                            <Property
+                              label={formatMessage({
+                                id: 'points.appearsOn'
+                              })}
+                              icon={<CustomIcon type="bibliography" />}
+                              value={
+                                <Box
+                                  data-testid="point-position-documents"
+                                  sx={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 0.5
+                                  }}>
+                                  {documentPositions.map(position => (
+                                    <AppLink
+                                      key={position.documentId}
+                                      to={`/ui/documents/${position.documentId}`}>
+                                      {position.document?.title?.trim() ||
+                                        String(position.documentId)}
+                                    </AppLink>
+                                  ))}
+                                  {hasPartialPositions &&
+                                    positionsQuery.isFetching && (
+                                      <CircularProgress
+                                        size={20}
+                                        aria-label={formatMessage({
+                                          id: 'Loading ...'
+                                        })}
+                                      />
+                                    )}
+                                  {hasPartialPositions &&
+                                    (positionsQuery.error ||
+                                      positionsQuery.isPaused) && (
+                                      <FetchErrorState
+                                        error={positionsQuery.error}
+                                        isPaused={positionsQuery.isPaused}
+                                        messageId="points.positionDocumentsFetchError"
+                                        onRetry={positionsQuery.refetch}
+                                      />
+                                    )}
+                                </Box>
+                              }
+                            />
+                          )}
+                        </InfoPanel>
+                      )}
+                      <Box
+                        id={DESCRIPTION_ANCHOR}
+                        sx={{
+                          ...(hasCharacteristics && INFO_SECTION_DIVIDER_SX),
+                          scrollMarginTop: theme =>
+                            `calc(${theme.spacing(1)} + ${theme.appBarHeight}px)`
+                        }}>
+                        <InfoPanel
+                          framed={false}
+                          title={formatMessage({ id: 'Description' })}
+                          titleVariant="h4">
+                          <Typography
+                            variant="body1"
+                            sx={{
+                              whiteSpace: 'pre-wrap',
+                              overflowWrap: 'anywhere'
+                            }}>
+                            {point.description?.trim()
+                              ? point.description
+                              : formatMessage({
+                                  id: 'descriptions.none.point'
                                 })}
-                                icon={<CustomIcon type="underground" />}
-                                secondary
-                              />
-                            )}
-                            {association && (
-                              <Property
-                                label={formatMessage({
-                                  id:
-                                    association.type === 'entrance'
-                                      ? 'Entrance'
-                                      : 'Network'
-                                })}
-                                value={
-                                  association.name ?? String(association.id)
-                                }
-                                url={
-                                  association.type === 'entrance'
-                                    ? `/ui/entrances/${association.id}`
-                                    : `/ui/caves/${association.id}`
-                                }
-                                icon={<CustomIcon type={association.type} />}
-                              />
-                            )}
-                            {(point.names?.length ?? 0) > 0 && (
-                              <Property
-                                label={formatMessage({ id: 'Names' })}
-                                value={point.names
-                                  .map(name => name.name)
-                                  .filter(Boolean)
-                                  .join(', ')}
-                              />
-                            )}
-                            {hasPositionDocuments && (
-                              <Property
-                                label={formatMessage({
-                                  id: 'points.appearsOn'
-                                })}
-                                icon={<CustomIcon type="bibliography" />}
-                                value={
-                                  <Box
-                                    data-testid="point-position-documents"
-                                    sx={{
-                                      display: 'flex',
-                                      flexDirection: 'column',
-                                      gap: 0.5
-                                    }}>
-                                    {documentPositions.map(position => (
-                                      <AppLink
-                                        key={position.documentId}
-                                        to={`/ui/documents/${position.documentId}`}>
-                                        {position.document?.title?.trim() ||
-                                          String(position.documentId)}
-                                      </AppLink>
-                                    ))}
-                                    {hasPartialPositions &&
-                                      positionsQuery.isFetching && (
-                                        <CircularProgress
-                                          size={20}
-                                          aria-label={formatMessage({
-                                            id: 'Loading ...'
-                                          })}
-                                        />
-                                      )}
-                                    {hasPartialPositions &&
-                                      (positionsQuery.error ||
-                                        positionsQuery.isPaused) && (
-                                        <FetchErrorState
-                                          error={positionsQuery.error}
-                                          isPaused={positionsQuery.isPaused}
-                                          messageId="points.positionDocumentsFetchError"
-                                          onRetry={positionsQuery.refetch}
-                                        />
-                                      )}
-                                  </Box>
-                                }
-                              />
-                            )}
-                          </InfoPanel>
-                        )}
+                          </Typography>
+                        </InfoPanel>
                       </Box>
                     </Box>
-                    <ContributionMetadata
-                      createdBy={point.author}
-                      createdAt={point.dateInscription}
-                      updatedBy={point.reviewer}
-                      updatedAt={point.dateReviewed}
-                    />
-                  </>
-                }
-              />
-              {/* GrottoCenter/grottocenter-api#2103 embeds only the 20 most
-                  relevant descriptions. Product accepts that limit because a
-                  Point is not expected to exceed it. Do not add a client-side
-                  "load more": descriptionCount may be higher, but the API
-                  exposes no endpoint for retrieving the remaining records. */}
-              <Descriptions
-                descriptions={point.descriptions ?? []}
-                entityType="point"
-                entityId={point.id}
-                isEditAllowed={!isDeleted}
-              />
+                  </Box>
+                </Box>
+                <ContributionMetadata
+                  createdBy={point.author}
+                  createdAt={point.dateInscription}
+                  updatedBy={point.reviewer}
+                  updatedAt={point.dateReviewed}
+                />
+              </ScrollableContent>
             </SectionStack>
           ),
           documents: point && (

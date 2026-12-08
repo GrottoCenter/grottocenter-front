@@ -1,6 +1,5 @@
 import PropTypes from 'prop-types';
 import authorType from './author.type';
-import { DescriptionPropTypes } from './description.type';
 import idNameType from './idName.type';
 import { NamePropTypes } from './name.type';
 
@@ -19,8 +18,7 @@ const pointType = PropTypes.shape({
   county: PropTypes.string,
   city: PropTypes.string,
   names: PropTypes.arrayOf(NamePropTypes),
-  descriptions: PropTypes.arrayOf(DescriptionPropTypes),
-  descriptionCount: PropTypes.number,
+  description: PropTypes.string,
   isDeleted: PropTypes.bool,
   redirectTo: PropTypes.number,
   author: authorType,
