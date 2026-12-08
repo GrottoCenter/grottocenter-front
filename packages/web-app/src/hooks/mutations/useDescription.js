@@ -8,12 +8,7 @@ import {
   moveDescriptionRelevanceUrl
 } from '../../conf/apiRoutes';
 import { apiPost, apiPatch, apiDelete } from '../../api/client';
-import {
-  caveKeys,
-  entranceKeys,
-  massifKeys,
-  pointKeys
-} from '../../api/queryKeys';
+import { caveKeys, entranceKeys, massifKeys } from '../../api/queryKeys';
 
 // A description belongs to exactly one supported entity, but the response
 // payload does not always reliably surface which. Invalidating the entity
@@ -24,18 +19,16 @@ const invalidateAllEntityDetails = queryClient => {
   queryClient.invalidateQueries({ queryKey: entranceKeys.all });
   queryClient.invalidateQueries({ queryKey: caveKeys.all });
   queryClient.invalidateQueries({ queryKey: massifKeys.all });
-  queryClient.invalidateQueries({ queryKey: pointKeys.all });
 };
 
 export const useCreateDescription = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ entrance, cave, massif, point, title, body, language }) =>
+    mutationFn: ({ entrance, cave, massif, title, body, language }) =>
       apiPost(postDescriptionUrl, {
         entrance,
         cave,
         massif,
-        point,
         title,
         body,
         language

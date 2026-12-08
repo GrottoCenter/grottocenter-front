@@ -42,6 +42,8 @@ const MultipleMarkers = ({ validPositions, markerIcon, tooltipContent }) => {
     // Associated entrances can arrive after the initial point has been drawn.
     if (previousCoordinates.current !== coordinates) {
       previousCoordinates.current = coordinates;
+      // The new data can also resize the map before its resize observer runs.
+      map.invalidateSize({ animate: false, pan: false });
       fitBounds();
     }
 

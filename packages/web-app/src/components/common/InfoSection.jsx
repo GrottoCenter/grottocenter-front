@@ -10,7 +10,6 @@ const SectionWrapper = styled(Box)`
 
 const TitleRow = styled(Box)`
   display: flex;
-  align-items: center;
   gap: ${({ theme }) => theme.spacing(0.5)};
 `;
 
@@ -31,13 +30,14 @@ const InfoSection = ({
   icon = null,
   titleAction = null,
   titleColor = undefined,
+  titleRowAlignItems = 'center',
   titleVariant = 'h5',
   component = 'h3',
   children
 }) => (
   <SectionWrapper>
     {title && (
-      <TitleRow>
+      <TitleRow sx={{ alignItems: titleRowAlignItems }}>
         {icon}
         <Typography
           variant={titleVariant}
@@ -57,6 +57,7 @@ InfoSection.propTypes = {
   icon: PropTypes.node,
   titleAction: PropTypes.node,
   titleColor: PropTypes.string,
+  titleRowAlignItems: PropTypes.oneOf(['center', 'flex-start']),
   titleVariant: PropTypes.oneOf(['h4', 'h5']),
   component: PropTypes.elementType,
   children: PropTypes.node.isRequired
