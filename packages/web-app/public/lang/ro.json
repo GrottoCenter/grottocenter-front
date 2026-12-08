@@ -2507,6 +2507,7 @@
   "Point coordinates": "Coordonatele punctului",
   "Points": "Puncte",
   "points.appearsOn": "Apare pe",
+  "points.approximateLocation": "Localizare aproximativă pe baza intrării sau a rețelei asociate.",
   "points.create": "Adaugă un punct",
   "points.createDescription": "Adaugă un punct subteran sau de suprafață",
   "points.fetchError": "Punctele nu au putut fi încărcate.",

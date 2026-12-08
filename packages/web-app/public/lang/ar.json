@@ -2507,6 +2507,7 @@
   "Point coordinates": "إحداثيات النقطة",
   "Points": "النقاط",
   "points.appearsOn": "يظهر على",
+  "points.approximateLocation": "موقع تقريبي يستند إلى المدخل أو الشبكة المرتبطة بالنقطة.",
   "points.create": "إضافة نقطة",
   "points.createDescription": "إضافة نقطة تحت الأرض أو على السطح",
   "points.fetchError": "تعذّر تحميل النقاط.",

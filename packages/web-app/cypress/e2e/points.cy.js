@@ -105,40 +105,88 @@ describe('Point management', () => {
     });
   });
 
-  it('shows surface coordinates beside the map and stacks them on mobile', () => {
+  it('uses the entrance column proportions with location left of the description', () => {
+    cy.intercept('GET', '**/api/v1/points/6', {
+      body: {
+        ...surfacePoint,
+        city: 'Corrençon-en-Vercors',
+        county: 'Isère',
+        region: 'Auvergne-Rhône-Alpes',
+        country: 'FR',
+        countryName: 'France'
+      }
+    }).as('surfacePointWithTerritory');
     visit('/points/6');
-    cy.wait('@surfacePoint');
+    cy.wait('@surfacePointWithTerritory');
     cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
     cy.get(
       '[data-testid="point-map"] [data-testid="entrance-disc-marker"]'
     ).should('not.exist');
-    cy.get('[data-testid="point-properties"]', { timeout: 15000 }).should(
-      'contain',
-      'Coordinates (WGS84)'
-    );
+    cy.get('[data-testid="point-location"]').within(() => {
+      cy.contains('Coordinates (WGS84)').should('be.visible');
+      cy.contains('Territory').should('be.visible');
+      cy.contains(
+        'Corrençon-en-Vercors, Isère, Auvergne-Rhône-Alpes, France'
+      ).should('be.visible');
+      cy.contains('a', 'Open map').should(
+        'have.attr',
+        'href',
+        '/ui/map/0,0,16?entity=point:6'
+      );
+    });
     cy.get('[aria-label="Copy coordinates"]').should('be.visible');
     cy.get('[aria-label="Change coordinate system"]').should('be.visible');
     cy.get('[aria-label="Open on map"]').should('be.visible');
+    cy.get('[data-testid="point-characteristics"]').should('not.exist');
     cy.get('[data-testid="point-properties"] img[alt="Underground"]').should(
       'not.exist'
     );
     cy.get('[data-testid="point-properties"]').should('not.contain', 'Depth');
-    cy.get('[data-testid="point-map"]').then(map => {
-      const mapBounds = map[0].getBoundingClientRect();
-      cy.get('[data-testid="point-properties"]').then(properties => {
-        const bounds = properties[0].getBoundingClientRect();
-        expect(bounds.left).to.be.greaterThan(mapBounds.right);
-        expect(bounds.top).to.equal(mapBounds.top);
-      });
+    cy.viewport(1200, 900);
+    cy.get('[data-testid="point-overview"]').should(([overview]) => {
+      const [location, details] = overview.children;
+      const description = details.querySelector('#description');
+      const left = location.getBoundingClientRect();
+      const right = details.getBoundingClientRect();
+      const { defaultView } = overview.ownerDocument;
+      const locationHeading = location.querySelector('h2');
+      const descriptionHeading = description.querySelector('h2');
+      const locationTitle = defaultView.getComputedStyle(locationHeading);
+      const descriptionTitle = defaultView.getComputedStyle(descriptionHeading);
+      expect(left.right).to.be.lessThan(right.left);
+      expect(left.width / right.width).to.be.closeTo(1.12, 0.01);
+      expect(locationHeading.getBoundingClientRect().top).to.be.closeTo(
+        descriptionHeading.getBoundingClientRect().top,
+        0.5
+      );
+      expect(descriptionTitle.color).to.equal(locationTitle.color);
+      expect(descriptionTitle.fontSize).to.equal(locationTitle.fontSize);
+    });
+    cy.viewport(1440, 900);
+    cy.get('[data-testid="point-overview"]').should(([overview]) => {
+      const [location, details] = overview.children;
+      const left = location.getBoundingClientRect();
+      const right = details.getBoundingClientRect();
+      expect(left.width / right.width).to.be.closeTo(1.38, 0.01);
+    });
+    cy.viewport(680, 900);
+    cy.get('[data-testid="point-overview"]').should(([overview]) => {
+      const [location, details] = overview.children;
+      expect(details.getBoundingClientRect().top).to.be.greaterThan(
+        location.getBoundingClientRect().bottom
+      );
     });
     cy.viewport('iphone-x');
-    cy.get('[data-testid="point-map"]').then(map => {
-      const mapBounds = map[0].getBoundingClientRect();
-      cy.get('[data-testid="point-properties"]').then(properties => {
-        const bounds = properties[0].getBoundingClientRect();
-        expect(bounds.top).to.be.greaterThan(mapBounds.bottom);
-        expect(bounds.right).to.be.at.most(375);
-      });
+    cy.get('[data-testid="point-map"]').should(map => {
+      const bounds = map[0].getBoundingClientRect();
+      const [coordinates] = map
+        .closest('[data-testid="point-properties"]')
+        .find('[aria-label="Copy coordinates"]');
+      expect(coordinates.getBoundingClientRect().bottom).to.be.lessThan(
+        bounds.top
+      );
+      expect(bounds.height).to.be.lessThan(300);
+      expect(bounds.right).to.be.at.most(375);
     });
   });
 
@@ -155,6 +203,10 @@ describe('Point management', () => {
     cy.intercept('GET', '**/api/v1/entrances/6', { body: entrance });
     visit('/points/6');
 
+    cy.get('[data-testid="point-characteristics"]').within(() => {
+      cy.get('a[href="/ui/entrances/6"]').should('contain', entrance.name);
+      cy.get('img[alt="Entrance"]').should('be.visible');
+    });
     cy.get('[data-testid="point-map"]').should($map => {
       const point = $map[0].querySelector('.point-marker');
       const entry = $map[0].querySelector(
@@ -320,16 +372,26 @@ describe('Point management', () => {
 
   it('locates underground points from the cave and replaces the unclassified warning with a placeholder', () => {
     visit('/points/5');
-    cy.get('[data-testid="point-properties"] img[alt="Underground"]').should(
-      'be.visible'
+    cy.get('[data-testid="point-characteristics"]').within(() => {
+      cy.get('img[alt="Underground"]').should('be.visible');
+      cy.contains('Underground').should('be.visible');
+      cy.get('img[alt="Network"]').should('be.visible');
+      cy.get('a[href="/ui/caves/11"]').should('contain', 'Test cave');
+    });
+    cy.get('[data-testid="point-location"] img[alt="Underground"]').should(
+      'not.exist'
     );
-    cy.get('[data-testid="point-properties"]').should('contain', 'Underground');
     cy.get('[data-testid="point-properties"]').should('not.contain', 'Depth');
-    cy.get('[data-testid="point-properties"] img[alt="Network"]').should(
-      'be.visible'
-    );
-    cy.get('a[href="/ui/caves/11"]').should('contain', 'Test cave');
     cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.contains(
+      'figcaption',
+      'Approximate location based on the associated entrance or network.'
+    )
+      .next('[data-testid="point-map"]')
+      .should('be.visible');
+    cy.get('[data-testid="point-location"]')
+      .contains('a', 'Open map')
+      .should('not.exist');
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
 
     cy.intercept(
@@ -360,11 +422,30 @@ describe('Point management', () => {
       }
     );
     visit('/points/5');
-    cy.get('[data-testid="point-properties"]').should('contain', 'Entrance');
-    cy.get('a[href="/ui/entrances/101"]').should('contain', 'Single entrance');
-    cy.get('[data-testid="point-properties"] img[alt="Entrance"]').should(
-      'be.visible'
+    cy.get('[data-testid="point-characteristics"]').within(() => {
+      cy.get('a[href="/ui/entrances/101"]').should(
+        'contain',
+        'Single entrance'
+      );
+      cy.get('img[alt="Entrance"]').should('be.visible');
+    });
+    cy.get('[data-testid="point-location"] a[href="/ui/entrances/101"]').should(
+      'not.exist'
     );
+    cy.get('[data-testid="point-overview"]').should(([overview]) => {
+      const [location, details] = overview.children;
+      const characteristics = details.querySelector(
+        '[data-testid="point-characteristics"]'
+      );
+      const description = details.querySelector('#description');
+      const bounds = characteristics.getBoundingClientRect();
+      expect(bounds.left).to.be.greaterThan(
+        location.getBoundingClientRect().right
+      );
+      expect(bounds.bottom).to.be.lessThan(
+        description.getBoundingClientRect().top
+      );
+    });
     cy.get('a[href="/ui/caves/11"]').should('not.exist');
     cy.get('[data-testid="point-properties"]').should('not.contain', 'Cave');
   });
@@ -447,6 +528,9 @@ describe('Point management', () => {
       'contain',
       'Sensitive location'
     );
+    cy.get('[data-testid="point-properties"]')
+      .contains('Approximate location')
+      .should('not.exist');
     cy.get('[data-testid="point-map"]').should('not.exist');
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
     cy.loginAs({ groups: ['Administrator'] });
@@ -467,10 +551,12 @@ describe('Point management', () => {
       { body: { ...undergroundPoint, caveId: null } }
     );
     visit('/points/5');
-    cy.get('[data-testid="point-location"]').should(
-      'contain',
-      'No location is known for this point.'
-    );
+    cy.get('[data-testid="point-location"]').should(location => {
+      expect(location.text()).to.contain(
+        'No location is known for this point.'
+      );
+      expect(location[0].getBoundingClientRect().height).to.be.lessThan(150);
+    });
     cy.get('[data-testid="point-map"]').should('not.exist');
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/5' },
@@ -683,6 +769,61 @@ describe('Point management', () => {
     cy.get(
       '[data-testid="coordinate-map-marker"] [data-testid="point-map-marker"] path'
     ).should('have.attr', 'fill', '#7b1fa2');
+  });
+
+  it('displays and edits a single optional description through the point', () => {
+    cy.loginAs();
+    let point = {
+      ...surfacePoint,
+      descriptions: [
+        {
+          id: 15,
+          title: 'Old contribution',
+          body: 'Legacy description',
+          language: 'eng'
+        }
+      ]
+    };
+    cy.intercept('GET', '**/api/v1/points/6', req => req.reply(point));
+    cy.intercept('PATCH', '**/api/v1/points/6', req => {
+      point = { ...point, description: req.body.description };
+      req.reply(point);
+    }).as('updateDescription');
+
+    visit('/points/6');
+    cy.get('#description').should(
+      'contain',
+      'There is currently no description for this point.'
+    );
+    cy.get('#description').should('not.contain', 'Old contribution');
+    cy.get('#description').contains('button', 'New').should('not.exist');
+    visit('/points/6/edit');
+    cy.get(
+      '[data-testid="point-description-input"] textarea[name="description"]'
+    )
+      .should('have.value', '')
+      .type('A fixed station for repeat measurements.');
+    cy.get('[data-testid="point-submit"]').click();
+    cy.wait('@updateDescription')
+      .its('request.body.description')
+      .should('eq', 'A fixed station for repeat measurements.');
+    cy.get('#description').should(
+      'contain',
+      'A fixed station for repeat measurements.'
+    );
+
+    visit('/points/6/edit');
+    cy.get(
+      '[data-testid="point-description-input"] textarea[name="description"]'
+    ).clear();
+    cy.get('[data-testid="point-submit"]').click();
+    cy.wait('@updateDescription')
+      .its('request.body.description')
+      .should('be.null');
+    cy.get('#description').should(
+      'contain',
+      'There is currently no description for this point.'
+    );
   });
 
   it('blocks editing an underground point when its cave is missing or cleared', () => {

@@ -2507,6 +2507,7 @@
   "Point coordinates": "Puntcoördinaten",
   "Points": "Punten",
   "points.appearsOn": "Weergegeven op",
+  "points.approximateLocation": "Geschatte locatie op basis van de gekoppelde ingang of het gekoppelde grottenstelsel.",
   "points.create": "Een punt toevoegen",
   "points.createDescription": "Een ondergronds of bovengronds punt toevoegen",
   "points.fetchError": "De punten konden niet worden geladen.",

@@ -2507,6 +2507,7 @@
   "Point coordinates": "Koordinat titik",
   "Points": "Titik-titik",
   "points.appearsOn": "Ditampilkan pada",
+  "points.approximateLocation": "Perkiraan lokasi berdasarkan pintu masuk atau jaringan gua yang terkait.",
   "points.create": "Tambahkan titik",
   "points.createDescription": "Tambahkan titik bawah tanah atau permukaan",
   "points.fetchError": "Tidak dapat memuat titik.",

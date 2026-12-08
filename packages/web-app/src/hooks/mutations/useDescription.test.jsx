@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import PropTypes from 'prop-types';
 
 import { apiPost } from '@/api/client';
-import { pointKeys } from '@/api/queryKeys';
+import { caveKeys, entranceKeys, massifKeys } from '@/api/queryKeys';
 import { postDescriptionUrl } from '@/conf/apiRoutes';
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import { useCreateDescription } from './useDescription';
@@ -27,7 +27,7 @@ beforeEach(() => {
 
 afterEach(() => queryClient.clear());
 
-it('creates a Point description and refreshes Point details', async () => {
+it('creates an entrance description and refreshes contribution owners', async () => {
   apiPost.mockResolvedValue({ id: 9 });
   const invalidate = vi
     .spyOn(queryClient, 'invalidateQueries')
@@ -38,7 +38,7 @@ it('creates a Point description and refreshes Point details', async () => {
 
   await act(async () => {
     await result.current.mutateAsync({
-      point: 5,
+      entrance: 5,
       title: 'Access',
       body: 'Near the spring',
       language: 'eng'
@@ -46,13 +46,16 @@ it('creates a Point description and refreshes Point details', async () => {
   });
 
   expect(apiPost).toHaveBeenCalledWith(postDescriptionUrl, {
-    entrance: undefined,
+    entrance: 5,
     cave: undefined,
     massif: undefined,
-    point: 5,
     title: 'Access',
     body: 'Near the spring',
     language: 'eng'
   });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
+  expect(invalidate.mock.calls).toEqual([
+    [{ queryKey: entranceKeys.all }],
+    [{ queryKey: caveKeys.all }],
+    [{ queryKey: massifKeys.all }]
+  ]);
 });

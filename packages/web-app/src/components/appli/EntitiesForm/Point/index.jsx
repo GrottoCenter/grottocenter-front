@@ -24,12 +24,13 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
   const {
     control,
     handleSubmit,
-    formState: { errors, isSubmitting }
+    formState: { dirtyFields, errors, isSubmitting }
   } = useForm({
     mode: 'onTouched',
     reValidateMode: 'onChange',
     defaultValues: {
       label: values?.label ?? '',
+      description: values?.description ?? '',
       underground: values?.underground ?? false,
       cave: values?.caveId
         ? { id: values.caveId, name: String(values.caveId) }
@@ -52,6 +53,9 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
     if (data.underground === false) {
       body.latitude = Number(String(data.latitude).replace(',', '.'));
       body.longitude = Number(String(data.longitude).replace(',', '.'));
+    }
+    if (!isNew && dirtyFields.description) {
+      body.description = data.description.trim() || null;
     }
     // Hidden underground coordinates are never requested or sent. In PATCH,
     // omitting them also preserves legacy coordinates when editing a label.
@@ -145,6 +149,16 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
               />
             )}
           />
+          {!isNew && (
+            <InputText
+              control={control}
+              formKey="description"
+              labelName="Description"
+              testId="point-description-input"
+              minRows={4}
+              isError={Boolean(errors.description)}
+            />
+          )}
         </FormSection>
         {underground === false && (
           <FormSection title="Location">

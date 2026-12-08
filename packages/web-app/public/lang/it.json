@@ -2507,6 +2507,7 @@
   "Point coordinates": "Coordinate del punto",
   "Points": "Punti",
   "points.appearsOn": "Appare su",
+  "points.approximateLocation": "Posizione approssimativa basata sull’ingresso o sul sistema di grotte associato.",
   "points.create": "Aggiungi un punto",
   "points.createDescription": "Aggiungi un punto sotterraneo o di superficie",
   "points.fetchError": "Impossibile caricare i punti.",

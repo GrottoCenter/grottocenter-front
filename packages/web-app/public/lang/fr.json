@@ -2507,6 +2507,7 @@
   "Point coordinates": "Coordonnées du point",
   "Points": "Points",
   "points.appearsOn": "Apparaît sur",
+  "points.approximateLocation": "Position approximative d’après l’entrée ou le réseau associé.",
   "points.create": "Ajouter un point",
   "points.createDescription": "Ajouter un point souterrain ou de surface",
   "points.fetchError": "Impossible de charger les points.",

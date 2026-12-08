@@ -2507,6 +2507,7 @@
   "Point coordinates": "Координати на точката",
   "Points": "Точки",
   "points.appearsOn": "Показана в",
+  "points.approximateLocation": "Приблизително местоположение според свързания вход или пещерна система.",
   "points.create": "Добавяне на точка",
   "points.createDescription": "Добавяне на подземна или повърхностна точка",
   "points.fetchError": "Точките не могат да бъдат заредени.",

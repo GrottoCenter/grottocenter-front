@@ -2507,6 +2507,7 @@
   "Point coordinates": "Punktkoordinaten",
   "Points": "Punkte",
   "points.appearsOn": "Dargestellt auf",
+  "points.approximateLocation": "Ungefähre Lage anhand des zugehörigen Eingangs oder Höhlensystems.",
   "points.create": "Punkt hinzufügen",
   "points.createDescription": "Einen unterirdischen oder oberirdischen Punkt hinzufügen",
   "points.fetchError": "Die Punkte konnten nicht geladen werden.",

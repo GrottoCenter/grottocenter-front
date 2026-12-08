@@ -78,6 +78,7 @@ const caveInput = () => screen.getByLabelText('Entrance or network');
 describe('underground point cave validation', () => {
   it('blocks creation after classification and accepts a selected cave', async () => {
     const onSubmit = renderForm();
+    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
     fireEvent.change(screen.getByTestId('point-label').querySelector('input'), {
       target: { value: 'New station' }
     });
@@ -155,4 +156,51 @@ describe('underground point cave validation', () => {
       })
     );
   });
+});
+
+describe('point description', () => {
+  const point = {
+    id: 5,
+    label: 'Existing station',
+    underground: true,
+    caveId: 11,
+    description: 'Existing description'
+  };
+
+  it('prefills the description and omits it from an unrelated update', async () => {
+    const onSubmit = renderForm(point);
+    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue(
+      point.description
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Renamed station' }
+    });
+    submit();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        label: 'Renamed station',
+        underground: true,
+        caveId: 11
+      })
+    );
+  });
+
+  it.each([
+    [null, 'A first line.\nA second line.', 'A first line.\nA second line.'],
+    ['Existing description', '   ', null]
+  ])(
+    'updates the optional text from %j with %j',
+    async (initial, value, expected) => {
+      const onSubmit = renderForm({ ...point, description: initial });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Description' }), {
+        target: { value }
+      });
+      submit();
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ description: expected })
+        )
+      );
+    }
+  );
 });

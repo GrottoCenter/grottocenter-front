@@ -2507,6 +2507,7 @@
   "Point coordinates": "Συντεταγμένες σημείου",
   "Points": "Σημεία",
   "points.appearsOn": "Εμφανίζεται σε",
+  "points.approximateLocation": "Κατά προσέγγιση θέση με βάση τη συνδεδεμένη είσοδο ή το σπηλαιολογικό δίκτυο.",
   "points.create": "Προσθήκη σημείου",
   "points.createDescription": "Προσθήκη υπόγειου ή επιφανειακού σημείου",
   "points.fetchError": "Δεν ήταν δυνατή η φόρτωση των σημείων.",

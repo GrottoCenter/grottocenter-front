@@ -2507,6 +2507,7 @@
   "Point coordinates": "地点の座標",
   "Points": "地点一覧",
   "points.appearsOn": "掲載先",
+  "points.approximateLocation": "関連する入口または洞窟系に基づくおおよその位置です。",
   "points.create": "地点を追加",
   "points.createDescription": "地下または地表の地点を追加",
   "points.fetchError": "地点を読み込めませんでした。",
