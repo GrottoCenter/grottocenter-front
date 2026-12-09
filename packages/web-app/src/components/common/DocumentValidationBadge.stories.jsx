@@ -22,6 +22,9 @@ export const ModificationPending = {
 export const Rejected = { args: { validationStatus: 'rejected' } };
 export const Validated = { args: { validationStatus: 'validated' } };
 export const MissingStatus = {};
+export const Compact = {
+  args: { validationStatus: 'modificationPending', compact: true }
+};
 export const UnknownStatus = { args: { validationStatus: 'future' } };
 export const Narrow = {
   args: { validationStatus: 'modificationPending' },

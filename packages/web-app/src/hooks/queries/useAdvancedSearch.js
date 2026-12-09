@@ -1,5 +1,9 @@
-import { useEffect, useSyncExternalStore } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient
+} from '@tanstack/react-query';
 
 import { advancedSearchUrl } from '../../conf/apiRoutes';
 import { apiPost } from '../../api/client';
@@ -25,6 +29,10 @@ const subscribe = cb => {
 };
 const getSnapshot = () => state;
 const getServerSnapshot = () => INITIAL;
+
+export const getAdvancedSearchState = getSnapshot;
+export const subscribeAdvancedSearch = callback =>
+  subscribe(() => callback(getSnapshot()));
 
 // Fresh form submission: bumps isNewQuery so DesktopEntityTable/MobileEntityList
 // reset their page/sort/selection effect (matches the legacy behaviour that
@@ -53,6 +61,7 @@ const useSearchState = () =>
  */
 export const useAdvancedSearch = () => {
   const { params, isNewQuery } = useSearchState();
+  const queryClient = useQueryClient();
   const isOnline = useOnlineStatus();
   const query = useQuery({
     queryKey: advancedSearchKeys.results(params),
@@ -67,6 +76,22 @@ export const useAdvancedSearch = () => {
     staleTime: STALE.VOLATILE,
     gcTime: 60 * 1000
   });
+
+  const loadedResults = useMemo(() => {
+    if (!params || !query.data) return undefined;
+    const pages = query.isPlaceholderData ? [] : [query.data.results ?? []];
+    for (let page = (params.page ?? 1) - 1; page >= 1; page--) {
+      const previous = queryClient.getQueryData(
+        advancedSearchKeys.results({ ...params, page })
+      );
+      if (!previous) break;
+      pages.unshift(previous.results ?? []);
+    }
+    if (!pages.length) return undefined;
+    // Reuse cached pages on a view switch or return from a detail page. The
+    // table still receives only its current page; cards keep their loaded prefix.
+    return Array.from(new Map(pages.flat().map(row => [row.id, row])).values());
+  }, [params, query.data, query.isPlaceholderData, queryClient]);
 
   // The legacy reducer returned isNewQuery to false on
   // FETCH_ADVANCEDSEARCH_SUCCESS so the next form submit could flip it back
@@ -84,7 +109,7 @@ export const useAdvancedSearch = () => {
     }
   }, [isNewQuery, params, query.fetchStatus, query.isPending]);
 
-  return { ...query, isNewQuery, params };
+  return { ...query, isNewQuery, params, loadedResults };
 };
 
 export default useAdvancedSearch;

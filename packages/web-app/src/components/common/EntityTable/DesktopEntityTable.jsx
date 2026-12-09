@@ -46,6 +46,7 @@ import {
   writePreference
 } from './tableUtils';
 import Translate from '../Translate';
+import AppLink from '../AppLink';
 
 const MAX_DOCUMENTS_TO_EXPORT_IN_CSV = 10000;
 
@@ -96,44 +97,91 @@ const EntityTableHead = ({
   numSelected,
   rowCount,
   onSelectAllClick,
-  stickyTop = 0
-}) => (
-  <TableHead>
-    <TableRow>
-      {onSelectAllClick && (
-        <TableCell padding="checkbox" sx={{ top: stickyTop }}>
-          <Checkbox
-            color="primary"
-            indeterminate={numSelected > 0 && numSelected < rowCount}
-            checked={rowCount > 0 && numSelected === rowCount}
-            onChange={onSelectAllClick}
-          />
-        </TableCell>
-      )}
-      {columns
-        .filter(e => e.visible)
-        .map(headCell => (
+  stickyTop = 0,
+  headRef,
+  isSizingOnly = false
+}) => {
+  const { formatMessage } = useIntl();
+  const getSortLabel = headCell => {
+    const label = formatMessage({ id: headCell.label });
+    if (orderBy !== headCell.field || !order) return label;
+    const direction = formatMessage({
+      id: order === 'asc' ? 'Ascending' : 'Descending'
+    });
+    return `${label}: ${direction}`;
+  };
+  return (
+    <TableHead
+      role="rowgroup"
+      ref={headRef}
+      aria-hidden={isSizingOnly || undefined}
+      inert={isSizingOnly}
+      sx={{
+        ...(isSizingOnly && { visibility: 'collapse' }),
+        '& .MuiTableCell-head': {
+          bgcolor: 'primary.main',
+          color: 'primary.contrastText',
+          fontWeight: 600,
+          borderBottom: 2,
+          borderColor: 'primary.dark'
+        },
+        '& .MuiTableSortLabel-root, & .MuiTableSortLabel-root.Mui-active, & .MuiTableSortLabel-icon':
+          { color: 'inherit' },
+        '& .MuiTableSortLabel-root': { maxWidth: '100%', minWidth: 0 },
+        '& .MuiTableSortLabel-icon': { flexShrink: 0 },
+        '& .MuiTableSortLabel-root:hover, & .MuiTableSortLabel-root:focus': {
+          color: 'inherit'
+        },
+        '& .MuiCheckbox-root': { color: 'inherit' }
+      }}>
+      <TableRow role="row">
+        {onSelectAllClick && (
           <TableCell
-            key={headCell.field}
-            sx={{ top: stickyTop }}
-            sortDirection={orderBy === headCell.field ? order : false}>
-            {onRequestSort && headCell.sortable ? (
-              <TableSortLabel
-                data-testid={`sort-${headCell.field}`}
-                disabled={isSortDisabled}
-                active={orderBy === headCell.field && order}
-                direction={order || undefined}
-                onClick={event => onRequestSort(event, headCell.field)}>
-                <Translate>{headCell.label}</Translate>
-              </TableSortLabel>
-            ) : (
-              <Translate>{headCell.label}</Translate>
-            )}
+            role="columnheader"
+            padding="checkbox"
+            sx={{ top: stickyTop }}>
+            <Checkbox
+              color="primary"
+              indeterminate={numSelected > 0 && numSelected < rowCount}
+              checked={rowCount > 0 && numSelected === rowCount}
+              onChange={onSelectAllClick}
+            />
           </TableCell>
-        ))}
-    </TableRow>
-  </TableHead>
-);
+        )}
+        {columns
+          .filter(e => e.visible)
+          .map(headCell => (
+            <TableCell
+              role="columnheader"
+              key={headCell.field}
+              sx={{
+                top: stickyTop,
+                whiteSpace: isSizingOnly ? 'nowrap' : 'normal',
+                overflowWrap: 'anywhere'
+              }}
+              sortDirection={orderBy === headCell.field ? order : false}>
+              {onRequestSort && headCell.sortable ? (
+                <TableSortLabel
+                  data-testid={`sort-${headCell.field}`}
+                  disabled={isSortDisabled}
+                  active={orderBy === headCell.field && order}
+                  direction={order || undefined}
+                  aria-label={getSortLabel(headCell)}
+                  title={getSortLabel(headCell)}
+                  onClick={event => onRequestSort(event, headCell.field)}>
+                  <Box component="span" sx={{ minWidth: 0 }}>
+                    <Translate>{headCell.label}</Translate>
+                  </Box>
+                </TableSortLabel>
+              ) : (
+                <Translate>{headCell.label}</Translate>
+              )}
+            </TableCell>
+          ))}
+      </TableRow>
+    </TableHead>
+  );
+};
 EntityTableHead.propTypes = {
   isSortDisabled: PropTypes.bool,
   columns: PropTypes.arrayOf(PropTypes.shape({})),
@@ -143,7 +191,9 @@ EntityTableHead.propTypes = {
   order: PropTypes.oneOf(['', 'asc', 'desc']).isRequired,
   orderBy: PropTypes.string.isRequired,
   rowCount: PropTypes.number.isRequired,
-  stickyTop: PropTypes.number
+  stickyTop: PropTypes.number,
+  headRef: PropTypes.shape({ current: PropTypes.shape({}) }),
+  isSizingOnly: PropTypes.bool
 };
 
 const EmptyState = () => (
@@ -280,7 +330,8 @@ const DesktopEntityTable = ({
   shouldHideFooter,
   compact,
   onViewToggle,
-  viewMode
+  viewMode,
+  tableState
 }) => {
   const { formatMessage } = useIntl();
   const openLink = useOpenLink();
@@ -290,28 +341,83 @@ const DesktopEntityTable = ({
   // next to the pagination, and everything but the results count is
   // `flexShrink: 0` — so the overflow lands on the action buttons.
   const isSmall = useMediaQuery(theme.breakpoints.down('lg'));
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(() =>
+  const [internalPage, setPage] = useState(0);
+  const [internalRowsPerPage, setRowsPerPage] = useState(() =>
     getStoredRowsPerPage(pageSizeOptions)
   );
-  const [order, setOrder] = useState('');
-  const [orderBy, setOrderBy] = useState('');
+  const [internalOrder, setOrder] = useState('');
+  const [internalOrderBy, setOrderBy] = useState('');
+  const page = tableState?.page ?? internalPage;
+  const rowsPerPage = tableState?.rowsPerPage ?? internalRowsPerPage;
+  const order = tableState?.order ?? internalOrder;
+  const orderBy = tableState?.orderBy ?? internalOrderBy;
   const [internalSelectedIds, setInternalSelectedIds] = useState([]);
   const selected = controlledSelectedIds ?? internalSelectedIds;
   const isSelectionControlled = controlledSelectedIds !== undefined;
   const onSelectedRef = useRef(onSelected);
   onSelectedRef.current = onSelected;
-  // Sticky results toolbar + sticky table header both pin to the same card
-  // scroller; the header sits just below the toolbar, at its measured height
-  // (see hook). 0 when the toolbar isn't rendered (shouldHideFooter).
   const [toolbarRef, toolbarHeight] = useMeasuredHeight();
-  // Compact tables scroll inside their own TableContainer while the results
-  // toolbar sits outside it. Offsetting the sticky header by the toolbar's
-  // height would therefore leave an empty row-sized gap and make the header
-  // overlap the first result. Full-page tables share their vertical scroller
-  // with the toolbar and still need the measured offset.
-  const stickyHeaderTop = compact ? 0 : toolbarHeight;
   const topRef = useRef(null);
+  const tableRef = useRef(null);
+  const headRef = useRef(null);
+  const containerRef = useRef(null);
+  const scrollbarRef = useRef(null);
+  const headerViewportRef = useRef(null);
+  const [scrollMetrics, setScrollMetrics] = useState({
+    width: 0,
+    hasOverflow: false,
+    columns: []
+  });
+  const columnLayoutKey = entityColumns
+    .filter(column => column.visible)
+    .map(column => column.field)
+    .join('|');
+
+  useEffect(() => {
+    const scroller = getScrollParent(topRef.current);
+    const table = tableRef.current;
+    const container = containerRef.current;
+    if (!table || !container) return undefined;
+    const update = () => {
+      const next = {
+        width: table.scrollWidth,
+        hasOverflow: container.scrollWidth > container.clientWidth,
+        columns: Array.from(headRef.current?.querySelectorAll('th') ?? []).map(
+          cell => cell.getBoundingClientRect().width
+        )
+      };
+      setScrollMetrics(previous =>
+        previous.width === next.width &&
+        previous.hasOverflow === next.hasOverflow &&
+        previous.columns.length === next.columns.length &&
+        previous.columns.every((width, index) => width === next.columns[index])
+          ? previous
+          : next
+      );
+      if (scrollbarRef.current)
+        scrollbarRef.current.scrollLeft = container.scrollLeft;
+      if (headerViewportRef.current)
+        headerViewportRef.current.scrollLeft = container.scrollLeft;
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(table);
+    observer.observe(container);
+    // Columns can redistribute their widths without resizing the whole table.
+    headRef.current
+      ?.querySelectorAll('th')
+      .forEach(cell => observer.observe(cell));
+    if (scroller) observer.observe(scroller);
+    update();
+    return () => observer.disconnect();
+  }, [compact, toolbarHeight, isLoading, columnLayoutKey, onSelected]);
+
+  const syncScroll = (event, targetRef) => {
+    const target = targetRef.current;
+    if (target && target.scrollLeft !== event.currentTarget.scrollLeft)
+      target.scrollLeft = event.currentTarget.scrollLeft;
+    if (headerViewportRef.current)
+      headerViewportRef.current.scrollLeft = event.currentTarget.scrollLeft;
+  };
 
   const entityConfig = entitiesConfig[entityType ?? 'placeholder'];
 
@@ -365,7 +471,7 @@ const DesktopEntityTable = ({
   // deps would fire again on every user-driven change and reset `page` to 0
   // after the handlers above have already positioned it.
   useEffect(() => {
-    if (onPageChange && rowsPerPage !== pageSizeOptions[0]) {
+    if (!tableState && onPageChange && rowsPerPage !== pageSizeOptions[0]) {
       onPageChange(0, rowsPerPage);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -385,6 +491,7 @@ const DesktopEntityTable = ({
   };
 
   const handleRowClick = (event, doc) => {
+    if (event.target.closest('a, button')) return;
     if (onSelected && !onRowClick) {
       handleRowSelect(event, doc);
       return;
@@ -411,6 +518,7 @@ const DesktopEntityTable = ({
     // A re-sort reshuffles the whole result set, so staying at row 150 is as
     // wrong as it is after a page change.
     keepTableTopOnReload();
+    setPage(0);
     if (orderBy === property) {
       let newOrder = 'asc';
       if (order === 'asc') newOrder = 'desc';
@@ -485,8 +593,8 @@ const DesktopEntityTable = ({
 
   const TableContent =
     pageRows.length === 0 ? (
-      <TableRow>
-        <TableCell colSpan={colSpan} sx={{ border: 0, p: 0.25 }}>
+      <TableRow role="row">
+        <TableCell role="cell" colSpan={colSpan} sx={{ border: 0, p: 0.25 }}>
           <EmptyState />
         </TableCell>
       </TableRow>
@@ -495,15 +603,15 @@ const DesktopEntityTable = ({
         const isItemSelected = selected.includes(doc.id);
         return (
           <TableRow
+            role="row"
             hover
             onClick={event => handleRowClick(event, doc)}
-            role="checkbox"
-            tabIndex={-1}
+            data-result-id={doc.id}
             key={doc.id}
             selected={isItemSelected}
             sx={{ cursor: 'pointer' }}>
             {onSelected && (
-              <TableCell padding="checkbox">
+              <TableCell role="cell" padding="checkbox">
                 <Checkbox
                   color="primary"
                   checked={isItemSelected}
@@ -511,258 +619,363 @@ const DesktopEntityTable = ({
                 />
               </TableCell>
             )}
-            {visibleColumns.map(column => (
-              <TableCell key={column.field}>
-                {column.renderAdornment ? (
-                  <Box
-                    component="span"
+            {visibleColumns.map(column => {
+              const isIdentity =
+                column.isTitle ||
+                column.field === 'name' ||
+                column.field === 'title' ||
+                column.field === 'nickname';
+              const value = renderCell(doc, column.field, column.render);
+              const title =
+                isIdentity &&
+                !onSelected &&
+                !onRowClick &&
+                entityConfig.link(doc) ? (
+                  <AppLink
+                    to={entityConfig.link(doc)}
+                    openInNewTabDesktop
+                    data-result-link
+                    onClick={event => event.stopPropagation()}
                     sx={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      flexWrap: 'wrap',
-                      gap: 0.5,
-                      maxWidth: '100%'
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                      overflowWrap: 'anywhere'
                     }}>
-                    <span>{renderCell(doc, column.field, column.render)}</span>
-                    {column.renderAdornment(doc)}
-                  </Box>
+                    {value}
+                  </AppLink>
                 ) : (
-                  renderCell(doc, column.field, column.render)
-                )}
-              </TableCell>
-            ))}
+                  value
+                );
+              return (
+                <TableCell
+                  role="cell"
+                  key={column.field}
+                  sx={
+                    isIdentity
+                      ? { minWidth: 160, width: 280, maxWidth: 320 }
+                      : undefined
+                  }>
+                  {column.renderAdornment ? (
+                    <Box
+                      component="span"
+                      sx={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 0.5,
+                        maxWidth: '100%'
+                      }}>
+                      <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
+                        {title}
+                      </Box>
+                      {column.renderAdornment(doc)}
+                    </Box>
+                  ) : (
+                    title
+                  )}
+                </TableCell>
+              );
+            })}
           </TableRow>
         );
       })
     );
 
   return (
-    <Box sx={{ width: '100%' }}>
+    <Box role={compact ? undefined : 'table'} sx={{ width: '100%' }}>
       {/* Marks the top of the table for scrollToTableTop. Deliberately outside
           the sticky wrapper: a pinned element reports its pinned box, so it
           could never tell us how far the rows have been scrolled. */}
       <div ref={topRef} />
-      {!shouldHideFooter && (
+      {(!shouldHideFooter || !compact) && (
         <Box
           ref={toolbarRef}
+          data-results-toolbar
           sx={{
             position: 'sticky',
             top: 0,
             zIndex: theme.zIndex.appBar - 1,
             bgcolor: 'background.paper'
           }}>
-          <Toolbar
-            disableGutters
-            variant="dense"
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              minHeight: 48,
-              // Override the theme's app-bar-specific fixed Toolbar height.
-              height: 'auto',
-              flexWrap: 'nowrap',
-              gap: { xs: 1, sm: 2 }
-            }}>
-            {nbTotalRows != null && (
-              // Stays mounted while loading. Unmounting it slid the whole
-              // pagination cluster ~145px left mid-click, so the arrow the user
-              // had just pressed moved out from under the cursor.
-              <Typography
-                variant="body2"
-                aria-live="polite"
-                sx={{
-                  color: 'text.secondary',
-                  minWidth: 0,
-                  flex: '1 1 0',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  opacity: isLoading ? 0.5 : 1,
+          {!shouldHideFooter && (
+            <Toolbar
+              disableGutters
+              variant="dense"
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                minHeight: 48,
+                // Override the theme's app-bar-specific fixed Toolbar height.
+                height: 'auto',
+                flexWrap: 'wrap',
+                gap: { xs: 1, sm: 2 }
+              }}>
+              {nbTotalRows != null && (
+                // Stays mounted while loading. Unmounting it slid the whole
+                // pagination cluster ~145px left mid-click, so the arrow the user
+                // had just pressed moved out from under the cursor.
+                <Typography
+                  variant="body2"
+                  aria-live="polite"
+                  sx={{
+                    color: 'text.secondary',
+                    minWidth: 0,
+                    flex: '1 1 100px',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                    opacity: isLoading ? 0.5 : 1,
 
-                  transition: theme.transitions.create('opacity', {
-                    duration: theme.transitions.duration.shortest
-                  })
-                }}>
-                {formatMessage({ id: 'results_count' }, { count: nbTotalRows })}
-                {hasNavigation && (
-                  <Box component="span" sx={VISUALLY_HIDDEN}>
-                    {formatMessage(
-                      { id: 'page_position' },
-                      { page: page + 1, total: totalPages }
-                    )}
-                  </Box>
-                )}
-              </Typography>
-            )}
-            {/* Pagination rides in this bar rather than in a footer of its own:
+                    transition: theme.transitions.create('opacity', {
+                      duration: theme.transitions.duration.shortest
+                    })
+                  }}>
+                  {formatMessage(
+                    { id: 'results_count' },
+                    { count: nbTotalRows }
+                  )}
+                  {hasNavigation && (
+                    <Box component="span" sx={VISUALLY_HIDDEN}>
+                      {formatMessage(
+                        { id: 'page_position' },
+                        { page: page + 1, total: totalPages }
+                      )}
+                    </Box>
+                  )}
+                </Typography>
+              )}
+              {/* Pagination rides in this bar rather than in a footer of its own:
                 the bar is already sticky and already paid for, so the controls
                 cost zero extra height and cannot fall below the fold. */}
-            {hasNavigation && (
-              <Box
-                component="nav"
-                aria-label={formatMessage({ id: 'Pagination' })}
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 1,
-                  flexShrink: 0
-                }}>
-                <JumpToPage
-                  disabled={isOffline}
-                  page={page}
-                  totalPages={totalPages}
-                  onPageChange={handleChangePage}
-                  showLabel={!isSmall}
-                />
-                <TablePagination
-                  disabled={isOffline}
-                  showFirstButton={!isSmall}
-                  showLastButton={!isSmall}
-                  // Empty on purpose: the page-size selector lives in the
-                  // settings cluster on the right, so only the arrows remain.
-                  rowsPerPageOptions={[]}
-                  component="div"
-                  count={nbTotalRows}
-                  rowsPerPage={rowsPerPage}
-                  page={page}
-                  sx={INLINE_PAGINATION_SX}
-                  getItemAriaLabel={type =>
-                    formatMessage({ id: PAGE_BUTTON_LABEL[type] })
-                  }
-                  slotProps={{
-                    actions: {
-                      // Prev/next carry the traffic, so they are the two that
-                      // get the accent; first/last stay neutral behind them.
-                      previousButton: {
-                        color: 'primary',
-                        title: formatMessage({ id: 'Previous page' })
-                      },
-                      nextButton: {
-                        color: 'primary',
-                        title: formatMessage({ id: 'Next page' })
-                      },
-                      firstButton: {
-                        title: formatMessage({ id: 'First page' })
-                      },
-                      lastButton: { title: formatMessage({ id: 'Last page' }) }
+              {hasNavigation && (
+                <Box
+                  component="nav"
+                  aria-label={formatMessage({ id: 'Pagination' })}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    flexShrink: 0
+                  }}>
+                  <JumpToPage
+                    disabled={isOffline}
+                    page={page}
+                    totalPages={totalPages}
+                    onPageChange={handleChangePage}
+                    showLabel={!isSmall}
+                  />
+                  <TablePagination
+                    disabled={isOffline}
+                    showFirstButton={!isSmall}
+                    showLastButton={!isSmall}
+                    // Empty on purpose: the page-size selector lives in the
+                    // settings cluster on the right, so only the arrows remain.
+                    rowsPerPageOptions={[]}
+                    component="div"
+                    count={nbTotalRows}
+                    rowsPerPage={rowsPerPage}
+                    page={page}
+                    sx={INLINE_PAGINATION_SX}
+                    getItemAriaLabel={type =>
+                      formatMessage({ id: PAGE_BUTTON_LABEL[type] })
                     }
-                  }}
-                  onPageChange={handleChangePage}
+                    slotProps={{
+                      actions: {
+                        // Prev/next carry the traffic, so they are the two that
+                        // get the accent; first/last stay neutral behind them.
+                        previousButton: {
+                          color: 'primary',
+                          title: formatMessage({ id: 'Previous page' })
+                        },
+                        nextButton: {
+                          color: 'primary',
+                          title: formatMessage({ id: 'Next page' })
+                        },
+                        firstButton: {
+                          title: formatMessage({ id: 'First page' })
+                        },
+                        lastButton: {
+                          title: formatMessage({ id: 'Last page' })
+                        }
+                      }
+                    }}
+                    onPageChange={handleChangePage}
+                  />
+                </Box>
+              )}
+              <Box
+                sx={{
+                  minWidth: 0,
+                  display: 'flex',
+                  gap: 0.5,
+                  alignItems: 'center',
+                  flexShrink: 0,
+                  ml: 'auto'
+                }}>
+                {hasPageSizeSelector && (
+                  // A display setting, same family as "Change columns" — hence
+                  // this cluster rather than the navigation one, where it used to
+                  // sit between the page number and the arrows it has nothing to
+                  // do with.
+                  <Select
+                    disabled={isOffline}
+                    variant="standard"
+                    value={rowsPerPage}
+                    onChange={handleChangeRowsPerPage}
+                    renderValue={value =>
+                      formatMessage(
+                        { id: 'rows_per_page_short' },
+                        { count: value }
+                      )
+                    }
+                    slotProps={{
+                      input: {
+                        'aria-label': formatMessage({ id: 'Results per page:' })
+                      }
+                    }}
+                    sx={{
+                      fontSize: theme.typography.body2.fontSize,
+                      color: 'text.secondary',
+                      height: TOOLBAR_ACTION_HEIGHT
+                    }}>
+                    {pageSizeOptions.map(size => (
+                      <MenuItem key={size} value={size}>
+                        {size}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                )}
+                {onExport && entityType === 'entrances' && (
+                  <ExportFormatDropdown
+                    disabled={
+                      isOffline || nbTotalRows > MAX_DOCUMENTS_TO_EXPORT_IN_CSV
+                    }
+                    disabledReason={
+                      isOffline
+                        ? formatMessage({ id: 'offlineActionUnavailable' })
+                        : null
+                    }
+                    iconOnly={isSmall}
+                    onExport={format => {
+                      onExport(exportColumns, exportColumnLabels, format);
+                    }}
+                  />
+                )}
+                {onExport && entityType !== 'entrances' && (
+                  <ToolbarActionButton
+                    icon={FileDownloadIcon}
+                    label={isSmall ? null : csvLabel}
+                    tooltip={
+                      isOffline
+                        ? formatMessage({ id: 'offlineActionUnavailable' })
+                        : csvTooltip
+                    }
+                    disabled={isOffline || isCsvExportDisabled}
+                    onClick={() => {
+                      onExport(exportColumns, exportColumnLabels);
+                    }}
+                  />
+                )}
+                {!compact && (
+                  <VisibleColumnsMenu
+                    columns={entityColumns}
+                    setColumns={setEntityColumns}
+                    entityType={entityType}
+                    label={isSmall ? null : 'Change columns'}
+                    menuTitle="Change columns"
+                    icon={ViewColumnIcon}
+                  />
+                )}
+                <ToolbarActionButton
+                  icon={ViewListIcon}
+                  tooltip={formatMessage({
+                    id: viewMode === 'table' ? 'Card view' : 'Table view'
+                  })}
+                  onClick={onViewToggle}
                 />
               </Box>
-            )}
+            </Toolbar>
+          )}
+          {scrollMetrics.hasOverflow && (
             <Box
+              ref={scrollbarRef}
+              data-results-scrollbar
+              role="region"
+              aria-label={formatMessage({ id: 'Table view' })}
+              tabIndex={0}
+              onScroll={event => syncScroll(event, containerRef)}
               sx={{
-                minWidth: 0,
-                display: 'flex',
-                gap: 0.5,
-                alignItems: 'center',
-                flexShrink: 0,
-                ml: 'auto'
+                overflowX: 'auto',
+                overflowY: 'hidden',
+                height: theme.spacing(2.5),
+                '&::-webkit-scrollbar': { height: theme.spacing(2) },
+                '&::-webkit-scrollbar-thumb': {
+                  bgcolor: 'primary.main',
+                  borderRadius: 1
+                },
+                '&::-webkit-scrollbar-track': { bgcolor: 'action.hover' }
               }}>
-              {hasPageSizeSelector && (
-                // A display setting, same family as "Change columns" — hence
-                // this cluster rather than the navigation one, where it used to
-                // sit between the page number and the arrows it has nothing to
-                // do with.
-                <Select
-                  disabled={isOffline}
-                  variant="standard"
-                  value={rowsPerPage}
-                  onChange={handleChangeRowsPerPage}
-                  renderValue={value =>
-                    formatMessage(
-                      { id: 'rows_per_page_short' },
-                      { count: value }
-                    )
-                  }
-                  slotProps={{
-                    input: {
-                      'aria-label': formatMessage({ id: 'Results per page:' })
-                    }
-                  }}
-                  sx={{
-                    fontSize: theme.typography.body2.fontSize,
-                    color: 'text.secondary',
-                    height: TOOLBAR_ACTION_HEIGHT
-                  }}>
-                  {pageSizeOptions.map(size => (
-                    <MenuItem key={size} value={size}>
-                      {size}
-                    </MenuItem>
-                  ))}
-                </Select>
-              )}
-              {onExport && entityType === 'entrances' && (
-                <ExportFormatDropdown
-                  disabled={
-                    isOffline || nbTotalRows > MAX_DOCUMENTS_TO_EXPORT_IN_CSV
-                  }
-                  disabledReason={
-                    isOffline
-                      ? formatMessage({ id: 'offlineActionUnavailable' })
-                      : null
-                  }
-                  iconOnly={isSmall}
-                  onExport={format => {
-                    onExport(exportColumns, exportColumnLabels, format);
-                  }}
-                />
-              )}
-              {onExport && entityType !== 'entrances' && (
-                <ToolbarActionButton
-                  icon={FileDownloadIcon}
-                  label={isSmall ? null : csvLabel}
-                  tooltip={
-                    isOffline
-                      ? formatMessage({ id: 'offlineActionUnavailable' })
-                      : csvTooltip
-                  }
-                  disabled={isOffline || isCsvExportDisabled}
-                  onClick={() => {
-                    onExport(exportColumns, exportColumnLabels);
-                  }}
-                />
-              )}
-              {!compact && (
-                <VisibleColumnsMenu
-                  columns={entityColumns}
-                  setColumns={setEntityColumns}
-                  entityType={entityType}
-                  label={isSmall ? null : 'Change columns'}
-                  menuTitle="Change columns"
-                  icon={ViewColumnIcon}
-                />
-              )}
-              <ToolbarActionButton
-                icon={ViewListIcon}
-                tooltip={formatMessage({
-                  id: viewMode === 'table' ? 'Card view' : 'Table view'
-                })}
-                onClick={onViewToggle}
+              <Box
+                sx={{
+                  width: scrollMetrics.width,
+                  height: theme.spacing(0.125)
+                }}
               />
             </Box>
-          </Toolbar>
+          )}
           <Divider />
+          {!compact && (
+            <Box
+              ref={headerViewportRef}
+              data-results-header
+              sx={{ overflow: 'hidden' }}>
+              <Table
+                role="presentation"
+                size="small"
+                sx={{
+                  width: scrollMetrics.width || 750,
+                  tableLayout: 'fixed'
+                }}>
+                <colgroup>
+                  {scrollMetrics.columns.map((width, index) => (
+                    <col
+                      key={
+                        visibleColumns[index - (onSelected ? 1 : 0)]?.field ??
+                        'selection'
+                      }
+                      style={{ width }}
+                    />
+                  ))}
+                </colgroup>
+                <EntityTableHead
+                  isSortDisabled={isOffline}
+                  columns={entityColumns}
+                  numSelected={selected.length}
+                  order={order}
+                  orderBy={orderBy}
+                  onSelectAllClick={onSelected ? handleSelectAllClick : null}
+                  onRequestSort={onSortChange ? handleRequestSort : null}
+                  rowCount={pageRows.length}
+                />
+              </Table>
+            </Box>
+          )}
         </Box>
       )}
       {isLoading && <LinearProgress color="secondary" />}
       <TableContainer
-        sx={
-          compact
-            ? // Embedded (compact) tables keep their own inner horizontal
-              // scroll — they live inside other scroll areas, not the search
-              // page's single-scroll card.
-              { overflowX: 'auto', maxWidth: '100%' }
-            : // Full-page tables must NOT scroll on their own: overflow visible
-              // keeps this box from becoming a scroll container, so the sticky
-              // header escapes to the shared card scroller (CardContent), the
-              // same one the results toolbar sticks to. Horizontal scroll for
-              // wide tables is handled there instead.
-              { overflow: 'visible' }
-        }>
+        ref={containerRef}
+        data-results-scroll
+        onScroll={event => syncScroll(event, scrollbarRef)}
+        sx={{
+          overflowX: 'auto',
+          maxWidth: '100%'
+        }}>
         <Table
-          stickyHeader
+          role={compact ? undefined : 'presentation'}
+          ref={tableRef}
+          stickyHeader={compact}
           size="small"
           aria-busy={isLoading}
           sx={{
@@ -780,12 +993,14 @@ const DesktopEntityTable = ({
               })
             })
           }}>
-          {isPending ? (
-            <LoadingTableHead stickyTop={stickyHeaderTop} />
+          {isPending && compact ? (
+            <LoadingTableHead stickyTop={0} />
           ) : (
             <EntityTableHead
+              headRef={headRef}
+              isSizingOnly={!compact}
               isSortDisabled={isOffline}
-              stickyTop={stickyHeaderTop}
+              stickyTop={0}
               columns={entityColumns}
               numSelected={selected.length}
               order={order}
@@ -795,7 +1010,7 @@ const DesktopEntityTable = ({
               rowCount={pageRows.length}
             />
           )}
-          <TableBody>
+          <TableBody role="rowgroup" inert={isStale}>
             {isPending ? <LoadingTableBodyInner /> : TableContent}
           </TableBody>
         </Table>
@@ -825,7 +1040,13 @@ DesktopEntityTable.propTypes = {
   shouldHideFooter: PropTypes.bool,
   compact: PropTypes.bool,
   onViewToggle: PropTypes.func,
-  viewMode: PropTypes.string
+  viewMode: PropTypes.string,
+  tableState: PropTypes.shape({
+    page: PropTypes.number.isRequired,
+    rowsPerPage: PropTypes.number.isRequired,
+    order: PropTypes.string.isRequired,
+    orderBy: PropTypes.string.isRequired
+  })
 };
 
 export default DesktopEntityTable;

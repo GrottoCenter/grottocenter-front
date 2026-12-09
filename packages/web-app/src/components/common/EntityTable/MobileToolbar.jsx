@@ -54,6 +54,11 @@ const SortMenu = ({
         startIcon={startIcon}
         onClick={e => setAnchorEl(e.currentTarget)}
         color="primary"
+        aria-label={
+          orderBy
+            ? `${label}: ${formatMessage({ id: order === 'asc' ? 'Ascending' : 'Descending' })}`
+            : label
+        }
         sx={{ flex: 1, minWidth: 0 }}>
         <Box
           component="span"

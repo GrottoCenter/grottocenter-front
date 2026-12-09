@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 
 import messages from '@/../public/lang/en.json';
-import { useAdvancedSearch, useOnlineStatus } from '@/hooks';
+import {
+  useAdvancedSearch,
+  useOnlineStatus,
+  refineAdvancedSearch
+} from '@/hooks';
 import SearchResults from './SearchResults';
 
 vi.mock('@/hooks', () => ({
@@ -12,8 +16,16 @@ vi.mock('@/hooks', () => ({
 }));
 
 vi.mock('@/components/common/EntityTable', () => ({
-  default: ({ pageRows }) =>
-    pageRows?.map(row => <span key={row.id}>{row.name}</span>)
+  default: ({ pageRows, onSortChange }) => (
+    <>
+      {pageRows?.map(row => (
+        <span key={row.id}>{row.name}</span>
+      ))}
+      <button type="button" onClick={() => onSortChange('name:desc')}>
+        Sort
+      </button>
+    </>
+  )
 }));
 
 const renderResults = () =>
@@ -27,6 +39,7 @@ describe('SearchResults connection and failure states', () => {
   let query;
 
   beforeEach(() => {
+    vi.clearAllMocks();
     query = {
       params: { entity: 'entrances' },
       data: { results: [{ id: 1, name: 'Saved entrance' }], totalResults: 1 },
@@ -85,5 +98,22 @@ describe('SearchResults connection and failure states', () => {
       messages['unexpected error']
     );
     expect(screen.queryByText(messages.Retry)).not.toBeInTheDocument();
+  });
+
+  it('resets the remote page when sorting without losing criteria', () => {
+    query.params = {
+      entity: 'entrances',
+      query: 'karst',
+      filter: { country: 'France' },
+      page: 4,
+      size: 100
+    };
+    renderResults();
+    fireEvent.click(screen.getByRole('button', { name: 'Sort' }));
+    expect(refineAdvancedSearch).toHaveBeenCalledWith({
+      ...query.params,
+      page: 1,
+      sort: 'name:desc'
+    });
   });
 });

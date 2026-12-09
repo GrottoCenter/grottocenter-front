@@ -8,10 +8,12 @@ import {
   getOrganizationTypeLabelId
 } from '@/utils/organizationTypes';
 import OrganizationsSearchPage from '@/pages/Organizations';
+import * as searchStore from '@/hooks/queries/useAdvancedSearch';
 import OrganizationsSearch from './OrganizationsSearch';
 import PersonSearch from './PersonSearch';
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks', async importOriginal => ({
+  ...(await importOriginal()),
   startAdvancedSearch: vi.fn(),
   resetAdvancedSearch: vi.fn(),
   useOnlineStatus: () => true
@@ -34,7 +36,12 @@ const renderSearch = (element, route = '/organizations') =>
     </MemoryRouter>
   );
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  searchStore.resetAdvancedSearch();
+  vi.spyOn(searchStore, 'startAdvancedSearch');
+});
+afterEach(() => vi.restoreAllMocks());
 
 it('defaults to caving groups and submits the same type', () => {
   const { container } = renderSearch(<OrganizationsSearch />);
@@ -56,7 +63,7 @@ it('defaults to caving groups and submits the same type', () => {
 
 it('loads caving groups when the organizations page first opens', () => {
   renderSearch(<OrganizationsSearchPage />);
-  expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+  expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
     expect.objectContaining({
       entity: 'organizations',
       filter: { type: 'SPELEOLOGY' }
@@ -68,7 +75,7 @@ it.each(ORGANIZATION_TYPE_VALUES)(
   'initializes the request and selected filter from the URL type %s',
   type => {
     renderSearch(<OrganizationsSearchPage />, `/organizations?type=${type}`);
-    expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+    expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
       expect.objectContaining({ filter: { type } })
     );
     expect(
@@ -84,7 +91,7 @@ it.each(['ALL', 'INVALID', ''])(
   type => {
     renderSearch(<OrganizationsSearchPage />, `/organizations?type=${type}`);
     const isAll = type === 'ALL';
-    expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+    expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
       expect.objectContaining({
         filter: isAll ? {} : { type: 'SPELEOLOGY' }
       })
@@ -103,7 +110,7 @@ it('reinitializes the search when navigation changes the URL type', () => {
     </>
   );
   fireEvent.click(screen.getByRole('link', { name: 'Show publishers' }));
-  expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+  expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
     expect.objectContaining({ filter: { type: 'EDITION' } })
   );
   expect(screen.getByRole('button', { name: 'Publisher' })).toHaveAttribute(

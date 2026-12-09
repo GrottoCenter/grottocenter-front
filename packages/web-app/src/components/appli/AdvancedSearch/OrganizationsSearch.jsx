@@ -50,12 +50,21 @@ const TYPE_OPTIONS = [
   }))
 ];
 
-const OrganizationsSearch = ({ initialType = DEFAULT_ORGANIZATION_TYPE }) => {
+const OrganizationsSearch = ({
+  initialType = DEFAULT_ORGANIZATION_TYPE,
+  initialSearch
+}) => {
   const { formatMessage } = useIntl();
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
-    useSearchFilter({ ...initialFilterState, type: initialType });
-  const [query, setQuery] = useState('');
-  const [matchAllFields, setMatchAllFields] = useState(true);
+    useSearchFilter(
+      { ...initialFilterState, type: initialType },
+      [],
+      initialSearch?.filter
+    );
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [matchAllFields, setMatchAllFields] = useState(
+    initialSearch?.matchAllFields ?? true
+  );
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const searchEntity = ADVANCED_SEARCH_TYPES.ORGANIZATIONS;
 
@@ -192,7 +201,12 @@ const OrganizationsSearch = ({ initialType = DEFAULT_ORGANIZATION_TYPE }) => {
 };
 
 OrganizationsSearch.propTypes = {
-  initialType: PropTypes.oneOf(['', ...ORGANIZATION_TYPE_VALUES])
+  initialType: PropTypes.oneOf(['', ...ORGANIZATION_TYPE_VALUES]),
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({}),
+    matchAllFields: PropTypes.bool
+  })
 };
 
 export default OrganizationsSearch;

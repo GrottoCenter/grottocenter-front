@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   Card,
-  CardActionArea,
   CardContent,
   Checkbox,
   CircularProgress,
@@ -45,7 +44,8 @@ const MobileEntityCard = React.memo(
     // preview is also available (onRowClick set), the card offers two extra
     // ways to reach it — a dedicated icon button and a long-press — mirroring
     // desktop's "checkbox = select, row = preview" split.
-    // Outside selection mode the card is a real navigation link.
+    // Stretch the title's native link over the card without nesting author
+    // links or status buttons inside it.
     const canPreview = Boolean(onToggle && onRowClick);
 
     const rawLongPress = useLongPress(() => {
@@ -95,21 +95,24 @@ const MobileEntityCard = React.memo(
 
     return (
       <Card
+        data-result-id={doc.id}
         sx={{
+          position: 'relative',
+          '& a:not([data-result-link]), & button': {
+            position: 'relative',
+            zIndex: 1
+          },
           outline: '1px solid',
           outlineColor: 'primary.main',
           bgcolor: selected ? 'action.selected' : 'background.paper',
           transition: 'background-color 0.15s'
         }}>
         <Box sx={{ display: 'flex', alignItems: 'stretch' }}>
-          <CardActionArea
-            onClick={handleClick}
+          <Box
+            onClick={onToggle ? handleClick : undefined}
             onPointerDown={handlePointerDown}
             onKeyDown={handleKeyDown}
             {...(longPressHandlers ?? {})}
-            {...(!onToggle
-              ? { component: AppLink, to: link(doc), openInNewTabDesktop: true }
-              : {})}
             sx={{ flex: 1, minWidth: 0 }}>
             <CardContent
               sx={{
@@ -155,9 +158,43 @@ const MobileEntityCard = React.memo(
                       minWidth: 0,
                       lineHeight: 1.3
                     }}>
-                    {renderCellFn(doc, titleCol.field, titleCol.render)}
+                    {onToggle ? (
+                      renderCellFn(doc, titleCol.field, titleCol.render)
+                    ) : (
+                      <AppLink
+                        to={link(doc)}
+                        openInNewTabDesktop
+                        data-result-link
+                        onClick={event => {
+                          event.stopPropagation();
+                          if (onRowClick && !onRowClick(doc)) {
+                            event.preventDefault();
+                          }
+                        }}
+                        sx={{
+                          position: 'static',
+                          '&::after': {
+                            content: '""',
+                            position: 'absolute',
+                            inset: 0
+                          },
+                          '&:focus-visible::after': {
+                            outline: '2px solid',
+                            outlineColor: 'primary.main',
+                            outlineOffset: 2
+                          },
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                          overflowWrap: 'anywhere'
+                        }}>
+                        {renderCellFn(doc, titleCol.field, titleCol.render)}
+                      </AppLink>
+                    )}
                   </Typography>
                 </Box>
+                {titleCol.renderAdornment?.(doc)}
                 {!onToggle && (
                   <ChevronRightIcon
                     fontSize="small"
@@ -169,11 +206,6 @@ const MobileEntityCard = React.memo(
                 )}
               </Box>
               <Divider />
-              {titleCol.renderAdornment && (
-                <Box sx={{ py: 0.5, '&:empty': { display: 'none' } }}>
-                  {titleCol.renderAdornment(doc)}
-                </Box>
-              )}
               {bodyColumns.length > 0 && (
                 <Box
                   sx={{
@@ -202,6 +234,7 @@ const MobileEntityCard = React.memo(
                         </Typography>
                         <Typography
                           variant="body2"
+                          component="div"
                           sx={{
                             color: isMissing ? 'text.disabled' : 'text.primary',
                             minWidth: 0,
@@ -215,7 +248,7 @@ const MobileEntityCard = React.memo(
                 </Box>
               )}
             </CardContent>
-          </CardActionArea>
+          </Box>
           {canPreview && (
             <Tooltip title={formatMessage({ id: 'Preview' })}>
               <IconButton
@@ -258,6 +291,7 @@ const MAX_ACCUMULATED_ROWS = 600;
 
 const MobileEntityList = ({
   rows,
+  loadedRows,
   columns,
   totalRows,
   isLoading,
@@ -270,7 +304,9 @@ const MobileEntityList = ({
   renderCellFn,
   onSelected = null,
   selectedIds: controlledSelectedIds,
-  onRowClick = null
+  onRowClick = null,
+  paginated = false,
+  currentPage
 }) => {
   const [allRows, setAllRows] = useState(rows ?? []);
   const [page, setPage] = useState(0);
@@ -299,6 +335,7 @@ const MobileEntityList = ({
   }, [isNewQuery, isSelectionControlled]);
 
   useEffect(() => {
+    if (paginated) return;
     // A page change can clear rows while the next page loads. Keep the append
     // pending until its data arrives so earlier cards remain in the list.
     if (isLoading) return;
@@ -316,7 +353,7 @@ const MobileEntityList = ({
       setAllRows(rows ?? []);
     }
     isAppending.current = false;
-  }, [rows, isLoading, isNewQuery]);
+  }, [rows, isLoading, isNewQuery, paginated]);
 
   // Notify parent only when selection actually changes, not on mount.
   // Uncontrolled path only: controlled mode notifies through handleToggle and
@@ -348,17 +385,23 @@ const MobileEntityList = ({
   const handleLoadMore = () => {
     if (isPaginationDisabled) return;
     isAppending.current = true;
-    const nextPage = page + 1;
+    const nextPage = (currentPage ?? page) + 1;
     setPage(nextPage);
     if (onPageChange) onPageChange(nextPage, rowsPerPage);
   };
 
-  const hasMore =
-    totalRows != null &&
-    allRows.length < totalRows &&
-    allRows.length < MAX_ACCUMULATED_ROWS;
+  const displayedRows = paginated
+    ? (rows ?? [])
+    : (loadedRows ?? allRows).slice(0, MAX_ACCUMULATED_ROWS);
 
-  if (allRows.length === 0 && !isLoading) {
+  const hasMore =
+    !paginated &&
+    Boolean(onPageChange) &&
+    totalRows != null &&
+    displayedRows.length < totalRows &&
+    displayedRows.length < MAX_ACCUMULATED_ROWS;
+
+  if (displayedRows.length === 0 && !isLoading) {
     return (
       <Box sx={{ py: 3, textAlign: 'center', color: 'text.disabled' }}>
         <SearchOffIcon sx={{ fontSize: 48, mb: 0.5 }} />
@@ -381,9 +424,9 @@ const MobileEntityList = ({
   }
 
   return (
-    <Box>
+    <Box aria-busy={isLoading}>
       <Stack spacing={1} sx={{ mb: 0.5 }}>
-        {allRows.map(doc => (
+        {displayedRows.map(doc => (
           <MobileEntityCard
             key={doc.id}
             doc={doc}
@@ -407,29 +450,32 @@ const MobileEntityList = ({
               disabled={isPaginationDisabled}
               onClick={handleLoadMore}>
               <Translate>Load more</Translate>
-              {` (${allRows.length} / ${totalRows})`}
+              {` (${displayedRows.length} / ${totalRows})`}
             </Button>
           )}
         </Box>
       )}
-      {!hasMore && allRows.length >= MAX_ACCUMULATED_ROWS && (
-        <Typography
-          variant="caption"
-          sx={{
-            color: 'text.secondary',
-            display: 'block',
-            textAlign: 'center',
-            py: 0.5
-          }}>
-          <Translate>Refine your search to see more results</Translate>
-        </Typography>
-      )}
+      {!paginated &&
+        !hasMore &&
+        displayedRows.length >= MAX_ACCUMULATED_ROWS && (
+          <Typography
+            variant="caption"
+            sx={{
+              color: 'text.secondary',
+              display: 'block',
+              textAlign: 'center',
+              py: 0.5
+            }}>
+            <Translate>Refine your search to see more results</Translate>
+          </Typography>
+        )}
     </Box>
   );
 };
 
 MobileEntityList.propTypes = {
   rows: PropTypes.arrayOf(PropTypes.shape({})),
+  loadedRows: PropTypes.arrayOf(PropTypes.shape({})),
   columns: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   totalRows: PropTypes.number,
   isLoading: PropTypes.bool,
@@ -445,7 +491,9 @@ MobileEntityList.propTypes = {
   selectedIds: PropTypes.arrayOf(
     PropTypes.oneOfType([PropTypes.number, PropTypes.string])
   ),
-  onRowClick: PropTypes.func
+  onRowClick: PropTypes.func,
+  paginated: PropTypes.bool,
+  currentPage: PropTypes.number
 };
 
 export default MobileEntityList;

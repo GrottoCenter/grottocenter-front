@@ -93,7 +93,8 @@ const initialFilterState = {
 const EntrancesSearch = ({
   initialFilter = {},
   lockedFilter = [],
-  valueLabels = {}
+  valueLabels = {},
+  initialSearch
 }) => {
   const mergedInitialState = useMemo(
     () =>
@@ -103,9 +104,11 @@ const EntrancesSearch = ({
   );
 
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
-    useSearchFilter(mergedInitialState, lockedFilter);
-  const [query, setQuery] = useState('');
-  const [matchAllFields, setMatchAllFields] = useState(true);
+    useSearchFilter(mergedInitialState, lockedFilter, initialSearch?.filter);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [matchAllFields, setMatchAllFields] = useState(
+    initialSearch?.matchAllFields ?? true
+  );
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const searchEntity = ADVANCED_SEARCH_TYPES.ENTRANCES;
 
@@ -330,7 +333,12 @@ const EntrancesSearch = ({
 EntrancesSearch.propTypes = {
   initialFilter: PropTypes.shape({}),
   lockedFilter: PropTypes.arrayOf(PropTypes.string),
-  valueLabels: PropTypes.shape({})
+  valueLabels: PropTypes.shape({}),
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({}),
+    matchAllFields: PropTypes.bool
+  })
 };
 
 export default EntrancesSearch;

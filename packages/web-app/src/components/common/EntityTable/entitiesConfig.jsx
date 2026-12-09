@@ -554,11 +554,14 @@ const documents = {
     {
       visible: true,
       field: 'title',
+      isTitle: true,
       label: 'Title',
       sortable: true,
-      render: cellsRender.ellipsis,
       renderAdornment: document => (
-        <DocumentValidationBadge validationStatus={document.validationStatus} />
+        <DocumentValidationBadge
+          validationStatus={document.validationStatus}
+          compact
+        />
       )
     },
     {

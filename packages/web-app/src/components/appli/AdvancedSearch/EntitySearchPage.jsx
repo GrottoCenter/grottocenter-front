@@ -1,11 +1,10 @@
-import { useEffect } from 'react';
+import { Children, cloneElement, isValidElement } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Divider } from '@mui/material';
+import useAdvancedSearchNavigation from '@/hooks/useAdvancedSearchNavigation';
 import FixedContent from '../../common/Layouts/Fixed/FixedContent';
 import CustomIcon from '../../common/CustomIcon';
-import { startAdvancedSearch, resetAdvancedSearch } from '../../../hooks';
-import { getStoredRowsPerPage } from '../../common/EntityTable';
 import SearchResults from './SearchResults';
 
 const ENTITY_ICON_TYPE = {
@@ -15,6 +14,8 @@ const ENTITY_ICON_TYPE = {
   organizations: 'organization',
   persons: 'person'
 };
+const EMPTY_FILTER = {};
+const EMPTY_LOCKED_FILTER = [];
 
 const EntitySearchPage = ({
   title,
@@ -23,23 +24,19 @@ const EntitySearchPage = ({
   actions,
   entityType,
   children,
-  initialFilter = {}
+  initialFilter = EMPTY_FILTER
 }) => {
   const { formatMessage } = useIntl();
   const iconType = ENTITY_ICON_TYPE[entityType] ?? 'entrance';
-  useEffect(() => {
-    resetAdvancedSearch();
-    startAdvancedSearch({
-      entity: entityType,
-      query: '',
-      filter: initialFilter,
-      matchAllFields: true,
-      size: getStoredRowsPerPage()
-    });
-    // initialFilter is intentionally excluded: it's fixed at mount time.
-    // Consumers must use key={searchKey} to force remounting when the filter changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entityType]);
+  const form = Children.toArray(children).find(isValidElement);
+  const lockedFilter = form?.props.lockedFilter ?? EMPTY_LOCKED_FILTER;
+  const { initialSearch, viewMode, onViewModeChange, scrollRestorationKey } =
+    useAdvancedSearchNavigation(entityType, initialFilter, lockedFilter);
+  const formKey = JSON.stringify([
+    initialSearch.query,
+    initialSearch.filter,
+    initialSearch.matchAllFields
+  ]);
 
   const resolvedTitle =
     typeof title === 'string' ? formatMessage({ id: title }) : title;
@@ -50,11 +47,20 @@ const EntitySearchPage = ({
       title={resolvedTitle}
       subheader={subheader}
       action={actions}
+      scrollRestorationKey={scrollRestorationKey}
       content={
         <>
-          {children}
+          {Children.map(children, child =>
+            isValidElement(child)
+              ? cloneElement(child, { initialSearch, key: formKey })
+              : child
+          )}
           <Divider sx={{ my: 1 }} />
-          <SearchResults entityType={entityType} />
+          <SearchResults
+            entityType={entityType}
+            viewMode={viewMode}
+            onViewModeChange={onViewModeChange}
+          />
         </>
       }
     />

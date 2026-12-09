@@ -21,10 +21,12 @@ const TYPE_OPTIONS = [
   { value: 'AUTHOR', labelId: 'Authors' }
 ];
 
-const PersonSearch = ({ initialType = DEFAULT_PERSON_TYPE }) => {
+const PersonSearch = ({ initialType = DEFAULT_PERSON_TYPE, initialSearch }) => {
   const { formatMessage } = useIntl();
-  const [query, setQuery] = useState('');
-  const [personType, setPersonType] = useState(initialType);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [personType, setPersonType] = useState(
+    initialSearch ? (initialSearch.filter?.type ?? null) : initialType
+  );
 
   const startAdvancedsearch = (overrideQuery, overrideType) => {
     const type = overrideType !== undefined ? overrideType : personType;
@@ -76,6 +78,12 @@ const PersonSearch = ({ initialType = DEFAULT_PERSON_TYPE }) => {
   );
 };
 
-PersonSearch.propTypes = { initialType: PropTypes.oneOf(['CAVER', 'AUTHOR']) };
+PersonSearch.propTypes = {
+  initialType: PropTypes.oneOf(['CAVER', 'AUTHOR']),
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({ type: PropTypes.string })
+  })
+};
 
 export default PersonSearch;

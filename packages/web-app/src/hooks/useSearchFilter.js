@@ -1,7 +1,14 @@
 import { useState } from 'react';
 
-const useSearchFilter = (initialFilterState, lockedKeys = []) => {
-  const [filterState, setFilterState] = useState(initialFilterState);
+const useSearchFilter = (
+  initialFilterState,
+  lockedKeys = [],
+  initialValues = {}
+) => {
+  const [filterState, setFilterState] = useState({
+    ...initialFilterState,
+    ...initialValues
+  });
   const updateFilter = (key, value) =>
     setFilterState(prev => ({ ...prev, [key]: value }));
   const handleRemoveFilter = key =>

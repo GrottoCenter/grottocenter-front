@@ -26,6 +26,90 @@ const renderTable = (modifier, { onPageChange, nbTotalRows = 1 } = {}) =>
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
+it('keeps the requested page and sort when switching between table and cards', () => {
+  const onPageChange = vi.fn();
+  const onSortChange = vi.fn();
+  render(
+    <MemoryRouter>
+      <IntlProvider locale="en" messages={messages}>
+        <EntityTable
+          entityType="documents"
+          pageRows={[{ id: 42, title: 'A long document title' }]}
+          nbTotalRows={200}
+          searchParams={{ page: 3, size: 20, sort: 'title:desc' }}
+          isLoading={false}
+          onPageChange={onPageChange}
+          onSortChange={onSortChange}
+        />
+      </IntlProvider>
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('3');
+  expect(
+    screen.getByRole('link', { name: 'A long document title' })
+  ).toHaveAttribute('data-result-link');
+  fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Title: Descending' }));
+  expect(
+    screen.queryByRole('menuitem', { name: 'Ascending' })
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Title' }));
+  expect(onSortChange).toHaveBeenCalledWith('title:asc');
+  expect(
+    screen.queryByRole('button', { name: 'Next page' })
+  ).not.toBeInTheDocument();
+  expect(screen.getByText('200 results')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Load more/ }));
+  expect(onPageChange).toHaveBeenCalledWith(3, 20);
+  fireEvent.click(screen.getByRole('button', { name: 'Table view' }));
+  expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('3');
+});
+
+it('keeps the title visible even if a stored preference hides it', () => {
+  localStorage.setItem('entityTable_documents_columns', '["hasFiles"]');
+  renderTable();
+  expect(screen.getByRole('columnheader', { name: 'Title' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Change columns' }));
+  expect(screen.getByRole('checkbox', { name: 'Title' })).toBeDisabled();
+});
+
+it('keeps loaded cards across views while the table shows only its current page', () => {
+  const onPageChange = vi.fn();
+  const first = { id: 1, title: 'First loaded document' };
+  const second = { id: 2, title: 'Next loaded document' };
+  const resultView = viewMode => (
+    <MemoryRouter>
+      <IntlProvider locale="en" messages={messages}>
+        <EntityTable
+          entityType="documents"
+          pageRows={[second]}
+          loadedCardRows={[first, second]}
+          nbTotalRows={100}
+          searchParams={{ page: 2, size: 20 }}
+          viewMode={viewMode}
+          isLoading={false}
+          onPageChange={onPageChange}
+        />
+      </IntlProvider>
+    </MemoryRouter>
+  );
+  const { rerender } = render(resultView('cards'));
+  expect(screen.getByRole('link', { name: first.title })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'Load more (2 / 100)' })
+  ).toBeVisible();
+  rerender(resultView('table'));
+  expect(
+    screen.queryByRole('link', { name: first.title })
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: second.title })).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Go to page' })).toHaveValue('2');
+  rerender(resultView('cards'));
+  expect(screen.getByRole('link', { name: first.title })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: /Load more/ }));
+  expect(onPageChange).toHaveBeenCalledWith(2, 20);
+});
+
 it.each(['getItem', 'storage access', 'full storage'])(
   'uses default columns and keeps controls working when %s is blocked',
   blocked => {

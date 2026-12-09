@@ -1,0 +1,62 @@
+import { restoreSearch, serializeSearch } from './advancedSearchNavigation';
+
+const params = {
+  entity: 'documents',
+  query: 'karst',
+  filter: { hasFiles: true, 'authors.nickname': 'Alice' },
+  matchAllFields: false,
+  page: 4,
+  size: 100,
+  sort: 'datePublication:desc'
+};
+
+it('round-trips applied criteria, sorting and pagination without unrelated URL parameters', () => {
+  const search = new URLSearchParams({
+    gcSearch: serializeSearch(params),
+    gcView: 'cards',
+    reference: 'ignored'
+  });
+  expect(restoreSearch(`?${search}`, 'documents', {}, 20)).toEqual(params);
+});
+
+it('preserves locked references but allows editable default filters to change', () => {
+  const search = new URLSearchParams({ gcSearch: serializeSearch(params) });
+  expect(
+    restoreSearch(
+      `?${search}`,
+      'documents',
+      { 'authors.nickname': 'Bob' },
+      20,
+      ['authors.nickname']
+    ).filter
+  ).toEqual({
+    hasFiles: true,
+    'authors.nickname': 'Bob'
+  });
+  const all = { ...params, filter: {} };
+  expect(
+    restoreSearch(
+      `?gcSearch=${encodeURIComponent(serializeSearch(all))}`,
+      'organizations',
+      { type: 'SPELEOLOGY' },
+      20
+    ).filter
+  ).toEqual({});
+});
+
+it.each(['{', '{"page":-2}', JSON.stringify({ ...params, size: 100000 })])(
+  'reports an invalid URL and restores usable defaults: %s',
+  value => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(
+      restoreSearch(
+        `?gcSearch=${encodeURIComponent(value)}`,
+        'documents',
+        {},
+        20
+      )
+    ).toMatchObject({ page: 1, size: 20, query: '' });
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  }
+);

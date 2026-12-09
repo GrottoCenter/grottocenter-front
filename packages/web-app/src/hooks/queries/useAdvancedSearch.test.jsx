@@ -88,6 +88,36 @@ describe('useAdvancedSearch (module singleton semantics)', () => {
     expect(result.current.isNewQuery).toBe(false);
   });
 
+  it('restores loaded cards from cached pages and replaces them after sorting', async () => {
+    apiClient.apiPost.mockImplementation((_url, params) =>
+      Promise.resolve({
+        results: [{ id: params.sort ? 3 : params.page }],
+        totalResults: 100
+      })
+    );
+    const wrapper = makeWrapper(queryClient);
+    const first = renderHook(() => useAdvancedSearch(), { wrapper });
+    const params = { entity: 'documents', page: 1, size: 20, sort: '' };
+    act(() => startAdvancedSearch(params));
+    await waitFor(() =>
+      expect(first.result.current.loadedResults).toEqual([{ id: 1 }])
+    );
+    act(() => refineAdvancedSearch({ ...params, page: 2 }));
+    await waitFor(() =>
+      expect(first.result.current.loadedResults).toEqual([{ id: 1 }, { id: 2 }])
+    );
+    first.unmount();
+    const returned = renderHook(() => useAdvancedSearch(), { wrapper });
+    expect(returned.result.current.loadedResults).toEqual([
+      { id: 1 },
+      { id: 2 }
+    ]);
+    act(() => refineAdvancedSearch({ ...params, sort: 'title:desc' }));
+    await waitFor(() =>
+      expect(returned.result.current.loadedResults).toEqual([{ id: 3 }])
+    );
+  });
+
   it('keeps the current results while a refined page is loading', async () => {
     const firstPage = {
       results: [{ id: 1, name: 'First page' }],

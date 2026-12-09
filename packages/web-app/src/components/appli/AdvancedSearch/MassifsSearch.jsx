@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 
 import { startAdvancedSearch, resetAdvancedSearch } from '../../../hooks';
@@ -11,9 +12,9 @@ import { getStoredRowsPerPage } from '../../common/EntityTable';
 import SearchInput from '../../common/SearchInput';
 import { ADVANCED_SEARCH_TYPES } from '../../../conf/config';
 
-const MassifsSearch = () => {
+const MassifsSearch = ({ initialSearch }) => {
   const { formatMessage } = useIntl();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
 
   const startAdvancedsearch = overrideQuery =>
     startAdvancedSearch({
@@ -45,6 +46,10 @@ const MassifsSearch = () => {
       <SearchActionButtons />
     </SearchForm>
   );
+};
+
+MassifsSearch.propTypes = {
+  initialSearch: PropTypes.shape({ query: PropTypes.string })
 };
 
 export default MassifsSearch;

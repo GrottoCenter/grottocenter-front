@@ -113,7 +113,8 @@ SubjectEntry.propTypes = {
 const DocumentSearch = ({
   initialFilter = {},
   lockedFilter = [],
-  includePendingDocuments = false
+  includePendingDocuments = false,
+  initialSearch
 }) => {
   const { formatMessage } = useIntl();
   const mergedInitialState = useMemo(
@@ -121,9 +122,11 @@ const DocumentSearch = ({
     [initialFilter]
   );
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
-    useSearchFilter(mergedInitialState, lockedFilter);
-  const [query, setQuery] = useState('');
-  const [matchAllFields, setMatchAllFields] = useState(true);
+    useSearchFilter(mergedInitialState, lockedFilter, initialSearch?.filter);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [matchAllFields, setMatchAllFields] = useState(
+    initialSearch?.matchAllFields ?? true
+  );
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const searchEntity = ADVANCED_SEARCH_TYPES.DOCUMENTS;
 
@@ -453,7 +456,12 @@ const DocumentSearch = ({
 DocumentSearch.propTypes = {
   initialFilter: PropTypes.shape({}),
   lockedFilter: PropTypes.arrayOf(PropTypes.string),
-  includePendingDocuments: PropTypes.bool
+  includePendingDocuments: PropTypes.bool,
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({}),
+    matchAllFields: PropTypes.bool
+  })
 };
 
 export default DocumentSearch;
