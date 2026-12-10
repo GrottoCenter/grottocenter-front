@@ -1,12 +1,23 @@
-const submitSearch = () =>
-  cy
-    .get('input[placeholder="Search for a document..."]')
+const searchInput = 'input[placeholder="Search for a document..."]';
+
+const submitChangedSearch = () => {
+  cy.get(searchInput)
     .closest('form')
-    .submit();
+    .then(form => {
+      cy.wrap(form).submit();
+      // Wait for the form restored from the newly applied search URL.
+      cy.get(searchInput).should(([input]) => {
+        expect(input.form).not.to.equal(form[0]);
+      });
+    });
+};
 
 const chooseFiles = label => {
-  // Applying new criteria remounts the form with its filters collapsed.
-  cy.contains('button[aria-expanded="false"]', /^Advanced filters/).click();
+  cy.contains('button', /^Advanced filters/).then(toggle => {
+    if (toggle.attr('aria-expanded') === 'false') {
+      cy.contains('button[aria-expanded="false"]', /^Advanced filters/).click();
+    }
+  });
   cy.get('[role="group"][aria-label="File available"]').within(() => {
     cy.contains('[role="button"]', label).click();
     cy.contains('[role="button"]', label).should(
@@ -73,9 +84,9 @@ describe('Document file availability and column preferences', () => {
   it('preserves a false file filter, search and author while sorting, paging and exporting', () => {
     visitDocuments();
     cy.wait('@search');
-    cy.get('input[placeholder="Search for a document..."]').type('cave');
+    cy.get(searchInput).type('cave');
     chooseFiles('No');
-    submitSearch();
+    submitChangedSearch();
     cy.wait('@search').then(({ request }) => {
       expect(request.body.filter).to.include({
         hasFiles: false,
@@ -112,14 +123,14 @@ describe('Document file availability and column preferences', () => {
       expect(body.columns).to.deep.equal(['title', 'hasFiles']);
     });
     chooseFiles('Yes');
-    submitSearch();
+    submitChangedSearch();
     cy.wait('@search').its('request.body.filter.hasFiles').should('eq', true);
     cy.contains('With file page 1')
       .closest('tr')
       .find('svg[role="img"] title')
       .should('have.text', 'Yes');
     chooseFiles('All');
-    submitSearch();
+    submitChangedSearch();
     cy.wait('@search').its('request.body.filter.hasFiles').should('eq', '');
     cy.contains('Unknown availability page 1')
       .closest('tr')
@@ -154,8 +165,9 @@ describe('Document file availability and column preferences', () => {
     visitDocuments();
     cy.wait('@search');
     cy.get('[data-result-id]').should('be.visible');
+    chooseFiles('No');
     chooseFiles('Yes');
-    submitSearch();
+    submitChangedSearch();
     cy.wait('@search').its('request.body.filter.hasFiles').should('eq', true);
     cy.contains('button', 'Sort by').click();
     cy.contains('[role="menuitem"]', 'File available').click();
