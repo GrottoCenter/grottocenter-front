@@ -118,3 +118,22 @@ it('validates ranges even when a contextual default is already a range', () => {
     ).filter
   ).toEqual({});
 });
+
+it.each([
+  ['persons', { type: 'AUTHOR' }, { type: 'AUTHOR' }],
+  ['persons', {}, {}],
+  ['massifs', {}, {}]
+])(
+  'preserves the supported %s filters on a shared URL',
+  (entity, filter, expected) => {
+    const applied = { ...params, entity, filter };
+    expect(
+      restoreSearch(
+        `?gcSearch=${encodeURIComponent(serializeSearch(applied))}`,
+        entity,
+        {},
+        20
+      )
+    ).toEqual({ ...applied, filter: expected });
+  }
+);

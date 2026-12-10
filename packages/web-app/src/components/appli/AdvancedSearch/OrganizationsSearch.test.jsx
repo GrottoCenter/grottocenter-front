@@ -9,8 +9,13 @@ import {
 } from '@/utils/organizationTypes';
 import OrganizationsSearchPage from '@/pages/Organizations';
 import * as searchStore from '@/hooks/queries/useAdvancedSearch';
+import {
+  restoreSearch,
+  serializeSearch
+} from '@/utils/advancedSearchNavigation';
 import OrganizationsSearch from './OrganizationsSearch';
 import PersonSearch from './PersonSearch';
+import MassifsSearch from './MassifsSearch';
 
 vi.mock('@/hooks', async importOriginal => ({
   ...(await importOriginal()),
@@ -212,6 +217,26 @@ it('defaults persons to Cavers and clears an explicit author filter back to Cave
   expect(startAdvancedSearch).toHaveBeenLastCalledWith(
     expect.objectContaining({ filter: {} })
   );
+});
+
+it.each([
+  ['persons', <PersonSearch />],
+  ['massifs', <MassifsSearch />]
+])('preserves the %s form criteria through URL restoration', (entity, form) => {
+  const { container } = renderSearch(form);
+  fireEvent.change(container.querySelector('input'), {
+    target: { value: 'karst' }
+  });
+  fireEvent.submit(container.querySelector('form'));
+  const submitted = startAdvancedSearch.mock.lastCall[0];
+  const restored = restoreSearch(
+    `?gcSearch=${encodeURIComponent(serializeSearch(submitted))}`,
+    entity,
+    {},
+    20
+  );
+  expect(restored.query).toBe('karst');
+  expect(restored.filter).toEqual(submitted.filter ?? {});
 });
 
 it('clears the type and searches All when its active chip is removed with the keyboard', () => {

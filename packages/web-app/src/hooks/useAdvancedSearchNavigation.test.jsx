@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { serializeSearch } from '@/utils/advancedSearchNavigation';
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import * as apiClient from '@/api/client';
+import * as searchStore from './queries/useAdvancedSearch';
 import useAdvancedSearchNavigation from './useAdvancedSearchNavigation';
 import {
   getAdvancedSearchState,
@@ -30,6 +31,24 @@ beforeEach(() => {
   resetAdvancedSearch();
 });
 afterEach(() => resetAdvancedSearch());
+
+it('keeps omitted filters stable and subscribes only once across rerenders', () => {
+  const start = vi.spyOn(searchStore, 'startAdvancedSearch');
+  const subscribe = vi.spyOn(searchStore, 'subscribeAdvancedSearch');
+  const { result, rerender, unmount } = renderHook(
+    () => useAdvancedSearchNavigation('documents'),
+    { wrapper: Wrapper }
+  );
+  const restored = result.current.initialSearch;
+  rerender();
+  rerender();
+  expect(result.current.initialSearch).toBe(restored);
+  expect(start).toHaveBeenCalledOnce();
+  expect(subscribe).toHaveBeenCalledOnce();
+  unmount();
+  start.mockRestore();
+  subscribe.mockRestore();
+});
 
 it('writes applied search and page changes to the URL, retaining the chosen view', async () => {
   const { result } = renderHook(useNavigation, { wrapper: Wrapper });

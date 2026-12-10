@@ -58,10 +58,12 @@ export const ORGANIZATION_SEARCH_FILTERS = {
   region: ''
 };
 
+export const PERSON_SEARCH_FILTERS = { type: DEFAULT_PERSON_TYPE };
+
 export const SEARCH_FILTER_DEFAULTS = {
   documents: DOCUMENT_SEARCH_FILTERS,
   entrances: ENTRANCE_SEARCH_FILTERS,
   organizations: ORGANIZATION_SEARCH_FILTERS,
-  persons: { type: DEFAULT_PERSON_TYPE },
+  persons: PERSON_SEARCH_FILTERS,
   massifs: {}
 };

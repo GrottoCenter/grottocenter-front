@@ -17,10 +17,13 @@ import {
   subscribeAdvancedSearch
 } from './queries/useAdvancedSearch';
 
+const EMPTY_FILTER = {};
+const EMPTY_LOCKED_FILTER = [];
+
 const useAdvancedSearchNavigation = (
   entityType,
-  initialFilter,
-  lockedFilter
+  initialFilter = EMPTY_FILTER,
+  lockedFilter = EMPTY_LOCKED_FILTER
 ) => {
   const location = useLocation();
   const navigate = useNavigate();
