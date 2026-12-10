@@ -116,11 +116,13 @@ describe('Personal markers', () => {
   it('opens marker actions with the keyboard without opening the map menu', () => {
     visitMap();
     placeMarker();
-    icon().parent().focus().trigger('keydown', { key: 'Enter', keyCode: 13 });
+    icon().parent().focus();
+    cy.press(Cypress.Keyboard.Keys.ENTER);
     cy.get('[data-testid="personal-marker-convert"]').should('be.visible');
     cy.get('[data-testid="personal-marker-place"]').should('not.exist');
     cy.get('[data-testid="personal-marker-delete"]').should('be.visible');
-    cy.get('[data-testid="personal-marker-delete"]').type('{esc}');
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.get('[data-testid="personal-marker-delete"]').should('not.exist');
     icon().parent().rightclick();
     cy.get('[data-testid="personal-marker-delete"]').should('be.visible');
     cy.get('[data-testid="personal-marker-place"]').should('not.exist');
