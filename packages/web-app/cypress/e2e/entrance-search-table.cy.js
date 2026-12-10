@@ -93,19 +93,30 @@ describe('Entrance search table', () => {
     });
 
     cy.viewport(760, 850);
+    cy.get('[data-results-scroll]').should(
+      'have.css',
+      'scrollbar-width',
+      'none'
+    );
     cy.get('[data-results-scrollbar]')
       .should('be.visible')
+      .and(([scrollbar]) => {
+        const rows = scrollbar.ownerDocument.querySelector(
+          '[data-results-scroll]'
+        );
+        const scrollRange = scrollbar.scrollWidth - scrollbar.clientWidth;
+        expect(scrollRange).to.be.greaterThan(0);
+        expect(scrollRange).to.be.closeTo(
+          rows.scrollWidth - rows.clientWidth,
+          1
+        );
+      })
       .then(([scrollbar]) => {
         scrollbar.scrollTo({
           left: scrollbar.scrollWidth,
           behavior: 'instant'
         });
       });
-    cy.get('[data-results-scroll]').should(
-      'have.css',
-      'scrollbar-width',
-      'none'
-    );
     cy.get('[data-results-scroll]').should(([rows]) => {
       expect(rows.scrollLeft).to.be.closeTo(
         rows.scrollWidth - rows.clientWidth,

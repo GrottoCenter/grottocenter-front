@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useTheme } from '@mui/material/styles';
@@ -425,7 +425,8 @@ const DesktopEntityTable = ({
     return () => observer.disconnect();
   }, [compact, toolbarHeight, isLoading, columnLayoutKey, onSelected]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // Initialize the new scrollbar before it can receive a user scroll.
     if (showTopScrollbar && scrollbarRef.current && containerRef.current)
       scrollbarRef.current.scrollLeft = containerRef.current.scrollLeft;
   }, [showTopScrollbar]);

@@ -5,9 +5,8 @@ const submitSearch = () =>
     .submit();
 
 const chooseFiles = label => {
-  cy.contains('button', /^Advanced filters/).then(toggle => {
-    if (toggle.attr('aria-expanded') === 'false') cy.wrap(toggle).click();
-  });
+  // Applying new criteria remounts the form with its filters collapsed.
+  cy.contains('button[aria-expanded="false"]', /^Advanced filters/).click();
   cy.get('[role="group"][aria-label="File available"]').within(() => {
     cy.contains('[role="button"]', label).click();
     cy.contains('[role="button"]', label).should(
