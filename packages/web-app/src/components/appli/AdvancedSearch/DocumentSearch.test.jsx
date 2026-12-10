@@ -9,7 +9,7 @@ import DocumentSearch from './DocumentSearch';
 vi.mock('@/hooks', () => ({
   startAdvancedSearch: vi.fn(),
   resetAdvancedSearch: vi.fn(),
-  useDocumentTypes: () => ({ data: [] }),
+  useDocumentTypes: () => ({ data: [{ name: 'Issue', isAvailable: true }] }),
   useSubjects: () => ({ data: [] }),
   useOnlineStatus: () => true
 }));
@@ -30,6 +30,29 @@ beforeEach(() => vi.clearAllMocks());
 
 const openAdvancedFilters = () =>
   fireEvent.click(screen.getByRole('button', { name: /^Advanced filters/ }));
+
+it('clears the document type when it is the only removable filter', () => {
+  renderSearch({
+    initialFilter: { 'authors.nickname': 'Test' },
+    lockedFilter: ['authors.nickname']
+  });
+  const type = screen.getByRole('combobox', { name: 'Document type' });
+  expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+  fireEvent.mouseDown(type);
+  fireEvent.click(screen.getByRole('option', { name: 'Issue' }));
+
+  expect(
+    screen.getByRole('button', { name: 'Advanced filters' })
+  ).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+
+  expect(type).toHaveTextContent('Document type');
+  expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
+  expect(startAdvancedSearch.mock.lastCall[0].filter).toMatchObject({
+    type: '',
+    'authors.nickname': 'Test'
+  });
+});
 
 it.each([
   ['Yes', true],

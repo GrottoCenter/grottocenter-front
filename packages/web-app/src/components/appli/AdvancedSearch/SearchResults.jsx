@@ -17,12 +17,15 @@ const SearchResults = ({
   hideExport,
   entityType,
   entityColumnsModifier,
-  compact
+  compact,
+  viewMode,
+  onViewModeChange
 }) => {
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const {
     data,
+    loadedResults,
     isFetching,
     isPlaceholderData,
     isNewQuery,
@@ -56,14 +59,20 @@ const SearchResults = ({
       )}
       {/* Keep table controls mounted if a page change is interrupted, but never
           present the previous page as the unavailable page's offline results. */}
-      <div hidden={isOffline && isPlaceholderData}>
+      <div
+        hidden={isOffline && isPlaceholderData}
+        data-results-loading={Boolean(isFetching || isPlaceholderData)}>
         <EntityTable
           entityType={params?.entity}
+          searchParams={params}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
           entityColumnsModifier={entityColumnsModifier}
           isOffline={isOffline}
           isLoading={isFetching || isPlaceholderData}
           isNewQuery={isNewQuery}
           pageRows={results}
+          loadedCardRows={loadedResults}
           nbTotalRows={totalResults}
           onPageChange={
             params
@@ -76,7 +85,9 @@ const SearchResults = ({
               : null
           }
           onSortChange={
-            params ? sort => refineAdvancedSearch({ ...params, sort }) : null
+            params
+              ? sort => refineAdvancedSearch({ ...params, sort, page: 1 })
+              : null
           }
           onExport={
             hideExport
@@ -90,7 +101,11 @@ const SearchResults = ({
                   });
                 }
           }
-          onSelected={!onSelected ? null : ids => onSelected(ids, results)}
+          onSelected={
+            !onSelected
+              ? null
+              : ids => onSelected(ids, loadedResults ?? results)
+          }
           onRowClick={onRowClick}
           compact={compact}
         />
@@ -105,7 +120,9 @@ SearchResults.propTypes = {
   hideExport: PropTypes.bool,
   entityType: PropTypes.string,
   entityColumnsModifier: PropTypes.func,
-  compact: PropTypes.bool
+  compact: PropTypes.bool,
+  viewMode: PropTypes.oneOf(['table', 'cards']),
+  onViewModeChange: PropTypes.func
 };
 
 export default SearchResults;

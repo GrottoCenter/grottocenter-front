@@ -316,6 +316,7 @@ describe('Organization type presentation', () => {
       .should('be.visible');
     cy.get('button[aria-label="Card view"]').click();
     cy.contains('a', 'Example organization')
+      .closest('[data-result-id]')
       .find('img')
       .should('have.length', 1);
     cy.screenshot('organization-search-types-mobile', { capture: 'viewport' });

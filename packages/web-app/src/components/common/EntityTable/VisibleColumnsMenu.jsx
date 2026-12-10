@@ -117,6 +117,7 @@ const VisibleColumnsMenu = ({
                   <Checkbox
                     size="small"
                     checked={column.visible}
+                    disabled={column.isTitle}
                     onChange={() =>
                       handleColumnsChange(
                         columns.map(c =>

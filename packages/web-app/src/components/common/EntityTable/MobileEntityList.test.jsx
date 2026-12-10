@@ -88,6 +88,7 @@ describe('MobileEntityList - Controlled selection', () => {
         ...defaultProps,
         totalRows: 2,
         onSelected,
+        onPageChange: vi.fn(),
         ...(mode === 'controlled' ? { selectedIds: [1] } : {})
       };
       const { rerender } = renderList(props);
@@ -212,7 +213,7 @@ describe('MobileEntityList preview gestures', () => {
       const onSelected = vi.fn();
       const onRowClick = vi.fn();
       renderList({ onSelected, onRowClick, selectedIds: [] });
-      const card = screen.getByText('Cave A').closest('button');
+      const card = screen.getByText('Cave A');
 
       fireEvent.touchStart(card, touch);
       act(() => vi.advanceTimersByTime(600));
@@ -220,7 +221,7 @@ describe('MobileEntityList preview gestures', () => {
       // No click reaches the card: the newly opened dialog intercepted it.
       if (input === 'keyboard') {
         fireEvent.keyDown(card, { key: 'Enter', code: 'Enter' });
-        // Native buttons synthesize a click on Enter in the browser.
+        // Selection is explicitly keyboard-accessible through its checkbox.
         fireEvent.click(card);
       } else {
         fireEvent.pointerDown(card, { pointerType: 'mouse' });

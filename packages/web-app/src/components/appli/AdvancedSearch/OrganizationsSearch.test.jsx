@@ -8,10 +8,17 @@ import {
   getOrganizationTypeLabelId
 } from '@/utils/organizationTypes';
 import OrganizationsSearchPage from '@/pages/Organizations';
+import * as searchStore from '@/hooks/queries/useAdvancedSearch';
+import {
+  restoreSearch,
+  serializeSearch
+} from '@/utils/advancedSearchNavigation';
 import OrganizationsSearch from './OrganizationsSearch';
 import PersonSearch from './PersonSearch';
+import MassifsSearch from './MassifsSearch';
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks', async importOriginal => ({
+  ...(await importOriginal()),
   startAdvancedSearch: vi.fn(),
   resetAdvancedSearch: vi.fn(),
   useOnlineStatus: () => true
@@ -34,7 +41,12 @@ const renderSearch = (element, route = '/organizations') =>
     </MemoryRouter>
   );
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  searchStore.resetAdvancedSearch();
+  vi.spyOn(searchStore, 'startAdvancedSearch');
+});
+afterEach(() => vi.restoreAllMocks());
 
 it('defaults to caving groups and submits the same type', () => {
   const { container } = renderSearch(<OrganizationsSearch />);
@@ -56,7 +68,7 @@ it('defaults to caving groups and submits the same type', () => {
 
 it('loads caving groups when the organizations page first opens', () => {
   renderSearch(<OrganizationsSearchPage />);
-  expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+  expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
     expect.objectContaining({
       entity: 'organizations',
       filter: { type: 'SPELEOLOGY' }
@@ -64,11 +76,41 @@ it('loads caving groups when the organizations page first opens', () => {
   );
 });
 
+it('keeps All selected and submitted when a restored search has no type filter', () => {
+  const { container } = renderSearch(
+    <OrganizationsSearch initialSearch={{ query: '', filter: {} }} />
+  );
+  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  fireEvent.submit(container.querySelector('form'));
+  expect(startAdvancedSearch.mock.lastCall[0].filter).not.toHaveProperty(
+    'type'
+  );
+});
+
+it('keeps All selected after the applied search is restored from the URL', () => {
+  vi.mocked(startAdvancedSearch).mockImplementation(
+    searchStore.startAdvancedSearch
+  );
+  renderSearch(<OrganizationsSearchPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(searchStore.getAdvancedSearchState().params.filter).not.toHaveProperty(
+    'type'
+  );
+  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  vi.mocked(startAdvancedSearch).mockReset();
+});
+
 it.each(ORGANIZATION_TYPE_VALUES)(
   'initializes the request and selected filter from the URL type %s',
   type => {
     renderSearch(<OrganizationsSearchPage />, `/organizations?type=${type}`);
-    expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+    expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
       expect.objectContaining({ filter: { type } })
     );
     expect(
@@ -84,7 +126,7 @@ it.each(['ALL', 'INVALID', ''])(
   type => {
     renderSearch(<OrganizationsSearchPage />, `/organizations?type=${type}`);
     const isAll = type === 'ALL';
-    expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+    expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
       expect.objectContaining({
         filter: isAll ? {} : { type: 'SPELEOLOGY' }
       })
@@ -103,7 +145,7 @@ it('reinitializes the search when navigation changes the URL type', () => {
     </>
   );
   fireEvent.click(screen.getByRole('link', { name: 'Show publishers' }));
-  expect(startAdvancedSearch).toHaveBeenLastCalledWith(
+  expect(searchStore.startAdvancedSearch).toHaveBeenLastCalledWith(
     expect.objectContaining({ filter: { type: 'EDITION' } })
   );
   expect(screen.getByRole('button', { name: 'Publisher' })).toHaveAttribute(
@@ -175,6 +217,26 @@ it('defaults persons to Cavers and clears an explicit author filter back to Cave
   expect(startAdvancedSearch).toHaveBeenLastCalledWith(
     expect.objectContaining({ filter: {} })
   );
+});
+
+it.each([
+  ['persons', <PersonSearch />],
+  ['massifs', <MassifsSearch />]
+])('preserves the %s form criteria through URL restoration', (entity, form) => {
+  const { container } = renderSearch(form);
+  fireEvent.change(container.querySelector('input'), {
+    target: { value: 'karst' }
+  });
+  fireEvent.submit(container.querySelector('form'));
+  const submitted = startAdvancedSearch.mock.lastCall[0];
+  const restored = restoreSearch(
+    `?gcSearch=${encodeURIComponent(serializeSearch(submitted))}`,
+    entity,
+    {},
+    20
+  );
+  expect(restored.query).toBe('karst');
+  expect(restored.filter).toEqual(submitted.filter ?? {});
 });
 
 it('clears the type and searches All when its active chip is removed with the keyboard', () => {

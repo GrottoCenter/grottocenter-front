@@ -8,6 +8,7 @@ import {
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
 
+import useSearchScrollRestoration from '@/hooks/useSearchScrollRestoration';
 import PageContainer from '../PageContainer';
 import PageTitle from '../PageTitle';
 
@@ -44,11 +45,8 @@ const CardHeader = styled(MuiCardHeader, {
   })
 }));
 
-// Single scroll container for the page body, on BOTH axes. It owns the vertical
-// scroll (bounded height via the flex column above) and the horizontal scroll
-// for wide tables — the inner TableContainer deliberately does NOT scroll, so
-// that sticky table headers resolve against THIS element (the same scroller the
-// results toolbar sticks to) instead of being trapped in a nested scroll box.
+// The page owns vertical scrolling; wide result tables isolate horizontal
+// scrolling so that their controls stay within the mobile viewport.
 //
 // The doubled `&&` selector boosts specificity so that padding-top: 0 wins over
 // the responsive `padding` shorthand from the MuiCardContent theme override —
@@ -63,10 +61,18 @@ const CardContent = styled(MuiCardContent)`
   }
 `;
 
-const FixedContent = ({ subheader, title, icon, action, content }) => {
+const FixedContent = ({
+  subheader,
+  title,
+  icon,
+  action,
+  content,
+  scrollRestorationKey
+}) => {
   const scrollerRef = useRef(null);
   const sentinelRef = useRef(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  useSearchScrollRestoration(scrollerRef, scrollRestorationKey);
 
   // Same approach as PageTabs' `isStuck`: watch a sentinel instead of listening
   // to scroll, so the work happens on the two boundary crossings only. The root
@@ -114,7 +120,8 @@ FixedContent.propTypes = {
   content: PropTypes.node.isRequired,
   icon: PropTypes.node,
   subheader: PropTypes.node,
-  title: PropTypes.oneOfType([PropTypes.node, PropTypes.string])
+  title: PropTypes.oneOfType([PropTypes.node, PropTypes.string]),
+  scrollRestorationKey: PropTypes.string
 };
 
 export default FixedContent;

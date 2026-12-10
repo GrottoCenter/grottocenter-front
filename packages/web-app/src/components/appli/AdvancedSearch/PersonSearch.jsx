@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { DEFAULT_PERSON_TYPE } from '@/utils/personTypes';
+import { PERSON_SEARCH_FILTERS } from '@/utils/advancedSearchConfig';
 import EntityTypeFilter from './EntityTypeFilter';
 
 import { startAdvancedSearch, resetAdvancedSearch } from '../../../hooks';
@@ -21,10 +21,15 @@ const TYPE_OPTIONS = [
   { value: 'AUTHOR', labelId: 'Authors' }
 ];
 
-const PersonSearch = ({ initialType = DEFAULT_PERSON_TYPE }) => {
+const PersonSearch = ({
+  initialType = PERSON_SEARCH_FILTERS.type,
+  initialSearch
+}) => {
   const { formatMessage } = useIntl();
-  const [query, setQuery] = useState('');
-  const [personType, setPersonType] = useState(initialType);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [personType, setPersonType] = useState(
+    initialSearch ? (initialSearch.filter?.type ?? null) : initialType
+  );
 
   const startAdvancedsearch = (overrideQuery, overrideType) => {
     const type = overrideType !== undefined ? overrideType : personType;
@@ -42,13 +47,13 @@ const PersonSearch = ({ initialType = DEFAULT_PERSON_TYPE }) => {
   };
 
   const hasClearableFilters =
-    query !== '' || personType !== DEFAULT_PERSON_TYPE;
+    query !== '' || personType !== PERSON_SEARCH_FILTERS.type;
 
   const handleClearAll = () => {
     setQuery('');
-    setPersonType(DEFAULT_PERSON_TYPE);
+    setPersonType(PERSON_SEARCH_FILTERS.type);
     resetAdvancedSearch();
-    startAdvancedsearch('', DEFAULT_PERSON_TYPE);
+    startAdvancedsearch('', PERSON_SEARCH_FILTERS.type);
   };
 
   return (
@@ -76,6 +81,12 @@ const PersonSearch = ({ initialType = DEFAULT_PERSON_TYPE }) => {
   );
 };
 
-PersonSearch.propTypes = { initialType: PropTypes.oneOf(['CAVER', 'AUTHOR']) };
+PersonSearch.propTypes = {
+  initialType: PropTypes.oneOf(['CAVER', 'AUTHOR']),
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({ type: PropTypes.string })
+  })
+};
 
 export default PersonSearch;

@@ -210,7 +210,7 @@ describe('document search validation scope', () => {
   });
 
   it.each(['table', 'cards'])(
-    'labels pending documents and modifications in %s view with inline markup',
+    'labels pending documents and modifications accessibly in %s view',
     async view => {
       fetch.mockResolvedValue(
         new Response(
@@ -240,20 +240,19 @@ describe('document search validation scope', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
       }
 
-      const labels = screen.getAllByText('Awaiting validation');
-      expect(labels).toHaveLength(1);
-      expect(screen.getAllByText('Awaiting re-validation')).toHaveLength(1);
-      const titleSelector = view === 'table' ? 'td' : 'button';
-      const chip = labels[0].closest('.MuiChip-root');
-      expect(chip.tagName).toBe('SPAN');
-      expect(chip.closest('h6')).toBeNull();
-      expect(labels[0].closest(titleSelector)).toHaveTextContent(
+      const badge = screen.getByRole('button', { name: 'Awaiting validation' });
+      expect(
+        screen.getByRole('button', { name: 'Awaiting re-validation' })
+      ).toBeInTheDocument();
+      const titleSelector = view === 'table' ? 'td' : '[data-result-id]';
+      expect(badge.closest('h6')).toBeNull();
+      expect(badge.closest(titleSelector)).toHaveTextContent(
         'Pending document'
       );
       ['Validated document', 'Legacy document'].forEach(title => {
         expect(
           screen.getByText(title).closest(titleSelector)
-        ).not.toHaveTextContent('Awaiting validation');
+        ).not.toContainElement(badge);
       });
     }
   );
@@ -292,10 +291,9 @@ describe('document search validation scope', () => {
       if (view === 'cards') {
         fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
       }
-      const titleSelector = view === 'table' ? 'td' : 'a';
+      const titleSelector = view === 'table' ? 'td' : '[data-result-id]';
       const badge = screen.getByTestId('document-validation-badge');
-      expect(badge).toHaveTextContent('Awaiting re-validation');
-      expect(badge).toHaveClass('MuiChip-colorInfo');
+      expect(badge).toHaveAccessibleName('Awaiting re-validation');
       expect(badge.closest('h6')).toBeNull();
       expect(badge.closest(titleSelector)).toHaveTextContent(
         'Accepted content with proposed changes'
@@ -333,7 +331,9 @@ describe('document search validation scope', () => {
     renderForm();
     submitSearch();
 
-    const label = await screen.findByText('Awaiting validation');
-    expect(label.closest('td')).toHaveTextContent('-Awaiting validation');
+    const label = await screen.findByRole('button', {
+      name: 'Awaiting validation'
+    });
+    expect(label.closest('td')).toHaveTextContent('-');
   });
 });

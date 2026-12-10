@@ -16,6 +16,7 @@ describe('Document validation badges in ordinary search', () => {
           {
             id: 7,
             title: modifiedTitle,
+            type: 'Report',
             validationStatus: 'modificationPending'
           },
           { id: 8, title: 'Accepted survey', validationStatus: 'validated' },
@@ -59,18 +60,19 @@ describe('Document validation badges in ordinary search', () => {
           .click();
         cy.viewport(390, 844);
       }
+      cy.get('[data-result-id="7"]').within(() => {
+        cy.contains('Compte rendu').should('be.visible');
+        cy.get('[data-testid="document-type-icon"]')
+          .should('be.visible')
+          .and('have.attr', 'aria-hidden', 'true');
+      });
       cy.get('[data-testid="document-validation-badge"]')
         .should('have.length', 1)
         .and('be.visible')
-        .and('have.css', 'font-weight', '400')
-        .and('have.class', 'MuiChip-colorInfo')
-        .and('contain.text', 'En attente de re-validation');
-      cy.get('[data-testid="document-validation-badge"]').should(([badge]) => {
-        const styles = badge.ownerDocument.defaultView.getComputedStyle(badge);
-        expect(styles.borderTopColor).to.equal(styles.color);
-      });
+        .and('have.class', 'MuiIconButton-colorInfo')
+        .and('have.attr', 'aria-label', 'En attente de re-validation');
       cy.get('[data-testid="document-validation-badge"]')
-        .find('[data-testid="document-validation-pending-icon"]')
+        .find('[data-testid="document-validation-revalidation-icon"]')
         .should('be.visible');
       cy.get('[data-testid="document-validation-badge"]')
         .parents('h1,h2,h3,h4,h5,h6')
@@ -88,17 +90,9 @@ describe('Document validation badges in ordinary search', () => {
       if (cards) {
         cy.contains('a', modifiedTitle)
           .should('have.attr', 'href', '/ui/documents/7')
-          .invoke('removeAttr', 'target')
           .click();
       } else {
-        // Desktop rows use useOpenLink, which opens the accepted route in a tab.
-        cy.window().then(win => cy.stub(win, 'open').as('openDocument'));
-        cy.contains('tr', modifiedTitle).click();
-        cy.get('@openDocument').should(
-          'have.been.calledWithMatch',
-          '/ui/documents/7'
-        );
-        cy.visit('/documents/7');
+        cy.get('[data-result-id="7"]').contains('td', 'Compte rendu').click();
       }
       cy.wait('@acceptedDocument');
       cy.contains('h1', 'Currently accepted survey content')

@@ -1,9 +1,8 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
+import { SEARCH_PAGE_SIZE_OPTIONS } from '@/utils/advancedSearchConfig';
 import BoolIcon from '../BoolIcon';
 import entitiesConfig from './entitiesConfig';
-
-const DEFAULT_PAGE_SIZE_OPTIONS = [20, 100, 200];
 
 // The results toolbar's action cluster is built on ToolbarActionButton, but the
 // page-size Select cannot be — so the height they have to agree on lives here
@@ -111,7 +110,7 @@ export const writePreference = (key, value) => {
 };
 
 export const getStoredRowsPerPage = (
-  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS
+  pageSizeOptions = SEARCH_PAGE_SIZE_OPTIONS
 ) => {
   const stored = readPreference('entityTable_rowsPerPage');
   if (stored) {

@@ -213,12 +213,12 @@ describe('Document moderation preview', () => {
       });
       cy.wait('@firstPage');
       if (view === 'cards') {
-        cy.viewport(390, 844);
         cy.get('button[aria-label="Card view"]').click();
+        cy.viewport(390, 844);
       }
       const selectDocument = title =>
         cy
-          .contains(view === 'cards' ? 'button' : 'tr', title)
+          .contains(view === 'cards' ? '[data-result-id]' : 'tr', title)
           .find('input[type="checkbox"]')
           .check();
       selectDocument('Original document');
@@ -236,7 +236,7 @@ describe('Document moderation preview', () => {
       else cy.get('button[aria-label="Next page"]').click();
       cy.wait('@nextDocuments');
       if (view === 'cards') {
-        cy.contains('button', 'Original document')
+        cy.contains('[data-result-id]', 'Original document')
           .find('input[type="checkbox"]')
           .should('be.checked');
       }

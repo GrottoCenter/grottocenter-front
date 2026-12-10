@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import DataUsageIcon from '@mui/icons-material/DataUsage';
 import { normalizeRatingFilterState } from '@/utils/ratingFilter';
+import { ENTRANCE_SEARCH_FILTERS as initialFilterState } from '@/utils/advancedSearchConfig';
 import { startAdvancedSearch, resetAdvancedSearch } from '../../../hooks';
 import SearchInput from '../../common/SearchInput';
 import SearchRatingSlider from './SearchRatingSlider';
@@ -67,33 +68,11 @@ const FILTER_LABELS = {
   dataQuality: 'Data quality'
 };
 
-const initialFilterState = {
-  country: '',
-  // iso3166 is never shown as a UI input (no SearchTextAutocomplete for it); it is only used as a
-  // locked filter injected via initialFilter when navigating from a country/region page.
-  iso3166: '',
-  region: '',
-  county: '',
-  'massifs.id': null,
-  'massifs.name': '',
-  city: '',
-  // postalCode is intentionally absent: the entrances API endpoint does not support postal code filtering
-  'commentsRating.aestheticism': null,
-  'commentsRating.approach': null,
-  'commentsRating.caving': null,
-  'cave.name': '',
-  'cave.depth': null,
-  'cave.length': null,
-  'cave.isDiving': null,
-  isTouristic: null,
-  dangerPollution: null,
-  dataQuality: null
-};
-
 const EntrancesSearch = ({
   initialFilter = {},
   lockedFilter = [],
-  valueLabels = {}
+  valueLabels = {},
+  initialSearch
 }) => {
   const mergedInitialState = useMemo(
     () =>
@@ -103,9 +82,11 @@ const EntrancesSearch = ({
   );
 
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
-    useSearchFilter(mergedInitialState, lockedFilter);
-  const [query, setQuery] = useState('');
-  const [matchAllFields, setMatchAllFields] = useState(true);
+    useSearchFilter(mergedInitialState, lockedFilter, initialSearch?.filter);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [matchAllFields, setMatchAllFields] = useState(
+    initialSearch?.matchAllFields ?? true
+  );
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const searchEntity = ADVANCED_SEARCH_TYPES.ENTRANCES;
 
@@ -330,7 +311,12 @@ const EntrancesSearch = ({
 EntrancesSearch.propTypes = {
   initialFilter: PropTypes.shape({}),
   lockedFilter: PropTypes.arrayOf(PropTypes.string),
-  valueLabels: PropTypes.shape({})
+  valueLabels: PropTypes.shape({}),
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({}),
+    matchAllFields: PropTypes.bool
+  })
 };
 
 export default EntrancesSearch;

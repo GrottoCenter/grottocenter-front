@@ -46,6 +46,7 @@ describe('Document search entrance sorting', () => {
       cy.get('@submittedSearch').then(submitted => {
         expect(request.body).to.deep.equal({
           ...submitted,
+          page: 1,
           sort: 'entrancesSort:asc'
         });
       });

@@ -4,12 +4,12 @@ import { isMobile } from 'react-device-detect';
 
 /**
  * Returns a stable callback that navigates in-app on mobile and opens a new
- * tab on desktop.
+ * tab on desktop by default. Pass `openInNewTab` to choose the tab explicitly.
  *
  * Use this for imperative navigation (button/list-item onClick handlers). For
  * declarative links, prefer the `AppLink` component.
  *
- * @returns {(url: string) => void}
+ * @returns {(url: string, options?: { openInNewTab?: boolean }) => void}
  *
  * @example
  * const openLink = useOpenLink();
@@ -19,8 +19,8 @@ const useOpenLink = () => {
   const navigate = useNavigate();
   const routerBaseHref = useHref('/');
   return useCallback(
-    url => {
-      if (isMobile) navigate(url);
+    (url, { openInNewTab = !isMobile } = {}) => {
+      if (!openInNewTab) navigate(url);
       else {
         const basePath = routerBaseHref.replace(/\/$/, '');
         const href = url.startsWith('/') ? `${basePath}${url}` : url;

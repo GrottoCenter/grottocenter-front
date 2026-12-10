@@ -1,5 +1,6 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
+import { MemoryRouter } from 'react-router-dom';
 
 import DesktopEntityTable from './DesktopEntityTable';
 
@@ -62,9 +63,11 @@ const defaultProps = {
 
 const renderTable = (props = {}) =>
   render(
-    <IntlProvider locale="en" messages={messages}>
-      <DesktopEntityTable {...defaultProps} {...props} />
-    </IntlProvider>
+    <MemoryRouter>
+      <IntlProvider locale="en" messages={messages}>
+        <DesktopEntityTable {...defaultProps} {...props} />
+      </IntlProvider>
+    </MemoryRouter>
   );
 
 // 500 rows over the default page size of 20 -> 25 pages. Kept small enough that
@@ -298,6 +301,43 @@ describe('DesktopEntityTable - Controlled selection', () => {
 });
 
 describe('DesktopEntityTable - Sticky header', () => {
+  let resize;
+  const observe = vi.fn();
+  beforeEach(() => {
+    observe.mockClear();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback) {
+          resize = callback;
+        }
+
+        observe = observe;
+
+        disconnect = vi.fn();
+      }
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('remeasures individual columns when their widths change', () => {
+    renderTable();
+    const sizingCell = document.querySelector('[data-results-scroll] th');
+    expect(observe).toHaveBeenCalledWith(sizingCell);
+    const bounds = vi.spyOn(sizingCell, 'getBoundingClientRect');
+    bounds.mockReturnValue({ width: 180 });
+    act(() => resize());
+    expect(document.querySelector('[data-results-header] col')).toHaveStyle({
+      width: '180px'
+    });
+    bounds.mockReturnValue({ width: 230 });
+    act(() => resize());
+    expect(document.querySelector('[data-results-header] col')).toHaveStyle({
+      width: '230px'
+    });
+    bounds.mockRestore();
+  });
+
   it('does not offset an embedded compact table header', () => {
     renderTable({ compact: true });
 
@@ -306,11 +346,67 @@ describe('DesktopEntityTable - Sticky header', () => {
     });
   });
 
-  it('keeps the toolbar offset on a full-page table header', () => {
+  it('leaves vertical scrolling to the page', () => {
     renderTable();
 
     expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveStyle({
-      top: '48px'
+      top: '0px'
     });
+    const scroller = screen
+      .getByRole('table')
+      .querySelector('[data-results-scroll]');
+    expect(scroller).toHaveAttribute('data-results-scroll');
+    expect(scroller.style.maxHeight).toBe('');
+  });
+
+  it('keeps the header outside horizontal overflow without repositioning it during scrolling', () => {
+    const { container } = render(
+      <div style={{ overflowY: 'auto' }}>
+        <IntlProvider locale="en" messages={messages}>
+          <DesktopEntityTable {...defaultProps} />
+        </IntlProvider>
+      </div>
+    );
+    const head = screen
+      .getByRole('columnheader', { name: 'Name' })
+      .closest('thead');
+    const viewport = head.closest('[data-results-header]');
+    expect(viewport.parentElement).toHaveStyle({
+      position: 'sticky',
+      top: '0px'
+    });
+    expect(head.closest('[data-results-scroll]')).toBeNull();
+    fireEvent.scroll(container.firstChild);
+    expect(head.style.transform).toBe('');
+  });
+
+  it('synchronizes the top scrollbar with the results in both directions', () => {
+    const width = vi
+      .spyOn(Element.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(1200);
+    const viewport = vi
+      .spyOn(Element.prototype, 'clientWidth', 'get')
+      .mockReturnValue(500);
+    renderTable();
+    const scrollbar = screen.getByRole('region', { name: 'Table view' });
+    const container = screen
+      .getByRole('table')
+      .querySelector('[data-results-scroll]');
+    scrollbar.scrollLeft = 180;
+    // Firefox can deliver a resize before the pending scrollbar scroll event.
+    act(() => resize());
+    expect(scrollbar.scrollLeft).toBe(180);
+    fireEvent.scroll(scrollbar);
+    expect(container.scrollLeft).toBe(180);
+    container.scrollLeft = 300;
+    fireEvent.scroll(container);
+    expect(scrollbar.scrollLeft).toBe(300);
+    container.scrollLeft = 0;
+    fireEvent.scroll(scrollbar);
+    expect(container.scrollLeft).toBe(0);
+    fireEvent.scroll(container);
+    expect(scrollbar.scrollLeft).toBe(0);
+    width.mockRestore();
+    viewport.mockRestore();
   });
 });

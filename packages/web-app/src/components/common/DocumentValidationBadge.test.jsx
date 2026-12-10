@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { ThemeProvider } from '@mui/material/styles';
 
 import grottoTheme from '@/conf/grottoTheme';
@@ -51,3 +51,31 @@ it.each(['validated', undefined, null, 'future', 'constructor', 'toString'])(
     expect(container).toBeEmptyDOMElement();
   }
 );
+
+it('explains a compact status without triggering row navigation', () => {
+  const onRowClick = vi.fn();
+  renderWithProviders(
+    <table>
+      <tbody>
+        <tr onClick={onRowClick}>
+          <td>
+            <DocumentValidationBadge
+              validationStatus="modificationPending"
+              compact
+            />
+          </td>
+        </tr>
+      </tbody>
+    </table>,
+    { messages, locale: 'fr' }
+  );
+  const badge = screen.getByRole('button', {
+    name: 'En attente de re-validation'
+  });
+  expect(badge).not.toHaveTextContent('En attente');
+  fireEvent.click(badge);
+  expect(
+    screen.getByRole('dialog', { name: 'En attente de re-validation' })
+  ).toHaveTextContent('En attente de re-validation');
+  expect(onRowClick).not.toHaveBeenCalled();
+});

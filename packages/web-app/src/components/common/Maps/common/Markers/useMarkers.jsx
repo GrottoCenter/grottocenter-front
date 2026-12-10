@@ -62,7 +62,7 @@ const useMarkers = ({
       // Binding them only where a pointer can hover removes the conflict at the
       // source; on touch the first tap now opens the popup directly.
       if (tooltipContent && !isTouch) {
-        markerEl.bindTooltip(`${tooltipContent(marker)}`, {});
+        markerEl.bindTooltip(`${tooltipContent(marker)}`, { opacity: 1 });
       }
 
       // Registered on its own rather than alongside the tooltip: ExploredOverlay

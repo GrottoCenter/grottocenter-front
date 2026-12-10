@@ -1,5 +1,11 @@
 const people = [
-  { id: '2', nickname: 'Known caver', type: 'CAVER', _type: 'persons' },
+  {
+    id: '2',
+    nickname: 'Known caver',
+    name: 'First Caver',
+    type: 'CAVER',
+    _type: 'persons'
+  },
   { id: '3', nickname: 'Known author', type: 'AUTHOR', _type: 'persons' },
   { id: '4', nickname: 'Unclassified reference', _type: 'persons' }
 ];
@@ -123,6 +129,15 @@ describe('Entity family identities and useful author types', () => {
         .contains('[role="button"]', 'Cavers')
         .should('have.attr', 'aria-pressed', 'true');
       cy.contains('Known caver').should('be.visible');
+      cy.get('[data-result-id="2"]').within(() => {
+        cy.get('[data-result-link]')
+          .should('have.length', 1)
+          .and('have.text', 'Known caver')
+          .and('have.attr', 'href', '/ui/persons/2');
+        cy.contains('First Caver').should(([cell]) => {
+          expect(cell.closest('a')).to.equal(null);
+        });
+      });
       cy.contains('Known author').should('not.exist');
       cy.get('[data-testid="entity-type-filter"]').contains('All').click();
       cy.wait('@search').its('request.body.filter').should('deep.equal', {});

@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box } from '@mui/material';
+import { DOCUMENT_SEARCH_FILTERS as initialFilterState } from '@/utils/advancedSearchConfig';
 import {
   useDocumentTypes,
   useSubjects,
@@ -67,31 +68,6 @@ const FILTER_LABELS = {
 // Fields whose stored value is itself a translation key (e.g. document type name, subject code)
 const TRANSLATABLE_VALUE_FIELDS = new Set(['type', 'subjects.code']);
 
-const initialFilterState = {
-  title: '',
-  description: '',
-  type: '',
-  hasFiles: '',
-  'subjects.code': '',
-  identifierType: '',
-  identifier: '',
-  importSource: '',
-  importId: '',
-  datePublication: '',
-  'iso3166.iso': '',
-  license: '',
-  pages: '',
-  'authors.nickname': '',
-  'authorsOrganization.name': '',
-  'editor.name': '',
-  'library.name': '',
-  issue: '',
-  'parent.title': '',
-  'cave.name': '',
-  'entrances.name': '',
-  'massifs.name': ''
-};
-
 const SubjectEntry = ({ subject }) => {
   const { formatMessage } = useIntl();
   const code = getSubjectCode(subject);
@@ -113,7 +89,8 @@ SubjectEntry.propTypes = {
 const DocumentSearch = ({
   initialFilter = {},
   lockedFilter = [],
-  includePendingDocuments = false
+  includePendingDocuments = false,
+  initialSearch
 }) => {
   const { formatMessage } = useIntl();
   const mergedInitialState = useMemo(
@@ -121,9 +98,11 @@ const DocumentSearch = ({
     [initialFilter]
   );
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
-    useSearchFilter(mergedInitialState, lockedFilter);
-  const [query, setQuery] = useState('');
-  const [matchAllFields, setMatchAllFields] = useState(true);
+    useSearchFilter(mergedInitialState, lockedFilter, initialSearch?.filter);
+  const [query, setQuery] = useState(initialSearch?.query ?? '');
+  const [matchAllFields, setMatchAllFields] = useState(
+    initialSearch?.matchAllFields ?? true
+  );
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const searchEntity = ADVANCED_SEARCH_TYPES.DOCUMENTS;
 
@@ -200,7 +179,10 @@ const DocumentSearch = ({
     [subjects]
   );
 
-  const hasClearableFilters = query !== '' || advancedFilterCount > 0;
+  const hasClearableFilters =
+    query !== '' ||
+    advancedFilterCount > 0 ||
+    (!lockedFilter.includes('type') && Boolean(filterState.type));
 
   const handleClearAll = () => {
     setQuery('');
@@ -453,7 +435,12 @@ const DocumentSearch = ({
 DocumentSearch.propTypes = {
   initialFilter: PropTypes.shape({}),
   lockedFilter: PropTypes.arrayOf(PropTypes.string),
-  includePendingDocuments: PropTypes.bool
+  includePendingDocuments: PropTypes.bool,
+  initialSearch: PropTypes.shape({
+    query: PropTypes.string,
+    filter: PropTypes.shape({}),
+    matchAllFields: PropTypes.bool
+  })
 };
 
 export default DocumentSearch;

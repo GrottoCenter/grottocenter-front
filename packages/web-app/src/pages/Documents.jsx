@@ -21,7 +21,7 @@ const DocumentsSearchPage = () => {
 
   return (
     <EntitySearchPage
-      key={search || 'all-documents'}
+      key={JSON.stringify(initialFilter)}
       title="Documents"
       entityType="documents"
       initialFilter={initialFilter}
