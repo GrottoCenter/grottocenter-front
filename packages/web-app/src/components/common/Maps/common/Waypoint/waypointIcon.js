@@ -1,12 +1,12 @@
 import * as L from 'leaflet';
+import { USER_PLACED_MARKER_COLOR } from '../mapMarkerColors';
 import {
   MAP_MARKER_OUTLINE_COLOR,
   MAP_MARKER_OUTLINE_WIDTH
 } from '../mapMarkerOutline';
 
-// Single source of truth for the waypoint colour and pin geometry, shared by
-// the pin marker and its off-screen indicator so they always stay in sync.
-export const WAYPOINT_COLOR = '#E74C3C';
+// The pin marker and its off-screen indicator share the same colour and geometry.
+export const WAYPOINT_COLOR = USER_PLACED_MARKER_COLOR;
 export const WAYPOINT_ICON_SIZE = [30, 42];
 export const WAYPOINT_ICON_ANCHOR = [15, 40];
 
