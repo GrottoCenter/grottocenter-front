@@ -70,6 +70,26 @@ export const entranceKeys = {
   featuredImage: id => [...entranceKeys.detail(id), 'featuredImage']
 };
 
+export const pointKeys = {
+  all: ['point'],
+  list: criteria => [...pointKeys.all, 'list', criteria],
+  associated: ({ entranceId, networkId, legacyCaveId, page, size }) => [
+    ...pointKeys.all,
+    'associated',
+    {
+      entranceId: normalizeId(entranceId),
+      networkId: normalizeId(networkId),
+      legacyCaveId: normalizeId(legacyCaveId),
+      page,
+      size
+    }
+  ],
+  coordinates: () => [...pointKeys.all, 'coordinates', { underground: false }],
+  documents: (id, criteria) => [...pointKeys.detail(id), 'documents', criteria],
+  positions: id => [...pointKeys.detail(id), 'positions'],
+  detail: detailKey('point')
+};
+
 export const personKeys = {
   all: ['person'],
   duplicates: ['person', 'authorDuplicates'],

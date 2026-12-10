@@ -10,17 +10,18 @@ import {
   Typography
 } from '@mui/material';
 import { ExpandLess, ExpandMore, WarningAmber } from '@mui/icons-material';
-import MapIcon from '@mui/icons-material/Map';
-import AppLink from '@/components/common/AppLink';
 import InfoPanel, {
-  INFO_SECTION_DIVIDER_SX
+  INFO_OVERVIEW_COLUMNS_SX,
+  INFO_SECTION_DIVIDER_SX,
+  WIDE_INFO_OVERVIEW
 } from '@/components/common/InfoPanel';
+import OpenMapButton from '@/components/common/Maps/OpenMapButton';
 import {
   SECTION_TITLE_ACTION_BUTTON_SX,
   TOUCH_SECTION_ACTION_BUTTON_SX
 } from '@/components/common/sectionActionButtonStyles';
-import { useAnchorScroll, useCoordinatePreference, getCRSLabel } from '@/hooks';
-import CoordinateDisplay from '../../common/CoordinateDisplay';
+import CoordinatesProperty from '@/components/common/Properties/CoordinatesProperty';
+import { useAnchorScroll } from '@/hooks';
 
 import DataQualityBadge from '../../common/DataQualityBadge';
 import DataQualityHelpButton from '../../common/DataQualityBadge/DataQualityHelpButton';
@@ -59,11 +60,9 @@ const GlobalWrapper = styled('div')`
   gap: ${({ theme }) => theme.spacing(1.5)};
 `;
 
-const WIDE_OVERVIEW = '@container (min-width: 42rem)';
 const LOCATION_ANCHOR = 'entrance-location';
 const LOCATION_SECTION = `#${LOCATION_ANCHOR}`;
 const HAZARDS_SECTION = '[data-testid="entrance-hazards"]';
-const GROTTOCENTER_LINK_ZOOM = 16;
 
 const CATEGORY_KEYS = [
   { key: 'general', label: 'General data' },
@@ -100,7 +99,6 @@ const Properties = ({
   useAnchorScroll(LOCATION_ANCHOR);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const categoriesId = useId();
-  const [preferredCRS] = useCoordinatePreference();
   const massifsWithType =
     entrance?.massifs?.filter(m => m.undergroundType) ?? [];
   const cityValue = [entrance?.city, entrance?.region]
@@ -109,10 +107,6 @@ const Properties = ({
   const { id, latitude, longitude } = entrance;
   const hasVisibleCoordinates =
     canViewLocation && Number.isFinite(latitude) && Number.isFinite(longitude);
-  const mapPopup = id ? `?entity=entrance:${id}` : '';
-  const mapUrl = hasVisibleCoordinates
-    ? `/ui/map/${latitude},${longitude},${GROTTOCENTER_LINK_ZOOM}${mapPopup}`
-    : null;
   const hasLocationDetails = Boolean(cityValue || entrance.altitude);
   const hasVisit = !entrance.isDeleted || Boolean(featuredImage);
   const hasVisitActions = canAddImage || Boolean(exploredAction);
@@ -151,18 +145,13 @@ const Properties = ({
   const locationDetails = (
     <>
       {hasVisibleCoordinates && (
-        <Property
+        <CoordinatesProperty
           loading={isLoading}
-          label={`${formatMessage({ id: 'Coordinates' })} (${getCRSLabel(preferredCRS)})`}
-          value={
-            <CoordinateDisplay
-              latitude={latitude}
-              longitude={longitude}
-              precision={entrance.precision}
-              showMapLinks
-            />
-          }
-          icon={<CustomIcon type="coordinates" />}
+          latitude={latitude}
+          longitude={longitude}
+          precision={entrance.precision}
+          entityType="entrance"
+          entityId={id}
         />
       )}
       {hasLocationDetails && (
@@ -174,7 +163,7 @@ const Properties = ({
             overflowWrap: 'anywhere',
             '&:has(> :nth-child(2))': {
               gridTemplateColumns: 'minmax(0, 1fr) fit-content(40%)',
-              [WIDE_OVERVIEW]: {
+              [WIDE_INFO_OVERVIEW]: {
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'
               }
             }
@@ -213,7 +202,7 @@ const Properties = ({
             [`& > :not(${HAZARDS_SECTION}) + :not(${HAZARDS_SECTION})`]:
               INFO_SECTION_DIVIDER_SX
           },
-          [WIDE_OVERVIEW]: {
+          [WIDE_INFO_OVERVIEW]: {
             columnGap: 3,
             [`& > :not(${LOCATION_SECTION}) ~ :not(${LOCATION_SECTION}, ${HAZARDS_SECTION}, ${HAZARDS_SECTION} + *)`]:
               INFO_SECTION_DIVIDER_SX,
@@ -221,10 +210,7 @@ const Properties = ({
               ? '400px'
               : '320px',
             ...(wideGridAreas && {
-              gridTemplateColumns: 'minmax(0, 1.12fr) minmax(0, 1fr)',
-              '@container (min-width: 64rem)': {
-                gridTemplateColumns: 'minmax(0, 1.38fr) minmax(0, 1fr)'
-              },
+              ...INFO_OVERVIEW_COLUMNS_SX,
               gridTemplateAreas: wideGridAreas,
               gridTemplateRows: overviewSections
                 .map((_, index) =>
@@ -259,7 +245,7 @@ const Properties = ({
                 </Box>
               )
             }
-            sx={{ [WIDE_OVERVIEW]: { gridArea: 'visit' } }}>
+            sx={{ [WIDE_INFO_OVERVIEW]: { gridArea: 'visit' } }}>
             <Box
               sx={{
                 '--featured-landscape-width': 'min(100%, 28rem)',
@@ -273,7 +259,7 @@ const Properties = ({
                   '&:has(> [data-photo-orientation="portrait"]:not(:first-child))':
                     { gridTemplateColumns: 'minmax(0, 1fr) max-content' }
                 },
-                [WIDE_OVERVIEW]: {
+                [WIDE_INFO_OVERVIEW]: {
                   '--featured-landscape-width': '320px',
                   '--featured-landscape-height': '176px',
                   '--featured-portrait-width': '132px',
@@ -304,7 +290,7 @@ const Properties = ({
             minWidth: 0,
             scrollMarginTop: theme =>
               `calc(${theme.spacing(1)} + ${theme.appBarHeight}px)`,
-            [WIDE_OVERVIEW]: {
+            [WIDE_INFO_OVERVIEW]: {
               gridArea: wideGridAreas ? 'location' : undefined
             }
           }}>
@@ -314,25 +300,13 @@ const Properties = ({
             title={formatMessage({ id: 'Location' })}
             titleVariant="h4"
             titleAction={
-              mapUrl && (
-                <Button
-                  component={AppLink}
-                  nativeButton={false}
-                  to={mapUrl}
-                  openInNewTabDesktop
-                  variant="outlined"
-                  size="small"
-                  startIcon={<MapIcon />}
-                  sx={[
-                    SECTION_TITLE_ACTION_BUTTON_SX,
-                    {
-                      marginInlineStart: 'auto',
-                      minWidth: 0,
-                      textAlign: 'start'
-                    }
-                  ]}>
-                  {formatMessage({ id: 'Open map' })}
-                </Button>
+              hasVisibleCoordinates && (
+                <OpenMapButton
+                  latitude={latitude}
+                  longitude={longitude}
+                  entityType="entrance"
+                  entityId={id}
+                />
               )
             }>
             {locationDetails}
@@ -350,7 +324,7 @@ const Properties = ({
             sx={{
               bgcolor: 'secondary.veryLight',
               borderColor: 'secondary.light',
-              [WIDE_OVERVIEW]: { gridArea: 'hazards' }
+              [WIDE_INFO_OVERVIEW]: { gridArea: 'hazards' }
             }}>
             <Box
               sx={{
@@ -397,7 +371,7 @@ const Properties = ({
             testId="entrance-characteristics"
             title={formatMessage({ id: 'Characteristics' })}
             titleVariant="h4"
-            sx={{ [WIDE_OVERVIEW]: { gridArea: 'characteristics' } }}>
+            sx={{ [WIDE_INFO_OVERVIEW]: { gridArea: 'characteristics' } }}>
             <Box
               sx={{
                 display: 'grid',
@@ -453,7 +427,7 @@ const Properties = ({
             title={formatMessage({ id: 'Data quality' })}
             titleVariant="h4"
             titleAction={<DataQualityHelpButton />}
-            sx={{ [WIDE_OVERVIEW]: { gridArea: 'quality' } }}>
+            sx={{ [WIDE_INFO_OVERVIEW]: { gridArea: 'quality' } }}>
             <Box
               sx={{
                 display: 'flex',

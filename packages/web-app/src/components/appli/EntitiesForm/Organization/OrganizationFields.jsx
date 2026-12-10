@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import OrganizationTypeField from '@/components/common/OrganizationTypeField';
+import { OrganizationMarkerIcon } from '@/components/common/Maps/common/Markers/Components/OrganizationMarker';
 
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import {
@@ -15,7 +16,7 @@ import { FormRow, FormSectionLabel } from '../utils/FormContainers';
 
 // The full editor owns its layout; contextual creation shares validation,
 // while keeping its compact five-field composition.
-const OrganizationFields = ({ control, errors }) => (
+const OrganizationFields = ({ control, errors, organizationType }) => (
   <>
     <FormSectionLabel label="Basic Information" />
     <FormRow>
@@ -105,12 +106,14 @@ const OrganizationFields = ({ control, errors }) => (
       formLongitudeKey="organization.longitude"
       latitudeError={errors?.organization?.latitude?.message}
       longitudeError={errors?.organization?.longitude?.message}
+      markerIcon={<OrganizationMarkerIcon type={organizationType} />}
     />
   </>
 );
 
 OrganizationFields.propTypes = {
   control: PropTypes.shape({}).isRequired,
+  organizationType: PropTypes.string,
   errors: PropTypes.shape({
     organization: PropTypes.objectOf(
       PropTypes.shape({ message: PropTypes.string })

@@ -2,6 +2,15 @@ import PropTypes from 'prop-types';
 import { Box, Paper } from '@mui/material';
 import InfoSection from './InfoSection';
 
+export const WIDE_INFO_OVERVIEW = '@container (min-width: 42rem)';
+
+export const INFO_OVERVIEW_COLUMNS_SX = {
+  gridTemplateColumns: 'minmax(0, 1.12fr) minmax(0, 1fr)',
+  '@container (min-width: 64rem)': {
+    gridTemplateColumns: 'minmax(0, 1.38fr) minmax(0, 1fr)'
+  }
+};
+
 export const INFO_SECTION_DIVIDER_SX = {
   borderTop: 1,
   borderColor: 'divider',
@@ -14,6 +23,7 @@ const InfoPanel = ({
   icon,
   titleAction,
   titleColor,
+  titleRowAlignItems,
   titleVariant,
   children,
   testId,
@@ -37,6 +47,7 @@ const InfoPanel = ({
           icon={icon}
           titleAction={titleAction}
           titleColor={titleColor}
+          titleRowAlignItems={titleRowAlignItems}
           titleVariant={titleVariant}>
           {children}
         </InfoSection>
@@ -53,6 +64,7 @@ InfoPanel.propTypes = {
   icon: PropTypes.node,
   titleAction: InfoSection.propTypes.titleAction,
   titleColor: InfoSection.propTypes.titleColor,
+  titleRowAlignItems: InfoSection.propTypes.titleRowAlignItems,
   titleVariant: InfoSection.propTypes.titleVariant,
   children: PropTypes.node.isRequired,
   testId: PropTypes.string,

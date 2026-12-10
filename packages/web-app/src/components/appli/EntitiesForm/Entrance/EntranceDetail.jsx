@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { useController, useWatch } from 'react-hook-form';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
+import { LocalEntranceMarkerIcon } from '@/components/common/Maps/common/Markers/Components/LocalEntranceMarker';
 import {
   NUMERIC_FIELD_LIMITS,
   validateNumericRange
@@ -96,6 +97,7 @@ const EntranceDetail = ({
           formLatitudeKey="entrance.latitude"
           formLongitudeKey="entrance.longitude"
           formAccuracyKey="entrance.precision"
+          markerIcon={<LocalEntranceMarkerIcon />}
           required
           latitudeError={errors?.entrance?.latitude?.message}
           longitudeError={errors?.entrance?.longitude?.message}

@@ -514,7 +514,8 @@ export const SearchBooleanToggle = ({
   value,
   icon,
   allLabel,
-  sx = {}
+  sx = {},
+  isInline = false
 }) => {
   const { formatMessage } = useIntl();
   const options = [
@@ -527,10 +528,16 @@ export const SearchBooleanToggle = ({
     <FormControl
       role="group"
       aria-label={formatMessage({ id: label })}
-      sx={{ alignItems: 'center', mx: 1, ...sx }}>
+      sx={{
+        alignItems: 'center',
+        flexDirection: isInline ? 'row' : 'column',
+        mx: 1,
+        ...sx
+      }}>
       <FormLabel
         sx={{
-          mb: 0.5,
+          mb: isInline ? 0 : 0.5,
+          mr: isInline ? 1 : 0,
           display: 'flex',
           alignItems: 'center'
         }}>
@@ -572,7 +579,8 @@ SearchBooleanToggle.propTypes = {
   value: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]),
   icon: PropTypes.node,
   allLabel: PropTypes.string,
-  sx: sxPropType
+  sx: sxPropType,
+  isInline: PropTypes.bool
 };
 
 export const SearchDivingTypes = ({ onChange, value, icon }) => (

@@ -120,7 +120,13 @@ describe('Required organization classification', () => {
     );
     cy.get('@createOrganization.all').should('have.length', 0);
 
+    cy.get('[data-testid="coordinate-map-marker"] svg image').should('exist');
     selectType('RESEARCH');
+    cy.get('[data-testid="coordinate-map-marker"] svg').should(
+      'have.attr',
+      'data-organization-type',
+      'RESEARCH'
+    );
     cy.contains('button', 'Create').click();
     cy.wait('@createOrganization')
       .its('request.body.type')
@@ -218,10 +224,10 @@ describe('Required organization classification', () => {
 
   it('lets users classify the name language without renaming the organization', () => {
     cy.intercept(
-      { method: 'GET', pathname: '/api/v1/organizations/42' },
+      { method: 'GET', pathname: '/api/v1/organizations/43' },
       {
         body: {
-          id: 42,
+          id: 43,
           nameId: 17,
           name: 'Old organization',
           language: '000',
@@ -230,16 +236,22 @@ describe('Required organization classification', () => {
           customMessage: 'Test description'
         }
       }
-    );
+    ).as('organizationToEdit');
     cy.intercept(
       { method: 'PATCH', pathname: '/api/v1/names/17' },
       { body: {} }
     ).as('updateNameLanguage');
     cy.intercept(
-      { method: 'PUT', pathname: '/api/v1/organizations/42' },
+      { method: 'PUT', pathname: '/api/v1/organizations/43' },
       { statusCode: 400, body: { message: 'Test rejection' } }
     ).as('saveOrganization');
-    visitForm('/organizations/42/edit');
+    visitForm('/organizations/43/edit');
+    cy.wait('@organizationToEdit');
+    cy.get('[data-testid="coordinate-map-marker"] svg').should(
+      'have.attr',
+      'data-organization-type',
+      'SPELEOLOGY'
+    );
     cy.contains('[role="combobox"]', 'Select a language').click();
     cy.contains('[role="option"]', 'French').click();
     cy.contains('button', 'Update').click();

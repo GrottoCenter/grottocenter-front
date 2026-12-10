@@ -10,9 +10,9 @@ import {
 import { apiPost, apiPatch, apiDelete } from '../../api/client';
 import { caveKeys, entranceKeys, massifKeys } from '../../api/queryKeys';
 
-// A description belongs to exactly one of entrance / cave / massif, but the
-// response payload does not always reliably surface which. Invalidating the
-// three `all` keys is safe and cheap: React Query only refetches queries
+// A description belongs to exactly one supported entity, but the response
+// payload does not always reliably surface which. Invalidating the entity
+// roots is safe and cheap: React Query only refetches queries
 // currently mounted, and typically only one entity view is on screen — so
 // this resolves to a single refetch in practice.
 const invalidateAllEntityDetails = queryClient => {

@@ -40,8 +40,9 @@ const StyledMapContainer = styled(MapContainer)`
     pointer-events: none;
   }
 
-  .centralMarker img {
+  .centralMarker :is(img, svg) {
     height: 60px;
+    width: auto;
   }
 `;
 
@@ -504,8 +505,15 @@ const MapMarkerSelector = ({
           <AdditionalMarkers positions={additionalPositions} />
         )}
 
-        <span className="centralMarker">
-          <img alt="Entry" src={markerIcon || entranceMarkerIcon} />
+        <span
+          className="centralMarker"
+          data-testid="coordinate-map-marker"
+          aria-hidden="true">
+          {markerIcon && typeof markerIcon !== 'string' ? (
+            markerIcon
+          ) : (
+            <img alt="" src={markerIcon || entranceMarkerIcon} />
+          )}
         </span>
 
         {/* Rendered inside the map container so it stays visible in fullscreen
@@ -596,7 +604,7 @@ MapMarkerSelector.propTypes = {
   additionalMarkersLabel: PropTypes.string,
   onZoomChange: PropTypes.func,
   onLocationAccuracyChange: PropTypes.func,
-  markerIcon: PropTypes.string,
+  markerIcon: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
   mapHeight: PropTypes.string
 };
 
