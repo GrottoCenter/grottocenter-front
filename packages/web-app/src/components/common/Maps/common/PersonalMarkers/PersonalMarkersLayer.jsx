@@ -17,6 +17,9 @@ import EntityCreationIcon from '@/components/common/EntityCreationIcon';
 import OfflineDisabled from '@/components/common/OfflineDisabled';
 import personalMarkerIcon from './personalMarkerIcon';
 
+const isActivationKey = ({ originalEvent }) =>
+  originalEvent.key === 'Enter' || originalEvent.key === ' ';
+
 const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
   const map = useMap();
   const { formatMessage } = useIntl();
@@ -38,8 +41,10 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
     });
   };
 
-  const handleDelete = () => {
-    if (selectedMarker && onDelete(selectedMarker.id)) setMenu(null);
+  const handleDelete = async () => {
+    if (selectedMarker && (await onDelete(selectedMarker.id))) {
+      setMenu(current => (current === menu ? null : current));
+    }
   };
 
   return (
@@ -56,12 +61,14 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
             click: event => handleOpen(event, marker),
             contextmenu: event => handleOpen(event, marker),
             keydown: event => {
-              if (
-                event.originalEvent.key === 'Enter' ||
-                event.originalEvent.key === ' '
-              ) {
-                handleOpen(event, marker);
-              }
+              if (!isActivationKey(event)) return;
+              event.originalEvent.preventDefault();
+              L.DomEvent.stopPropagation(event);
+            },
+            keyup: event => {
+              // Open after keydown so Space cannot activate the focused menu
+              // item when the menu takes focus.
+              if (isActivationKey(event)) handleOpen(event, marker);
             }
           }}
         />
@@ -71,7 +78,7 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
         onClose={() => setMenu(null)}
         anchorReference="anchorPosition"
         anchorPosition={menu?.anchor}
-        slotProps={{ list: { 'aria-label': label } }}>
+        slotProps={{ list: { 'aria-label': label, disablePadding: true } }}>
         <Box
           component="li"
           role="presentation"

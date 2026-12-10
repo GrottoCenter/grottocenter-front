@@ -100,6 +100,7 @@ const HydratedMap = ({
   massifs,
   massifPolygons = [],
   onUpdate,
+  onBeforePersonalMarkerConversion = null,
   popupTarget = null
 }) => {
   const map = useMap();
@@ -117,6 +118,7 @@ const HydratedMap = ({
     removeMarker
   } = usePersonalMarkers(isAuth ? userId : null);
   const [contextCoords, setContextCoords] = useState(null);
+  const [isPlacingPersonalMarker, setIsPlacingPersonalMarker] = useState(false);
   const [contextMenuAnchor, setContextMenuAnchor] = useState(null);
   const [pendingEntranceUrl, setPendingEntranceUrl] = useState(null);
   const [formatMenuAnchor, setFormatMenuAnchor] = useState(null);
@@ -294,18 +296,21 @@ const HydratedMap = ({
     setContextCoords(null);
   }, [contextCoords, setWaypoint]);
 
-  const handlePlacePersonalMarker = () => {
+  const handlePlacePersonalMarker = async () => {
+    setIsPlacingPersonalMarker(true);
     try {
-      addMarker({ lat: contextCoords.lat, lng: contextCoords.lng });
-      setContextCoords(null);
+      await addMarker({ lat: contextCoords.lat, lng: contextCoords.lng });
+      setContextCoords(current => (current === contextCoords ? null : current));
     } catch {
       onError(formatMessage({ id: 'personalMarkers.storageError' }));
+    } finally {
+      setIsPlacingPersonalMarker(false);
     }
   };
 
-  const handleDeletePersonalMarker = id => {
+  const handleDeletePersonalMarker = async id => {
     try {
-      removeMarker(id);
+      await removeMarker(id);
       return true;
     } catch {
       onError(formatMessage({ id: 'personalMarkers.storageError' }));
@@ -313,10 +318,14 @@ const HydratedMap = ({
     }
   };
 
-  const handleConvertPersonalMarker = marker => {
-    navigate(
-      `/ui/entity/add/entrance?lat=${marker.lat}&lng=${marker.lng}&personalMarkerId=${encodeURIComponent(marker.id)}`
-    );
+  const handleConvertPersonalMarker = async marker => {
+    const params = new URLSearchParams({
+      lat: marker.lat,
+      lng: marker.lng,
+      personalMarkerId: marker.id
+    });
+    await onBeforePersonalMarkerConversion?.(map.getCenter(), map.getZoom());
+    navigate(`/ui/entity/add/entrance?${params}`);
   };
 
   // Stable handler: react-leaflet's useMapEvent leaks the previous listener
@@ -518,6 +527,7 @@ const HydratedMap = ({
         slotProps={{
           paper: { sx: { minWidth: 260, maxWidth: 'calc(100vw - 32px)' } },
           list: {
+            disablePadding: true,
             sx: {
               '& .MuiMenuItem-root + .MuiDivider-root': { my: 0 }
             }
@@ -575,6 +585,7 @@ const HydratedMap = ({
         {isAuth && userId != null && (
           <MenuItem
             onClick={handlePlacePersonalMarker}
+            disabled={isPlacingPersonalMarker}
             data-testid="personal-marker-place"
             sx={{ minHeight: 44, whiteSpace: 'normal' }}>
             <ListItemIcon>
@@ -657,7 +668,8 @@ const Index = ({
   organizationMarkers,
   massifs,
   massifPolygons,
-  onUpdate
+  onUpdate,
+  onBeforePersonalMarkerConversion = null
 }) => {
   const [runTour, setRunTour] = useState(
     () =>
@@ -701,6 +713,7 @@ const Index = ({
           massifs={massifs}
           massifPolygons={massifPolygons}
           onUpdate={onUpdate}
+          onBeforePersonalMarkerConversion={onBeforePersonalMarkerConversion}
           popupTarget={popupTarget}
         />
       </CustomMapContainer>
@@ -726,7 +739,8 @@ HydratedMap.propTypes = {
   organizationMarkers: PropTypes.arrayOf(markerType),
   massifs: PropTypes.arrayOf(PropTypes.arrayOf(PropTypes.number)),
   massifPolygons: PropTypes.arrayOf(massifPolygonType),
-  onUpdate: PropTypes.func.isRequired
+  onUpdate: PropTypes.func.isRequired,
+  onBeforePersonalMarkerConversion: PropTypes.func
 };
 
 Index.propTypes = {

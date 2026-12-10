@@ -58,22 +58,49 @@ export const subscribePersonalMarkers = (key, onChange) => {
   };
 };
 
-const updatePersonalMarkers = (key, update) => {
+const updatePersonalMarkers = async (key, update, backupKey = null) => {
   if (!key) throw new Error('A connected account is required');
-  // Read directly here: a blocked read must not overwrite existing points.
-  const markers = parsePersonalMarkers(localStorage.getItem(key));
-  const next = update(markers);
-  localStorage.setItem(
-    key,
-    JSON.stringify({ version: VERSION, markers: next })
-  );
-  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: key }));
+  const write = () => {
+    // Keep storage access errors separate from unreadable marker data.
+    const raw = localStorage.getItem(key);
+    let markers;
+    try {
+      markers = parsePersonalMarkers(raw);
+    } catch (error) {
+      if (!backupKey) throw error;
+      localStorage.setItem(backupKey, raw);
+      markers = [];
+    }
+    localStorage.setItem(
+      key,
+      JSON.stringify({ version: VERSION, markers: update(markers) })
+    );
+    window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: key }));
+  };
+  if (navigator.locks) {
+    await navigator.locks.request(key, write);
+  } else {
+    // Without Web Locks (for example on a LAN over HTTP), simultaneous tab
+    // writes can race. Each write starts from the latest stored value.
+    write();
+  }
 };
 
-export const addPersonalMarker = (key, coords) => {
-  const marker = { id: crypto.randomUUID(), lat: coords.lat, lng: coords.lng };
+const createMarkerId = () =>
+  crypto.randomUUID?.() ??
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), byte =>
+    byte.toString(16).padStart(2, '0')
+  ).join('');
+
+export const addPersonalMarker = async (key, { lat, lng }) => {
+  const marker = { id: createMarkerId(), lat, lng };
   if (!isValidMarker(marker)) throw new Error('Invalid marker coordinates');
-  updatePersonalMarkers(key, markers => [...markers, marker]);
+  // Use a fresh backup key so another recovery cannot overwrite this copy.
+  await updatePersonalMarkers(
+    key,
+    markers => [...markers, marker],
+    `${key}_backup_${marker.id}`
+  );
   return marker;
 };
 

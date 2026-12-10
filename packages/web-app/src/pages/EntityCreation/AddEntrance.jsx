@@ -40,13 +40,17 @@ const AddEntrance = () => {
   });
 
   const handleCreated = useCallback(
-    entrance => {
-      if (!markerSource || !entrance?.id) return;
+    async entrance => {
+      if (!markerSource) return;
       try {
-        removePersonalMarker(markerSource.key, markerSource.id);
+        if (entrance?.id) {
+          await removePersonalMarker(markerSource.key, markerSource.id);
+          return;
+        }
       } catch {
-        onError(formatMessage({ id: 'personalMarkers.cleanupError' }));
+        // The entrance was created, so only report the local cleanup failure.
       }
+      onError(formatMessage({ id: 'personalMarkers.cleanupError' }));
     },
     [markerSource, onError, formatMessage]
   );

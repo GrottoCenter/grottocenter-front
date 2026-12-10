@@ -37,7 +37,7 @@ export const useCreateEntrance = ({ onSuccess } = {}) => {
     mutationFn: data => apiPost(postCreateEntranceUrl, data),
     onSuccess: response => {
       invalidateEntranceAndMap(queryClient, response);
-      onSuccess?.(response);
+      return onSuccess?.(response);
     }
   });
 };

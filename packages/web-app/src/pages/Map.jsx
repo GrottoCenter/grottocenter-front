@@ -8,6 +8,7 @@ import React, {
 } from 'react';
 import { includes } from 'ramda';
 import {
+  useLocation,
   useNavigate,
   generatePath,
   matchPath,
@@ -77,7 +78,8 @@ function savePosition(center, zoom) {
   }
 }
 
-const encodeMapTarget = (center, zoom) => `${center.lat},${center.lng},${zoom}`;
+const getMapViewportPath = ({ lat, lng }, zoom) =>
+  generatePath(MAP_ROUTE, { target: `${lat},${lng},${zoom}` });
 
 function decodeMapTarget(target) {
   if (!target) return null;
@@ -92,6 +94,7 @@ function decodeMapTarget(target) {
 }
 
 const Map = () => {
+  const { search, hash, state: locationState } = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();
   const params = useParams();
@@ -202,16 +205,22 @@ const Map = () => {
           )
         )
           return;
-        navigate(
-          generatePath(MAP_ROUTE, {
-            target: encodeMapTarget(center, newZoom)
-          }),
-          { replace: true }
-        );
+        navigate(getMapViewportPath(center, newZoom), { replace: true });
       }, 1000);
     },
     [dispatch, navigate]
   );
+
+  const handleBeforePersonalMarkerConversion = (center, currentZoom) => {
+    // Update the history entry before the form is pushed. The last movement
+    // may still be waiting for the shareable URL debounce.
+    clearTimeout(urlDebounceRef.current);
+    urlDebounceRef.current = null;
+    return navigate(
+      { pathname: getMapViewportPath(center, currentZoom), search, hash },
+      { replace: true, state: locationState }
+    );
+  };
 
   useEffect(
     () => () => {
@@ -311,6 +320,7 @@ const Map = () => {
         massifs={massifsCoordinates}
         massifPolygons={massifs}
         onUpdate={handleUpdate}
+        onBeforePersonalMarkerConversion={handleBeforePersonalMarkerConversion}
         mapRef={mapRef}
         popupTarget={popupTarget}
       />

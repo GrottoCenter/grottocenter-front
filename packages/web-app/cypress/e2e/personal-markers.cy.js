@@ -1,10 +1,14 @@
 const STORAGE_KEY = 'grottocenter_personalMarkers_v1_1';
 const icon = () => cy.get('[data-testid="personal-marker-icon"]');
-const map = () => cy.get('[data-testid="map-container"]').children().first();
+const map = () =>
+  cy
+    .get('[data-testid="map-container"]', { timeout: 20000 })
+    .children()
+    .first();
 const readMarkers = win =>
   JSON.parse(win.localStorage.getItem(STORAGE_KEY) ?? '{"markers":[]}').markers;
 
-const visitMap = ({ zoom = 13, userId = 1 } = {}) => {
+const visitMap = ({ zoom = 13, userId = 1, showEntrances = false } = {}) => {
   if (userId !== null) cy.loginAs({ id: userId });
   else cy.then(() => localStorage.removeItem('grottocenter_token'));
   cy.visit(`/map/45.5,6.5,${zoom}`, {
@@ -13,7 +17,7 @@ const visitMap = ({ zoom = 13, userId = 1 } = {}) => {
       win.localStorage.setItem(
         'grottocenter_selectedLayers',
         JSON.stringify({
-          entrances: false,
+          entrances: showEntrances,
           networks: false,
           organizations: false,
           massifs: false
@@ -116,21 +120,66 @@ describe('Personal markers', () => {
   it('opens marker actions with the keyboard without opening the map menu', () => {
     visitMap();
     placeMarker();
-    icon().parent().focus();
-    cy.press(Cypress.Keyboard.Keys.ENTER);
-    cy.get('[data-testid="personal-marker-convert"]').should('be.visible');
-    cy.get('[data-testid="personal-marker-place"]').should('not.exist');
-    cy.get('[data-testid="personal-marker-delete"]').should('be.visible');
-    cy.press(Cypress.Keyboard.Keys.ESC);
-    cy.get('[data-testid="personal-marker-delete"]').should('not.exist');
+    [Cypress.Keyboard.Keys.ENTER, Cypress.Keyboard.Keys.SPACE].forEach(key => {
+      icon().parent().focus();
+      cy.press(key);
+      cy.get('[data-testid="personal-marker-convert"]').should('be.visible');
+      cy.get('[data-testid="personal-marker-place"]').should('not.exist');
+      cy.get('[data-testid="personal-marker-delete"]').should('be.visible');
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      cy.get('[data-testid="personal-marker-delete"]').should('not.exist');
+    });
     icon().parent().rightclick();
     cy.get('[data-testid="personal-marker-delete"]').should('be.visible');
     cy.get('[data-testid="personal-marker-place"]').should('not.exist');
   });
 
-  it('prefills coordinates and keeps the marker when conversion is cancelled', () => {
-    visitMap();
+  it('prefills coordinates and restores the map viewport and filters on return', () => {
+    visitMap({ showEntrances: true });
+    const filter = '[data-testid="entrance-size-small"]';
+    const filterToggle = '[data-tour="filters-control-toggle"]';
+    const expectRestoredViewport = () => {
+      icon().should('have.length', 1).and('be.visible');
+      cy.get('@mapViewport').then(({ lat, lng, zoom }) => {
+        cy.location('pathname').should(path => {
+          expect(path).to.match(/^\/ui\/map\//);
+          const [restoredLat, restoredLng, restoredZoom] = decodeURIComponent(
+            path
+          )
+            .slice('/ui/map/'.length)
+            .split(',')
+            .map(Number);
+          expect(restoredLat).to.be.closeTo(lat, 1e-8);
+          expect(restoredLng).to.be.closeTo(lng, 1e-8);
+          expect(restoredZoom).to.eq(zoom);
+        });
+      });
+    };
+    cy.get(filterToggle).click();
+    cy.get(filter).should('be.checked').focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.get(filter).should('not.be.checked');
     placeMarker();
+    map().then(([element]) => {
+      cy.wrap(element).dblclick(
+        Math.round(element.clientWidth / 2) + 80,
+        Math.round(element.clientHeight / 2) + 50
+      );
+    });
+    cy.window()
+      .should(win => {
+        const { lng, zoom } = JSON.parse(
+          win.localStorage.getItem('grottocenter_map_position')
+        );
+        expect(zoom).to.eq(14);
+        expect(lng).to.be.greaterThan(6.501);
+      })
+      .then(win => {
+        const viewport = JSON.parse(
+          win.localStorage.getItem('grottocenter_map_position')
+        );
+        cy.wrap(viewport).as('mapViewport', { type: 'static' });
+      });
     convertMarker();
     cy.window().then(win => {
       const [marker] = readMarkers(win);
@@ -146,7 +195,12 @@ describe('Personal markers', () => {
     cy.get('[data-testid="form-action-row"]')
       .contains('button', 'Cancel')
       .click();
-    icon().should('have.length', 1);
+    expectRestoredViewport();
+    convertMarker();
+    cy.go('back');
+    expectRestoredViewport();
+    cy.get(filterToggle).click();
+    cy.get(filter).should('not.be.checked');
   });
 
   [false, true].forEach(fails => {

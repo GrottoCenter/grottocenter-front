@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { IntlProvider } from 'react-intl';
 import {
@@ -62,17 +62,24 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-it('prefills coordinates and keeps the marker on cancellation or missing entrance', () => {
+it('prefills coordinates and keeps the marker on cancellation', () => {
   renderPage();
   expect(screen.getByText('{"latitude":45,"longitude":6}')).toBeInTheDocument();
-  fireEvent.click(screen.getByText('No entrance'));
-  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
   fireEvent.click(screen.getByText('Cancel'));
   expect(screen.getByText('Map')).toBeInTheDocument();
   expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
 });
 
-it('removes only the source marker after success', () => {
+it('keeps the marker and reports a cleanup failure when the response lacks an entrance ID', () => {
+  renderPage();
+  fireEvent.click(screen.getByText('No entrance'));
+  expect(mocks.onError).toHaveBeenCalledWith(
+    messages['personalMarkers.cleanupError']
+  );
+  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
+});
+
+it('removes only the source marker after success', async () => {
   const other = { id: 'other', lat: 46, lng: 7 };
   localStorage.setItem(
     key,
@@ -80,7 +87,9 @@ it('removes only the source marker after success', () => {
   );
   renderPage();
   fireEvent.click(screen.getByText('Success'));
-  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([other]);
+  await waitFor(() =>
+    expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([other])
+  );
 });
 
 it("does not remove another account's marker from a crafted URL", () => {
@@ -90,14 +99,16 @@ it("does not remove another account's marker from a crafted URL", () => {
   expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
 });
 
-it('reports failed local cleanup without turning successful creation into an error', () => {
+it('reports failed local cleanup without turning successful creation into an error', async () => {
   renderPage();
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('Blocked');
   });
   fireEvent.click(screen.getByText('Success'));
-  expect(mocks.onError).toHaveBeenCalledWith(
-    messages['personalMarkers.cleanupError']
+  await waitFor(() =>
+    expect(mocks.onError).toHaveBeenCalledWith(
+      messages['personalMarkers.cleanupError']
+    )
   );
   expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
 });

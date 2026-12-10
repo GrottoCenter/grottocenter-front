@@ -110,6 +110,7 @@ const NotificationMenu = () => {
         onClose={handleClose}
         slotProps={{
           list: {
+            disablePadding: true,
             sx: { display: 'flex', flexDirection: 'column' }
           },
           paper: {

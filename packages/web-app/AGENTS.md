@@ -715,6 +715,19 @@ Important:
 - Clean up event listeners in `useEffect`
 - Use `useMemo` for large marker collections
 
+### Personal map markers
+
+The general map stores personal markers in a versioned `localStorage` record
+per account and preview. Each marker stores its ID, latitude and longitude.
+Markers stay in the current browser profile and are available after signing back
+in to the same account. Account scoping controls what the app displays.
+
+On placement, an unreadable record is backed up under the same account's key
+with a backup suffix before starting a fresh list. If the backup fails, the
+original value is preserved and placement reports a storage error. Marker
+conversion removes the source marker only after the entrance creation response
+includes an ID.
+
 ---
 
 ## 🗺️ Guided Tour System

@@ -62,7 +62,7 @@ export const useCreateCaveAndEntrance = ({ onSuccess } = {}) => {
         invalidateAll('entrances');
         invalidateAll('networks');
       }
-      onSuccess?.(entrance);
+      return onSuccess?.(entrance);
     }
   });
 };
