@@ -2,7 +2,7 @@
 
 ## Objectif
 
-Permettre aux utilisateurs connectés de placer des épingles orange sur la carte
+Permettre aux utilisateurs connectés de placer des épingles personnelles sur la carte
 générale pour préparer leurs prospections, sans enregistrer ces points dans le
 backend. Leur libellé traduit est toujours « Marqueur personnel », non modifiable.
 
@@ -14,8 +14,7 @@ backend. Leur libellé traduit est toujours « Marqueur personnel », non modifi
   les paramètres `lat` et `lng`.
 - `components/appli/EntitiesForm/Entrance/index.jsx` utilise les mutations
   `useCreateEntrance` et `useCreateCaveAndEntrance` pour créer une entrée.
-- Le composant partagé `ConfirmationDialog` fournit la confirmation responsive.
-  La carte générale n'active pas le plein écran natif Leaflet.
+- Le menu de l’épingle propose la suppression directe et la conversion en entrée.
 
 Tous les chemins ci-dessus sont relatifs à `packages/web-app/src/`.
 
@@ -36,9 +35,9 @@ synchronisation et modification du backend.
    chaque modification et notifier les autres consommateurs et onglets.
    Signaler les échecs de persistance au lieu de simuler une sauvegarde.
 2. Ajouter une couche indépendante des entrées publiques et de leurs filtres.
-   Utiliser une épingle orange distincte de la balise rouge, sans activer le GPS.
-   Proposer les actions au clic, au clavier et au menu contextuel. Réutiliser les
-   confirmations existantes.
+   Donner à l’épingle une forme distincte de la balise et partager la même
+   couleur rouge pour les deux. Proposer les actions au clic, au clavier et au
+   menu contextuel.
 3. Réserver placement et affichage à la session connectée. Les points restent
    stockés à la déconnexion, mais ne sont plus visibles. Un autre compte ne
    retrouve pas les points du précédent.
@@ -67,13 +66,13 @@ synchronisation et modification du backend.
 ## Critères d'acceptation
 
 - [x] Aucun appel API pour placer ou supprimer un marqueur personnel.
-- [x] Épingles orange visibles indépendamment du zoom pour leur compte connecté.
+- [x] Épingles visibles indépendamment du zoom pour leur compte connecté.
 - [x] Persistance après navigation et rechargement.
 - [x] Aucun marqueur perdu lors d'une conversion annulée ou échouée.
 - [x] Suppression après création réussie de l'entrée, avec ou sans nouvelle cave.
 - [x] Les créations ordinaires et les couches publiques restent inchangées.
 
-## Résultats
+## Résultats de l’implémentation initiale
 
 - Vitest ciblé : 36 tests réussis dans les quatre fichiers de stockage,
   mutations, page de création et validation du formulaire existant.

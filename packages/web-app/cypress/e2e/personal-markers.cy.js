@@ -31,7 +31,7 @@ const placeMarker = () => {
   map().rightclick('center');
   cy.get('[data-testid="personal-marker-place"]').click();
   icon().should('have.length', 1).and('be.visible');
-  icon().find('path[fill="#ed6c02"]').should('have.length', 1);
+  icon().find('path[fill="#E74C3C"]').should('have.length', 1);
   icon().parent().should('have.attr', 'title', 'Personal marker');
 };
 
@@ -83,13 +83,14 @@ describe('Personal markers', () => {
       );
       cy.get('[data-testid="personal-marker-delete"]').should(([item]) => {
         const rect = item.getBoundingClientRect();
+        const menuRect = item.closest('[role="menu"]').getBoundingClientRect();
         expect(rect.left).to.be.at.least(0);
         expect(rect.right).to.be.at.most(width);
         expect(rect.height).to.be.at.least(44);
+        expect(rect.bottom).to.be.closeTo(menuRect.bottom, 0.5);
       });
       cy.screenshot(`personal-markers-${width}`, { capture: 'viewport' });
       cy.get('[data-testid="personal-marker-delete"]').click();
-      cy.get('[data-testid="personal-marker-delete-confirm"]').click();
       icon().should('not.exist');
       cy.window().should(win => expect(readMarkers(win)).to.have.length(0));
       placeMarker();

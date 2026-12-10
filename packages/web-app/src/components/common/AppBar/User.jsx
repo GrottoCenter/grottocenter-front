@@ -140,7 +140,6 @@ const UserMenu = ({
         open={open}
         onClose={handleClose}
         slotProps={{
-          list: { disablePadding: true },
           paper: {
             sx: {
               minWidth: MENU_MIN_WIDTH,

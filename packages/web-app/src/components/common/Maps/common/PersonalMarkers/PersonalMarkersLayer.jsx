@@ -5,14 +5,15 @@ import * as L from 'leaflet';
 import { useIntl } from 'react-intl';
 import {
   Box,
+  Divider,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem,
   Typography
 } from '@mui/material';
-import { AddLocationAlt, DeleteOutlined } from '@mui/icons-material';
-import ConfirmationDialog from '@/components/common/ConfirmationDialog';
+import DeleteForeverIcon from '@mui/icons-material/DeleteForeverRounded';
+import EntityCreationIcon from '@/components/common/EntityCreationIcon';
 import OfflineDisabled from '@/components/common/OfflineDisabled';
 import personalMarkerIcon from './personalMarkerIcon';
 
@@ -20,9 +21,7 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
   const map = useMap();
   const { formatMessage } = useIntl();
   const [menu, setMenu] = useState(null);
-  const [deleteId, setDeleteId] = useState(null);
   const selectedMarker = markers.find(marker => marker.id === menu?.id);
-  const markerToDelete = markers.find(marker => marker.id === deleteId);
   const label = formatMessage({ id: 'Personal marker' });
 
   const handleOpen = (event, marker) => {
@@ -40,7 +39,7 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
   };
 
   const handleDelete = () => {
-    if (onDelete(deleteId)) setDeleteId(null);
+    if (selectedMarker && onDelete(selectedMarker.id)) setMenu(null);
   };
 
   return (
@@ -71,13 +70,20 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
         open={Boolean(selectedMarker)}
         onClose={() => setMenu(null)}
         anchorReference="anchorPosition"
-        anchorPosition={menu?.anchor}>
-        <Box sx={{ px: 2, py: 1, maxWidth: 320 }}>
-          <Typography variant="subtitle2">{label}</Typography>
-          <Typography variant="body2" color="text.secondary">
+        anchorPosition={menu?.anchor}
+        slotProps={{ list: { 'aria-label': label } }}>
+        <Box
+          component="li"
+          role="presentation"
+          sx={{ px: 2, py: 1, maxWidth: 320 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 'fontWeightBold' }}>
+            {label}
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             {formatMessage({ id: 'personalMarkers.localNotice' })}
           </Typography>
         </Box>
+        <Divider component="li" />
         <OfflineDisabled fullWidth>
           <MenuItem
             disabled={!isOnline}
@@ -88,7 +94,7 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
             }}
             sx={{ minHeight: { xs: 44, sm: 44 } }}>
             <ListItemIcon>
-              <AddLocationAlt fontSize="small" />
+              <EntityCreationIcon iconType="entrance" size={20} />
             </ListItemIcon>
             <ListItemText>
               {formatMessage({ id: 'Convert to an entrance' })}
@@ -97,29 +103,14 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
         </OfflineDisabled>
         <MenuItem
           data-testid="personal-marker-delete"
-          onClick={() => {
-            setDeleteId(selectedMarker.id);
-            setMenu(null);
-          }}
+          onClick={handleDelete}
           sx={{ minHeight: { xs: 44, sm: 44 } }}>
           <ListItemIcon>
-            <DeleteOutlined fontSize="small" />
+            <DeleteForeverIcon color="error" fontSize="small" />
           </ListItemIcon>
           <ListItemText>{formatMessage({ id: 'Delete' })}</ListItemText>
         </MenuItem>
       </Menu>
-      {markerToDelete && (
-        <ConfirmationDialog
-          open
-          title={formatMessage({ id: 'Delete personal marker?' })}
-          confirmLabel={formatMessage({ id: 'Delete' })}
-          confirmTestId="personal-marker-delete-confirm"
-          color="error"
-          onClose={() => setDeleteId(null)}
-          onConfirm={handleDelete}>
-          {formatMessage({ id: 'personalMarkers.deleteConfirmation' })}
-        </ConfirmationDialog>
-      )}
     </>
   );
 };

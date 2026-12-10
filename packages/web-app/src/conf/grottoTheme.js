@@ -322,6 +322,11 @@ export const overridings = {
         }
       }
     },
+    MuiMenuList: {
+      defaultProps: {
+        disablePadding: true
+      }
+    },
     MuiFormControl: {
       styleOverrides: {
         root: {

@@ -34,8 +34,8 @@ import useEntranceFilters from '@/hooks/useEntranceFilters';
 import useProjections from '@/hooks/queries/useProjections';
 import usePersonalMarkers from '@/hooks/usePersonalMarkers';
 import { captureMapExportSelection } from '@/utils/mapEntranceExport';
+import { USER_PLACED_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
 import PersonalMarkersLayer from '../common/PersonalMarkers/PersonalMarkersLayer';
-import { PERSONAL_MARKER_COLOR } from '../common/PersonalMarkers/personalMarkerIcon';
 import GeocodingControl from '../common/GeocodingControl';
 import MapTour from './MapTour';
 import DataDisplayControl, { layerTypes } from './DataDisplayControl';
@@ -518,7 +518,6 @@ const HydratedMap = ({
         slotProps={{
           paper: { sx: { minWidth: 260, maxWidth: 'calc(100vw - 32px)' } },
           list: {
-            disablePadding: true,
             sx: {
               '& .MuiMenuItem-root + .MuiDivider-root': { my: 0 }
             }
@@ -577,15 +576,16 @@ const HydratedMap = ({
           <MenuItem
             onClick={handlePlacePersonalMarker}
             data-testid="personal-marker-place"
-            sx={{ minHeight: 44 }}>
+            sx={{ minHeight: 44, whiteSpace: 'normal' }}>
             <ListItemIcon>
-              <PushPin fontSize="small" sx={{ color: PERSONAL_MARKER_COLOR }} />
+              <PushPin
+                fontSize="small"
+                sx={{ color: USER_PLACED_MARKER_COLOR }}
+              />
             </ListItemIcon>
-            <ListItemText
-              primary={formatMessage({ id: 'Place a personal marker here' })}
-              secondary={formatMessage({ id: 'personalMarkers.localNotice' })}
-              sx={{ maxWidth: 300, whiteSpace: 'normal' }}
-            />
+            <ListItemText>
+              {formatMessage({ id: 'Place a personal marker here' })}
+            </ListItemText>
           </MenuItem>
         )}
         {isTouch && (
