@@ -39,6 +39,7 @@ const MobileEntityCard = React.memo(
       columns.find(c => c.field === 'name' || c.field === 'title') ??
       columns[0];
     const bodyColumns = columns.filter(c => c !== titleCol);
+    const url = onToggle ? null : link(doc);
 
     // Selection mode (onToggle set): a short tap toggles selection. When a
     // preview is also available (onRowClick set), the card offers two extra
@@ -69,18 +70,25 @@ const MobileEntityCard = React.memo(
         }
       : null;
 
-    const handleClick = () => {
+    const handleSelectionClick = () => {
       if (longPressFiredRef.current) {
         longPressFiredRef.current = false;
         return;
       }
-      if (onToggle) onToggle(doc.id);
-      else if (onRowClick) onRowClick(doc);
+      onToggle(doc.id);
     };
 
     const handlePreviewClick = e => {
       e.stopPropagation();
       onRowClick(doc);
+    };
+
+    const handleLinkActivation = event => {
+      if (event.type === 'auxclick' && event.button !== 1) return;
+      event.stopPropagation();
+      if ((onRowClick && !onRowClick(doc)) || url === '#') {
+        event.preventDefault();
+      }
     };
 
     // A preview may intercept the compatibility click after a long press.
@@ -109,7 +117,7 @@ const MobileEntityCard = React.memo(
         }}>
         <Box sx={{ display: 'flex', alignItems: 'stretch' }}>
           <Box
-            onClick={onToggle ? handleClick : undefined}
+            onClick={onToggle ? handleSelectionClick : undefined}
             onPointerDown={handlePointerDown}
             onKeyDown={handleKeyDown}
             {...(longPressHandlers ?? {})}
@@ -162,15 +170,10 @@ const MobileEntityCard = React.memo(
                       renderCellFn(doc, titleCol.field, titleCol.render)
                     ) : (
                       <AppLink
-                        to={link(doc)}
-                        openInNewTabDesktop
+                        to={url}
                         data-result-link
-                        onClick={event => {
-                          event.stopPropagation();
-                          if (onRowClick && !onRowClick(doc)) {
-                            event.preventDefault();
-                          }
-                        }}
+                        onClick={handleLinkActivation}
+                        onAuxClick={handleLinkActivation}
                         sx={{
                           position: 'static',
                           '&::after': {

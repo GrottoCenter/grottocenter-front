@@ -79,6 +79,11 @@ const getScrollParent = node => {
   return null;
 };
 
+const isMiddleButtonOnRow = event =>
+  event.button === 1 &&
+  !event.defaultPrevented &&
+  !event.target.closest('a, button, input, select, textarea, [role="button"]');
+
 // MUI's default aria-labels are hardcoded English (`Go to ${type} page`), which
 // is the only text in this bar that would not go through react-intl.
 const PAGE_BUTTON_LABEL = {
@@ -117,21 +122,31 @@ const EntityTableHead = ({
       aria-hidden={isSizingOnly || undefined}
       inert={isSizingOnly}
       sx={{
-        ...(isSizingOnly && { visibility: 'collapse' }),
+        // Keep the hidden row in the table layout so its labels and sort icons
+        // contribute to the column widths, even when the cells contain a dash.
+        ...(isSizingOnly && {
+          visibility: 'hidden',
+          '& .MuiTableCell-head > span': {
+            display: 'block',
+            height: 0,
+            overflow: 'hidden',
+            whiteSpace: 'nowrap'
+          }
+        }),
         '& .MuiTableCell-head': {
           bgcolor: 'primary.main',
           color: 'primary.contrastText',
           fontWeight: 600,
           borderBottom: 2,
-          borderColor: 'primary.dark'
+          borderColor: 'primary.dark',
+          ...(isSizingOnly && { py: 0, borderBottom: 0 })
         },
-        '& .MuiTableSortLabel-root, & .MuiTableSortLabel-root.Mui-active, & .MuiTableSortLabel-icon':
-          { color: 'inherit' },
-        '& .MuiTableSortLabel-root': { maxWidth: '100%', minWidth: 0 },
+        '& .MuiTableSortLabel-root': {
+          color: 'inherit',
+          '&:hover, &:focus, &.Mui-active, &.Mui-active .MuiTableSortLabel-icon':
+            { color: 'inherit' }
+        },
         '& .MuiTableSortLabel-icon': { flexShrink: 0 },
-        '& .MuiTableSortLabel-root:hover, & .MuiTableSortLabel-root:focus': {
-          color: 'inherit'
-        },
         '& .MuiCheckbox-root': { color: 'inherit' }
       }}>
       <TableRow role="row">
@@ -140,12 +155,14 @@ const EntityTableHead = ({
             role="columnheader"
             padding="checkbox"
             sx={{ top: stickyTop }}>
-            <Checkbox
-              color="primary"
-              indeterminate={numSelected > 0 && numSelected < rowCount}
-              checked={rowCount > 0 && numSelected === rowCount}
-              onChange={onSelectAllClick}
-            />
+            <span>
+              <Checkbox
+                color="primary"
+                indeterminate={numSelected > 0 && numSelected < rowCount}
+                checked={rowCount > 0 && numSelected === rowCount}
+                onChange={onSelectAllClick}
+              />
+            </span>
           </TableCell>
         )}
         {columns
@@ -154,28 +171,24 @@ const EntityTableHead = ({
             <TableCell
               role="columnheader"
               key={headCell.field}
-              sx={{
-                top: stickyTop,
-                whiteSpace: isSizingOnly ? 'nowrap' : 'normal',
-                overflowWrap: 'anywhere'
-              }}
+              sx={{ top: stickyTop }}
               sortDirection={orderBy === headCell.field ? order : false}>
-              {onRequestSort && headCell.sortable ? (
-                <TableSortLabel
-                  data-testid={`sort-${headCell.field}`}
-                  disabled={isSortDisabled}
-                  active={orderBy === headCell.field && order}
-                  direction={order || undefined}
-                  aria-label={getSortLabel(headCell)}
-                  title={getSortLabel(headCell)}
-                  onClick={event => onRequestSort(event, headCell.field)}>
-                  <Box component="span" sx={{ minWidth: 0 }}>
+              <span>
+                {onRequestSort && headCell.sortable ? (
+                  <TableSortLabel
+                    data-testid={`sort-${headCell.field}`}
+                    disabled={isSortDisabled}
+                    active={orderBy === headCell.field && order}
+                    direction={order || undefined}
+                    aria-label={getSortLabel(headCell)}
+                    title={getSortLabel(headCell)}
+                    onClick={event => onRequestSort(event, headCell.field)}>
                     <Translate>{headCell.label}</Translate>
-                  </Box>
-                </TableSortLabel>
-              ) : (
-                <Translate>{headCell.label}</Translate>
-              )}
+                  </TableSortLabel>
+                ) : (
+                  <Translate>{headCell.label}</Translate>
+                )}
+              </span>
             </TableCell>
           ))}
       </TableRow>
@@ -368,6 +381,8 @@ const DesktopEntityTable = ({
     hasOverflow: false,
     columns: []
   });
+  const showStickyControls = !shouldHideFooter || !compact;
+  const showTopScrollbar = showStickyControls && scrollMetrics.hasOverflow;
   const columnLayoutKey = entityColumns
     .filter(column => column.visible)
     .map(column => column.field)
@@ -490,19 +505,31 @@ const DesktopEntityTable = ({
     onSelected(newSelected);
   };
 
-  const handleRowClick = (event, doc) => {
-    if (event.target.closest('a, button')) return;
+  const handleRowActivation = (event, doc, url) => {
+    const isAuxClick = event.type === 'auxclick';
+    if (isAuxClick) {
+      if (!isMiddleButtonOnRow(event)) return;
+      event.preventDefault();
+    } else if (event.target.closest('a, button')) return;
     if (onSelected && !onRowClick) {
       handleRowSelect(event, doc);
       return;
     }
-    if (onRowClick) {
-      const shouldContinue = onRowClick(doc);
-      if (!shouldContinue) return;
-    }
-    const url = entityConfig.link(doc);
+    if (onRowClick && !onRowClick(doc)) return;
     if (!url) return;
-    openLink(url);
+    openLink(url, {
+      openInNewTab:
+        isAuxClick ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+    });
+  };
+
+  const handleRowMouseDown = event => {
+    // Middle-button autoscroll can start before the auxclick event.
+    if (isMiddleButtonOnRow(event)) event.preventDefault();
   };
 
   const handleRequestSort = (event, property) => {
@@ -601,11 +628,17 @@ const DesktopEntityTable = ({
     ) : (
       pageRows.map(doc => {
         const isItemSelected = selected.includes(doc.id);
+        const url = entityConfig.link(doc);
+        const rowLink = url === '#' ? null : url;
+        const canOpenRow = rowLink && !onSelected;
+        const activateRow = event => handleRowActivation(event, doc, rowLink);
         return (
           <TableRow
             role="row"
             hover
-            onClick={event => handleRowClick(event, doc)}
+            onClick={activateRow}
+            onMouseDown={canOpenRow ? handleRowMouseDown : undefined}
+            onAuxClick={canOpenRow ? activateRow : undefined}
             data-result-id={doc.id}
             key={doc.id}
             selected={isItemSelected}
@@ -620,20 +653,11 @@ const DesktopEntityTable = ({
               </TableCell>
             )}
             {visibleColumns.map(column => {
-              const isIdentity =
-                column.isTitle ||
-                column.field === 'name' ||
-                column.field === 'title' ||
-                column.field === 'nickname';
               const value = renderCell(doc, column.field, column.render);
               const title =
-                isIdentity &&
-                !onSelected &&
-                !onRowClick &&
-                entityConfig.link(doc) ? (
+                column.isTitle && canOpenRow && !onRowClick ? (
                   <AppLink
-                    to={entityConfig.link(doc)}
-                    openInNewTabDesktop
+                    to={rowLink}
                     data-result-link
                     onClick={event => event.stopPropagation()}
                     sx={{
@@ -653,7 +677,7 @@ const DesktopEntityTable = ({
                   role="cell"
                   key={column.field}
                   sx={
-                    isIdentity
+                    column.isTitle
                       ? { minWidth: 160, width: 280, maxWidth: 320 }
                       : undefined
                   }>
@@ -688,7 +712,7 @@ const DesktopEntityTable = ({
           the sticky wrapper: a pinned element reports its pinned box, so it
           could never tell us how far the rows have been scrolled. */}
       <div ref={topRef} />
-      {(!shouldHideFooter || !compact) && (
+      {showStickyControls && (
         <Box
           ref={toolbarRef}
           data-results-toolbar
@@ -897,7 +921,7 @@ const DesktopEntityTable = ({
               </Box>
             </Toolbar>
           )}
-          {scrollMetrics.hasOverflow && (
+          {showTopScrollbar && (
             <Box
               ref={scrollbarRef}
               data-results-scrollbar
@@ -970,7 +994,11 @@ const DesktopEntityTable = ({
         onScroll={event => syncScroll(event, scrollbarRef)}
         sx={{
           overflowX: 'auto',
-          maxWidth: '100%'
+          maxWidth: '100%',
+          ...(showTopScrollbar && {
+            scrollbarWidth: 'none',
+            '&::-webkit-scrollbar': { display: 'none' }
+          })
         }}>
         <Table
           role={compact ? undefined : 'presentation'}

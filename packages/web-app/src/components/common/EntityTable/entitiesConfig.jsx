@@ -14,6 +14,7 @@ import PersonType from '@/components/common/Person/PersonType';
 import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import IconLabel from '@/components/common/IconLabel';
+import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
 import { isPersonType } from '@/utils/personTypes';
 import AppLink from '../AppLink';
 import Translate from '../Translate';
@@ -549,7 +550,23 @@ const documents = {
       field: 'type',
       label: 'Type',
       sortable: true,
-      render: cellsRender.translate
+      render: type => {
+        if (!type) return null;
+        const TypeIcon = getDocumentTypeIcon(type);
+        return (
+          <IconLabel
+            alignToFirstLine
+            icon={
+              <TypeIcon
+                color="primary"
+                fontSize="small"
+                data-testid="document-type-icon"
+              />
+            }>
+            <Translate>{type}</Translate>
+          </IconLabel>
+        );
+      }
     },
     {
       visible: true,

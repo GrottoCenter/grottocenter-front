@@ -162,8 +162,7 @@ const ManageUserGroups = () => {
             variant="outlined"
             component={AppLink}
             nativeButton={false}
-            to={`/ui/persons/${selectedUser?.id}`}
-            openInNewTabDesktop>
+            to={`/ui/persons/${selectedUser?.id}`}>
             {formatMessage({ id: 'View detail' })}
           </Button>
           <UserBlock>

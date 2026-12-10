@@ -1,5 +1,6 @@
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
+import { MemoryRouter } from 'react-router-dom';
 
 import DesktopEntityTable from './DesktopEntityTable';
 
@@ -62,9 +63,11 @@ const defaultProps = {
 
 const renderTable = (props = {}) =>
   render(
-    <IntlProvider locale="en" messages={messages}>
-      <DesktopEntityTable {...defaultProps} {...props} />
-    </IntlProvider>
+    <MemoryRouter>
+      <IntlProvider locale="en" messages={messages}>
+        <DesktopEntityTable {...defaultProps} {...props} />
+      </IntlProvider>
+    </MemoryRouter>
   );
 
 // 500 rows over the default page size of 20 -> 25 pages. Kept small enough that
@@ -298,7 +301,7 @@ describe('DesktopEntityTable - Controlled selection', () => {
 });
 
 describe('DesktopEntityTable - Sticky header', () => {
-  it('remeasures individual columns and wraps header labels inside their cells', () => {
+  it('remeasures individual columns when their widths change', () => {
     let resize;
     const observe = vi.fn();
     vi.stubGlobal(
@@ -315,13 +318,7 @@ describe('DesktopEntityTable - Sticky header', () => {
     );
     renderTable();
     const sizingCell = document.querySelector('[data-results-scroll] th');
-    const headerCell = screen.getByRole('columnheader', { name: 'Name' });
     expect(observe).toHaveBeenCalledWith(sizingCell);
-    expect(headerCell).toHaveStyle({
-      whiteSpace: 'normal',
-      overflowWrap: 'anywhere'
-    });
-    expect(sizingCell).toHaveStyle({ whiteSpace: 'nowrap' });
     const bounds = vi.spyOn(sizingCell, 'getBoundingClientRect');
     bounds.mockReturnValue({ width: 180 });
     act(() => resize());

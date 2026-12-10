@@ -203,7 +203,10 @@ const DocumentSearch = ({
     [subjects]
   );
 
-  const hasClearableFilters = query !== '' || advancedFilterCount > 0;
+  const hasClearableFilters =
+    query !== '' ||
+    advancedFilterCount > 0 ||
+    (!lockedFilter.includes('type') && Boolean(filterState.type));
 
   const handleClearAll = () => {
     setQuery('');
