@@ -71,6 +71,36 @@ it('loads caving groups when the organizations page first opens', () => {
   );
 });
 
+it('keeps All selected and submitted when a restored search has no type filter', () => {
+  const { container } = renderSearch(
+    <OrganizationsSearch initialSearch={{ query: '', filter: {} }} />
+  );
+  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  fireEvent.submit(container.querySelector('form'));
+  expect(startAdvancedSearch.mock.lastCall[0].filter).not.toHaveProperty(
+    'type'
+  );
+});
+
+it('keeps All selected after the applied search is restored from the URL', () => {
+  vi.mocked(startAdvancedSearch).mockImplementation(
+    searchStore.startAdvancedSearch
+  );
+  renderSearch(<OrganizationsSearchPage />);
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  expect(searchStore.getAdvancedSearchState().params.filter).not.toHaveProperty(
+    'type'
+  );
+  expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  vi.mocked(startAdvancedSearch).mockReset();
+});
+
 it.each(ORGANIZATION_TYPE_VALUES)(
   'initializes the request and selected filter from the URL type %s',
   type => {

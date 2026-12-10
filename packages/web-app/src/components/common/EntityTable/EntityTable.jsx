@@ -133,6 +133,15 @@ const EntityTable = ({
     orderBy: mobileOrderBy
   } = tableState;
 
+  useEffect(() => {
+    if (!searchParams && onPageChange && rowsPerPage !== pageSizeOptions[0]) {
+      onPageChange(0, rowsPerPage);
+    }
+    // Synchronize the stored size only on mount; user-driven pagination must
+    // not trigger another callback that resets the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handlePageChange = (nextPage, size = rowsPerPage) => {
     setTableState(prev => ({ ...prev, page: nextPage, rowsPerPage: size }));
     writePreference('entityTable_rowsPerPage', size);

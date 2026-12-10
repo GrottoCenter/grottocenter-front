@@ -26,6 +26,38 @@ const renderTable = (modifier, { onPageChange, nbTotalRows = 1 } = {}) =>
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
+it('synchronizes the stored page size without resetting subsequent pagination', () => {
+  localStorage.setItem('entityTable_rowsPerPage', '100');
+  const onPageChange = vi.fn();
+  renderTable(undefined, { onPageChange, nbTotalRows: 500 });
+  expect(onPageChange).toHaveBeenCalledWith(0, 100);
+  onPageChange.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(onPageChange).toHaveBeenCalledExactlyOnceWith(1, 100);
+});
+
+it('does not replace URL-controlled pagination with the stored page size', () => {
+  localStorage.setItem('entityTable_rowsPerPage', '100');
+  const onPageChange = vi.fn();
+  render(
+    <MemoryRouter>
+      <IntlProvider locale="en" messages={messages}>
+        <EntityTable
+          entityType="documents"
+          pageRows={[{ id: 1, title: 'Document' }]}
+          nbTotalRows={500}
+          searchParams={{ page: 3, size: 20 }}
+          isLoading={false}
+          onPageChange={onPageChange}
+        />
+      </IntlProvider>
+    </MemoryRouter>
+  );
+  expect(onPageChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+  expect(onPageChange).toHaveBeenCalledExactlyOnceWith(3, 20);
+});
+
 it('keeps the requested page and sort when switching between table and cards', () => {
   const onPageChange = vi.fn();
   const onSortChange = vi.fn();

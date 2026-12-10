@@ -59,7 +59,9 @@ const OrganizationsSearch = ({
     useSearchFilter(
       { ...initialFilterState, type: initialType },
       [],
-      initialSearch?.filter
+      initialSearch
+        ? { ...initialSearch.filter, type: initialSearch.filter?.type ?? '' }
+        : undefined
     );
   const [query, setQuery] = useState(initialSearch?.query ?? '');
   const [matchAllFields, setMatchAllFields] = useState(
@@ -204,7 +206,9 @@ OrganizationsSearch.propTypes = {
   initialType: PropTypes.oneOf(['', ...ORGANIZATION_TYPE_VALUES]),
   initialSearch: PropTypes.shape({
     query: PropTypes.string,
-    filter: PropTypes.shape({}),
+    filter: PropTypes.shape({
+      type: PropTypes.oneOf(['', ...ORGANIZATION_TYPE_VALUES])
+    }),
     matchAllFields: PropTypes.bool
   })
 };
