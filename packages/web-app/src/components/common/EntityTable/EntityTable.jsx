@@ -5,6 +5,7 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import { useIntl } from 'react-intl';
+import { SEARCH_PAGE_SIZE_OPTIONS } from '@/utils/advancedSearchConfig';
 
 import entitiesConfig from './entitiesConfig';
 import DesktopEntityTable from './DesktopEntityTable';
@@ -21,8 +22,6 @@ import {
   renderCell,
   writePreference
 } from './tableUtils';
-
-const DEFAULT_PAGE_SIZE_OPTIONS = [20, 100, 200];
 
 const initColumns = (
   entityConfig,
@@ -71,7 +70,7 @@ const EntityTable = ({
   loadedCardRows,
   nbTotalRows,
   onRowClick,
-  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
+  pageSizeOptions = SEARCH_PAGE_SIZE_OPTIONS,
   onPageChange,
   onSortChange,
   onExport,

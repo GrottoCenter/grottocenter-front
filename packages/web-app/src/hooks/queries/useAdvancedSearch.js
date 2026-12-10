@@ -5,6 +5,7 @@ import {
   useQueryClient
 } from '@tanstack/react-query';
 
+import { MAX_SEARCH_CARD_ROWS } from '@/utils/advancedSearchConfig';
 import { advancedSearchUrl } from '../../conf/apiRoutes';
 import { apiPost } from '../../api/client';
 import { advancedSearchKeys } from '../../api/queryKeys';
@@ -55,9 +56,8 @@ const useSearchState = () =>
  * the same singleton — reading is decoupled from writing so the SearchResults
  * component can be mounted separately from the form.
  *
- * Volatile cache: results can be very large (thousands of rows) and stale
- * quickly on live data, so `gcTime` is kept short to release the memory as
- * soon as the last consumer unmounts.
+ * Keep visited pages long enough to restore cards after reading a detail page.
+ * Freshness remains volatile; cache retention is independent of refetching.
  */
 export const useAdvancedSearch = () => {
   const { params, isNewQuery } = useSearchState();
@@ -74,13 +74,19 @@ export const useAdvancedSearch = () => {
     // starts from its loading state and resets the table controls instead.
     placeholderData: isNewQuery ? undefined : keepPreviousData,
     staleTime: STALE.VOLATILE,
-    gcTime: 60 * 1000
+    gcTime: 30 * 60 * 1000
   });
 
   const loadedResults = useMemo(() => {
     if (!params || !query.data) return undefined;
     const pages = query.isPlaceholderData ? [] : [query.data.results ?? []];
-    for (let page = (params.page ?? 1) - 1; page >= 1; page--) {
+    const firstPage = Math.max(
+      1,
+      (params.page ?? 1) -
+        Math.ceil(MAX_SEARCH_CARD_ROWS / (params.size ?? 20)) +
+        1
+    );
+    for (let page = (params.page ?? 1) - 1; page >= firstPage; page--) {
       const previous = queryClient.getQueryData(
         advancedSearchKeys.results({ ...params, page })
       );
@@ -90,7 +96,9 @@ export const useAdvancedSearch = () => {
     if (!pages.length) return undefined;
     // Reuse cached pages on a view switch or return from a detail page. The
     // table still receives only its current page; cards keep their loaded prefix.
-    return Array.from(new Map(pages.flat().map(row => [row.id, row])).values());
+    return Array.from(
+      new Map(pages.flat().map(row => [row.id, row])).values()
+    ).slice(-MAX_SEARCH_CARD_ROWS);
   }, [params, query.data, query.isPlaceholderData, queryClient]);
 
   // The legacy reducer returned isNewQuery to false on

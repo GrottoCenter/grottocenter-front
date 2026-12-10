@@ -1,8 +1,33 @@
+import {
+  SEARCH_FILTER_DEFAULTS,
+  SEARCH_PAGE_SIZE_OPTIONS
+} from './advancedSearchConfig';
+
 export const SEARCH_URL_KEY = 'gcSearch';
 export const SEARCH_VIEW_KEY = 'gcView';
 
 const isFilter = value =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
+
+const isFilterValue = (key, value, initialValue) => {
+  if (
+    ['hasFiles', 'cave.isDiving', 'isTouristic', 'dangerPollution'].includes(
+      key
+    )
+  )
+    return value === null || value === '' || typeof value === 'boolean';
+  if (typeof initialValue === 'string') return typeof value === 'string';
+  if (typeof initialValue === 'number')
+    return typeof value === 'number' && Number.isFinite(value);
+  if (value === null) return true;
+  if (key === 'massifs.id')
+    return typeof value === 'number' && Number.isFinite(value);
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every(number => typeof number === 'number' && Number.isFinite(number))
+  );
+};
 
 export const serializeSearch = params =>
   JSON.stringify({
@@ -23,6 +48,10 @@ export const restoreSearch = (
   defaultSize,
   lockedFilter = []
 ) => {
+  const filterDefaults = {
+    ...SEARCH_FILTER_DEFAULTS[entity],
+    ...initialFilter
+  };
   const initial = {
     entity,
     query: '',
@@ -48,7 +77,7 @@ export const restoreSearch = (
     typeof parsed.matchAllFields !== 'boolean' ||
     !Number.isSafeInteger(parsed.page) ||
     parsed.page < 1 ||
-    ![20, 100, 200].includes(parsed.size) ||
+    !SEARCH_PAGE_SIZE_OPTIONS.includes(parsed.size) ||
     typeof parsed.sort !== 'string' ||
     (parsed.sort !== '' && !/^[\w.]+:(asc|desc)$/.test(parsed.sort))
   ) {
@@ -64,8 +93,18 @@ export const restoreSearch = (
     sort: parsed.sort,
     entity,
     filter: {
-      ...parsed.filter,
-      ...Object.fromEntries(lockedFilter.map(key => [key, initialFilter[key]]))
+      ...Object.fromEntries(
+        Object.entries(parsed.filter).filter(
+          ([key, value]) =>
+            Object.hasOwn(filterDefaults, key) &&
+            isFilterValue(key, value, filterDefaults[key])
+        )
+      ),
+      ...Object.fromEntries(
+        lockedFilter
+          .filter(key => Object.hasOwn(filterDefaults, key))
+          .map(key => [key, filterDefaults[key]])
+      )
     }
   };
 };

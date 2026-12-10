@@ -6,6 +6,7 @@ import {
   getOrganizationTypeLabelId,
   ORGANIZATION_TYPE_VALUES
 } from '@/utils/organizationTypes';
+import { ORGANIZATION_SEARCH_FILTERS as initialFilterState } from '@/utils/advancedSearchConfig';
 import EntityTypeFilter from './EntityTypeFilter';
 
 import { startAdvancedSearch, resetAdvancedSearch } from '../../../hooks';
@@ -31,15 +32,6 @@ const FILTER_LABELS = {
   country: 'Country',
   postalCode: 'Postal code',
   region: 'Region'
-};
-
-const initialFilterState = {
-  type: DEFAULT_ORGANIZATION_TYPE,
-  city: '',
-  county: '',
-  country: '',
-  postalCode: '',
-  region: ''
 };
 
 const TYPE_OPTIONS = [

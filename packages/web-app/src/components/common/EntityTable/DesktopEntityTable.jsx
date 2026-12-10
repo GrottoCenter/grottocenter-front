@@ -376,6 +376,7 @@ const DesktopEntityTable = ({
   const containerRef = useRef(null);
   const scrollbarRef = useRef(null);
   const headerViewportRef = useRef(null);
+  const syncedScrollOffsets = useRef(new WeakMap());
   const [scrollMetrics, setScrollMetrics] = useState({
     width: 0,
     hasOverflow: false,
@@ -409,8 +410,6 @@ const DesktopEntityTable = ({
           ? previous
           : next
       );
-      if (scrollbarRef.current)
-        scrollbarRef.current.scrollLeft = container.scrollLeft;
       if (headerViewportRef.current)
         headerViewportRef.current.scrollLeft = container.scrollLeft;
     };
@@ -426,12 +425,25 @@ const DesktopEntityTable = ({
     return () => observer.disconnect();
   }, [compact, toolbarHeight, isLoading, columnLayoutKey, onSelected]);
 
+  useEffect(() => {
+    if (showTopScrollbar && scrollbarRef.current && containerRef.current)
+      scrollbarRef.current.scrollLeft = containerRef.current.scrollLeft;
+  }, [showTopScrollbar]);
+
   const syncScroll = (event, targetRef) => {
+    const source = event.currentTarget;
+    const offset = source.scrollLeft;
+    const isSyncedEvent = syncedScrollOffsets.current.get(source) === offset;
+    syncedScrollOffsets.current.delete(source);
+    // Ignore queued events from our own writes so they cannot undo a newer scroll.
+    if (isSyncedEvent) return;
     const target = targetRef.current;
-    if (target && target.scrollLeft !== event.currentTarget.scrollLeft)
-      target.scrollLeft = event.currentTarget.scrollLeft;
+    if (target && target.scrollLeft !== offset) {
+      syncedScrollOffsets.current.set(target, offset);
+      target.scrollLeft = offset;
+    }
     if (headerViewportRef.current)
-      headerViewportRef.current.scrollLeft = event.currentTarget.scrollLeft;
+      headerViewportRef.current.scrollLeft = offset;
   };
 
   const entityConfig = entitiesConfig[entityType ?? 'placeholder'];

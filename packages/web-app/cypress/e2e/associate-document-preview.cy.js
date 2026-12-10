@@ -128,7 +128,7 @@ describe('Previewing a document before association', () => {
     cy.contains('button', 'Associate 0 documents').should('be.disabled');
 
     cy.clock(null, ['setTimeout', 'clearTimeout']);
-    cy.contains('button', 'Preview document')
+    cy.contains('[data-result-id]', 'Preview document')
       .find('input[type="checkbox"]')
       .trigger('touchstart', {
         force: true,
@@ -138,14 +138,14 @@ describe('Previewing a document before association', () => {
     cy.contains('[role="dialog"]', 'Detailed document view').should(
       'not.exist'
     );
-    cy.contains('button', 'Preview document')
+    cy.contains('[data-result-id]', 'Preview document')
       .find('input[type="checkbox"]')
       .trigger('touchend', { force: true });
-    cy.contains('button', 'Preview document')
+    cy.contains('[data-result-id]', 'Preview document')
       .find('input[type="checkbox"]')
       .click({ force: true });
     cy.contains('button', 'Associate 1 document').should('be.enabled');
-    cy.contains('button', 'Preview document')
+    cy.contains('[data-result-id]', 'Preview document')
       .find('input[type="checkbox"]')
       .click({ force: true });
     cy.clock().invoke('restore');
@@ -218,14 +218,12 @@ describe('Previewing a document before association', () => {
     cy.contains('tr', 'Document awaiting re-validation')
       .find('[data-testid="document-validation-badge"]')
       .should('have.length', 1)
-      .and('have.class', 'MuiChip-colorInfo');
+      .and('have.attr', 'aria-label', 'Awaiting re-validation');
     cy.contains('tr', 'Pending document')
       .find('[data-testid="document-validation-badge"]')
       .should('have.length', 1)
-      .and('have.class', 'MuiChip-colorWarning');
-    cy.contains('tr', 'Pending document')
-      .should('contain.text', 'Awaiting validation')
-      .click();
+      .and('have.attr', 'aria-label', 'Awaiting validation');
+    cy.contains('tr', 'Pending document').click();
     cy.wait('@getPendingDocument');
     cy.contains('[role="dialog"]', 'Detailed document view').should(
       'contain.text',
@@ -237,14 +235,13 @@ describe('Previewing a document before association', () => {
     cy.contains('button', 'Associate 0 documents').should('be.disabled');
 
     cy.get('[aria-label="Card view"]').filter(':visible').first().click();
-    cy.contains('button', 'Pending document')
-      .should('contain.text', 'Awaiting validation')
+    cy.contains('[data-result-id]', 'Pending document')
       .find('input[type="checkbox"]')
       .click();
-    cy.contains('button', 'Document awaiting re-validation')
+    cy.contains('[data-result-id]', 'Document awaiting re-validation')
       .find('[data-testid="document-validation-badge"]')
       .should('have.length', 1)
-      .and('contain.text', 'Awaiting re-validation');
+      .and('have.attr', 'aria-label', 'Awaiting re-validation');
     cy.contains('button', 'Associate 1 document').click();
     cy.wait('@associatePendingDocument');
   });

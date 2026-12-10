@@ -7,6 +7,7 @@ import {
 import PropTypes from 'prop-types';
 
 import productionQueryClient from '@/conf/queryClient';
+import { advancedSearchKeys } from '@/api/queryKeys';
 import { createTestQueryClient } from '../../test/renderWithProviders';
 import {
   useAdvancedSearch,
@@ -37,6 +38,8 @@ describe('useAdvancedSearch (module singleton semantics)', () => {
   });
 
   afterEach(() => {
+    cleanup();
+    queryClient.clear();
     resetAdvancedSearch();
     vi.restoreAllMocks();
   });
@@ -163,6 +166,59 @@ describe('useAdvancedSearch (module singleton semantics)', () => {
       expect(result.current.data).toEqual(secondPage);
     });
     expect(result.current.isPlaceholderData).toBe(false);
+  });
+
+  it('retains earlier cards after more than a minute on a detail page', async () => {
+    const params = { entity: 'documents', page: 1, size: 20 };
+    apiClient.apiPost.mockImplementation((_url, request) =>
+      Promise.resolve({ results: [{ id: request.page }] })
+    );
+    const wrapper = makeWrapper(queryClient);
+    const first = renderHook(() => useAdvancedSearch(), { wrapper });
+    act(() => startAdvancedSearch(params));
+    await waitFor(() => expect(first.result.current.isSuccess).toBe(true));
+    vi.useFakeTimers();
+    act(() => refineAdvancedSearch({ ...params, page: 2 }));
+    await act(async () => vi.advanceTimersByTimeAsync(10));
+    first.unmount();
+    await act(async () => vi.advanceTimersByTimeAsync(61 * 1000));
+    expect(
+      queryClient.getQueryData(advancedSearchKeys.results(params))
+    ).toEqual({
+      results: [{ id: 1 }]
+    });
+    vi.useRealTimers();
+    const returned = renderHook(() => useAdvancedSearch(), { wrapper });
+    expect(returned.result.current.loadedResults).toEqual([
+      { id: 1 },
+      { id: 2 }
+    ]);
+  });
+
+  it('bounds cached page reconstruction and preserves the current page within 600 cards', () => {
+    const params = { entity: 'documents', page: 100, size: 200 };
+    for (const page of [97, 98, 99, 100]) {
+      queryClient.setQueryData(
+        advancedSearchKeys.results({ ...params, page }),
+        {
+          results: Array.from({ length: 200 }, (_, index) => ({
+            id: page * 200 + index
+          }))
+        }
+      );
+    }
+    const getQueryData = vi.spyOn(queryClient, 'getQueryData');
+    startAdvancedSearch(params);
+    const { result } = renderHook(() => useAdvancedSearch(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    expect(result.current.loadedResults).toHaveLength(600);
+    expect(result.current.loadedResults[0].id).toBe(98 * 200);
+    expect(result.current.loadedResults.at(-1).id).toBe(100 * 200 + 199);
+    expect(getQueryData.mock.calls.map(([key]) => key)).toEqual([
+      advancedSearchKeys.results({ ...params, page: 99 }),
+      advancedSearchKeys.results({ ...params, page: 98 })
+    ]);
   });
 
   it('shares state across two independent consumers (singleton contract)', async () => {

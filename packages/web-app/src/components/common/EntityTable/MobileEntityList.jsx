@@ -17,6 +17,7 @@ import {
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import SearchOffIcon from '@mui/icons-material/SearchOff';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import { MAX_SEARCH_CARD_ROWS as MAX_ACCUMULATED_ROWS } from '@/utils/advancedSearchConfig';
 import AppLink from '../AppLink';
 import Translate from '../Translate';
 import { useLongPress } from '../../../hooks/useLongPress';
@@ -288,9 +289,6 @@ MobileEntityCard.propTypes = {
   onToggle: PropTypes.func,
   onRowClick: PropTypes.func
 };
-
-// ~600 cards ≈ 30 "Load more" clicks × 20 rows/page, capped to prevent DOM bloat on mobile.
-const MAX_ACCUMULATED_ROWS = 600;
 
 const MobileEntityList = ({
   rows,

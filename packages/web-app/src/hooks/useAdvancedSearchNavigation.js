@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -44,40 +44,59 @@ const useAdvancedSearchNavigation = (
   const viewMode = ['cards', 'table'].includes(requestedView)
     ? requestedView
     : defaultView;
+  const currentLocation = useRef(location);
+  currentLocation.current = location;
 
   useEffect(() => {
     const previous = getAdvancedSearchState().params;
+    if (
+      previous?.entity === entityType &&
+      serializeSearch(previous) === serializeSearch(restored)
+    )
+      return;
     const isSameQuery =
       previous?.entity === entityType &&
       previous.query === restored.query &&
-      JSON.stringify(previous.filter ?? {}) ===
-        JSON.stringify(restored.filter) &&
+      serializeSearch({ filter: previous.filter }) ===
+        serializeSearch({ filter: restored.filter }) &&
       (previous.matchAllFields ?? true) === restored.matchAllFields;
     if (isSameQuery) refineAdvancedSearch(restored);
     else startAdvancedSearch(restored);
+  }, [entityType, restored]);
 
-    return subscribeAdvancedSearch(({ params }) => {
-      if (params?.entity !== entityType) return;
-      const search = new URLSearchParams(location.search);
-      search.set(SEARCH_URL_KEY, serializeSearch(params));
-      search.set(SEARCH_VIEW_KEY, viewMode);
-      if (
-        search.toString() !== new URLSearchParams(location.search).toString()
-      ) {
-        navigate(
-          { pathname: location.pathname, search: `?${search}` },
-          { replace: !new URLSearchParams(location.search).has(SEARCH_URL_KEY) }
+  useEffect(
+    () =>
+      subscribeAdvancedSearch(({ params }) => {
+        if (params?.entity !== entityType) return;
+        const { current } = currentLocation;
+        const applied = restoreSearch(
+          current.search,
+          entityType,
+          initialFilter,
+          getStoredRowsPerPage(),
+          lockedFilter
         );
-      }
-    });
-  }, [
-    entityType,
-    restored,
-    location.pathname,
-    location.search,
-    navigate,
-    viewMode
-  ]);
+        const isSameCriteria =
+          serializeSearch({ ...params, page: 1, size: 20, sort: '' }) ===
+          serializeSearch({ ...applied, page: 1, size: 20, sort: '' });
+        const search = new URLSearchParams(current.search);
+        search.set(SEARCH_URL_KEY, serializeSearch(params));
+        search.set(SEARCH_VIEW_KEY, viewMode);
+        if (
+          search.toString() !== new URLSearchParams(current.search).toString()
+        ) {
+          navigate(
+            { pathname: current.pathname, search: `?${search}` },
+            {
+              replace:
+                isSameCriteria ||
+                !new URLSearchParams(current.search).has(SEARCH_URL_KEY)
+            }
+          );
+        }
+      }),
+    [entityType, initialFilter, lockedFilter, navigate, viewMode]
+  );
 
   const onViewModeChange = nextView => {
     const search = new URLSearchParams(location.search);

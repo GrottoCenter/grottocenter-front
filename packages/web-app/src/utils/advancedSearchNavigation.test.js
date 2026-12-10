@@ -60,3 +60,61 @@ it.each(['{', '{"page":-2}', JSON.stringify({ ...params, size: 100000 })])(
     warn.mockRestore();
   }
 );
+
+it('discards unknown keys and invalid values without losing valid criteria or locked references', () => {
+  const filter = {
+    title: { unexpected: 'object' },
+    hasFiles: false,
+    'authors.nickname': ['invalid'],
+    unsupported: true
+  };
+  expect(
+    restoreSearch(
+      `?gcSearch=${encodeURIComponent(serializeSearch({ ...params, filter }))}`,
+      'documents',
+      { 'authors.nickname': 'Locked author' },
+      20,
+      ['authors.nickname', 'unsupported']
+    ).filter
+  ).toEqual({ hasFiles: false, 'authors.nickname': 'Locked author' });
+});
+
+it('restores nullable booleans, finite numeric values and two-number entrance ranges', () => {
+  const filter = {
+    'cave.isDiving': false,
+    'cave.depth': [0, 100],
+    'commentsRating.caving': [2, 8],
+    'massifs.id': 42,
+    dataQuality: [0, 80],
+    isTouristic: null,
+    dangerPollution: 'false',
+    'cave.length': [1, 'invalid']
+  };
+  expect(
+    restoreSearch(
+      `?gcSearch=${encodeURIComponent(serializeSearch({ ...params, filter }))}`,
+      'entrances',
+      {},
+      20
+    ).filter
+  ).toEqual({
+    'cave.isDiving': false,
+    'cave.depth': [0, 100],
+    'commentsRating.caving': [2, 8],
+    'massifs.id': 42,
+    dataQuality: [0, 80],
+    isTouristic: null
+  });
+});
+
+it('validates ranges even when a contextual default is already a range', () => {
+  const filter = { 'cave.depth': { unexpected: 'object' } };
+  expect(
+    restoreSearch(
+      `?gcSearch=${encodeURIComponent(serializeSearch({ ...params, filter }))}`,
+      'entrances',
+      { 'cave.depth': [0, 100] },
+      20
+    ).filter
+  ).toEqual({});
+});

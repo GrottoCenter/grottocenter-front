@@ -115,25 +115,23 @@ describe('Entrance coordinate columns', () => {
       }
     });
     cy.wait('@search');
-    cy.get('button[aria-label="Card view"]').click();
+    cy.get('[data-result-id]').should('be.visible');
     selectCoordinates('Data');
 
     cy.get('a[href="/ui/entrances/42"]')
+      .closest('[data-result-id]')
       .should('contain.text', '45.123456789')
       .and('contain.text', '-0.123456789')
       .and('contain.text', '-120');
-    cy.get('a[href="/ui/entrances/43"]').should(
-      'contain.text',
-      'Latitude0Longitude0Altitude0'
-    );
-    cy.get('a[href="/ui/entrances/44"]').should(
-      'contain.text',
-      'Latitude-Longitude-Altitude1800'
-    );
-    cy.get('a[href="/ui/entrances/45"]').should(
-      'contain.text',
-      'Latitude-Longitude-Altitude-'
-    );
+    cy.get('a[href="/ui/entrances/43"]')
+      .closest('[data-result-id]')
+      .should('contain.text', 'Latitude0Longitude0Altitude0');
+    cy.get('a[href="/ui/entrances/44"]')
+      .closest('[data-result-id]')
+      .should('contain.text', 'Latitude-Longitude-Altitude1800');
+    cy.get('a[href="/ui/entrances/45"]')
+      .closest('[data-result-id]')
+      .should('contain.text', 'Latitude-Longitude-Altitude-');
     cy.get('button[aria-label="Export"]').click();
     cy.contains('[role="menuitem"]', /^CSV$/).click();
     assertCsvRequest();

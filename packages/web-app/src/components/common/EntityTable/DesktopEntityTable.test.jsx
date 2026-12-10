@@ -301,9 +301,10 @@ describe('DesktopEntityTable - Controlled selection', () => {
 });
 
 describe('DesktopEntityTable - Sticky header', () => {
-  it('remeasures individual columns when their widths change', () => {
-    let resize;
-    const observe = vi.fn();
+  let resize;
+  const observe = vi.fn();
+  beforeEach(() => {
+    observe.mockClear();
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -316,6 +317,10 @@ describe('DesktopEntityTable - Sticky header', () => {
         disconnect = vi.fn();
       }
     );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('remeasures individual columns when their widths change', () => {
     renderTable();
     const sizingCell = document.querySelector('[data-results-scroll] th');
     expect(observe).toHaveBeenCalledWith(sizingCell);
@@ -331,7 +336,6 @@ describe('DesktopEntityTable - Sticky header', () => {
       width: '230px'
     });
     bounds.mockRestore();
-    vi.unstubAllGlobals();
   });
 
   it('does not offset an embedded compact table header', () => {
@@ -389,11 +393,19 @@ describe('DesktopEntityTable - Sticky header', () => {
       .getByRole('table')
       .querySelector('[data-results-scroll]');
     scrollbar.scrollLeft = 180;
+    // Firefox can deliver a resize before the pending scrollbar scroll event.
+    act(() => resize());
+    expect(scrollbar.scrollLeft).toBe(180);
     fireEvent.scroll(scrollbar);
     expect(container.scrollLeft).toBe(180);
     container.scrollLeft = 300;
     fireEvent.scroll(container);
     expect(scrollbar.scrollLeft).toBe(300);
+    container.scrollLeft = 0;
+    fireEvent.scroll(scrollbar);
+    expect(container.scrollLeft).toBe(0);
+    fireEvent.scroll(container);
+    expect(scrollbar.scrollLeft).toBe(0);
     width.mockRestore();
     viewport.mockRestore();
   });

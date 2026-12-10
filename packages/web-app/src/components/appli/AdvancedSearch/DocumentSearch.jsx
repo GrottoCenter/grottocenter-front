@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box } from '@mui/material';
+import { DOCUMENT_SEARCH_FILTERS as initialFilterState } from '@/utils/advancedSearchConfig';
 import {
   useDocumentTypes,
   useSubjects,
@@ -66,31 +67,6 @@ const FILTER_LABELS = {
 
 // Fields whose stored value is itself a translation key (e.g. document type name, subject code)
 const TRANSLATABLE_VALUE_FIELDS = new Set(['type', 'subjects.code']);
-
-const initialFilterState = {
-  title: '',
-  description: '',
-  type: '',
-  hasFiles: '',
-  'subjects.code': '',
-  identifierType: '',
-  identifier: '',
-  importSource: '',
-  importId: '',
-  datePublication: '',
-  'iso3166.iso': '',
-  license: '',
-  pages: '',
-  'authors.nickname': '',
-  'authorsOrganization.name': '',
-  'editor.name': '',
-  'library.name': '',
-  issue: '',
-  'parent.title': '',
-  'cave.name': '',
-  'entrances.name': '',
-  'massifs.name': ''
-};
 
 const SubjectEntry = ({ subject }) => {
   const { formatMessage } = useIntl();

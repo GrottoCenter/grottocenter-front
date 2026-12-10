@@ -34,12 +34,8 @@ const useSearchScrollRestoration = (scrollerRef, restorationKey) => {
         element =>
           element.closest('[data-result-id]')?.dataset.resultId === resultId
       );
-      // Wait for asynchronous rows before restoring the actual page scroller.
-      if (
-        scroller.scrollHeight - scroller.clientHeight < saved.top &&
-        !scroller.querySelector('[data-result-id]')
-      )
-        return;
+      // The loading marker settles even for an empty page: do not wait for a
+      // result row that will never appear before recording future positions.
       scroller.scrollTo({ top: saved.top, behavior: 'instant' });
       const table = scroller.querySelector('[data-results-scroll]');
       if (table) {
