@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Marker, useMap } from 'react-leaflet';
 import * as L from 'leaflet';
@@ -24,8 +24,18 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
   const map = useMap();
   const { formatMessage } = useIntl();
   const [menu, setMenu] = useState(null);
+  const pendingActivation = useRef(null);
   const selectedMarker = markers.find(marker => marker.id === menu?.id);
   const label = formatMessage({ id: 'Personal marker' });
+
+  useEffect(() => {
+    const container = map.getContainer();
+    const cancelActivation = () => {
+      pendingActivation.current = null;
+    };
+    container.addEventListener('focusout', cancelActivation);
+    return () => container.removeEventListener('focusout', cancelActivation);
+  }, [map]);
 
   const handleOpen = (event, marker) => {
     event.originalEvent?.preventDefault();
@@ -64,11 +74,23 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
               if (!isActivationKey(event)) return;
               event.originalEvent.preventDefault();
               L.DomEvent.stopPropagation(event);
+              if (!event.originalEvent.repeat) {
+                pendingActivation.current = {
+                  id: marker.id,
+                  key: event.originalEvent.key
+                };
+              }
             },
             keyup: event => {
-              // Open after keydown so Space cannot activate the focused menu
-              // item when the menu takes focus.
-              if (isActivationKey(event)) handleOpen(event, marker);
+              const activation = pendingActivation.current;
+              // Focus can return here while a menu item is handling Enter.
+              if (
+                activation?.id !== marker.id ||
+                activation.key !== event.originalEvent.key
+              )
+                return;
+              pendingActivation.current = null;
+              handleOpen(event, marker);
             }
           }}
         />

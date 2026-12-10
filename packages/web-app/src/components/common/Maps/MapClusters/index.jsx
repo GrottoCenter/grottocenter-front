@@ -324,7 +324,11 @@ const HydratedMap = ({
       lng: marker.lng,
       personalMarkerId: marker.id
     });
-    await onBeforePersonalMarkerConversion?.(map.getCenter(), map.getZoom());
+    try {
+      await onBeforePersonalMarkerConversion?.(map.getCenter(), map.getZoom());
+    } catch {
+      // Saving the viewport is best effort. The form only needs the marker.
+    }
     navigate(`/ui/entity/add/entrance?${params}`);
   };
 

@@ -129,6 +129,12 @@ describe('Personal markers', () => {
       cy.press(Cypress.Keyboard.Keys.ESC);
       cy.get('[data-testid="personal-marker-delete"]').should('not.exist');
     });
+    // Focus can return to the marker before a menu item's Enter is released.
+    icon().parent().should('be.focused').trigger('keyup', {
+      eventConstructor: 'KeyboardEvent',
+      key: 'Enter'
+    });
+    cy.get('[data-testid="personal-marker-delete"]').should('not.exist');
     icon().parent().rightclick();
     cy.get('[data-testid="personal-marker-delete"]').should('be.visible');
     cy.get('[data-testid="personal-marker-place"]').should('not.exist');
@@ -201,6 +207,25 @@ describe('Personal markers', () => {
     expectRestoredViewport();
     cy.get(filterToggle).click();
     cy.get(filter).should('not.be.checked');
+  });
+
+  it('opens the conversion form when saving the map viewport fails', () => {
+    visitMap();
+    placeMarker();
+    cy.window().then(win => {
+      const replaceState = win.history.replaceState.bind(win.history);
+      cy.stub(win.history, 'replaceState')
+        .callsFake((state, title, url) => {
+          if (typeof url === 'string' && url.startsWith('/ui/map/')) {
+            throw new Error('Unable to replace the map history entry');
+          }
+          return replaceState(state, title, url);
+        })
+        .as('saveViewport');
+    });
+    convertMarker();
+    cy.get('@saveViewport').should(stub => expect(stub.threw()).to.eq(true));
+    cy.get('input[name="entrance.latitude"]').should('be.visible');
   });
 
   [false, true].forEach(fails => {
