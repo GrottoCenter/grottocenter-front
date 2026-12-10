@@ -22,6 +22,7 @@ import {
   ContentCopy,
   FileDownload,
   LocationOn,
+  PushPin,
   Tune
 } from '@mui/icons-material';
 import { useDispatch, useSelector } from 'react-redux';
@@ -31,7 +32,10 @@ import { matchesEntranceMarker } from '@/utils/entranceMapFilters';
 import useEntranceClusters from '@/hooks/useEntranceClusters';
 import useEntranceFilters from '@/hooks/useEntranceFilters';
 import useProjections from '@/hooks/queries/useProjections';
+import usePersonalMarkers from '@/hooks/usePersonalMarkers';
 import { captureMapExportSelection } from '@/utils/mapEntranceExport';
+import PersonalMarkersLayer from '../common/PersonalMarkers/PersonalMarkersLayer';
+import { PERSONAL_MARKER_COLOR } from '../common/PersonalMarkers/personalMarkerIcon';
 import GeocodingControl from '../common/GeocodingControl';
 import MapTour from './MapTour';
 import DataDisplayControl, { layerTypes } from './DataDisplayControl';
@@ -107,6 +111,11 @@ const HydratedMap = ({
   const dispatch = useDispatch();
   const projections = useProjections();
   const userId = useSelector(state => state.login.authTokenDecoded?.id ?? null);
+  const {
+    markers: personalMarkers,
+    addMarker,
+    removeMarker
+  } = usePersonalMarkers(isAuth ? userId : null);
   const [contextCoords, setContextCoords] = useState(null);
   const [contextMenuAnchor, setContextMenuAnchor] = useState(null);
   const [pendingEntranceUrl, setPendingEntranceUrl] = useState(null);
@@ -285,6 +294,31 @@ const HydratedMap = ({
     setContextCoords(null);
   }, [contextCoords, setWaypoint]);
 
+  const handlePlacePersonalMarker = () => {
+    try {
+      addMarker({ lat: contextCoords.lat, lng: contextCoords.lng });
+      setContextCoords(null);
+    } catch {
+      onError(formatMessage({ id: 'personalMarkers.storageError' }));
+    }
+  };
+
+  const handleDeletePersonalMarker = id => {
+    try {
+      removeMarker(id);
+      return true;
+    } catch {
+      onError(formatMessage({ id: 'personalMarkers.storageError' }));
+      return false;
+    }
+  };
+
+  const handleConvertPersonalMarker = marker => {
+    navigate(
+      `/ui/entity/add/entrance?lat=${marker.lat}&lng=${marker.lng}&personalMarkerId=${encodeURIComponent(marker.id)}`
+    );
+  };
+
   // Stable handler: react-leaflet's useMapEvent leaks the previous listener
   // whenever the callback identity changes, so an inline arrow would
   // accumulate one Leaflet listener per render.
@@ -457,6 +491,15 @@ const HydratedMap = ({
       />
       <MassifPolygons massifs={showMassifPolygons ? massifPolygons : []} />
       <PopupTargetHandler popupTarget={popupTarget} />
+      {isAuth && userId != null && (
+        <PersonalMarkersLayer
+          key={userId}
+          markers={personalMarkers}
+          isOnline={isOnline}
+          onDelete={handleDeletePersonalMarker}
+          onConvert={handleConvertPersonalMarker}
+        />
+      )}
       {/* HydratedMap is always rendered inside CustomMapContainer's
           MapLocationProvider, so WaypointNavigation needs no provider of its
           own — the provider only starts subscribing on the first
@@ -530,6 +573,21 @@ const HydratedMap = ({
             </ListItemText>
           </MenuItem>
         </OfflineDisabled>
+        {isAuth && userId != null && (
+          <MenuItem
+            onClick={handlePlacePersonalMarker}
+            data-testid="personal-marker-place"
+            sx={{ minHeight: 44 }}>
+            <ListItemIcon>
+              <PushPin fontSize="small" sx={{ color: PERSONAL_MARKER_COLOR }} />
+            </ListItemIcon>
+            <ListItemText
+              primary={formatMessage({ id: 'Place a personal marker here' })}
+              secondary={formatMessage({ id: 'personalMarkers.localNotice' })}
+              sx={{ maxWidth: 300, whiteSpace: 'normal' }}
+            />
+          </MenuItem>
+        )}
         {isTouch && (
           <MenuItem onClick={handlePlaceWaypoint}>
             <ListItemIcon>

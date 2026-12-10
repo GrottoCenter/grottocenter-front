@@ -31,11 +31,14 @@ const invalidateEntranceAndMap = (queryClient, response) => {
   }
 };
 
-export const useCreateEntrance = () => {
+export const useCreateEntrance = ({ onSuccess } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: data => apiPost(postCreateEntranceUrl, data),
-    onSuccess: response => invalidateEntranceAndMap(queryClient, response)
+    onSuccess: response => {
+      invalidateEntranceAndMap(queryClient, response);
+      onSuccess?.(response);
+    }
   });
 };
 

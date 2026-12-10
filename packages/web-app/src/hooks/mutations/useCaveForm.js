@@ -37,7 +37,7 @@ export const useUpdateCave = () => {
 // cave first, then attach the entrance to the returned id. Not a real
 // server endpoint — a client-side chain the old thunk carried; kept here
 // so the form still calls one hook.
-export const useCreateCaveAndEntrance = () => {
+export const useCreateCaveAndEntrance = ({ onSuccess } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ caveData, entranceData }) => {
@@ -62,6 +62,7 @@ export const useCreateCaveAndEntrance = () => {
         invalidateAll('entrances');
         invalidateAll('networks');
       }
+      onSuccess?.(entrance);
     }
   });
 };
