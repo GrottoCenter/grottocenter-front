@@ -2499,8 +2499,6 @@
   "Personal information": "Informations personnelles",
   "Personal marker": "Marqueur personnel",
   "personalMarkers.cleanupError": "L'entrée a été créée, mais le marqueur personnel n'a pas pu être supprimé. Supprimez-le depuis la carte.",
-  "personalMarkers.localNotice": "Stocké uniquement dans ce navigateur, sans synchronisation avec votre compte.",
-  "personalMarkers.storageError": "Impossible d'enregistrer vos marqueurs. Vérifiez que le stockage du navigateur est disponible et réessayez.",
   "Persons": "Personnes",
   "Peru": "Pérou",
   "Philippines": "Philippines",

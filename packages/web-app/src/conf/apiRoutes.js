@@ -23,6 +23,8 @@ export const organizationAvatarUrl = id =>
 export const changePasswordUrl = `${API_BASE_PATH}/account/password`;
 export const changeEmailUrl = `${API_BASE_PATH}/account/email`;
 export const notificationPreferencesUrl = `${API_BASE_PATH}/account/notifications`;
+export const personalMarkersUrl = `${API_BASE_PATH}/account/personal-markers`;
+export const personalMarkerUrl = id => `${personalMarkersUrl}/${id}`;
 export const loginUrl = `${API_BASE_PATH}/login`;
 export const logoutUrl = `${API_BASE_PATH}/logout`;
 export const signUpUrl = `${API_BASE_PATH}/signup`;

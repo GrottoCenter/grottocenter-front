@@ -20,7 +20,13 @@ import personalMarkerIcon from './personalMarkerIcon';
 const isActivationKey = ({ originalEvent }) =>
   originalEvent.key === 'Enter' || originalEvent.key === ' ';
 
-const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
+const PersonalMarkersLayer = ({
+  markers,
+  isOnline,
+  isDeleting,
+  onDelete,
+  onConvert
+}) => {
   const map = useMap();
   const { formatMessage } = useIntl();
   const [menu, setMenu] = useState(null);
@@ -108,9 +114,6 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
           <Typography variant="subtitle1" sx={{ fontWeight: 'fontWeightBold' }}>
             {label}
           </Typography>
-          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {formatMessage({ id: 'personalMarkers.localNotice' })}
-          </Typography>
         </Box>
         <Divider component="li" />
         <OfflineDisabled fullWidth>
@@ -130,15 +133,18 @@ const PersonalMarkersLayer = ({ markers, isOnline, onDelete, onConvert }) => {
             </ListItemText>
           </MenuItem>
         </OfflineDisabled>
-        <MenuItem
-          data-testid="personal-marker-delete"
-          onClick={handleDelete}
-          sx={{ minHeight: { xs: 44, sm: 44 } }}>
-          <ListItemIcon>
-            <DeleteForeverIcon color="error" fontSize="small" />
-          </ListItemIcon>
-          <ListItemText>{formatMessage({ id: 'Delete' })}</ListItemText>
-        </MenuItem>
+        <OfflineDisabled fullWidth>
+          <MenuItem
+            data-testid="personal-marker-delete"
+            disabled={!isOnline || isDeleting}
+            onClick={handleDelete}
+            sx={{ minHeight: { xs: 44, sm: 44 } }}>
+            <ListItemIcon>
+              <DeleteForeverIcon color="error" fontSize="small" />
+            </ListItemIcon>
+            <ListItemText>{formatMessage({ id: 'Delete' })}</ListItemText>
+          </MenuItem>
+        </OfflineDisabled>
       </Menu>
     </>
   );
@@ -153,6 +159,7 @@ PersonalMarkersLayer.propTypes = {
     })
   ).isRequired,
   isOnline: PropTypes.bool.isRequired,
+  isDeleting: PropTypes.bool.isRequired,
   onDelete: PropTypes.func.isRequired,
   onConvert: PropTypes.func.isRequired
 };

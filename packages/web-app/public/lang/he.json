@@ -2499,8 +2499,6 @@
   "Personal information": "מידע אישי",
   "Personal marker": "סמן אישי",
   "personalMarkers.cleanupError": "הכניסה נוצרה, אך לא ניתן היה להסיר את הסמן האישי. יש למחוק אותו מהמפה.",
-  "personalMarkers.localNotice": "נשמר רק בדפדפן זה, ללא סנכרון עם החשבון שלך.",
-  "personalMarkers.storageError": "לא ניתן לשמור את הסמנים שלך. יש לבדוק שאחסון הדפדפן זמין ולנסות שוב.",
   "Persons": "אנשים",
   "Peru": "פרו",
   "Philippines": "פיליפינים",
