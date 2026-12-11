@@ -15,6 +15,8 @@ it.each(['missing', 'valid', 'expired'])(
       exp: Math.floor(Date.now() / 1000) + (state === 'valid' ? 3600 : -3600)
     };
     const token = `header.${btoa(JSON.stringify(decoded))}.signature`;
+    const snapshotKey = 'grottocenter_personalMarkers_v3_1';
+    localStorage.setItem(snapshotKey, '[]');
     if (state !== 'missing') localStorage.setItem(authTokenName, token);
     const { default: reducer } = await import('./LoginReducer');
     const login = reducer(undefined, { type: '@@INIT' });
@@ -22,6 +24,9 @@ it.each(['missing', 'valid', 'expired'])(
       state === 'valid' ? { Authorization: `Bearer ${token}` } : undefined
     );
     expect(login.authTokenDecoded).toEqual(state === 'valid' ? decoded : null);
+    expect(localStorage.getItem(snapshotKey)).toBe(
+      state === 'expired' ? null : '[]'
+    );
     if (state === 'expired')
       expect(localStorage.getItem(authTokenName)).toBeNull();
   }
