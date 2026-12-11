@@ -2499,8 +2499,6 @@
   "Personal information": "Informació personal",
   "Personal marker": "Marcador personal",
   "personalMarkers.cleanupError": "S'ha creat l'entrada, però no s'ha pogut eliminar el marcador personal. Suprimeix-lo del mapa.",
-  "personalMarkers.localNotice": "Desat només en aquest navegador, sense sincronitzar amb el teu compte.",
-  "personalMarkers.storageError": "No s'han pogut desar els marcadors. Comprova que l'emmagatzematge del navegador estigui disponible i torna-ho a provar.",
   "Persons": "Persones",
   "Peru": "Perú",
   "Philippines": "Filipines",

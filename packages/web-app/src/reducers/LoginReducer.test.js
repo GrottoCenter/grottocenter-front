@@ -1,3 +1,4 @@
+import { FETCH_LOGIN_SUCCESS, LOGOUT } from '@/actions/Login';
 import { authTokenName } from '@/conf/config';
 
 afterEach(() => {
@@ -25,3 +26,29 @@ it.each(['missing', 'valid', 'expired'])(
       expect(localStorage.getItem(authTokenName)).toBeNull();
   }
 );
+
+it('clears only the signing-out account’s synced marker snapshots', async () => {
+  const { default: reducer } = await import('./LoginReducer');
+  const login = reducer(undefined, {
+    type: FETCH_LOGIN_SUCCESS,
+    token: 'token',
+    tokenDecoded: { id: 1 }
+  });
+  const accountKeys = [
+    'grottocenter_personalMarkers_v3_1',
+    'grottocenter_personalMarkers_v3-pr-1702_1'
+  ];
+  const otherKeys = [
+    'grottocenter_personalMarkers_v3_11',
+    'grottocenter_personalMarkers_v3-pr-1702_2',
+    'grottocenter_personalMarkers_v1_1'
+  ];
+  [...accountKeys, ...otherKeys].forEach(key =>
+    localStorage.setItem(key, '[]')
+  );
+
+  reducer(login, { type: LOGOUT });
+
+  accountKeys.forEach(key => expect(localStorage.getItem(key)).toBeNull());
+  otherKeys.forEach(key => expect(localStorage.getItem(key)).toBe('[]'));
+});

@@ -67,11 +67,12 @@ const usePersonalMarkerMutation = (userId, request, update) => {
     onSuccess: async (result, value) => {
       // Discard any list request started before the write was confirmed.
       await queryClient.cancelQueries({ queryKey, exact: true });
-      if (!accountAuthorization(userId)) return;
+      const authorization = accountAuthorization(userId);
+      if (!authorization) return;
       const markers = queryClient.setQueryData(queryKey, current =>
         update(current ?? readPersonalMarkers(userId), result, value)
       );
-      cachePersonalMarkers(userId, markers);
+      cachePersonalMarkers(userId, markers, authorization);
       queryClient.invalidateQueries({ queryKey, exact: true });
     }
   });
@@ -80,9 +81,14 @@ const usePersonalMarkerMutation = (userId, request, update) => {
 export const useDeletePersonalMarker = userId =>
   usePersonalMarkerMutation(
     userId,
-    (id, signal) => {
+    async (id, signal) => {
       if (!isUuid(id)) throw new Error('Invalid personal marker ID');
-      return apiDelete(personalMarkerUrl(id), undefined, { signal });
+      try {
+        return await apiDelete(personalMarkerUrl(id), undefined, { signal });
+      } catch (error) {
+        if (error.status === 404) return null;
+        throw error;
+      }
     },
     (markers, _result, id) => markers.filter(marker => marker.id !== id)
   );
@@ -97,7 +103,7 @@ const usePersonalMarkers = userId => {
       );
       if (signal.aborted) throw new CancelledError();
       const latest = response.map(toMapMarker);
-      cachePersonalMarkers(userId, latest);
+      cachePersonalMarkers(userId, latest, accountAuthorization(userId));
       return latest;
     },
     enabled: userId != null && isOnline,

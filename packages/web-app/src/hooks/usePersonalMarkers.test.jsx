@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import PropTypes from 'prop-types';
 import { apiDelete, apiGet, apiPut } from '@/api/client';
 import { personalMarkerUrl } from '@/conf/apiRoutes';
+import { authTokenName } from '@/conf/config';
 import store from '@/store';
 import {
   cachePersonalMarkers,
@@ -31,6 +32,7 @@ vi.mock('@/store', () => ({
 }));
 
 const setAccount = id => {
+  localStorage.setItem(authTokenName, String(id));
   store.getState.mockReturnValue({
     login: {
       authTokenDecoded: { id },
@@ -63,7 +65,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 it('shows only the signed-in account’s saved markers when offline', () => {
-  cachePersonalMarkers(1, [marker]);
+  cachePersonalMarkers(1, [marker], 'Bearer 1');
   online.mockReturnValue(false);
   const { result, rerender } = renderMarkers();
   expect(result.current.markers).toEqual([marker]);
@@ -89,7 +91,7 @@ it('ignores previous local and queued marker formats', () => {
 });
 
 it('rejects offline edits without replaying them after reconnecting', async () => {
-  cachePersonalMarkers(1, [marker]);
+  cachePersonalMarkers(1, [marker], 'Bearer 1');
   online.mockReturnValue(false);
   const { result } = renderMarkers();
   apiGet.mockResolvedValue([serverMarker]);
@@ -123,6 +125,23 @@ it('keeps the most recently fetched list for a later offline visit', async () =>
       cache: 'no-store'
     }
   );
+});
+
+it('does not recreate the offline snapshot when another tab signs out during a fetch', async () => {
+  let respond;
+  apiGet.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        respond = resolve;
+      })
+  );
+  const { result } = renderMarkers();
+  await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(1));
+
+  localStorage.removeItem(authTokenName);
+  await act(async () => respond([serverMarker]));
+  await waitFor(() => expect(result.current.markers).toEqual([marker]));
+  expect(readPersonalMarkers(1)).toEqual([]);
 });
 
 it('applies confirmed writes even if the following list refresh fails', async () => {
@@ -186,8 +205,23 @@ it('leaves the displayed and cached list intact when deletion fails', async () =
   expect(apiDelete).toHaveBeenCalledTimes(1);
 });
 
+it('removes an already-deleted marker from the list and offline snapshot on 404', async () => {
+  apiGet
+    .mockResolvedValueOnce([serverMarker])
+    .mockRejectedValue(new TypeError('Network unavailable'));
+  apiDelete.mockRejectedValue(
+    Object.assign(new Error('Marker not found'), { status: 404 })
+  );
+  const { result } = renderMarkers();
+  await waitFor(() => expect(result.current.markers).toEqual([marker]));
+
+  await act(() => result.current.removeMarker(marker.id));
+  await waitFor(() => expect(result.current.markers).toEqual([]));
+  expect(readPersonalMarkers(1)).toEqual([]);
+});
+
 it('discards a list request started before a confirmed deletion', async () => {
-  cachePersonalMarkers(1, [marker]);
+  cachePersonalMarkers(1, [marker], 'Bearer 1');
   let respond;
   apiGet
     .mockImplementationOnce(

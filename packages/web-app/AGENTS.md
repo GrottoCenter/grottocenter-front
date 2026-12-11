@@ -720,14 +720,16 @@ Important:
 The general map uses React Query for personal markers. A versioned `localStorage`
 snapshot per account and preview supplies the last confirmed list when offline.
 Creating, deleting, and converting a marker require a connection. Confirmed
-writes update the displayed list and its offline snapshot. The service worker
-excludes this endpoint from its shared API cache.
+writes update the displayed list and its offline snapshot. An unreadable
+snapshot is ignored and invalid entries are skipped. The next confirmed list
+replaces the snapshot. Signing out clears that account's snapshots on the
+current origin. The service worker excludes this endpoint from its shared API
+cache.
 
-On placement, an unreadable record is backed up under the same account's key
-with a backup suffix before starting a fresh list. If the backup fails, the
-original value is preserved and placement reports a storage error. Marker
-conversion removes the source marker only after the entrance creation response
-includes an ID.
+Placement reuses the same client-generated UUID on retry so a repeated PUT
+does not create a duplicate. A DELETE returning 404 removes the already-absent
+marker from the displayed list and snapshot. Marker conversion deletes the
+source marker only after the entrance creation response includes an ID.
 
 ---
 

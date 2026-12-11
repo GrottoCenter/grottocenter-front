@@ -2499,8 +2499,6 @@
   "Personal information": "Personal information",
   "Personal marker": "Personal marker",
   "personalMarkers.cleanupError": "The entrance was created, but the personal marker could not be removed. Delete it from the map.",
-  "personalMarkers.localNotice": "Stored only in this browser, not synced to your account.",
-  "personalMarkers.storageError": "Unable to save your markers. Check that browser storage is available and try again.",
   "Persons": "Persons",
   "Peru": "Peru",
   "Philippines": "Philippines",
