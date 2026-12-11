@@ -717,10 +717,11 @@ Important:
 
 ### Personal map markers
 
-The general map stores personal markers in a versioned `localStorage` record
-per account and preview. Each marker stores its ID, latitude and longitude.
-Markers stay in the current browser profile and are available after signing back
-in to the same account. Account scoping controls what the app displays.
+The general map uses React Query for personal markers. A versioned `localStorage`
+snapshot per account and preview supplies the last confirmed list when offline.
+Creating, deleting, and converting a marker require a connection. Confirmed
+writes update the displayed list and its offline snapshot. The service worker
+excludes this endpoint from its shared API cache.
 
 On placement, an unreadable record is backed up under the same account's key
 with a backup suffix before starting a fresh list. If the backup fails, the

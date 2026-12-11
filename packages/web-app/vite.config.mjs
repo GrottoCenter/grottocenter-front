@@ -43,8 +43,12 @@ export default defineConfig(({ mode }) => {
   // useful responses (/account, /notifications, /entrances/{id}, …). Skipping
   // them here means map endpoints just hit the network (no offline value lost:
   // the exact viewport is never reproduced offline anyway).
+  // Personal markers use their own account-scoped offline storage. The generic
+  // Cache API cache is shared across accounts, even for Cache-Control: no-store.
   const apiPattern = apiOrigin
-    ? new RegExp(`^${escapeRegex(apiOrigin)}/api/(?!.*[?&]sw_lat=)`)
+    ? new RegExp(
+        `^${escapeRegex(apiOrigin)}/api/(?!v\\d+/account/personal-markers(?:[/?]|$))(?!.*[?&]sw_lat=)`
+      )
     : null;
   // A prod build without VITE_API_URL ships zero API caching. Surface it loudly
   // so a misconfigured pipeline doesn't quietly break offline support.

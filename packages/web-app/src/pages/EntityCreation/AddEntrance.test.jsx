@@ -1,14 +1,14 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { IntlProvider } from 'react-intl';
-import {
-  personalMarkersStorageKey,
-  parsePersonalMarkers
-} from '@/utils/personalMarkers';
 import messages from '@/../public/lang/en.json';
 import AddEntrance from './AddEntrance';
 
-const mocks = vi.hoisted(() => ({ userId: 1, onError: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  userId: 1,
+  onError: vi.fn(),
+  remove: vi.fn()
+}));
 vi.mock('react-redux', () => ({
   useSelector: selector =>
     selector({ login: { authTokenDecoded: { id: mocks.userId } } })
@@ -16,6 +16,11 @@ vi.mock('react-redux', () => ({
 vi.mock('@/hooks', () => ({
   usePermissions: () => ({ isAuth: true }),
   useNotification: () => ({ onError: mocks.onError })
+}));
+vi.mock('@/hooks/usePersonalMarkers', () => ({
+  useDeletePersonalMarker: accountId => ({
+    mutateAsync: id => mocks.remove(id, accountId)
+  })
 }));
 vi.mock('../../components/common/Layouts/Fixed/FixedContent', () => ({
   default: ({ content }) => content
@@ -38,14 +43,17 @@ vi.mock('../../components/appli/EntitiesForm', () => ({
   )
 }));
 
-const marker = { id: 'source', lat: 45, lng: 6 };
-const key = personalMarkersStorageKey(1);
-const renderPage = () =>
+const id = '820c5e87-b50b-4745-a042-3643ec0ff0ee';
+const renderPage = (
+  entry = {
+    pathname: '/add',
+    search: '?lat=45&lng=6',
+    state: { personalMarker: { id, accountId: 1 } }
+  }
+) =>
   render(
     <IntlProvider locale="en" messages={messages}>
-      <MemoryRouter
-        initialEntries={['/map', '/add?lat=45&lng=6&personalMarkerId=source']}
-        initialIndex={1}>
+      <MemoryRouter initialEntries={['/map', entry]} initialIndex={1}>
         <Routes>
           <Route path="/add" element={<AddEntrance />} />
           <Route path="/map" element={<p>Map</p>} />
@@ -57,58 +65,62 @@ const renderPage = () =>
 beforeEach(() => {
   mocks.userId = 1;
   mocks.onError.mockClear();
-  localStorage.clear();
-  localStorage.setItem(key, JSON.stringify({ version: 1, markers: [marker] }));
+  mocks.remove.mockReset().mockResolvedValue(null);
 });
-afterEach(() => vi.restoreAllMocks());
 
-it('prefills coordinates and keeps the marker on cancellation', () => {
+it('prefills coordinates and leaves the marker in place on cancellation', () => {
   renderPage();
   expect(screen.getByText('{"latitude":45,"longitude":6}')).toBeInTheDocument();
   fireEvent.click(screen.getByText('Cancel'));
   expect(screen.getByText('Map')).toBeInTheDocument();
-  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
+  expect(mocks.remove).not.toHaveBeenCalled();
 });
 
-it('keeps the marker and reports a cleanup failure when the response lacks an entrance ID', () => {
+it('keeps the marker when the creation response lacks an entrance ID', () => {
   renderPage();
   fireEvent.click(screen.getByText('No entrance'));
   expect(mocks.onError).toHaveBeenCalledWith(
     messages['personalMarkers.cleanupError']
   );
-  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
+  expect(mocks.remove).not.toHaveBeenCalled();
 });
 
-it('removes only the source marker after success', async () => {
-  const other = { id: 'other', lat: 46, lng: 7 };
-  localStorage.setItem(
-    key,
-    JSON.stringify({ version: 1, markers: [marker, other] })
-  );
-  renderPage();
-  fireEvent.click(screen.getByText('Success'));
-  await waitFor(() =>
-    expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([other])
-  );
+it('deletes the selected marker after a successful conversion without consulting local storage', async () => {
+  const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new Error('Blocked');
+  });
+  try {
+    renderPage();
+    fireEvent.click(screen.getByText('Success'));
+    await waitFor(() =>
+      expect(mocks.remove).toHaveBeenCalledExactlyOnceWith(id, 1)
+    );
+    expect(mocks.onError).not.toHaveBeenCalled();
+  } finally {
+    read.mockRestore();
+  }
 });
 
-it("does not remove another account's marker from a crafted URL", () => {
+it('keeps another account’s marker after switching accounts', () => {
   mocks.userId = 2;
   renderPage();
   fireEvent.click(screen.getByText('Success'));
-  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
+  expect(mocks.remove).not.toHaveBeenCalled();
 });
 
-it('reports failed local cleanup without turning successful creation into an error', async () => {
+it('ignores a marker ID passed only in the URL', () => {
+  renderPage(`/add?lat=45&lng=6&personalMarkerId=${id}`);
+  fireEvent.click(screen.getByText('Success'));
+  expect(mocks.remove).not.toHaveBeenCalled();
+});
+
+it('reports a failed marker deletion separately from successful entrance creation', async () => {
+  mocks.remove.mockRejectedValue(new Error('Network unavailable'));
   renderPage();
-  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw new Error('Blocked');
-  });
   fireEvent.click(screen.getByText('Success'));
   await waitFor(() =>
     expect(mocks.onError).toHaveBeenCalledWith(
       messages['personalMarkers.cleanupError']
     )
   );
-  expect(parsePersonalMarkers(localStorage.getItem(key))).toEqual([marker]);
 });
