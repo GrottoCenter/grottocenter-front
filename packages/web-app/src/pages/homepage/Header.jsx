@@ -2,6 +2,7 @@ import { Box } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import MapIcon from '@mui/icons-material/Map';
 import SearchIcon from '@mui/icons-material/Search';
+import TerrainIcon from '@mui/icons-material/Terrain';
 import { useIntl } from 'react-intl';
 import AppLink from '@/components/common/AppLink';
 import { withBase } from '@/utils/publicUrl';
@@ -57,6 +58,7 @@ const CTARow = styled(Box)(({ theme }) => ({
   marginTop: 40,
   [theme.breakpoints.up('sm')]: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'center',
     gap: 16
   },
@@ -125,6 +127,14 @@ const Header = () => {
               startIcon={<SearchIcon />}
               sx={{ fontWeight: 600 }}>
               {formatMessage({ id: 'Find an entrance' })}
+            </AttractiveButton>
+            <AttractiveButton
+              color="primary"
+              component={AppLink}
+              to="/ui/topo"
+              startIcon={<TerrainIcon />}
+              sx={{ fontWeight: 600 }}>
+              {formatMessage({ id: 'Topography POC' })}
             </AttractiveButton>
           </CTARow>
         </BrandRow>
