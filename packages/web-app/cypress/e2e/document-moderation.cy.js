@@ -624,7 +624,11 @@ describe('Document moderation preview', () => {
             ? 'Document après validation'
             : 'Document after validation'
         )
-        .and('contain.text', 'Proposed document');
+        .and('contain.text', 'Proposed document')
+        .find(
+          '[data-testid="document-moderation-notice"], [data-testid="document-validation-badge"]'
+        )
+        .should('not.exist');
       cy.get('[data-testid="document-moderation-preview"]').should(
         'not.contain.text',
         locale === 'fr'

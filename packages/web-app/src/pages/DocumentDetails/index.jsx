@@ -13,7 +13,6 @@ import ShareIcon from '@mui/icons-material/Share';
 import LinkIcon from '@mui/icons-material/Link';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
-import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import PageBreadcrumbs, {
   BREADCRUMB_ROW_SX
 } from '@/components/common/Layouts/PageBreadcrumbs';
@@ -34,16 +33,13 @@ import {
   isDocumentPageCount
 } from '@/utils/documentPages';
 import { getFileExtension } from '@/components/common/DocumentsList/utils/imageUtils';
-import {
-  getDocumentModerationStatus,
-  getDocumentValidationBadge
-} from '@/utils/documentValidationStatus';
 import LinkedEntityCards from '@/components/common/entitiesList/LinkedEntityCards';
 import SearchEntranceForm from '@/components/appli/SearchEntranceForm';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import AppLink from '../../components/common/AppLink';
 import BibliographicReference from './BibliographicReference';
+import DocumentModerationNotice from './DocumentModerationNotice';
 
 import useOpenLink from '../../hooks/useOpenLink';
 import CustomIcon from '../../components/common/CustomIcon';
@@ -491,20 +487,6 @@ const Document = ({
     ? `/ui/documents/${documentData.id}/snapshots`
     : null;
 
-  const moderationStatus = getDocumentModerationStatus(documentData);
-  const moderationBadge = getDocumentValidationBadge(moderationStatus);
-  const isRejected = moderationStatus === 'rejected';
-  const hasDecisionDate =
-    typeof documentData?.dateValidation === 'string' &&
-    !Number.isNaN(Date.parse(documentData.dateValidation));
-  const shouldShowModerationNotice =
-    !hideActions &&
-    !isLoading &&
-    documentData &&
-    !documentData.isDeleted &&
-    permissions.isAuth &&
-    !!moderationBadge;
-
   const ParentTypeIcon =
     (documentData?.parent?.type &&
       DOCUMENT_TYPE_ICONS[documentData.parent.type]) ||
@@ -652,20 +634,12 @@ const Document = ({
               sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               {documentData?.title ?? (isLoading ? <Skeleton /> : '')}
             </Typography>
-            <DocumentValidationBadge
-              validationStatus={documentData?.validationStatus}
-            />
           </Box>
           {breadcrumb ?? coverage}
         </Box>
       ) : (
         <PageHeader
           title={documentData?.title ?? (isLoading ? undefined : '')}
-          titleAdornment={
-            <DocumentValidationBadge
-              validationStatus={documentData?.validationStatus}
-            />
-          }
           icon={<CustomIcon type="bibliography" />}
           subheader={breadcrumb ?? coverage}
           actions={actions}
@@ -761,51 +735,13 @@ const Document = ({
                 <>
                   <HalfSplitContainer>
                     <MainSummary>
-                      {shouldShowModerationNotice && (
-                        <Alert
-                          data-testid="document-moderation-notice"
-                          severity={moderationBadge.severity}
-                          title={
-                            isRejected
-                              ? formatMessage({
-                                  id: 'documentModeration.rejected'
-                                })
-                              : undefined
-                          }
-                          content={
-                            isRejected ? (
-                              <Box sx={{ overflowWrap: 'anywhere' }}>
-                                {documentData.validatorComment?.trim() && (
-                                  <Typography sx={{ whiteSpace: 'pre-wrap' }}>
-                                    {formatMessage(
-                                      {
-                                        id: 'documentModeration.rejectionReason'
-                                      },
-                                      { comment: documentData.validatorComment }
-                                    )}
-                                  </Typography>
-                                )}
-                                {hasDecisionDate && (
-                                  <Typography>
-                                    {formatMessage(
-                                      { id: 'documentModeration.decisionDate' },
-                                      {
-                                        date: new Date(
-                                          documentData.dateValidation
-                                        )
-                                      }
-                                    )}
-                                  </Typography>
-                                )}
-                              </Box>
-                            ) : (
-                              formatMessage({
-                                id:
-                                  moderationStatus === 'modificationPending'
-                                    ? 'A moderator needs to validate the last modification before being able to edit the document again.'
-                                    : 'documentModeration.pendingCreation'
-                              })
-                            )
+                      {!isLoading && !isPreview && (
+                        <DocumentModerationNotice
+                          document={documentData}
+                          canOpenValidation={
+                            !hideActions &&
+                            permissions.isAuth &&
+                            permissions.isModerator
                           }
                         />
                       )}

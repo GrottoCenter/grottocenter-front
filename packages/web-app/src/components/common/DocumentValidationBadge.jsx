@@ -2,26 +2,17 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Chip, IconButton, Popover, Tooltip, Typography } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
-import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import UpdateIcon from '@mui/icons-material/Update';
 
 import { getDocumentValidationBadge } from '@/utils/documentValidationStatus';
 import { DocumentValidationStatusPropType } from '@/types/document.type';
+import { documentValidationIcons } from './documentValidationIcons';
 
 const DocumentValidationBadge = ({ validationStatus, compact = false }) => {
   const { formatMessage } = useIntl();
   const [anchorEl, setAnchorEl] = useState(null);
   const badge = getDocumentValidationBadge(validationStatus);
   if (!badge) return null;
-  let icon = (
-    <HourglassEmptyIcon data-testid="document-validation-pending-icon" />
-  );
-  if (validationStatus === 'rejected') {
-    icon = <CloseIcon data-testid="document-validation-rejected-icon" />;
-  } else if (compact && validationStatus === 'modificationPending') {
-    icon = <UpdateIcon data-testid="document-validation-revalidation-icon" />;
-  }
+  const icon = documentValidationIcons[validationStatus];
   const label = formatMessage({ id: badge.label });
 
   if (compact) {

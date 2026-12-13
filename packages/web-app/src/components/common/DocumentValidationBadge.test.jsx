@@ -17,7 +17,7 @@ it.each([
     'modificationPending',
     'En attente de re-validation',
     'info',
-    'document-validation-pending-icon'
+    'document-validation-modification-pending-icon'
   ],
   ['rejected', 'Refusé', 'error', 'document-validation-rejected-icon']
 ])(
@@ -72,6 +72,10 @@ it('explains a compact status without triggering row navigation', () => {
   const badge = screen.getByRole('button', {
     name: 'En attente de re-validation'
   });
+  expect(badge).toHaveClass('MuiIconButton-colorInfo');
+  expect(
+    screen.getByTestId('document-validation-modification-pending-icon')
+  ).toBeVisible();
   expect(badge).not.toHaveTextContent('En attente');
   fireEvent.click(badge);
   expect(
