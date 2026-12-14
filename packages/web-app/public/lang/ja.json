@@ -2499,6 +2499,7 @@
   "Personal information": "個人情報",
   "Personal marker": "個人マーカー",
   "personalMarkers.cleanupError": "入口は作成されましたが、個人マーカーを削除できませんでした。地図から削除してください。",
+  "personalMarkers.syncError": "マーカーを更新できませんでした。接続を確認して、もう一度お試しください。",
   "Persons": "人物",
   "Peru": "ペルー",
   "Philippines": "フィリピン",

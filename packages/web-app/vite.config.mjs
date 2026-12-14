@@ -11,6 +11,7 @@ import { mapDetailCacheKey } from './vite/mapDetailCacheKey.mjs';
 import { osmTileCachePlugin } from './vite/osmTileCachePlugin.mjs';
 import { mapRateLimitPlugin } from './vite/mapRateLimitPlugin.mjs';
 import { resolveCacheSuffix, resolvePreviewBase } from './vite/previewBase.mjs';
+import { buildApiCachePattern } from './vite/apiCachePattern.mjs';
 
 const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -45,11 +46,7 @@ export default defineConfig(({ mode }) => {
   // the exact viewport is never reproduced offline anyway).
   // Personal markers use their own account-scoped offline storage. The generic
   // Cache API cache is shared across accounts, even for Cache-Control: no-store.
-  const apiPattern = apiOrigin
-    ? new RegExp(
-        `^${escapeRegex(apiOrigin)}/api/(?!v\\d+/account/personal-markers(?:[/?]|$))(?!.*[?&]sw_lat=)`
-      )
-    : null;
+  const apiPattern = buildApiCachePattern(apiOrigin);
   // A prod build without VITE_API_URL ships zero API caching. Surface it loudly
   // so a misconfigured pipeline doesn't quietly break offline support.
   if (!apiOrigin && mode !== 'development') {

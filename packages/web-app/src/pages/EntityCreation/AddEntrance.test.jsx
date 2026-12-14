@@ -1,4 +1,11 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useState } from 'react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { IntlProvider } from 'react-intl';
 import messages from '@/../public/lang/en.json';
@@ -27,20 +34,29 @@ vi.mock('../../components/common/Layouts/Fixed/FixedContent', () => ({
 }));
 vi.mock('./entityConfig', () => ({ EntityIcon: () => null }));
 vi.mock('../../components/appli/EntitiesForm', () => ({
-  EntranceForm: ({ entranceValues, onCreated, onCancel }) => (
-    <>
-      <p>{JSON.stringify(entranceValues)}</p>
-      <button type="button" onClick={() => onCreated({ id: 42 })}>
-        Success
-      </button>
-      <button type="button" onClick={() => onCreated({})}>
-        No entrance
-      </button>
-      <button type="button" onClick={onCancel}>
-        Cancel
-      </button>
-    </>
-  )
+  EntranceForm: ({ entranceValues, onCreated, onCancel }) => {
+    const [isCreated, setIsCreated] = useState(false);
+    return (
+      <>
+        <p>{JSON.stringify(entranceValues)}</p>
+        <button
+          type="button"
+          onClick={async () => {
+            await onCreated({ id: 42 });
+            setIsCreated(true);
+          }}>
+          Success
+        </button>
+        {isCreated && <p>Entrance created</p>}
+        <button type="button" onClick={() => onCreated({})}>
+          No entrance
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </>
+    );
+  }
 }));
 
 const id = '820c5e87-b50b-4745-a042-3643ec0ff0ee';
@@ -122,5 +138,23 @@ it('reports a failed marker deletion separately from successful entrance creatio
     expect(mocks.onError).toHaveBeenCalledWith(
       messages['personalMarkers.cleanupError']
     )
+  );
+});
+
+it('finishes entrance creation while marker cleanup is still pending', async () => {
+  let rejectCleanup;
+  mocks.remove.mockImplementation(
+    () =>
+      new Promise((_resolve, reject) => {
+        rejectCleanup = reject;
+      })
+  );
+  renderPage();
+  fireEvent.click(screen.getByText('Success'));
+  expect(await screen.findByText('Entrance created')).toBeInTheDocument();
+  expect(mocks.onError).not.toHaveBeenCalled();
+  await act(async () => rejectCleanup(new Error('Network unavailable')));
+  expect(mocks.onError).toHaveBeenCalledWith(
+    messages['personalMarkers.cleanupError']
   );
 });

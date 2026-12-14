@@ -2499,6 +2499,7 @@
   "Personal information": "Informations personnelles",
   "Personal marker": "Marqueur personnel",
   "personalMarkers.cleanupError": "L'entrée a été créée, mais le marqueur personnel n'a pas pu être supprimé. Supprimez-le depuis la carte.",
+  "personalMarkers.syncError": "Impossible de mettre à jour vos marqueurs. Vérifiez votre connexion et réessayez.",
   "Persons": "Personnes",
   "Peru": "Pérou",
   "Philippines": "Philippines",

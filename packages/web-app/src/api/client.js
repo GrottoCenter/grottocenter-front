@@ -1,3 +1,4 @@
+import { CancelledError } from '@tanstack/react-query';
 import store from '../store';
 import { postLogout } from '../actions/Login';
 import { checkAndGetStatus } from '../actions/utils';
@@ -13,6 +14,33 @@ import { fetchWithTrace } from './transport';
 // scope: a query mounted before login must still send the header once the
 // session exists.
 const authHeaders = () => store.getState().login.authorizationHeader ?? {};
+
+export const getAccountAuthorization = userId => {
+  if (userId == null) return undefined;
+  const { authTokenDecoded, authorizationHeader } = store.getState().login;
+  return authTokenDecoded?.id === userId
+    ? authorizationHeader?.Authorization
+    : undefined;
+};
+
+export const apiAsAccount = async (userId, request) => {
+  const authorization = getAccountAuthorization(userId);
+  if (!authorization) throw new CancelledError();
+  try {
+    const response = await request();
+    if (getAccountAuthorization(userId) !== authorization)
+      throw new CancelledError();
+    return response;
+  } catch (error) {
+    if (getAccountAuthorization(userId) !== authorization)
+      throw new CancelledError();
+    if (error.status === 401) {
+      store.dispatch(postLogout());
+      throw new CancelledError();
+    }
+    throw error;
+  }
+};
 
 // Raw transport for map requests, which own their parsing, retries and errors.
 // Only use with Grottocenter API URLs; third-party services stay on fetch.

@@ -2499,6 +2499,7 @@
   "Personal information": "المعلومات الشخصية",
   "Personal marker": "علامة شخصية",
   "personalMarkers.cleanupError": "تم إنشاء المدخل، لكن تعذرت إزالة العلامة الشخصية. احذفها من الخريطة.",
+  "personalMarkers.syncError": "تعذر تحديث علاماتك. تحقق من اتصالك وحاول مرة أخرى.",
   "Persons": "أشخاص",
   "Peru": "بيرو",
   "Philippines": "الفلبين",

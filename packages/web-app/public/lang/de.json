@@ -2499,6 +2499,7 @@
   "Personal information": "Persönliche Informationen",
   "Personal marker": "Persönliche Markierung",
   "personalMarkers.cleanupError": "Der Eingang wurde erstellt, aber die persönliche Markierung konnte nicht entfernt werden. Lösche sie auf der Karte.",
+  "personalMarkers.syncError": "Deine Markierungen konnten nicht aktualisiert werden. Prüfe deine Verbindung und versuche es erneut.",
   "Persons": "Personen",
   "Peru": "Peru",
   "Philippines": "Philippinen",

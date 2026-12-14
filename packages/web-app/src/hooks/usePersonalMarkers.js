@@ -5,48 +5,27 @@ import {
   useQueryClient
 } from '@tanstack/react-query';
 import { validate as isUuid } from 'uuid';
-import { postLogout } from '@/actions/Login';
-import { apiDelete, apiGet, apiPut } from '@/api/client';
+import {
+  apiAsAccount,
+  apiDelete,
+  apiGet,
+  apiPut,
+  getAccountAuthorization
+} from '@/api/client';
 import { accountKeys } from '@/api/queryKeys';
 import { personalMarkerUrl, personalMarkersUrl } from '@/conf/apiRoutes';
-import store from '@/store';
+import { STALE } from '@/conf/queryClient';
 import {
   cachePersonalMarkers,
+  isValidPersonalMarker,
   readPersonalMarkers
 } from '@/utils/personalMarkers';
 import { useOnlineStatus } from './useOnlineStatus';
 
-const accountAuthorization = userId => {
-  if (userId == null) return undefined;
-  const { authTokenDecoded, authorizationHeader } = store.getState().login;
-  return authTokenDecoded?.id === userId
-    ? authorizationHeader?.Authorization
-    : undefined;
-};
-
-const requestAsAccount = async (userId, request) => {
-  const authorization = accountAuthorization(userId);
-  if (!authorization) throw new CancelledError();
-  try {
-    const response = await request();
-    if (accountAuthorization(userId) !== authorization)
-      throw new CancelledError();
-    return response;
-  } catch (error) {
-    if (accountAuthorization(userId) !== authorization)
-      throw new CancelledError();
-    if (error.status === 401) {
-      store.dispatch(postLogout());
-      throw new CancelledError();
-    }
-    throw error;
-  }
-};
-
-const toMapMarker = ({ id, latitude, longitude }) => ({
-  id,
-  lat: latitude,
-  lng: longitude
+const toMapMarker = marker => ({
+  id: marker?.id,
+  lat: marker?.latitude,
+  lng: marker?.longitude
 });
 
 const usePersonalMarkerMutation = (userId, request, update) => {
@@ -57,7 +36,7 @@ const usePersonalMarkerMutation = (userId, request, update) => {
     mutationFn: value => {
       if (navigator.onLine === false)
         throw new Error('Personal marker edits require a connection');
-      return requestAsAccount(userId, () =>
+      return apiAsAccount(userId, () =>
         request(value, AbortSignal.timeout?.(15000))
       );
     },
@@ -67,7 +46,7 @@ const usePersonalMarkerMutation = (userId, request, update) => {
     onSuccess: async (result, value) => {
       // Discard any list request started before the write was confirmed.
       await queryClient.cancelQueries({ queryKey, exact: true });
-      const authorization = accountAuthorization(userId);
+      const authorization = getAccountAuthorization(userId);
       if (!authorization) return;
       const markers = queryClient.setQueryData(queryKey, current =>
         update(current ?? readPersonalMarkers(userId), result, value)
@@ -98,19 +77,22 @@ const usePersonalMarkers = userId => {
   const { data: markers = [] } = useQuery({
     queryKey: accountKeys.personalMarkers(userId),
     queryFn: async ({ signal }) => {
-      const response = await requestAsAccount(userId, () =>
+      const response = await apiAsAccount(userId, () =>
         apiGet(personalMarkersUrl, { signal, cache: 'no-store' })
       );
       if (signal.aborted) throw new CancelledError();
-      const latest = response.map(toMapMarker);
-      cachePersonalMarkers(userId, latest, accountAuthorization(userId));
+      if (!Array.isArray(response))
+        throw new Error('Invalid personal marker list');
+      const latest = response.map(toMapMarker).filter(isValidPersonalMarker);
+      cachePersonalMarkers(userId, latest, getAccountAuthorization(userId));
       return latest;
     },
     enabled: userId != null && isOnline,
     initialData: () => readPersonalMarkers(userId),
     initialDataUpdatedAt: 0,
     networkMode: 'online',
-    refetchOnWindowFocus: 'always',
+    staleTime: STALE.VOLATILE,
+    refetchOnWindowFocus: true,
     refetchOnReconnect: 'always',
     gcTime: 0,
     meta: { skipErrorNotification: true }
@@ -118,12 +100,16 @@ const usePersonalMarkers = userId => {
   const { mutateAsync: addMarker, isPending: isAdding } =
     usePersonalMarkerMutation(
       userId,
-      ({ id, lat, lng }, signal) =>
-        apiPut(
+      async ({ id, lat, lng }, signal) => {
+        const response = await apiPut(
           personalMarkerUrl(id),
           { latitude: lat, longitude: lng },
           { signal }
-        ),
+        );
+        if (!isValidPersonalMarker(toMapMarker(response)))
+          throw new Error('Invalid personal marker response');
+        return response;
+      },
       (current, response) => [
         ...current.filter(marker => marker.id !== response.id),
         toMapMarker(response)

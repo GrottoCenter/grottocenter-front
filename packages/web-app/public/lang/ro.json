@@ -2499,6 +2499,7 @@
   "Personal information": "Informații personale",
   "Personal marker": "Marcaj personal",
   "personalMarkers.cleanupError": "Intrarea a fost creată, dar marcajul personal nu a putut fi eliminat. Șterge-l de pe hartă.",
+  "personalMarkers.syncError": "Marcajele dvs. nu au putut fi actualizate. Verificați conexiunea și încercați din nou.",
   "Persons": "Persoane",
   "Peru": "Peru",
   "Philippines": "Filipine",

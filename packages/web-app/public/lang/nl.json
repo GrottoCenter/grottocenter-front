@@ -2499,6 +2499,7 @@
   "Personal information": "Persoonlijke informatie",
   "Personal marker": "Persoonlijke markering",
   "personalMarkers.cleanupError": "De ingang is aangemaakt, maar de persoonlijke markering kon niet worden verwijderd. Verwijder deze van de kaart.",
+  "personalMarkers.syncError": "Je markeringen konden niet worden bijgewerkt. Controleer je verbinding en probeer het opnieuw.",
   "Persons": "Personen",
   "Peru": "Peru",
   "Philippines": "Filipijnen",

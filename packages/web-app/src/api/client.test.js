@@ -3,6 +3,7 @@ import { fetchLoginSuccess, logout, postLogout } from '@/actions/Login';
 import { accountUrl } from '@/conf/apiRoutes';
 import { getSessionTraceId } from './sessionTraceId';
 import {
+  apiAsAccount,
   apiFetch,
   apiGet,
   apiGetWithRange,
@@ -23,6 +24,63 @@ vi.mock('@/actions/Login', async importOriginal => {
     // Keep the real session cleanup; navigation is covered in Cypress.
     postLogout: vi.fn(() => actual.logout())
   };
+});
+
+describe('account-scoped requests', () => {
+  afterEach(() => {
+    store.dispatch(logout());
+    vi.clearAllMocks();
+  });
+
+  it('does not start a request for a different account', async () => {
+    store.dispatch(fetchLoginSuccess({ id: 1 }, 'session'));
+    const request = vi.fn();
+    await expect(apiAsAccount(2, request)).rejects.toMatchObject({
+      message: 'CancelledError'
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([200, 401])(
+    'discards a late result with status %i after the same account signs in again',
+    async status => {
+      let respond;
+      store.dispatch(fetchLoginSuccess({ id: 1 }, 'old-session'));
+      const request = apiAsAccount(
+        1,
+        () =>
+          new Promise((resolve, reject) => {
+            respond = () => {
+              if (status === 401)
+                reject(Object.assign(new Error('Unauthorized'), { status }));
+              else resolve([]);
+            };
+          })
+      );
+      store.dispatch(fetchLoginSuccess({ id: 1 }, 'new-session'));
+      respond();
+      await expect(request).rejects.toMatchObject({
+        message: 'CancelledError'
+      });
+      expect(postLogout).not.toHaveBeenCalled();
+      expect(store.getState().login.authorizationHeader).toEqual({
+        Authorization: 'Bearer new-session'
+      });
+    }
+  );
+
+  it('signs out only the current rejected session', async () => {
+    store.dispatch(fetchLoginSuccess({ id: 1 }, 'session'));
+    await expect(
+      apiAsAccount(1, () =>
+        Promise.reject(
+          Object.assign(new Error('Unauthorized'), { status: 401 })
+        )
+      )
+    ).rejects.toMatchObject({ message: 'CancelledError' });
+    expect(postLogout).toHaveBeenCalledExactlyOnceWith();
+    expect(store.getState().login.authorizationHeader).toBeUndefined();
+  });
 });
 
 it.each(['GET', 'POST', 'POST blob', 'POST with headers', 'raw'])(

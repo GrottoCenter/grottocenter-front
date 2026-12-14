@@ -100,6 +100,101 @@ describe('Personal markers', () => {
     ).as('createEntrance');
   });
 
+  it('retries placement with the same UUID and starts a new UUID from the next menu', () => {
+    const markers = [];
+    let attempts = 0;
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/account/personal-markers' },
+      req => req.reply({ body: markers })
+    );
+    cy.intercept(
+      { method: 'PUT', pathname: '/api/v1/account/personal-markers/*' },
+      req => {
+        attempts += 1;
+        if (attempts === 1) {
+          req.reply({ statusCode: 500, body: { message: 'Failed' } });
+          return;
+        }
+        markers.push({
+          id: new URL(req.url).pathname.split('/').at(-1),
+          ...req.body
+        });
+        req.reply({ statusCode: 201, body: markers.at(-1) });
+      }
+    ).as('retryMarker');
+    visitMap();
+    map().rightclick('center');
+    cy.get('[data-testid="personal-marker-place"]').click();
+    cy.wait('@retryMarker').then(({ request }) => {
+      cy.wrap(request.url).as('firstMarkerUrl', { type: 'static' });
+    });
+    cy.contains(
+      'Unable to update your markers. Check your connection and try again.'
+    ).should('be.visible');
+    icon().should('not.exist');
+    cy.get('[data-testid="personal-marker-place"]').click();
+    cy.wait('@retryMarker').then(({ request }) => {
+      cy.get('@firstMarkerUrl').should('eq', request.url);
+    });
+    icon().should('have.length', 1);
+    map().rightclick('center');
+    cy.get('[data-testid="personal-marker-place"]').click();
+    cy.wait('@retryMarker').then(({ request }) => {
+      cy.get('@firstMarkerUrl').should('not.eq', request.url);
+    });
+    icon().should('have.length', 2);
+  });
+
+  [
+    {
+      statusCode: 429,
+      code: 'UNTRANSLATED_CODE',
+      message: 'Too many requests'
+    },
+    {
+      statusCode: 400,
+      code: 'Personal marker',
+      message: 'Personal marker'
+    },
+    {
+      statusCode: 400,
+      code: 'UNTRANSLATED_CODE',
+      message:
+        'Unable to update your markers. Check your connection and try again.'
+    }
+  ].forEach(({ statusCode, code, message }) => {
+    it(`maps marker errors for HTTP ${statusCode} and ${code}`, () => {
+      cy.intercept(
+        { method: 'PUT', pathname: '/api/v1/account/personal-markers/*' },
+        { statusCode, body: { code, message: 'Raw API message' } }
+      ).as('failedMarker');
+      visitMap();
+      map().rightclick('center');
+      cy.get('[data-testid="personal-marker-place"]').click();
+      cy.wait('@failedMarker');
+      cy.contains('[role="alert"]', message).should('be.visible');
+      cy.contains('Raw API message').should('not.exist');
+      icon().should('not.exist');
+    });
+  });
+
+  it('silently cancels marker placement when the session is rejected', () => {
+    cy.intercept(
+      { method: 'PUT', pathname: '/api/v1/account/personal-markers/*' },
+      { statusCode: 401, body: { message: 'Unauthorized' } }
+    ).as('rejectedMarker');
+    visitMap();
+    map().rightclick('center');
+    cy.get('[data-testid="personal-marker-place"]').click();
+    cy.wait('@rejectedMarker');
+    cy.window().should(win =>
+      expect(win.localStorage.getItem('grottocenter_token')).to.eq(null)
+    );
+    cy.contains(
+      'Unable to update your markers. Check your connection and try again.'
+    ).should('not.exist');
+  });
+
   [1280, 390].forEach(width => {
     it(`keeps markers visible offline and requires a connection for edits (${width}px)`, () => {
       cy.viewport(width, 844);

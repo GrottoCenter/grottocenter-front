@@ -2499,6 +2499,7 @@
   "Personal information": "Informações pessoais",
   "Personal marker": "Marcador pessoal",
   "personalMarkers.cleanupError": "A entrada foi criada, mas não foi possível remover o marcador pessoal. Elimine-o do mapa.",
+  "personalMarkers.syncError": "Não foi possível atualizar os seus marcadores. Verifique a sua ligação e tente novamente.",
   "Persons": "Pessoas",
   "Peru": "Peru",
   "Philippines": "Filipinas",

@@ -302,9 +302,14 @@ const HydratedMap = ({
 
   const reportPersonalMarkerError = error => {
     if (isCancelledError(error)) return;
+    const fallback = formatMessage({ id: 'personalMarkers.syncError' });
     onError(
       formatMessage({
-        id: error.status === 429 ? 'Too many requests' : 'unexpected error'
+        id:
+          error.status === 429
+            ? 'Too many requests'
+            : error.body?.code || 'personalMarkers.syncError',
+        defaultMessage: fallback
       })
     );
   };

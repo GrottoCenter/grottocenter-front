@@ -22,17 +22,16 @@ const AddEntrance = () => {
   const lat = searchParams.get('lat');
   const lng = searchParams.get('lng');
   const handleCreated = useCallback(
-    async entrance => {
+    entrance => {
       if (!source || !isAuth || source.accountId !== userId) return;
-      try {
-        if (entrance?.id) {
-          await removePersonalMarker(source.id);
-          return;
-        }
-      } catch {
-        // The entrance was created. Report the marker cleanup separately.
+      const reportCleanupError = () =>
+        onError(formatMessage({ id: 'personalMarkers.cleanupError' }));
+      if (!entrance?.id) {
+        reportCleanupError();
+        return;
       }
-      onError(formatMessage({ id: 'personalMarkers.cleanupError' }));
+      // Entrance creation must not wait for this best-effort network cleanup.
+      removePersonalMarker(source.id).catch(reportCleanupError);
     },
     [source, isAuth, userId, removePersonalMarker, onError, formatMessage]
   );

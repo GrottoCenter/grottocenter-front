@@ -2499,6 +2499,7 @@
   "Personal information": "מידע אישי",
   "Personal marker": "סמן אישי",
   "personalMarkers.cleanupError": "הכניסה נוצרה, אך לא ניתן היה להסיר את הסמן האישי. יש למחוק אותו מהמפה.",
+  "personalMarkers.syncError": "לא ניתן לעדכן את הסמנים שלך. יש לבדוק את החיבור ולנסות שוב.",
   "Persons": "אנשים",
   "Peru": "פרו",
   "Philippines": "פיליפינים",
