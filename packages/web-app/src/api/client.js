@@ -57,8 +57,12 @@ const parseJsonOr204 = async response => {
  * @param {string} url - absolute URL, built from conf/apiRoutes (makeUrl for query params)
  * @returns {Promise<unknown>} parsed JSON body, or null on 204
  */
-export const apiGet = async url => {
-  const response = await fetchWithTrace(url, { headers: authHeaders() });
+export const apiGet = async (url, { signal, cache } = {}) => {
+  const response = await fetchWithTrace(url, {
+    headers: authHeaders(),
+    ...(signal && { signal }),
+    ...(cache && { cache })
+  });
   await checkAndGetStatus(response);
   return parseJsonOr204(response);
 };

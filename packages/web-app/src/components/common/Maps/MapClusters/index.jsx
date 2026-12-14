@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useMap, useMapEvent } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
+import { isCancelledError } from '@tanstack/react-query';
+import { v4 as createMarkerId } from 'uuid';
 import L from 'leaflet';
 
 import {
@@ -115,10 +117,12 @@ const HydratedMap = ({
   const {
     markers: personalMarkers,
     addMarker,
-    removeMarker
+    removeMarker,
+    isAdding,
+    isDeleting
   } = usePersonalMarkers(isAuth ? userId : null);
   const [contextCoords, setContextCoords] = useState(null);
-  const [isPlacingPersonalMarker, setIsPlacingPersonalMarker] = useState(false);
+  const personalMarkerId = useRef(null);
   const [contextMenuAnchor, setContextMenuAnchor] = useState(null);
   const [pendingEntranceUrl, setPendingEntranceUrl] = useState(null);
   const [formatMenuAnchor, setFormatMenuAnchor] = useState(null);
@@ -296,15 +300,26 @@ const HydratedMap = ({
     setContextCoords(null);
   }, [contextCoords, setWaypoint]);
 
+  const reportPersonalMarkerError = error => {
+    if (isCancelledError(error)) return;
+    onError(
+      formatMessage({
+        id: error.status === 429 ? 'Too many requests' : 'unexpected error'
+      })
+    );
+  };
+
   const handlePlacePersonalMarker = async () => {
-    setIsPlacingPersonalMarker(true);
     try {
-      await addMarker({ lat: contextCoords.lat, lng: contextCoords.lng });
+      personalMarkerId.current ??= createMarkerId();
+      await addMarker({
+        id: personalMarkerId.current,
+        lat: contextCoords.lat,
+        lng: contextCoords.lng
+      });
       setContextCoords(current => (current === contextCoords ? null : current));
-    } catch {
-      onError(formatMessage({ id: 'personalMarkers.storageError' }));
-    } finally {
-      setIsPlacingPersonalMarker(false);
+    } catch (error) {
+      reportPersonalMarkerError(error);
     }
   };
 
@@ -312,8 +327,8 @@ const HydratedMap = ({
     try {
       await removeMarker(id);
       return true;
-    } catch {
-      onError(formatMessage({ id: 'personalMarkers.storageError' }));
+    } catch (error) {
+      reportPersonalMarkerError(error);
       return false;
     }
   };
@@ -321,15 +336,16 @@ const HydratedMap = ({
   const handleConvertPersonalMarker = async marker => {
     const params = new URLSearchParams({
       lat: marker.lat,
-      lng: marker.lng,
-      personalMarkerId: marker.id
+      lng: marker.lng
     });
     try {
       await onBeforePersonalMarkerConversion?.(map.getCenter(), map.getZoom());
     } catch {
       // Saving the viewport is best effort. The form only needs the marker.
     }
-    navigate(`/ui/entity/add/entrance?${params}`);
+    navigate(`/ui/entity/add/entrance?${params}`, {
+      state: { personalMarker: { id: marker.id, accountId: userId } }
+    });
   };
 
   // Stable handler: react-leaflet's useMapEvent leaks the previous listener
@@ -338,6 +354,7 @@ const HydratedMap = ({
   const handleContextMenu = useCallback(
     e => {
       e.originalEvent?.preventDefault();
+      personalMarkerId.current = null;
       setContextCoords({ lat: e.latlng.lat, lng: e.latlng.lng });
       const rect = map.getContainer().getBoundingClientRect();
       setContextMenuAnchor({
@@ -509,6 +526,7 @@ const HydratedMap = ({
           key={userId}
           markers={personalMarkers}
           isOnline={isOnline}
+          isDeleting={isDeleting}
           onDelete={handleDeletePersonalMarker}
           onConvert={handleConvertPersonalMarker}
         />
@@ -587,21 +605,23 @@ const HydratedMap = ({
           </MenuItem>
         </OfflineDisabled>
         {isAuth && userId != null && (
-          <MenuItem
-            onClick={handlePlacePersonalMarker}
-            disabled={isPlacingPersonalMarker}
-            data-testid="personal-marker-place"
-            sx={{ minHeight: 44, whiteSpace: 'normal' }}>
-            <ListItemIcon>
-              <PushPin
-                fontSize="small"
-                sx={{ color: USER_PLACED_MARKER_COLOR }}
-              />
-            </ListItemIcon>
-            <ListItemText>
-              {formatMessage({ id: 'Place a personal marker here' })}
-            </ListItemText>
-          </MenuItem>
+          <OfflineDisabled fullWidth>
+            <MenuItem
+              onClick={handlePlacePersonalMarker}
+              disabled={!isOnline || isAdding}
+              data-testid="personal-marker-place"
+              sx={{ minHeight: 44, whiteSpace: 'normal' }}>
+              <ListItemIcon>
+                <PushPin
+                  fontSize="small"
+                  sx={{ color: USER_PLACED_MARKER_COLOR }}
+                />
+              </ListItemIcon>
+              <ListItemText>
+                {formatMessage({ id: 'Place a personal marker here' })}
+              </ListItemText>
+            </MenuItem>
+          </OfflineDisabled>
         )}
         {isTouch && (
           <MenuItem onClick={handlePlaceWaypoint}>

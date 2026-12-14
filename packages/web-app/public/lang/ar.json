@@ -2499,8 +2499,6 @@
   "Personal information": "المعلومات الشخصية",
   "Personal marker": "علامة شخصية",
   "personalMarkers.cleanupError": "تم إنشاء المدخل، لكن تعذرت إزالة العلامة الشخصية. احذفها من الخريطة.",
-  "personalMarkers.localNotice": "مخزنة في هذا المتصفح فقط، ولا تتم مزامنتها مع حسابك.",
-  "personalMarkers.storageError": "تعذر حفظ علاماتك. تحقق من توفر مساحة التخزين في المتصفح وحاول مجددًا.",
   "Persons": "أشخاص",
   "Peru": "بيرو",
   "Philippines": "الفلبين",

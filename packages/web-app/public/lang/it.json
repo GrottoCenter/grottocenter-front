@@ -2499,8 +2499,6 @@
   "Personal information": "Informazioni personali",
   "Personal marker": "Segnaposto personale",
   "personalMarkers.cleanupError": "L'ingresso è stato creato, ma non è stato possibile rimuovere il segnaposto personale. Eliminalo dalla mappa.",
-  "personalMarkers.localNotice": "Salvato solo in questo browser, senza sincronizzazione con il tuo account.",
-  "personalMarkers.storageError": "Impossibile salvare i tuoi segnaposto. Verifica che lo spazio di archiviazione del browser sia disponibile e riprova.",
   "Persons": "Persone",
   "Peru": "Perù",
   "Philippines": "Filippine",

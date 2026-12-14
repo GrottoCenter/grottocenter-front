@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'grottocenter_personalMarkers_v1_1';
+const STORAGE_KEY = 'grottocenter_personalMarkers_v3_1';
 const icon = () => cy.get('[data-testid="personal-marker-icon"]');
 const map = () =>
   cy
@@ -6,7 +6,16 @@ const map = () =>
     .children()
     .first();
 const readMarkers = win =>
-  JSON.parse(win.localStorage.getItem(STORAGE_KEY) ?? '{"markers":[]}').markers;
+  JSON.parse(win.localStorage.getItem(STORAGE_KEY) ?? '[]');
+
+const setOnline = isOnline =>
+  cy.window().then(win => {
+    Object.defineProperty(win.navigator, 'onLine', {
+      configurable: true,
+      value: isOnline
+    });
+    win.dispatchEvent(new win.Event(isOnline ? 'online' : 'offline'));
+  });
 
 const visitMap = ({ zoom = 13, userId = 1, showEntrances = false } = {}) => {
   if (userId !== null) cy.loginAs({ id: userId });
@@ -49,6 +58,29 @@ describe('Personal markers', () => {
   beforeEach(() => {
     cy.disableServiceWorker();
     cy.mockApiCatchAll();
+    const accounts = new Map();
+    const accountMarkers = ({ headers }) => {
+      const { id } = JSON.parse(atob(headers.authorization.split('.')[1]));
+      if (!accounts.has(id)) accounts.set(id, new Map());
+      return accounts.get(id);
+    };
+    const markersPath = '/api/v1/account/personal-markers';
+    cy.intercept({ method: 'GET', pathname: markersPath }, req => {
+      req.reply({ body: [...accountMarkers(req).values()] });
+    });
+    cy.intercept({ method: 'PUT', pathname: `${markersPath}/*` }, req => {
+      const id = new URL(req.url).pathname.split('/').at(-1);
+      const markers = accountMarkers(req);
+      const created = !markers.has(id);
+      const marker = { id, ...req.body };
+      markers.set(id, marker);
+      req.reply({ statusCode: created ? 201 : 200, body: marker });
+    }).as('savePersonalMarker');
+    cy.intercept({ method: 'DELETE', pathname: `${markersPath}/*` }, req => {
+      const id = new URL(req.url).pathname.split('/').at(-1);
+      accountMarkers(req).delete(id);
+      req.reply({ statusCode: 204 });
+    }).as('deletePersonalMarker');
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/geoloc/**' },
       { body: [] }
@@ -69,7 +101,7 @@ describe('Personal markers', () => {
   });
 
   [1280, 390].forEach(width => {
-    it(`persists at low zoom with all public layers off and deletes offline (${width}px)`, () => {
+    it(`keeps markers visible offline and requires a connection for edits (${width}px)`, () => {
       cy.viewport(width, 844);
       visitMap({ zoom: 8 });
       placeMarker();
@@ -78,7 +110,7 @@ describe('Personal markers', () => {
       cy.window().should(win => expect(readMarkers(win)).to.have.length(1));
       cy.reload();
       icon().should('have.length', 1);
-      cy.window().then(win => win.dispatchEvent(new Event('offline')));
+      setOnline(false);
       icon().parent().click();
       cy.get('[data-testid="personal-marker-convert"]').should(
         'have.attr',
@@ -86,6 +118,7 @@ describe('Personal markers', () => {
         'true'
       );
       cy.get('[data-testid="personal-marker-delete"]').should(([item]) => {
+        expect(item.getAttribute('aria-disabled')).to.eq('true');
         const rect = item.getBoundingClientRect();
         const menuRect = item.closest('[role="menu"]').getBoundingClientRect();
         expect(rect.left).to.be.at.least(0);
@@ -94,7 +127,24 @@ describe('Personal markers', () => {
         expect(rect.bottom).to.be.closeTo(menuRect.bottom, 0.5);
       });
       cy.screenshot(`personal-markers-${width}`, { capture: 'viewport' });
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      map().rightclick('center');
+      cy.get('[data-testid="personal-marker-place"]').should(
+        'have.attr',
+        'aria-disabled',
+        'true'
+      );
+      cy.get('@savePersonalMarker.all').should('have.length', 1);
+      cy.get('@deletePersonalMarker.all').should('have.length', 0);
+      icon().should('be.visible');
+      cy.press(Cypress.Keyboard.Keys.ESC);
+
+      setOnline(true);
+      icon().parent().click();
       cy.get('[data-testid="personal-marker-delete"]').click();
+      cy.wait('@deletePersonalMarker')
+        .its('response.statusCode')
+        .should('eq', 204);
       icon().should('not.exist');
       cy.window().should(win => expect(readMarkers(win)).to.have.length(0));
       placeMarker();
