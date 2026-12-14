@@ -12,7 +12,7 @@ const messages = {
   Surname: 'Surname',
   Nickname: 'Nickname',
   Language: 'Language',
-  Groups: 'Groups',
+  Roles: 'Roles',
   Mail: 'Mail',
   Administrator: 'Administrator',
   Moderator: 'Moderator',

@@ -109,9 +109,9 @@ const ManageUserGroups = () => {
   useEffect(() => {
     if (!didSaveGroups || isUpdateLoading) return;
     if (isUpdateSuccess)
-      onSuccess(formatMessage({ id: 'Groups updated with success!' }));
+      onSuccess(formatMessage({ id: 'User roles updated.' }));
     else if (updateError)
-      onError(formatMessage({ id: 'Error while updating the user groups' }));
+      onError(formatMessage({ id: 'Could not update user roles.' }));
     else return; // still in initial state — don't reset
     setDidSaveGroups(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,7 +130,7 @@ const ManageUserGroups = () => {
   return (
     <>
       <Typography variant="h2" gutterBottom>
-        {formatMessage({ id: 'Change user groups' })}
+        {formatMessage({ id: 'Change user roles' })}
       </Typography>
       <SearchBarBackground>
         <AutoCompleteSearch

@@ -51,7 +51,7 @@ const PersonProperties = ({ person }) => {
         value: person.language
       },
     groups.length > 0 && {
-      label: formatMessage({ id: 'Groups' }),
+      label: formatMessage({ id: 'Roles' }),
       value: (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
           {groups.map(role => (

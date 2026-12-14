@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useIntl, FormattedDate } from 'react-intl';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -117,17 +117,24 @@ const MessagesPage = () => {
 
   const composeTo = searchParams.get('composeTo');
 
-  useEffect(() => {
-    if (composeTo) {
-      setComposeOpen(true);
-    }
-  }, [composeTo]);
-
   const handleCloseCompose = () => {
     setComposeOpen(false);
     if (composeTo) {
-      setSearchParams({});
+      setSearchParams(
+        params => {
+          params.delete('composeTo');
+          return params;
+        },
+        { replace: true }
+      );
     }
+  };
+
+  const handleMessageSent = conversation => {
+    setComposeOpen(false);
+    navigate(conversation ? `/ui/messages/${conversation}` : '/ui/messages', {
+      replace: Boolean(composeTo)
+    });
   };
 
   const isArchived = tabValue === 1;
@@ -135,6 +142,9 @@ const MessagesPage = () => {
   const { data, isFetching, isPending, isSuccess, error, refetch } =
     useConversations({ isArchived, page, pageSize: PAGE_SIZE });
   const conversations = data?.items ?? [];
+  const listedParticipant = conversations.find(
+    conversation => String(conversation.id) === conversationId
+  )?.otherParticipant;
   const totalCount = data?.totalCount ?? 0;
 
   const archiveMutation = useArchiveConversation();
@@ -246,6 +256,7 @@ const MessagesPage = () => {
                   invisible={!isUnread}>
                   <UserAvatar
                     username={conv.otherParticipant?.nickname}
+                    src={conv.otherParticipant?.avatarUrl ?? undefined}
                     color="primary"
                     size={40}
                   />
@@ -402,6 +413,7 @@ const MessagesPage = () => {
                 <Box
                   sx={{
                     flexGrow: 1,
+                    minWidth: 0,
                     display: {
                       xs: conversationId ? 'block' : 'none',
                       md: 'block'
@@ -409,14 +421,20 @@ const MessagesPage = () => {
                     height: '100%',
                     bgcolor: 'background.default'
                   }}>
-                  <ConversationDetail />
+                  <ConversationDetail
+                    key={conversationId}
+                    listedParticipant={listedParticipant}
+                  />
                 </Box>
 
-                <ComposeDialog
-                  open={isComposeOpen}
-                  onClose={handleCloseCompose}
-                  prefilledRecipientId={composeTo || undefined}
-                />
+                {(isComposeOpen || composeTo) && (
+                  <ComposeDialog
+                    key={composeTo}
+                    onClose={handleCloseCompose}
+                    onSent={handleMessageSent}
+                    prefilledRecipientId={composeTo || undefined}
+                  />
+                )}
               </Box>
             }
           />

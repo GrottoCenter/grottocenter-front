@@ -20,6 +20,8 @@ export default {
 
 export const Default = {};
 
+export const Compact = { args: { compact: true } };
+
 export const AllRoles = {
   render: () => (
     <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>

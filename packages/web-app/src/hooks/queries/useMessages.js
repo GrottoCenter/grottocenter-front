@@ -19,7 +19,11 @@ const selectPaginated =
   });
 
 const selectConversations = selectPaginated('conversations');
-const selectMessages = selectPaginated('messages');
+const paginateMessages = selectPaginated('messages');
+const selectMessages = response => ({
+  ...paginateMessages(response),
+  otherParticipant: response.data?.otherParticipant
+});
 
 /**
  * Paginated conversation list. The two tabs (active / archived) hit different

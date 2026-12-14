@@ -1,48 +1,44 @@
-import { useState, useEffect } from 'react';
+import { useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
-import { useNavigate } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import {
+  Alert,
   Autocomplete,
   Box,
-  TextField,
-  Typography,
   Button,
   CircularProgress,
-  useMediaQuery,
-  useTheme
+  TextField,
+  Typography
 } from '@mui/material';
 import SendIcon from '@mui/icons-material/Send';
-import StandardDialog from '../../components/common/StandardDialog';
-import OfflineDisabled from '../../components/common/OfflineDisabled';
+
+import FetchErrorState from '@/components/common/FetchErrorState';
+import OfflineDisabled from '@/components/common/OfflineDisabled';
+import StandardDialog from '@/components/common/StandardDialog';
 import {
   useEntitySearch,
   useOnlineStatus,
   usePerson,
   useSendMessage
-} from '../../hooks';
-import { AUTOCOMPLETE_MIN_CHARACTERS } from '../../conf/config';
+} from '@/hooks';
+import { AUTOCOMPLETE_MIN_CHARACTERS } from '@/conf/config';
+import { DEFAULT_DELETED_CAVER_ID } from '@/utils/personConstants';
+import MessageParticipant from './MessageParticipant';
 
 const PERSON_ENTITIES = ['persons'];
 const CAVER_FILTER = { type: 'CAVER' };
+const MAX_MESSAGE_LENGTH = 5000;
 
-const ComposeDialog = ({ open, onClose, prefilledRecipientId }) => {
+const ComposeDialog = ({ onClose, onSent, prefilledRecipientId }) => {
   const { formatMessage } = useIntl();
-  const navigate = useNavigate();
-  const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isOnline = useOnlineStatus();
-
-  const { data: fetchedPerson, isFetching: isPersonFetching } = usePerson(
-    open ? prefilledRecipientId : undefined
-  );
   const myCaverId = useSelector(state => state.login.authTokenDecoded?.id);
-  const sendMessageMutation = useSendMessage();
-
-  const [recipient, setRecipient] = useState(null);
+  const [recipientId, setRecipientId] = useState(prefilledRecipientId ?? null);
   const [body, setBody] = useState('');
   const [sendError, setSendError] = useState(null);
+  const isSendingRef = useRef(false);
+  const sendMessageMutation = useSendMessage();
   const isSending = sendMessageMutation.isPending;
 
   const {
@@ -50,274 +46,235 @@ const ComposeDialog = ({ open, onClose, prefilledRecipientId }) => {
     setInputValue: setRecipientInput,
     results: searchResults,
     isLoading: isSearchLoading,
+    hasSearched,
     hasError: searchError
   } = useEntitySearch(PERSON_ENTITIES, {
     filter: CAVER_FILTER,
-    // Selected recipients already fill the input with their label; skip the
-    // extra request that would just return the same match.
-    skipQuery: recipient ? `${recipient.nickname} (${recipient.id})` : undefined
+    enabled: !recipientId
   });
 
-  // usePerson above handles the fetch; when it resolves the next effect
-  // prefills the recipient.
+  const canLoadRecipient =
+    /^[1-9]\d*$/.test(recipientId ?? '') &&
+    Number.isSafeInteger(Number(recipientId)) &&
+    Number(recipientId) !== Number(myCaverId) &&
+    Number(recipientId) !== DEFAULT_DELETED_CAVER_ID;
+  const {
+    data: person,
+    isSuccess: isPersonLoaded,
+    error: personError,
+    fetchStatus,
+    refetch: refetchRecipient
+  } = usePerson(canLoadRecipient ? recipientId : undefined);
 
-  // Prefill the recipient when the fetched person matches the id we asked
-  // for. `open` is deliberately NOT in the deps: it would re-trigger the
-  // prefill (overwriting a manually edited recipient) if the store's
-  // `state.person.person` happens to change while this dialog stays open.
-  useEffect(() => {
-    if (!prefilledRecipientId || !fetchedPerson) return;
-    if (String(fetchedPerson.id) !== String(prefilledRecipientId)) return;
-    if (fetchedPerson.type === 'AUTHOR') {
-      setSendError(
-        formatMessage({
-          id: 'You cannot send a message to an author without an account.',
-          defaultMessage:
-            'You cannot send a message to an author without an account.'
-        })
-      );
-      setRecipient(null);
-      setRecipientInput('');
-    } else {
-      setRecipient({
-        id: fetchedPerson.id,
-        nickname: fetchedPerson.nickname
-      });
-      setRecipientInput(`${fetchedPerson.nickname} (${fetchedPerson.id})`);
-      setSendError(null);
-    }
-  }, [fetchedPerson, prefilledRecipientId, formatMessage, setRecipientInput]);
+  const isRecipientUnavailable =
+    !canLoadRecipient ||
+    personError?.status === 404 ||
+    personError?.status === 403 ||
+    (isPersonLoaded &&
+      (!person ||
+        String(person.id) !== recipientId ||
+        person.type === 'AUTHOR' ||
+        person.isBanned ||
+        person.isDeleted));
+  const isRecipientPaused = fetchStatus === 'paused';
+  const recipient =
+    !isRecipientUnavailable && !personError && !isRecipientPaused
+      ? person
+      : null;
+  const canSend = Boolean(
+    recipient && body.trim() && body.length <= MAX_MESSAGE_LENGTH && isOnline
+  );
 
-  // Reset state when closing dialog
-  const handleClose = () => {
-    setRecipient(null);
+  const handleChangeRecipient = () => {
+    setRecipientId(null);
     setRecipientInput('');
-    setBody('');
     setSendError(null);
-    onClose();
   };
 
   const handleSend = async () => {
-    if (!recipient || !body.trim()) return;
+    if (!canSend || isSendingRef.current) return;
+    isSendingRef.current = true;
     setSendError(null);
 
     try {
       const message = await sendMessageMutation.mutateAsync({
-        recipientId: recipient.id,
+        recipientId,
         body: body.trim()
       });
-      if (message && message.conversation) {
-        navigate(`/ui/messages/${message.conversation}`);
-      } else {
-        navigate('/ui/messages');
-      }
-      handleClose();
-    } catch (err) {
+      onSent(message?.conversation);
+    } catch (error) {
       setSendError(
-        err.message || formatMessage({ id: 'Failed to send message.' })
+        error.status === 404 || error.status === 403
+          ? 'messages.recipientUnavailable'
+          : 'Failed to send message.'
       );
+    } finally {
+      isSendingRef.current = false;
     }
   };
 
-  const renderRecipientOption = (props, option) => {
-    // MUI hands `key` inside renderOption's props bag and React 19 requires
-    // extracting it before the spread; this callback is not a component.
-    // eslint-disable-next-line react/prop-types
-    const { key, ...otherProps } = props;
-    return (
-      <li key={key || `recipient-${option.id}`} {...otherProps}>
-        <Box>
-          <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-            {option.nickname}
-          </Typography>
-          <Typography
-            variant="caption"
-            sx={{
-              color: 'text.secondary'
-            }}>
-            ID: {option.id}
-          </Typography>
-        </Box>
-      </li>
-    );
-  };
-
-  const getOptionLabel = option => {
-    if (typeof option === 'string') return option;
-    return option?.nickname ? `${option.nickname} (${option.id})` : '';
-  };
-
-  const isFormValid =
-    recipient && body.trim().length > 0 && body.length <= 5000;
-
-  // Exclude the current user and author-only accounts from the suggestions.
-  const filteredSuggestions = (searchResults || []).filter(
+  const suggestions = (hasSearched ? searchResults : []).filter(
     option =>
-      Number(option.id) !== Number(myCaverId) && option.type !== 'AUTHOR'
+      Number(option.id) !== Number(myCaverId) &&
+      Number(option.id) !== DEFAULT_DELETED_CAVER_ID &&
+      option.type !== 'AUTHOR'
   );
-
-  const isRecipientDisabled = isSending || !!prefilledRecipientId;
 
   return (
     <StandardDialog
-      open={open}
-      onClose={handleClose}
+      open
+      onClose={onClose}
       isBusy={isSending}
-      title={formatMessage({
-        id: 'New Message',
-        defaultMessage: 'New Message'
-      })}
+      title={formatMessage({ id: 'New Message' })}
       fullScreenOnMobile
       actions={
         <>
-          <Button onClick={handleClose} disabled={isSending} variant="outlined">
-            {formatMessage({ id: 'Cancel', defaultMessage: 'Cancel' })}
+          <Button onClick={onClose} disabled={isSending} variant="outlined">
+            {formatMessage({ id: 'Cancel' })}
           </Button>
-          {/* The dialog is still reachable offline through the ?composeTo=
-              deep link, which opens it on mount — so it needs its own guard
-              and cannot rely on the triggers being disabled. */}
-          <OfflineDisabled>
-            <Button
-              onClick={handleSend}
-              variant="contained"
-              color="primary"
-              disabled={!isOnline || !isFormValid || isSending}
-              startIcon={<SendIcon />}
-              loading={isSending}
-              loadingPosition="start">
-              {formatMessage({ id: 'Send', defaultMessage: 'Send' })}
-            </Button>
-          </OfflineDisabled>
+          {recipient && (
+            <OfflineDisabled>
+              <Button
+                onClick={handleSend}
+                variant="contained"
+                color="primary"
+                disabled={!canSend || isSending}
+                startIcon={<SendIcon />}
+                loading={isSending}
+                loadingPosition="start">
+                {formatMessage({ id: 'Send' })}
+              </Button>
+            </OfflineDisabled>
+          )}
         </>
       }>
-      <Box
-        sx={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 1,
-          pt: 0.5,
-          height: isMobile ? '100%' : 'auto'
-        }}>
-        {isPersonFetching && prefilledRecipientId && !recipient ? (
-          <CircularProgress size={20} />
-        ) : (
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, pt: 0.5 }}>
+        {!recipientId ? (
           <Autocomplete
-            value={recipient}
+            value={null}
             inputValue={recipientInput}
             onChange={(_event, selection) => {
-              setSendError(null);
-              if (selection && typeof selection !== 'string') {
-                setRecipient(selection);
-                setRecipientInput(`${selection.nickname} (${selection.id})`);
-              } else {
-                setRecipient(null);
-                setRecipientInput('');
+              if (selection) setRecipientId(String(selection.id));
+            }}
+            onInputChange={(_event, value, reason) => {
+              if (reason === 'input' || reason === 'clear') {
+                setRecipientInput(value);
               }
             }}
-            onInputChange={(_event, newValue, reason) => {
-              if (reason === 'reset' || reason === 'clear') {
-                setRecipientInput(reason === 'clear' ? '' : newValue);
-              } else {
-                setRecipientInput(newValue);
-              }
-            }}
-            options={filteredSuggestions}
-            filterOptions={x => x}
-            getOptionLabel={getOptionLabel}
-            renderOption={renderRecipientOption}
-            isOptionEqualToValue={(option, val) =>
-              option && val && String(option.id) === String(val.id)
+            options={suggestions}
+            filterOptions={options => options}
+            getOptionKey={option => option.id}
+            getOptionLabel={option => `${option.nickname} (${option.id})`}
+            clearOnBlur={false}
+            loading={
+              isSearchLoading ||
+              (!hasSearched &&
+                recipientInput.trim().length >= AUTOCOMPLETE_MIN_CHARACTERS)
             }
-            loading={isSearchLoading}
-            disabled={isRecipientDisabled}
-            noOptionsText={formatMessage(
-              { id: 'No result (enter at least {count} characters)' },
-              { count: AUTOCOMPLETE_MIN_CHARACTERS }
-            )}
+            loadingText={formatMessage({ id: 'Loading ...' })}
+            noOptionsText={
+              recipientInput.trim().length >= AUTOCOMPLETE_MIN_CHARACTERS
+                ? formatMessage({ id: 'No results' })
+                : formatMessage(
+                    { id: 'No result (enter at least {count} characters)' },
+                    { count: AUTOCOMPLETE_MIN_CHARACTERS }
+                  )
+            }
             renderInput={params => (
               <TextField
-                {...params}
-                variant="filled"
-                label={formatMessage({
-                  id: 'To',
-                  defaultMessage: 'To'
-                })}
-                error={!!searchError}
-                slotProps={{
-                  ...params.slotProps,
-
-                  input: {
-                    ...params.slotProps.input,
-                    endAdornment: (
-                      <>
-                        {isSearchLoading && <CircularProgress size={16} />}
-                        {params.slotProps.input.endAdornment}
-                      </>
-                    )
-                  }
-                }}
+                id={params.id}
+                fullWidth={params.fullWidth}
+                size={params.size}
+                disabled={params.disabled}
+                slotProps={params.slotProps}
+                autoFocus
+                label={formatMessage({ id: 'To' })}
+                error={searchError}
+                helperText={
+                  searchError &&
+                  formatMessage({ id: 'messages.recipientSearchError' })
+                }
               />
             )}
           />
-        )}
-
-        <TextField
-          label={formatMessage({
-            id: 'Message body',
-            defaultMessage: 'Message body'
-          })}
-          multiline
-          rows={isMobile ? undefined : 6}
-          fullWidth
-          value={body}
-          onChange={e => setBody(e.target.value)}
-          disabled={isSending}
-          // On mobile the dialog is fullscreen: let the textarea eat the
-          // leftover height instead of leaving a gap above the actions.
-          sx={
-            isMobile
-              ? {
-                  flexGrow: 1,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  '& .MuiInputBase-root': {
-                    flexGrow: 1,
-                    alignItems: 'stretch'
-                  },
-                  '& .MuiInputBase-inputMultiline': {
-                    height: '100% !important'
-                  }
-                }
-              : undefined
-          }
-          slotProps={{ htmlInput: { maxLength: 5100 } }}
-          error={body.length > 5000}
-          helperText={
-            // FormHelperText renders a <p>, which cannot contain a <div>.
+        ) : (
+          <>
             <Box
-              component="span"
               sx={{
                 display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'flex-start',
                 justifyContent: 'space-between',
-                width: '100%'
+                gap: 1,
+                '& > :first-child': { flex: '1 1 12rem' }
               }}>
-              <span style={{ color: body.length > 5000 ? 'red' : 'inherit' }}>
-                {body.length > 5000
-                  ? formatMessage({
-                      id: 'Message exceeds 5000 characters limit.',
-                      defaultMessage: 'Message exceeds 5000 characters limit.'
-                    })
-                  : ''}
-              </span>
-              <span>{body.length} / 5000</span>
+              {recipient ? (
+                <MessageParticipant participant={recipient} />
+              ) : (
+                <Box>
+                  {isRecipientUnavailable && (
+                    <Alert severity="warning">
+                      {formatMessage({ id: 'messages.recipientUnavailable' })}
+                    </Alert>
+                  )}
+                  {!isRecipientUnavailable &&
+                    (personError || isRecipientPaused) && (
+                      <FetchErrorState
+                        error={personError}
+                        isPaused={isRecipientPaused}
+                        onRetry={refetchRecipient}
+                        messageId="messages.recipientProfileError"
+                      />
+                    )}
+                  {!isRecipientUnavailable &&
+                    !personError &&
+                    !isRecipientPaused && (
+                      <Box
+                        role="status"
+                        sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <CircularProgress size={20} aria-hidden="true" />
+                        <Typography variant="body2">
+                          {formatMessage({ id: 'Loading ...' })}
+                        </Typography>
+                      </Box>
+                    )}
+                </Box>
+              )}
+              <Button
+                autoFocus
+                onClick={handleChangeRecipient}
+                disabled={isSending}
+                sx={{ minHeight: 44 }}>
+                {formatMessage({ id: 'messages.changeRecipient' })}
+              </Button>
             </Box>
-          }
-        />
-
-        {sendError && (
-          <Typography color="error" variant="body2" sx={{ mt: 0.5 }}>
-            {sendError}
-          </Typography>
+            {recipient && (
+              <TextField
+                label={formatMessage({ id: 'Message body' })}
+                multiline
+                minRows={4}
+                maxRows={10}
+                fullWidth
+                value={body}
+                onChange={event => setBody(event.target.value)}
+                disabled={isSending}
+                slotProps={{
+                  htmlInput: { maxLength: MAX_MESSAGE_LENGTH + 100 }
+                }}
+                error={body.length > MAX_MESSAGE_LENGTH}
+                helperText={
+                  body.length > MAX_MESSAGE_LENGTH
+                    ? formatMessage({
+                        id: 'Message exceeds 5000 characters limit.'
+                      })
+                    : `${body.length} / ${MAX_MESSAGE_LENGTH}`
+                }
+              />
+            )}
+            {sendError && (
+              <Alert severity="error">{formatMessage({ id: sendError })}</Alert>
+            )}
+          </>
         )}
       </Box>
     </StandardDialog>
@@ -325,8 +282,8 @@ const ComposeDialog = ({ open, onClose, prefilledRecipientId }) => {
 };
 
 ComposeDialog.propTypes = {
-  open: PropTypes.bool.isRequired,
   onClose: PropTypes.func.isRequired,
+  onSent: PropTypes.func.isRequired,
   prefilledRecipientId: PropTypes.string
 };
 

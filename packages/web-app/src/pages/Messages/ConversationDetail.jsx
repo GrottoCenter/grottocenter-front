@@ -24,17 +24,16 @@ import SendIcon from '@mui/icons-material/Send';
 import FlagIcon from '@mui/icons-material/Flag';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { styled, alpha } from '@mui/material/styles';
-import linkifyOptions from '../../helpers/linkifyOptions';
-import UserAvatar from '../../components/common/UserAvatar';
-import AppLink from '../../components/common/AppLink';
-
+import { styled, alpha, useTheme } from '@mui/material/styles';
 import FetchErrorState from '../../components/common/FetchErrorState';
 import OfflineDisabled from '../../components/common/OfflineDisabled';
 import StandardDialog from '../../components/common/StandardDialog';
+import MessageParticipant, {
+  messageParticipantType
+} from './MessageParticipant';
+import linkifyOptions from '../../helpers/linkifyOptions';
 import {
   useConversationMessages,
-  useConversations,
   useLongPress,
   useNotification,
   useOnlineStatus,
@@ -54,6 +53,7 @@ const DetailContainer = styled(Box)(({ theme }) => ({
 
 const MessagesList = styled(List)(({ theme }) => ({
   flexGrow: 1,
+  minHeight: 0,
   overflowY: 'auto',
   overflowX: 'hidden',
   minWidth: 0,
@@ -365,11 +365,14 @@ const BlankStateContainer = styled(Box)(({ theme }) => ({
   textAlign: 'center'
 }));
 
-const ConversationDetail = () => {
+const ConversationDetail = ({ listedParticipant = null }) => {
   const { conversationId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { formatMessage } = useIntl();
+  const theme = useTheme();
+  const isSinglePane = useMediaQuery(theme.breakpoints.down('md'));
+  const heading = isSinglePane ? 'h1' : 'h2';
 
   // Virtual keyboards have no usable Shift+Enter, so Enter must insert a line
   // break there and sending goes through the button only — as in every mobile
@@ -389,14 +392,9 @@ const ConversationDetail = () => {
   const [skip, setSkip] = useState(0);
   const skipRef = useRef(skip);
   skipRef.current = skip;
-  const [accumulated, setAccumulated] = useState([]);
+  const [loadedPage, setLoadedPage] = useState({ items: [] });
+  const messages = loadedPage.items;
   const isSendingRef = useRef(false);
-
-  // Reset accumulation when navigating to a different conversation.
-  useEffect(() => {
-    setSkip(0);
-    setAccumulated([]);
-  }, [conversationId]);
 
   const {
     data: pageData,
@@ -410,54 +408,38 @@ const ConversationDetail = () => {
     pageSize: MESSAGES_PAGE_SIZE
   });
 
-  // Prepend older pages, replace on the initial page. Guarded on isSuccess
-  // to avoid flushing accumulated when the query is transitioning between
-  // pages and pageData briefly reads the previous shape.
+  // Keep the newer messages when loading or refreshing an older page.
   useEffect(() => {
     if (!isSuccess || !pageData) return;
-    setAccumulated(prev =>
-      skip === 0 ? pageData.items : [...pageData.items, ...prev]
-    );
+    setLoadedPage(prev => ({
+      items:
+        skip === 0
+          ? pageData.items
+          : [...pageData.items, ...prev.items.slice(-skip)],
+      otherParticipant:
+        pageData.otherParticipant === undefined
+          ? prev.otherParticipant
+          : pageData.otherParticipant
+    }));
   }, [pageData, skip, isSuccess]);
 
   // Opening a conversation marks its messages as read server-side; invalidate
   // the unread-count and conversation lists so the badges catch up. Ran once
-  // per initial load per conversation (skip === 0 && isSuccess).
+  // per initial load per conversation.
+  const hasLoadedLatestPage = skip === 0 && isSuccess;
   useEffect(() => {
-    if (skip === 0 && isSuccess) {
+    if (hasLoadedLatestPage) {
       queryClient.invalidateQueries({ queryKey: messageKeys.unreadCount() });
       queryClient.invalidateQueries({
         queryKey: messageKeys.conversations({}),
         exact: false
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, skip === 0 && isSuccess]);
+  }, [hasLoadedLatestPage, queryClient]);
 
-  const messages = accumulated;
   const totalCount = pageData?.totalCount ?? 0;
 
   const sendMessageMutation = useSendMessage();
-
-  // Read the active conversation from the paged lists' cached data — the
-  // otherParticipant lives on the conversation shape, not on individual
-  // messages, and we want the same nickname/link as the sidebar shows.
-  // getConversationsData combs both active and archived caches; the first
-  // match wins.
-  const { data: activeData } = useConversations({
-    isArchived: false,
-    page: 1,
-    pageSize: 20
-  });
-  const { data: archivedData } = useConversations({
-    isArchived: true,
-    page: 1,
-    pageSize: 20
-  });
-  const convIdNum = Number(conversationId);
-  const currentConversation =
-    activeData?.items?.find(c => c.id === convIdNum) ||
-    archivedData?.items?.find(c => c.id === convIdNum);
 
   const authState = useSelector(state => state.login);
   const myCaverId = authState?.authTokenDecoded?.id;
@@ -473,30 +455,25 @@ const ConversationDetail = () => {
   }, []);
   const handleCloseActionsMenu = useCallback(() => setActionsMenu(null), []);
 
-  // Do NOT fall back on the last-visited profile: it holds no guaranteed link
-  // to this conversation. Using it would render the wrong nickname and link
-  // the header to an unrelated user (misattribution / data leak).
+  // Keep the header visible while loading another page. An explicit null from
+  // the API means the other membership is gone. Older cached responses omit it.
+  const detailParticipant =
+    pageData?.otherParticipant === undefined
+      ? loadedPage.otherParticipant
+      : pageData.otherParticipant;
   const otherParticipant =
-    currentConversation?.otherParticipant ||
-    messages.find(m => m.caverSender?.id !== myCaverId)?.caverSender ||
-    null;
-
-  const titleText =
-    otherParticipant?.nickname || formatMessage({ id: 'Conversation details' });
+    detailParticipant === undefined
+      ? listedParticipant ||
+        messages.find(m => m.caverSender?.id && m.caverSender.id !== myCaverId)
+          ?.caverSender
+      : detailParticipant;
 
   const messagesEndRef = useRef(null);
   const messagesListRef = useRef(null);
   const sentinelRef = useRef(null);
   const isFirstLoad = useRef(true);
 
-  // Gate hasMore on isSuccess: between conversations, accumulated resets to
-  // [] but totalCount briefly holds the previous value, so a naive check
-  // would spawn a duplicate skip=0 fetch that races the initial one.
   const hasMore = isSuccess && messages.length < totalCount;
-
-  useEffect(() => {
-    isFirstLoad.current = true;
-  }, [conversationId]);
 
   useEffect(() => {
     if (messages.length > 0 && isFirstLoad.current) {
@@ -565,7 +542,7 @@ const ConversationDetail = () => {
     );
   }
 
-  if (isPending || (isFetching && messages.length === 0)) {
+  if ((isPending || isFetching) && messages.length === 0) {
     return (
       <Box
         sx={{
@@ -609,7 +586,7 @@ const ConversationDetail = () => {
       // Read the current skip because pagination can advance during the POST.
       if (skipRef.current !== 0) {
         setSkip(0);
-        setAccumulated([]);
+        setLoadedPage(prev => ({ ...prev, items: [] }));
       }
     } catch (err) {
       console.error('Failed to send reply:', err);
@@ -680,41 +657,37 @@ Message Body: ${body}`;
           boxShadow: '0 2px 4px rgba(0,0,0,0.06)',
           zIndex: 1,
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
+          flexShrink: 0,
           gap: 1
         }}>
         <IconButton
+          aria-label={formatMessage({ id: 'Go back' })}
           sx={{
             display: { xs: 'inline-flex', md: 'none' },
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: '8px',
-            p: '6px'
+            minWidth: 44,
+            minHeight: 44,
+            flexShrink: 0
           }}
           onClick={() => navigate('/ui/messages')}>
           <ArrowBackIcon />
         </IconButton>
-        {otherParticipant && (
-          <UserAvatar
-            username={otherParticipant.nickname}
-            color="primary"
-            size={36}
-            sx={{
-              display: { xs: 'inline-flex', md: 'none' }
-            }}
+        {otherParticipant ? (
+          <MessageParticipant
+            participant={otherParticipant}
+            heading={heading}
           />
+        ) : (
+          <Typography
+            variant="h2"
+            component={heading}
+            sx={{ alignSelf: 'center' }}>
+            {formatMessage({ id: 'Conversation details' })}
+          </Typography>
         )}
-        <Typography variant="h3" component="h2">
-          {otherParticipant ? (
-            <AppLink
-              to={`/ui/persons/${otherParticipant.id}`}
-              sx={{ color: 'inherit', textDecoration: 'underline' }}>
-              {titleText}
-            </AppLink>
-          ) : (
-            titleText
-          )}
-        </Typography>
       </Box>
       <MessagesList ref={messagesListRef}>
         <div ref={messagesEndRef} />
@@ -868,6 +841,10 @@ Message Body: ${body}`;
       </StandardDialog>
     </DetailContainer>
   );
+};
+
+ConversationDetail.propTypes = {
+  listedParticipant: messageParticipantType
 };
 
 export default ConversationDetail;
