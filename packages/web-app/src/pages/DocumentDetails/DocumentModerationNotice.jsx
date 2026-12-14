@@ -13,8 +13,7 @@ import {
 
 const PENDING_MESSAGES = {
   pending: 'documentModeration.pendingCreation',
-  modificationPending:
-    'A moderator needs to validate the last modification before being able to edit the document again.'
+  modificationPending: 'documentModeration.pendingModification'
 };
 
 const DocumentModerationNotice = ({ document, canOpenValidation }) => {
@@ -61,7 +60,7 @@ const DocumentModerationNotice = ({ document, canOpenValidation }) => {
         )
       }
       action={
-        canOpenValidation ? (
+        canOpenValidation && !isRejected ? (
           <Button
             component={AppLink}
             to="/ui/documents/validation"

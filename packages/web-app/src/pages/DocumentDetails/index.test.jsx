@@ -599,9 +599,7 @@ it.each([
   [
     'modificationPending',
     'Awaiting re-validation',
-    messages[
-      'A moderator needs to validate the last modification before being able to edit the document again.'
-    ],
+    'A moderator must validate the last modification of this document.',
     'document-validation-modification-pending-icon'
   ]
 ])(
@@ -724,11 +722,11 @@ it('shows the refusal, plain-text reason and localized decision date', () => {
   expect(notice).toHaveTextContent('Reason: <b>Wrong entrance</b>');
   expect(notice).toHaveTextContent('Decision on October 18, 2026');
   expect(
-    within(notice).getByRole('link', { name: 'Document validation' })
-  ).toHaveAttribute('href', '/ui/documents/validation');
+    within(notice).queryByRole('link', { name: 'Document validation' })
+  ).not.toBeInTheDocument();
   expect(notice.querySelector('b')).toBeNull();
   expect(notice).not.toHaveTextContent('awaiting validation');
-  expect(notice).not.toHaveTextContent('A moderator needs to validate');
+  expect(notice).not.toHaveTextContent('A moderator must validate');
 });
 
 it('shows a refusal without an empty reason when no comment is available', () => {
@@ -778,7 +776,7 @@ it.each([
     screen.queryByTestId('document-moderation-notice')
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByText(/A moderator needs to validate/)
+    screen.queryByText(/A moderator must validate/)
   ).not.toBeInTheDocument();
 });
 

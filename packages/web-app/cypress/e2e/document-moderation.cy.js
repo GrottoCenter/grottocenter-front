@@ -633,7 +633,7 @@ describe('Document moderation preview', () => {
         'not.contain.text',
         locale === 'fr'
           ? 'Un modérateur doit valider la dernière modification'
-          : 'A moderator needs to validate the last modification'
+          : 'A moderator must validate the last modification'
       );
       cy.get('[data-testid="preview-decline"]').should(
         'contain.text',

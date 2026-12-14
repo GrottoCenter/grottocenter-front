@@ -77,7 +77,7 @@ describe('Document moderation notice', () => {
         .and('contain.text', 'Reason: <b>Wrong entrance</b>')
         .and('contain.text', 'Decision on October 18, 2026')
         .and('not.contain.text', 'awaiting validation')
-        .and('not.contain.text', 'A moderator needs to validate')
+        .and('not.contain.text', 'A moderator must validate')
         .find('b')
         .should('not.exist');
       cy.document().then(page => {
@@ -98,7 +98,7 @@ describe('Document moderation notice', () => {
       .should('contain.text', 'Awaiting re-validation')
       .should(
         'contain.text',
-        'A moderator needs to validate the last modification before being able to edit the document again.'
+        'A moderator must validate the last modification of this document.'
       )
       .and('have.class', 'MuiAlert-colorInfo')
       .find('[data-testid="document-validation-modification-pending-icon"]')
