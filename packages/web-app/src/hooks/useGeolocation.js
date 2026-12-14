@@ -68,6 +68,7 @@ const useGeolocation = ({
     let generation = 0;
     let watchId = null;
     let hasResumed = false;
+    let hasHandledClockJump = false;
 
     const isCurrent = expectedGeneration =>
       isActive && generation === expectedGeneration;
@@ -223,6 +224,12 @@ const useGeolocation = ({
             (clockOffsetRef.current ?? startedClockOffset)
         ) > CLOCK_TOLERANCE_MS;
       const isStale = fixAge() >= STALE_AFTER_MS || hasClockJump;
+      if (hasClockJump && !hasHandledClockJump) {
+        hasHandledClockJump = true;
+        // A paused monotonic clock must not postpone recovery after sleep.
+        // Preserve the native lock and retry ladder; satisfy only this wait.
+        lastRecoveryAtRef.current = null;
+      }
       if (hasLocationRef.current && (persisted || isStale) && !hasResumed) {
         hasResumed = true;
         startWatch();
@@ -233,6 +240,7 @@ const useGeolocation = ({
     // restart's recovery valid until the next hidden/pagehide transition.
     const resetResume = () => {
       hasResumed = false;
+      hasHandledClockJump = false;
     };
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') resume(false);

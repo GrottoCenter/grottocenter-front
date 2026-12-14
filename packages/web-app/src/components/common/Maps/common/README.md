@@ -141,7 +141,10 @@ device may legitimately produce no updates.
   triggers that recovery path. This catches device sleep on platforms where
   `performance.now()` pauses, without waiting for another position callback.
   A manual clock change is indistinguishable from sleep here and can trigger
-  the same best-effort recovery.
+  the same best-effort recovery. Once per return, this path treats the existing
+  backoff wait as satisfied, since its monotonic clock may also have paused.
+  It does not reset the retry ladder or release an in-flight native request.
+  If a request is pending, the watchdog can retry after it settles.
 - A visible `pageshow` with `persisted: true` re-arms a watch that has a position,
   even if fresh. It requests recovery only if stale.
 - A watch still waiting for its first fix is not reconstructed on either event;
@@ -150,7 +153,9 @@ device may legitimately produce no updates.
 - `visibilitychange` and persisted `pageshow` share at most one reconstruction
   per return, so the second signal does not invalidate a recovery launched by the
   first. A hidden visibility transition or `pagehide` re-arms this guard for the
-  next return, including bfcache cycles without visibility events.
+  next return, including bfcache cycles without visibility events. The clock-jump
+  backoff override shares these cycle boundaries, so paired signals do not bypass
+  backoff twice, even when the first probe fails immediately.
 
 These are best-effort lifecycle heuristics, **not evidence of a dead watch**.
 Distinct stale foreground returns can still cause restarts; this is not periodic
