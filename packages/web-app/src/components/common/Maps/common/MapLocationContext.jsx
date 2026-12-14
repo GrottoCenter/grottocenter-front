@@ -43,8 +43,8 @@ export const MapLocationProvider = ({ children }) => {
     []
   );
 
-  // Field-navigation context: the primary use is guiding the user to a cave
-  // entrance, so a coarse network fix isn't good enough — opt into GPS.
+  // Field navigation benefits from high accuracy. This is a browser hint, not
+  // a guarantee that a GPS sensor is used.
   const [isWatching, setIsWatching] = useState(false);
   const geo = useGeolocation({
     watch: true,
@@ -53,14 +53,13 @@ export const MapLocationProvider = ({ children }) => {
   });
   const orientation = useDeviceOrientation();
 
-  // Losing the last consumer doesn't stop a *working* watch straight away:
-  // re-acquiring a GPS fix from cold costs tens of seconds in the field, and
-  // turning the location control off then on again is an ordinary gesture. A
-  // grace period makes the position instant on the way back.
+  // Keep an acquired position and its watch briefly when controls unmount,
+  // e.g. leaving fullscreen on an embedded map. Returning within the grace
+  // period reuses them without waiting for another subscription's first fix.
   //
   // A watch that never delivered has nothing to keep warm, and stopping it at
   // once is what makes the next activation a genuine retry — cleared error,
-  // permission prompt re-issued.
+  // with another permission request if required by the browser.
   const hasFix = geo.hasLocation;
   useEffect(() => {
     if (requestCount > 0) {
@@ -75,8 +74,8 @@ export const MapLocationProvider = ({ children }) => {
     return () => clearTimeout(id);
   }, [requestCount, hasFix]);
 
-  // Field navigation is where the screen locking is both a usability problem and
-  // the main reason the watch stops delivering. Tie the lock to its own count,
+  // Keep the map readable during deliberate field navigation. Tie the lock to
+  // its own count,
   // not to `isWatching`: neither the warm-up window above nor tracking the user
   // asked for merely by loading the page is a reason to keep the screen on.
   useWakeLock(awakeCount > 0);
@@ -114,8 +113,8 @@ export const MapLocationProvider = ({ children }) => {
   // consumer requests tracking) doesn't fan out a re-render to every subscriber.
   //
   // Not the same thing as `isWatching`, and deliberately not folded into it:
-  // `active` is what consumers asked for, `isWatching` is what the hardware is
-  // doing. The keep-warm grace period above is precisely where they diverge —
+  // `active` is what consumers asked for, `isWatching` enables the browser
+  // subscription (not a statement about hardware health). They diverge when
   // the last consumer has let go (active false) while the watch stays up for
   // another KEEP_WARM_MS. Exposing the hardware state would make the control
   // look on after it was switched off.

@@ -82,6 +82,7 @@ const renderMarker = () =>
 const emitPosition = (coords = {}) =>
   act(() => {
     watchSuccess({
+      timestamp: Date.now(),
       coords: {
         latitude: 45.111,
         longitude: 5.5244,

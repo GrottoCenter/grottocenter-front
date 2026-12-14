@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 // Permissions API is a pure read of the permission state and never shows a
 // prompt. That is what lets the map display the user's dot on arrival when the
 // permission is already granted, and — just as importantly — lets the
-// geolocation watch know when re-subscribing would pop a dialog.
+// geolocation hook suppress autonomous recovery while permission is not granted.
 //
 // 'unknown' is deliberately distinct from 'prompt': on a browser without the API
 // (Safari < 16, some Android WebViews) query() is missing or rejects for this
@@ -13,8 +13,8 @@ import { useEffect, useState } from 'react';
 //  - anything that could raise a prompt on its own (auto-starting tracking)
 //    requires 'granted', so 'unknown' never risks an unsolicited dialog;
 //  - anything we merely want to hold back while a dialog could appear (the
-//    watch's liveness rebuilds) is blocked on 'prompt'/'denied' only, so
-//    'unknown' keeps today's behaviour rather than losing its stall recovery.
+//    watch's recovery requests) is blocked on 'prompt'/'denied' only, so
+//    'unknown' preserves best-effort recovery without a Permissions API.
 const useGeolocationPermission = () => {
   const [state, setState] = useState('unknown');
 

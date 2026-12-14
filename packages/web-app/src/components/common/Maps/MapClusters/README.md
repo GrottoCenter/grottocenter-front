@@ -3,6 +3,9 @@
 Map overlay system for the Grottocenter main map. Manages the cluster bubble layers
 (entrances, networks, massifs), point markers, massif polygons, and the guided tour.
 
+For location acquisition, recovery, following and compass behavior, see the
+[map GPS strategy](../common/README.md).
+
 ## Entrance filters
 
 The general map uses the same predicate for high-zoom entrance markers and

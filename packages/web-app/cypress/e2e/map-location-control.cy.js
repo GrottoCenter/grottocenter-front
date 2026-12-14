@@ -31,13 +31,16 @@ const stubGeolocation = (win, permission) => {
     )
     .as('queryPermission');
   const listeners = new Set();
-  const makePosition = ({ latitude, longitude, accuracy }) => ({
+  const makePosition = (
+    { latitude, longitude, accuracy },
+    timestamp = win.Date.now()
+  ) => ({
     coords: { latitude, longitude, accuracy, heading: null, speed: null },
-    timestamp: Date.now()
+    timestamp
   });
 
-  win.__emitPosition = coords => {
-    listeners.forEach(cb => cb(makePosition(coords)));
+  win.__emitPosition = (coords, timestamp) => {
+    listeners.forEach(cb => cb(makePosition(coords, timestamp)));
   };
 
   Object.defineProperty(win.navigator, 'geolocation', {
@@ -86,13 +89,13 @@ const stubOrientation = win => {
   });
 };
 
-const visitMap = ({ permission = 'prompt' } = {}) => {
+const visitMap = ({ permission = 'prompt', path = '/map' } = {}) => {
   // The map triggers bulk-coordinate fetches on every pan/zoom. The suite
   // under test is the location/orientation control, not the map data — mock
   // the API out so CI doesn't hit the production bulk-coordinate endpoint
   // repeatedly per run (see issue #1554).
   cy.mockApiCatchAll();
-  cy.visit('/map', {
+  cy.visit(path, {
     onBeforeLoad: win => {
       win.localStorage.setItem('selectedLanguage', 'en');
       stubGeolocation(win, permission);
@@ -184,6 +187,37 @@ describe('Map location control', () => {
       'Recenter on your location'
     );
     northReset().should('not.exist');
+  });
+
+  it('does not move the blue dot backwards when an older fix arrives', () => {
+    visitMap({ permission: 'granted', path: '/map/45.111,5.5244,16' });
+    userDot().should('be.visible');
+    userDot()
+      .parent()
+      .invoke('attr', 'style')
+      .then(initialStyle => {
+        cy.window().then(win => {
+          win.__emitPosition(
+            { ...USER, latitude: 45.112 },
+            win.Date.now() + 1000
+          );
+        });
+        userDot().parent().should('not.have.attr', 'style', initialStyle);
+      });
+    userDot()
+      .parent()
+      .invoke('attr', 'style')
+      .then(currentStyle => {
+        cy.window().then(win => {
+          win.__emitPosition(USER, win.Date.now() - 60000);
+          // Wait for React and Leaflet to consume the callback before asserting
+          // unchanged DOM, rather than passing before a backwards move renders.
+          return new win.Promise(resolve => {
+            win.requestAnimationFrame(() => win.requestAnimationFrame(resolve));
+          });
+        });
+        userDot().parent().should('have.attr', 'style', currentStyle);
+      });
   });
 
   it('does not start a watch when location permission is denied', () => {
