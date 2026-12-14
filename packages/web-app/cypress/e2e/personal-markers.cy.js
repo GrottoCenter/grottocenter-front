@@ -137,7 +137,8 @@ describe('Personal markers', () => {
       cy.get('@firstMarkerUrl').should('eq', request.url);
     });
     icon().should('have.length', 1);
-    map().rightclick('center');
+    cy.get('[data-testid="personal-marker-place"]').should('not.exist');
+    map().rightclick(200, 200);
     cy.get('[data-testid="personal-marker-place"]').click();
     cy.wait('@retryMarker').then(({ request }) => {
       cy.get('@firstMarkerUrl').should('not.eq', request.url);
