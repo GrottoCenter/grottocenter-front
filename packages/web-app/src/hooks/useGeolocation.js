@@ -69,6 +69,7 @@ const useGeolocation = ({
     let watchId = null;
     let hasResumed = false;
     let hasHandledClockJump = false;
+    let resumeClockOffset = null;
 
     const isCurrent = expectedGeneration =>
       isActive && generation === expectedGeneration;
@@ -86,6 +87,7 @@ const useGeolocation = ({
         Math.abs(offset - clockOffsetRef.current) > CLOCK_TOLERANCE_MS;
       if (clockOffsetRef.current === null || hasClockChanged) {
         clockOffsetRef.current = offset;
+        resumeClockOffset = null;
       }
       // Clamp provider clock skew without making repeated timestamps fresh.
       const acquiredAt =
@@ -217,12 +219,15 @@ const useGeolocation = ({
       if (!canRecover()) return;
       // Some platforms pause the monotonic clock during sleep. An offset jump
       // is a recovery opportunity, not proof of sleep rather than a clock edit.
+      const offset = Date.now() - performance.now();
       const hasClockJump =
         Math.abs(
-          Date.now() -
-            performance.now() -
-            (clockOffsetRef.current ?? startedClockOffset)
+          offset -
+            (resumeClockOffset ?? clockOffsetRef.current ?? startedClockOffset)
         ) > CLOCK_TOLERANCE_MS;
+      // Consume the observed jump even when neither acquisition delivers a fix.
+      // Keep the position clock separate so callback ordering stays unchanged.
+      resumeClockOffset = offset;
       const isStale = fixAge() >= STALE_AFTER_MS || hasClockJump;
       if (hasClockJump && !hasHandledClockJump) {
         hasHandledClockJump = true;

@@ -145,6 +145,12 @@ device may legitimately produce no updates.
   backoff wait as satisfied, since its monotonic clock may also have paused.
   It does not reset the retry ladder or release an in-flight native request.
   If a request is pending, the watchdog can retry after it settles.
+  Each eligible resume records its observed offset separately from position
+  normalization. Later ordinary returns do not rediscover the same jump when
+  acquisitions remain silent or fail; a new jump can trigger recovery again.
+  A position clock rebase supersedes that resume reference. Ordinary returns
+  still use monotonic age, so a genuinely stale fix may re-arm the watch,
+  but recovery remains subject to backoff.
 - A visible `pageshow` with `persisted: true` re-arms a watch that has a position,
   even if fresh. It requests recovery only if stale.
 - A watch still waiting for its first fix is not reconstructed on either event;

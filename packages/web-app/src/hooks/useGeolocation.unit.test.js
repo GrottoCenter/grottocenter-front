@@ -771,6 +771,13 @@ describe('useGeolocation', () => {
         );
         expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
 
+        goToBackgroundAndBack();
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(
+          failedProbes + 1
+        );
+        // Monotonic age is genuinely stale here, so re-arming is still allowed.
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(3);
+
         act(() => vi.advanceTimersByTime(nextDelay - 5000));
         expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(
           failedProbes + 1
@@ -793,7 +800,7 @@ describe('useGeolocation', () => {
         );
         renderHook(() => useGeolocation({ watch: true }));
         deliverFix();
-        act(() => vi.advanceTimersByTime(15000));
+        act(() => vi.advanceTimersByTime(5000));
         setVisibility('hidden');
         act(() => document.dispatchEvent(new Event('visibilitychange')));
         vi.setSystemTime(Date.now() + 600000);
@@ -809,14 +816,63 @@ describe('useGeolocation', () => {
             }
           })
         );
-        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(2);
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
         expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
 
         goToBackgroundAndBack();
-        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(3);
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+
+        vi.setSystemTime(Date.now() + 600000);
+        goToBackgroundAndBack();
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(2);
         expect(geolocation.watchPosition).toHaveBeenCalledTimes(3);
       }
     );
+
+    it.each([false, true])(
+      'does not rediscover a handled sleep during repeated ordinary returns (hasFix=%s)',
+      hasFix => {
+        geolocation.getCurrentPosition.mockImplementation((_success, failure) =>
+          failure({ code: 3 })
+        );
+        renderHook(() => useGeolocation({ watch: true }));
+        if (hasFix) deliverFix();
+        act(() => vi.advanceTimersByTime(5000));
+        vi.setSystemTime(Date.now() + 600000);
+        goToBackgroundAndBack();
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+        for (let i = 0; i < 3; i += 1) goToBackgroundAndBack();
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(hasFix ? 2 : 1);
+
+        vi.setSystemTime(Date.now() - 300000);
+        goToBackgroundAndBack();
+        expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(2);
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(hasFix ? 3 : 1);
+      }
+    );
+
+    it('uses a newer position clock rebase as the next resume reference', () => {
+      geolocation.getCurrentPosition.mockImplementation((_success, failure) =>
+        failure({ code: 3 })
+      );
+      renderHook(() => useGeolocation({ watch: true }));
+      deliverFix();
+      act(() => vi.advanceTimersByTime(5000));
+      vi.setSystemTime(Date.now() + 600000);
+      goToBackgroundAndBack();
+      vi.setSystemTime(Date.now() + 300000);
+      deliverFix();
+      goToBackgroundAndBack();
+      expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+
+      vi.setSystemTime(Date.now() + 600000);
+      goToBackgroundAndBack();
+      expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(2);
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(3);
+    });
 
     it('keeps the native recovery lock across sleep and probes after it settles', () => {
       renderHook(() => useGeolocation({ watch: true }));
