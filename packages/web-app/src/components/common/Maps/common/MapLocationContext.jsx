@@ -75,9 +75,9 @@ export const MapLocationProvider = ({ children }) => {
   }, [requestCount, hasFix]);
 
   // Keep the map readable during deliberate field navigation. Tie the lock to
-  // its own count,
-  // not to `isWatching`: neither the warm-up window above nor tracking the user
-  // asked for merely by loading the page is a reason to keep the screen on.
+  // its own count, not to `isWatching`: neither the warm-up window above nor
+  // tracking the user asked for merely by loading the page is a reason to keep
+  // the screen on.
   useWakeLock(awakeCount > 0);
 
   // Same ref-counted lazy activation for the orientation sensor, so whoever

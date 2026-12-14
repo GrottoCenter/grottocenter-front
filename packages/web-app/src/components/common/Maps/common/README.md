@@ -60,17 +60,23 @@ location. Course and speed are normalized to a finite number or `null`.
 Watch and recovery successes use the same acceptance function:
 
 1. Ignore callbacks from a cleaned-up subscription or an earlier watch generation.
-2. Require a finite `GeolocationPosition.timestamp` no more than one second ahead
-   of the current wall clock.
-3. Ignore acquisitions older than the last accepted fix on the normalized timeline.
+2. Require a finite `GeolocationPosition.timestamp`. A timestamp ahead of the
+   device clock is not grounds for discarding a position.
+3. Ignore acquisitions older than the last accepted fix on the normalized timeline
+   or, within the same clock epoch, with an older raw provider timestamp.
 4. Accept equal acquisition times, because millisecond resolution does not
    guarantee uniqueness, and replace the complete fix.
 
 Acquisition timestamps are mapped onto the `performance.now()` timeline using
 the offset between the wall and monotonic clocks. An offset change greater than
 one second rebases subsequent timestamps without changing the accepted fix's
-monotonic acquisition time. This allows fresh movement after a wall-clock jump
-while still rejecting older responses. The one-second tolerance avoids treating
+monotonic acquisition time. Future acquisitions are clamped to their receipt time,
+but raw timestamp ordering still rejects older future-dated responses. Repeated
+timestamps preserve their original acquisition age rather than becoming fresh
+on each callback. This allows fresh movement after a wall-clock jump. A probe
+started before an accepted fix rebases the clock cannot publish afterwards:
+its acquisition chronology is ambiguous across that boundary.
+The one-second tolerance avoids treating
 clock rounding or small sampling differences as a discontinuity; it is not a
 location-accuracy threshold. The exposed `timestamp` remains the browser's raw
 acquisition timestamp and may decrease after a backward clock adjustment.
@@ -131,6 +137,11 @@ device may legitimately produce no updates.
 - Hidden-page events and timer ticks do not initiate recovery.
 - A visible return with a fix at least 15 seconds old re-arms the watch and attempts
   the same serialized recovery, subject to its existing backoff.
+- An offset change greater than one second between wall and monotonic clocks also
+  triggers that recovery path. This catches device sleep on platforms where
+  `performance.now()` pauses, without waiting for another position callback.
+  A manual clock change is indistinguishable from sleep here and can trigger
+  the same best-effort recovery.
 - A visible `pageshow` with `persisted: true` re-arms a watch that has a position,
   even if fresh. It requests recovery only if stale.
 - A watch still waiting for its first fix is not reconstructed on either event;
@@ -146,6 +157,11 @@ Distinct stale foreground returns can still cause restarts; this is not periodic
 timer-driven escalation. An obsolete in-flight recovery can delay the
 next probe until it settles. This trades prompt catch-up for avoiding concurrent
 native requests that cannot be cancelled.
+
+The lock is intentionally not expired by a JavaScript timer: expiration would
+not cancel the native request and could accumulate overlapping acquisitions.
+If a non-conforming provider never settles a request, further probes remain
+blocked for this hook's lifetime; the independent watch can still deliver fixes.
 
 ## Permissions and errors
 
@@ -227,8 +243,9 @@ Remaining tradeoffs and non-goals:
 - Acquisition timestamps are browser-reported wall-clock times, not independent
   sensor verification. Normalization handles wall-clock jumps when the provider
   timestamps follow that clock; it cannot repair arbitrary provider timestamps.
-  Equal timestamps still permit ambiguity. Monotonic-clock advancement during
-  device sleep is platform-dependent; foreground recovery remains best-effort.
+  Equal timestamps still permit ambiguity. Foreground recovery checks clock
+  discontinuities because monotonic-clock advancement during device sleep is
+  platform-dependent; it cannot distinguish sleep from a manual clock change.
 - A recent timestamp with unchanged, incorrect coordinates passes acceptance.
   Neither timestamps nor high accuracy certify the user's true position.
 - Retaining a last fix avoids a disappearing dot but can conceal stale tracking.

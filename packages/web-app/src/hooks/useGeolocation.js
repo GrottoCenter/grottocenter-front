@@ -18,6 +18,7 @@ const useGeolocation = ({
   const [fix, setFix] = useState(null);
   const [error, setError] = useState(null);
   const lastAcquiredAtRef = useRef(null);
+  const lastTimestampRef = useRef(null);
   const clockOffsetRef = useRef(null);
   const hasLocationRef = useRef(false);
   // getCurrentPosition cannot be cancelled. Keep its lock across subscriptions
@@ -51,6 +52,7 @@ const useGeolocation = ({
     setError(null);
     setFix(null);
     lastAcquiredAtRef.current = null;
+    lastTimestampRef.current = null;
     clockOffsetRef.current = null;
     hasLocationRef.current = false;
     lastRecoveryAtRef.current = null;
@@ -61,6 +63,7 @@ const useGeolocation = ({
     if (!enabled || !navigator.geolocation) return undefined;
     const { geolocation } = navigator;
     const startedAt = performance.now();
+    const startedClockOffset = Date.now() - startedAt;
     let isActive = true;
     let generation = 0;
     let watchId = null;
@@ -77,17 +80,23 @@ const useGeolocation = ({
       // Map acquisition timestamps onto a monotonic timeline. Rebase the
       // offset only on a clock discontinuity, preserving equal timestamps.
       const offset = wallTime - now;
-      if (
-        clockOffsetRef.current === null ||
-        Math.abs(offset - clockOffsetRef.current) > CLOCK_TOLERANCE_MS
-      ) {
+      const hasClockChanged =
+        clockOffsetRef.current !== null &&
+        Math.abs(offset - clockOffsetRef.current) > CLOCK_TOLERANCE_MS;
+      if (clockOffsetRef.current === null || hasClockChanged) {
         clockOffsetRef.current = offset;
       }
-      const acquiredAt = timestamp - clockOffsetRef.current;
+      // Clamp provider clock skew without making repeated timestamps fresh.
+      const acquiredAt =
+        !hasClockChanged && timestamp === lastTimestampRef.current
+          ? lastAcquiredAtRef.current
+          : Math.min(timestamp - clockOffsetRef.current, now);
       // Watch and probe responses can arrive out of order. Equal timestamps
       // remain valid because millisecond resolution does not guarantee uniqueness.
       if (
-        timestamp > wallTime + CLOCK_TOLERANCE_MS ||
+        (!hasClockChanged &&
+          lastTimestampRef.current !== null &&
+          timestamp < lastTimestampRef.current) ||
         (lastAcquiredAtRef.current !== null &&
           acquiredAt < lastAcquiredAtRef.current)
       ) {
@@ -104,6 +113,7 @@ const useGeolocation = ({
       }
       const { latitude, longitude, accuracy, heading, speed } = position.coords;
       lastAcquiredAtRef.current = acquiredAt;
+      lastTimestampRef.current = timestamp;
       hasLocationRef.current = true;
       setFix({
         // Stable between fixes: follow consumers depend on this reference.
@@ -169,6 +179,7 @@ const useGeolocation = ({
       }
       const request = {};
       const expectedGeneration = generation;
+      const expectedClockOffset = clockOffsetRef.current;
       recoveryRef.current = request;
       lastRecoveryAtRef.current = now;
       // Space further attempts while no fresh fix arrives, even at rest.
@@ -186,7 +197,10 @@ const useGeolocation = ({
       };
       geolocation.getCurrentPosition(
         position => {
-          if (finish()) onPosition(position);
+          // A probe started before a clock rebase has ambiguous acquisition order.
+          if (finish() && clockOffsetRef.current === expectedClockOffset) {
+            onPosition(position);
+          }
         },
         positionError => {
           // A failed probe does not end the watch; permission errors still matter.
@@ -200,7 +214,15 @@ const useGeolocation = ({
     // position's watch, not proof that it died. Do not interrupt a first fix.
     const resume = persisted => {
       if (!canRecover()) return;
-      const isStale = fixAge() >= STALE_AFTER_MS;
+      // Some platforms pause the monotonic clock during sleep. An offset jump
+      // is a recovery opportunity, not proof of sleep rather than a clock edit.
+      const hasClockJump =
+        Math.abs(
+          Date.now() -
+            performance.now() -
+            (clockOffsetRef.current ?? startedClockOffset)
+        ) > CLOCK_TOLERANCE_MS;
+      const isStale = fixAge() >= STALE_AFTER_MS || hasClockJump;
       if (hasLocationRef.current && (persisted || isStale) && !hasResumed) {
         hasResumed = true;
         startWatch();
