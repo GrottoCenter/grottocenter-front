@@ -69,7 +69,8 @@ const defaultEntranceValues = {
 export const EntranceForm = ({
   caveValues = null,
   entranceValues = null,
-  onCancel
+  onCancel,
+  onCreated
 }) => {
   const isNewEntrance = entranceValues === null || caveValues === null;
 
@@ -82,9 +83,11 @@ export const EntranceForm = ({
   // on isNewEntrance and entityType (see onSubmit). The read side used to
   // pull four Redux slices (create/update × cave/entrance); with hooks we
   // pick the active mutation object and read isPending/error from it.
-  const createEntranceMutation = useCreateEntrance();
+  const createEntranceMutation = useCreateEntrance({ onSuccess: onCreated });
   const updateEntranceMutation = useUpdateEntrance();
-  const createCaveAndEntranceMutation = useCreateCaveAndEntrance();
+  const createCaveAndEntranceMutation = useCreateCaveAndEntrance({
+    onSuccess: onCreated
+  });
   const updateCaveAndEntranceMutation = useUpdateCaveAndEntrance();
 
   const { formatMessage } = useIntl();
@@ -351,7 +354,8 @@ EntranceForm.propTypes = {
     depth: PropTypes.number,
     length: PropTypes.number
   }),
-  onCancel: PropTypes.func
+  onCancel: PropTypes.func,
+  onCreated: PropTypes.func
 };
 
 export default EntranceForm;

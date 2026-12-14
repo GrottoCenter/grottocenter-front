@@ -218,7 +218,8 @@ export const quicksearchKeys = {
 export const accountKeys = {
   all: ['account'],
   current: () => ['account', 'current'],
-  notificationPreferences: () => ['account', 'notificationPreferences']
+  notificationPreferences: () => ['account', 'notificationPreferences'],
+  personalMarkers: userId => ['account', 'personalMarkers', userId]
 };
 
 export const avatarMutationKeys = {

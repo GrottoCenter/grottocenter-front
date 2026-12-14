@@ -1,3 +1,4 @@
+import { CancelledError } from '@tanstack/react-query';
 import store from '../store';
 import { postLogout } from '../actions/Login';
 import { checkAndGetStatus } from '../actions/utils';
@@ -13,6 +14,43 @@ import { fetchWithTrace } from './transport';
 // scope: a query mounted before login must still send the header once the
 // session exists.
 const authHeaders = () => store.getState().login.authorizationHeader ?? {};
+
+/**
+ * Return the current bearer header only for the signed-in account.
+ * Missing authorization or a different account returns undefined.
+ */
+export const getAccountAuthorization = userId => {
+  if (userId == null) return undefined;
+  const { authTokenDecoded, authorizationHeader } = store.getState().login;
+  return authTokenDecoded?.id === userId
+    ? authorizationHeader?.Authorization
+    : undefined;
+};
+
+/**
+ * Run a request only for the signed-in account and pin it to that session.
+ * Missing or changed sessions throw CancelledError. A current-session 401
+ * signs out and throws CancelledError too; callers must filter isCancelledError
+ * before reporting failures.
+ */
+export const apiAsAccount = async (userId, request) => {
+  const authorization = getAccountAuthorization(userId);
+  if (!authorization) throw new CancelledError();
+  try {
+    const response = await request();
+    if (getAccountAuthorization(userId) !== authorization)
+      throw new CancelledError();
+    return response;
+  } catch (error) {
+    if (getAccountAuthorization(userId) !== authorization)
+      throw new CancelledError();
+    if (error.status === 401) {
+      store.dispatch(postLogout());
+      throw new CancelledError();
+    }
+    throw error;
+  }
+};
 
 // Raw transport for map requests, which own their parsing, retries and errors.
 // Only use with Grottocenter API URLs; third-party services stay on fetch.
@@ -57,8 +95,12 @@ const parseJsonOr204 = async response => {
  * @param {string} url - absolute URL, built from conf/apiRoutes (makeUrl for query params)
  * @returns {Promise<unknown>} parsed JSON body, or null on 204
  */
-export const apiGet = async url => {
-  const response = await fetchWithTrace(url, { headers: authHeaders() });
+export const apiGet = async (url, { signal, cache } = {}) => {
+  const response = await fetchWithTrace(url, {
+    headers: authHeaders(),
+    ...(signal && { signal }),
+    ...(cache && { cache })
+  });
   await checkAndGetStatus(response);
   return parseJsonOr204(response);
 };

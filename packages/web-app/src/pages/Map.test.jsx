@@ -18,6 +18,7 @@ import MapPage from './Map';
 
 vi.mock('react-router-dom', async importOriginal => ({
   ...(await importOriginal()),
+  useLocation: () => ({ search: '', hash: '', state: null }),
   useNavigate: vi.fn(),
   useParams: () => ({}),
   useSearchParams: () => [new URLSearchParams()]
@@ -41,23 +42,32 @@ vi.mock('@/hooks/useGeolocationPermission', () => ({
 }));
 vi.mock('@/hooks', () => ({ useRefetchOnReconnect: vi.fn() }));
 vi.mock('@/components/common/Maps/MapClusters', () => ({
-  default: ({ onUpdate }) => (
-    <button
-      type="button"
-      onClick={() =>
-        onUpdate({
-          markers: [],
-          showMassifPolygons: true,
-          zoom: 13,
-          center: { lat: 45, lng: 6 },
-          bounds: {
-            _southWest: { wrap: () => ({ lat: 44, lng: 5 }) },
-            _northEast: { wrap: () => ({ lat: 46, lng: 7 }) }
-          }
-        })
-      }>
-      Move map
-    </button>
+  default: ({ onUpdate, onBeforePersonalMarkerConversion }) => (
+    <>
+      <button
+        type="button"
+        onClick={() =>
+          onUpdate({
+            markers: [],
+            showMassifPolygons: true,
+            zoom: 13,
+            center: { lat: 45, lng: 6 },
+            bounds: {
+              _southWest: { wrap: () => ({ lat: 44, lng: 5 }) },
+              _northEast: { wrap: () => ({ lat: 46, lng: 7 }) }
+            }
+          })
+        }>
+        Move map
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          onBeforePersonalMarkerConversion({ lat: 45.1, lng: 6.1 }, 14)
+        }>
+        Convert marker
+      </button>
+    </>
   )
 }));
 
@@ -113,6 +123,16 @@ it.each([
   expect(navigate).toHaveBeenCalledExactlyOnceWith('/ui/map/45%2C6%2C13', {
     replace: true
   });
+});
+
+it('replaces the viewport in history before conversion even while a URL update is pending', async () => {
+  await moveMap();
+  act(() => screen.getByRole('button', { name: 'Convert marker' }).click());
+  act(() => vi.advanceTimersByTime(1000));
+  expect(navigate).toHaveBeenCalledExactlyOnceWith(
+    { pathname: '/ui/map/45.1%2C6.1%2C14', search: '', hash: '' },
+    { replace: true, state: null }
+  );
 });
 
 it.each([

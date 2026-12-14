@@ -1,1 +1,2 @@
 export const ORGANIZATION_MARKER_COLOR = '#d19a00';
+export const USER_PLACED_MARKER_COLOR = '#E74C3C';

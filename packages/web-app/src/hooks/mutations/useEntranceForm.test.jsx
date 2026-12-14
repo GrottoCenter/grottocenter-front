@@ -1,19 +1,82 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { apiGet, apiPut } from '@/api/client';
+import { apiGet, apiPost, apiPut } from '@/api/client';
 import { entranceKeys } from '@/api/queryKeys';
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import { useEntrance } from '../queries/useEntrance';
-import { useUpdateEntrance } from './useEntranceForm';
-import { useUpdateCaveAndEntrance } from './useCaveForm';
+import { useCreateEntrance, useUpdateEntrance } from './useEntranceForm';
+import {
+  useCreateCaveAndEntrance,
+  useUpdateCaveAndEntrance
+} from './useCaveForm';
 
-vi.mock('@/api/client', () => ({ apiGet: vi.fn(), apiPut: vi.fn() }));
+vi.mock('@/api/client', () => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiPut: vi.fn()
+}));
 vi.mock('@/utils/mapTileCache', () => ({
   invalidateAll: vi.fn(),
   invalidateTileAt: vi.fn()
 }));
 
 afterEach(() => vi.resetAllMocks());
+
+it.each([false, true])(
+  'notifies conversion only after the entrance is created (combined: %s)',
+  async combined => {
+    const queryClient = createTestQueryClient();
+    const onSuccess = vi.fn();
+    const entrance = { id: 42, latitude: 45, longitude: 6 };
+    apiPost.mockImplementation(url =>
+      Promise.resolve(url.endsWith('/caves') ? { id: 7 } : entrance)
+    );
+    const wrapper = ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result, unmount } = renderHook(
+      () =>
+        combined
+          ? useCreateCaveAndEntrance({ onSuccess })
+          : useCreateEntrance({ onSuccess }),
+      { wrapper }
+    );
+    await act(async () => {
+      await result.current.mutateAsync(
+        combined
+          ? { caveData: {}, entranceData: { latitude: 45, longitude: 6 } }
+          : { latitude: 45, longitude: 6 }
+      );
+    });
+    expect(onSuccess).toHaveBeenCalledExactlyOnceWith(entrance);
+    expect(apiPost).toHaveBeenCalledTimes(combined ? 2 : 1);
+    unmount();
+    queryClient.clear();
+  }
+);
+
+it('does not notify conversion if the cave succeeds but the entrance fails', async () => {
+  const queryClient = createTestQueryClient();
+  const onSuccess = vi.fn();
+  apiPost
+    .mockResolvedValueOnce({ id: 7 })
+    .mockRejectedValueOnce(new Error('Failed'));
+  const wrapper = ({ children }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  const { result, unmount } = renderHook(
+    () => useCreateCaveAndEntrance({ onSuccess }),
+    { wrapper }
+  );
+  await act(async () => {
+    await expect(
+      result.current.mutateAsync({ caveData: {}, entranceData: {} })
+    ).rejects.toThrow('Failed');
+  });
+  expect(onSuccess).not.toHaveBeenCalled();
+  unmount();
+  queryClient.clear();
+});
 
 it.each([false, true])(
   'refreshes combined updates but reuses entrance-only responses (combined: %s)',

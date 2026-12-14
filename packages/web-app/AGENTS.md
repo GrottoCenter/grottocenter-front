@@ -715,6 +715,22 @@ Important:
 - Clean up event listeners in `useEffect`
 - Use `useMemo` for large marker collections
 
+### Personal map markers
+
+The general map uses React Query for personal markers. A versioned `localStorage`
+snapshot per account and preview supplies the last confirmed list when offline.
+Creating, deleting, and converting a marker require a connection. Confirmed
+writes update the displayed list and its offline snapshot. An unreadable
+snapshot is ignored and invalid entries are skipped. The next confirmed list
+replaces the snapshot. Signing out or starting the app with an expired session
+clears that account's snapshots on the current origin. The service worker
+excludes this endpoint from its shared API cache.
+
+Placement reuses the same client-generated UUID on retry so a repeated PUT
+does not create a duplicate. A DELETE returning 404 removes the already-absent
+marker from the displayed list and snapshot. Marker conversion deletes the
+source marker only after the entrance creation response includes an ID.
+
 ---
 
 ## 🗺️ Guided Tour System

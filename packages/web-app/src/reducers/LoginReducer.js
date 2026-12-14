@@ -19,12 +19,14 @@ import {
   IMPERSONATED_ROLE_KEY,
   isImpersonatableRole
 } from '../utils/impersonation';
+import { clearPersonalMarkers } from '../utils/personalMarkers';
 
 // Per-tab so a forgotten impersonation cannot leak across tabs or persist after
 // the browser is closed. See ImpersonationIndicator for the UI.
 
-const removeTokenFromLocalStorage = () => {
+const clearStoredSession = userId => {
   window.localStorage.removeItem(authTokenName);
+  clearPersonalMarkers(userId);
 };
 
 const readImpersonatedRole = () => {
@@ -61,7 +63,7 @@ const getRawTokenIfNotExpired = () => {
   if (new Date(token.exp * 1000) > Date.now()) {
     return rawToken;
   }
-  removeTokenFromLocalStorage();
+  clearStoredSession(token.id);
   return null;
 };
 
@@ -180,7 +182,7 @@ const reducer = (state = initialState, action) => {
         notVerifiedContext: 'login'
       };
     case LOGOUT:
-      removeTokenFromLocalStorage();
+      clearStoredSession(state.authTokenDecoded?.id);
       writeImpersonatedRole(null);
       return {
         ...state,
