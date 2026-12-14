@@ -1,6 +1,6 @@
 import { buildApiCachePattern } from './apiCachePattern.mjs';
 
-const origin = 'https://api.example.org';
+const origin = 'https://api\\.example\\.org';
 const pattern = buildApiCachePattern(origin);
 
 it.each([
