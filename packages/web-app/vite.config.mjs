@@ -644,9 +644,9 @@ export default defineConfig(({ mode }) => {
                       // it would reject the 206 before this ever sees it.
                       //
                       // ⚠️ No free variables: vite-plugin-pwa serialises this
-                      // with .toString() (see the apiPattern note at the top of
-                      // this file), so a closure would land as `undefined` in the
-                      // service worker and fail silently.
+                      // with .toString() (see the note in vite/apiCachePattern.mjs),
+                      // so a closure would land as `undefined` in the service
+                      // worker and fail silently.
                       plugins: [
                         { cacheKeyWillBeUsed: mapDetailCacheKey },
                         {
