@@ -1,8 +1,13 @@
+import { escapeRegex } from './escapeRegex.mjs';
+
 export const buildApiCachePattern = apiOrigin => {
   if (!apiOrigin) return null;
-  const escapedOrigin = apiOrigin.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  // Personal snapshots belong to an account, unlike this shared API cache.
+  // vite-plugin-pwa serializes urlPattern: a closure would lose apiOrigin,
+  // whereas a RegExp carries the escaped origin into the service worker.
+  // Exclude unique sw_lat viewport queries to avoid filling the shared LRU
+  // with responses that cannot be reused offline. Personal markers belong to
+  // account-scoped snapshots, not this shared cache, even with no-store headers.
   return new RegExp(
-    `^${escapedOrigin}/api/(?!v\\d+/account/personal-markers(?:[/?]|$))(?!.*[?&]sw_lat=)`
+    `^${escapeRegex(apiOrigin)}/api/(?!v\\d+/account/personal-markers(?:[/?]|$))(?!.*[?&]sw_lat=)`
   );
 };

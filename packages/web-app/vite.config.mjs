@@ -12,8 +12,7 @@ import { osmTileCachePlugin } from './vite/osmTileCachePlugin.mjs';
 import { mapRateLimitPlugin } from './vite/mapRateLimitPlugin.mjs';
 import { resolveCacheSuffix, resolvePreviewBase } from './vite/previewBase.mjs';
 import { buildApiCachePattern } from './vite/apiCachePattern.mjs';
-
-const escapeRegex = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+import { escapeRegex } from './vite/escapeRegex.mjs';
 
 export default defineConfig(({ mode }) => {
   const isE2eBuild = mode === 'e2e';
@@ -26,26 +25,13 @@ export default defineConfig(({ mode }) => {
   // so previews sharing the staging origin never answer for one another.
   const base = resolvePreviewBase(env.VITE_PREVIEW_PR);
   const cacheSuffix = resolveCacheSuffix(base);
-  // Same constraint as apiPattern below: the callbacks are serialised into the
+  // Same constraint as buildApiCachePattern: callbacks are serialised into the
   // service worker, so the prefix has to travel inside a RegExp, not a closure.
   const sameOriginPath = path =>
     new RegExp(`^https?://[^/]+${escapeRegex(base)}${path}`);
   const apiOrigin = env.VITE_API_URL
     ? new NodeURL(env.VITE_API_URL).origin
     : null;
-  // Build a RegExp for the runtimeCaching urlPattern. A closure over apiOrigin
-  // would NOT work: vite-plugin-pwa serialises the function via .toString(),
-  // so the free variable becomes `undefined` in the SW runtime and the rule
-  // silently never matches. A RegExp serialises cleanly.
-  //
-  // Negative lookahead excludes map viewport queries (?sw_lat=…&ne_lat=…),
-  // whose URLs are unique per pan/zoom position — caching them fills the LRU
-  // in minutes with entries no one will ever revisit, evicting the actually
-  // useful responses (/account, /notifications, /entrances/{id}, …). Skipping
-  // them here means map endpoints just hit the network (no offline value lost:
-  // the exact viewport is never reproduced offline anyway).
-  // Personal markers use their own account-scoped offline storage. The generic
-  // Cache API cache is shared across accounts, even for Cache-Control: no-store.
   const apiPattern = buildApiCachePattern(apiOrigin);
   // A prod build without VITE_API_URL ships zero API caching. Surface it loudly
   // so a misconfigured pipeline doesn't quietly break offline support.

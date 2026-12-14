@@ -106,6 +106,8 @@ const usePersonalMarkers = userId => {
           { latitude: lat, longitude: lng },
           { signal }
         );
+        // The API contract returns a full marker with numeric coordinates on
+        // both 201 creation and 200 idempotent replay (same UUID/coordinates).
         if (!isValidPersonalMarker(toMapMarker(response)))
           throw new Error('Invalid personal marker response');
         return response;

@@ -15,6 +15,10 @@ import { fetchWithTrace } from './transport';
 // session exists.
 const authHeaders = () => store.getState().login.authorizationHeader ?? {};
 
+/**
+ * Return the current bearer header only for the signed-in account.
+ * Missing authorization or a different account returns undefined.
+ */
 export const getAccountAuthorization = userId => {
   if (userId == null) return undefined;
   const { authTokenDecoded, authorizationHeader } = store.getState().login;
@@ -23,6 +27,12 @@ export const getAccountAuthorization = userId => {
     : undefined;
 };
 
+/**
+ * Run a request only for the signed-in account and pin it to that session.
+ * Missing or changed sessions throw CancelledError. A current-session 401
+ * signs out and throws CancelledError too; callers must filter isCancelledError
+ * before reporting failures.
+ */
 export const apiAsAccount = async (userId, request) => {
   const authorization = getAccountAuthorization(userId);
   if (!authorization) throw new CancelledError();

@@ -153,8 +153,8 @@ describe('Personal markers', () => {
     },
     {
       statusCode: 400,
-      code: 'Personal marker',
-      message: 'Personal marker'
+      code: 'CAPTCHA_INVALID',
+      message: 'Anti-bot verification failed. Please try again.'
     },
     {
       statusCode: 400,
