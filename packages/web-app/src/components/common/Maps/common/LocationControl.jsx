@@ -21,6 +21,7 @@ import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
 import { useMap, useMapEvent } from 'react-leaflet';
 import { headingToBearing } from '@/utils/compass';
 import { followCenterYOffset } from '@/utils/geo';
+import { GEO_ERROR_MESSAGES } from '@/utils/locationTracking';
 import { useNotification } from '@/hooks';
 import useContinuousAngle from '@/hooks/useContinuousAngle';
 import { focusZoom } from '@/conf/config';
@@ -32,14 +33,6 @@ import {
   USER_LOCATION_COLOR,
   HEADING_UP_OFFSET_RATIO
 } from './userLocationStyle';
-
-// GeolocationPositionError code → semantic i18n key.
-// 1 denied · 2 unavailable · 3 timeout.
-const GEO_ERROR_MESSAGES = {
-  1: 'location.error.denied',
-  2: 'location.error.unavailable',
-  3: 'location.error.timeout'
-};
 
 const COMPASS_ERROR_MESSAGES = {
   denied: 'compass.error.denied',

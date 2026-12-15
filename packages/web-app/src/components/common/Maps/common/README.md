@@ -102,7 +102,10 @@ Ahead-of-device timestamps are allowed. A reading dated more than one second
 before the survey needs a second, advancing timestamp whose elapsed time
 matches the monotonic receipt interval within one second. Only the confirming
 reading is eligible. A lone old reading or a repeated timestamp cannot finish
-the survey, even if its reported accuracy is excellent.
+the survey, even if its reported accuracy is excellent. If a lone reading
+dated five seconds before the survey remains unconfirmed at the 60-second
+deadline, the form keeps its coordinates and accuracy, reports the timeout
+and offers a retry. This avoids overwriting an entrance with a cached point.
 
 ## Verification
 

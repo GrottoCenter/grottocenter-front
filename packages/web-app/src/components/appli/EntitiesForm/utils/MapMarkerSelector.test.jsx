@@ -52,7 +52,6 @@ vi.mock('@/components/common/Maps/common/LayersControl', () => ({
   default: () => null
 }));
 vi.mock('@/components/common/Maps/common/LocateMeControl', () => ({
-  LOCATE_ERRORS: { 1: 'location.error.denied' },
   default: ({ onClick, loading, error, retry }) => {
     let label = 'Use my location';
     if (loading) label = 'Stop searching';
@@ -438,6 +437,33 @@ describe('MapMarkerSelector entrance accuracy', () => {
       'Estimated device accuracy: ±100 m.'
     );
     expect(geolocation.clearWatch).toHaveBeenCalledWith(42);
+  });
+
+  it('keeps saved coordinates and offers retry for a lone fix dated 5 s before the survey', () => {
+    render(<MapHarness />);
+    fireEvent.click(screen.getByTestId('locate-me'));
+    const [onFix] = geolocation.watchPosition.mock.calls[0];
+    act(() =>
+      onFix({ ...makeFix(45.1, 5.1, 2), timestamp: Date.now() - 5000 })
+    );
+    expect(screen.getByTestId('location-status')).toHaveTextContent(
+      'Searching for your position'
+    );
+    act(() => vi.advanceTimersByTime(60000));
+    expect(geolocation.clearWatch).toHaveBeenCalledWith(42);
+    expect(screen.getByTestId('location-status')).toHaveTextContent(
+      messages['location.error.timeout']
+    );
+    expect(screen.getByLabelText('Latitude')).toHaveValue('45');
+    expect(screen.getByLabelText('Longitude')).toHaveValue('5');
+    expect(screen.getByLabelText('Accuracy')).toHaveValue('12');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    const [onRetry] = geolocation.watchPosition.mock.calls[1];
+    act(() => onRetry(makeFix(45.2, 5.2, 3)));
+    expect(screen.getByLabelText('Latitude')).toHaveValue('45.200000');
+    expect(screen.getByLabelText('Longitude')).toHaveValue('5.200000');
+    expect(screen.getByLabelText('Accuracy')).toHaveValue('3');
   });
 
   it('offers retry after reaching the deadline with a coarse measurement', () => {
