@@ -12,6 +12,29 @@ const WATCH_TIMEOUT = 0xffffffff;
 const PROBE_TIMEOUT_MS = 10000;
 const MAX_RETRY_MS = 120000;
 
+// Only the last-position label subscribes to the clock. Reuse the recovery
+// timer and notify the label only when the displayed unit changes.
+const createAgeLabel = () => {
+  const listeners = new Set();
+  let seconds = null;
+  return {
+    subscribe: listener => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    getSnapshot: () => seconds,
+    update: elapsed => {
+      const step = elapsed < 60000 ? 1 : 60;
+      const next = Number.isFinite(elapsed)
+        ? Math.floor(elapsed / (1000 * step)) * step
+        : null;
+      if (seconds === next) return;
+      seconds = next;
+      listeners.forEach(listener => listener());
+    }
+  };
+};
+
 const useLocationTracking = ({
   enabled = true,
   enableHighAccuracy = true
@@ -25,7 +48,8 @@ const useLocationTracking = ({
   const active = enabled && !permissionRevoked;
   const [fix, setFix] = useState(null);
   const [error, setError] = useState(null);
-  const [age, setAge] = useState(0);
+  const [ageLabel] = useState(createAgeLabel);
+  const [freshness, setFreshness] = useState('fresh');
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt(n => n + 1), []);
   const latest = useRef(null);
@@ -43,7 +67,7 @@ const useLocationTracking = ({
     if (!active) {
       latest.current = null;
       setFix(null);
-      setAge(0);
+      setFreshness('fresh');
       return undefined;
     }
     const geo = navigator.geolocation;
@@ -72,8 +96,12 @@ const useLocationTracking = ({
       const elapsed = latest.current
         ? fixAge(latest.current, now, Date.now())
         : now - started;
-      // Only stale readings need a ticking label.
-      setAge(elapsed < REFRESH_MS ? 0 : Math.floor(elapsed / 1000) * 1000);
+      if (elapsed >= EXPIRED_MS) {
+        if (latest.current) ageLabel.update(elapsed);
+        setFreshness('stale');
+      } else {
+        setFreshness(elapsed >= REFRESH_MS ? 'updating' : 'fresh');
+      }
       return elapsed;
     };
 
@@ -215,7 +243,7 @@ const useLocationTracking = ({
       window.removeEventListener('pagehide', resetResume);
       window.removeEventListener('pageshow', onShow);
     };
-  }, [active, enableHighAccuracy, attempt]);
+  }, [active, enableHighAccuracy, attempt, ageLabel]);
 
   const hasLocation = active && !!fix;
   return useMemo(
@@ -230,12 +258,22 @@ const useLocationTracking = ({
       accuracy: fix?.accuracy ?? null,
       timestamp: fix?.timestamp ?? null,
       course: fix?.course ?? null,
-      isFresh: hasLocation && age < REFRESH_MS,
-      isUpdating: age >= REFRESH_MS,
-      isStale: age >= EXPIRED_MS,
-      ageSeconds: age / 1000
+      isFresh: hasLocation && freshness === 'fresh',
+      isUpdating: freshness !== 'fresh',
+      isStale: freshness === 'stale',
+      ageLabel
     }),
-    [active, permission, permissionRevoked, retry, error, hasLocation, fix, age]
+    [
+      active,
+      permission,
+      permissionRevoked,
+      retry,
+      error,
+      hasLocation,
+      fix,
+      freshness,
+      ageLabel
+    ]
   );
 };
 

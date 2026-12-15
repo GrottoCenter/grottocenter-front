@@ -46,6 +46,7 @@ const usePreciseGeolocation = () => {
       const session = {
         geolocation,
         startedAt: Date.now(),
+        lastReading: null,
         watchId: null,
         timerId: null,
         bestAccuracy: null,
@@ -62,14 +63,27 @@ const usePreciseGeolocation = () => {
       session.watchId = geolocation.watchPosition(
         position => {
           if (sessionRef.current !== session) return;
-          // A cached point from a previous visit may look more precise than
-          // every live reading and would otherwise end this survey immediately.
-          if (
-            !isValidPosition(position) ||
-            position.timestamp < session.startedAt - CLOCK_TOLERANCE_MS ||
-            position.timestamp > Date.now() + CLOCK_TOLERANCE_MS
-          )
+          if (!isValidPosition(position)) return;
+          const { timestamp } = position;
+          const previous = session.lastReading;
+          const receivedAt = performance.now();
+          // A pre-survey timestamp can be a cache replay or a slow provider
+          // clock. Require a second distinct reading advancing at the pace
+          // of receipt time before using a reading from that clock.
+          const predatesSurvey =
+            timestamp < session.startedAt - CLOCK_TOLERANCE_MS;
+          if (predatesSurvey && previous && timestamp <= previous.timestamp)
             return;
+          session.lastReading = { timestamp, receivedAt };
+          if (predatesSurvey) {
+            if (!previous) return;
+            const elapsed = receivedAt - previous.receivedAt;
+            if (
+              Math.abs(timestamp - previous.timestamp - elapsed) >
+              CLOCK_TOLERANCE_MS
+            )
+              return;
+          }
           const { accuracy } = position.coords;
           if (
             session.bestAccuracy !== null &&

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react';
 import { useIntl } from 'react-intl';
 import {
   CircularProgress,
@@ -40,8 +46,25 @@ const COMPASS_ERROR_MESSAGES = {
   unavailable: 'compass.error.unavailable'
 };
 
-const LocationControl = () => {
+const LastPosition = () => {
   const { formatMessage, formatRelativeTime } = useIntl();
+  const { ageLabel } = useUserLocation();
+  const seconds = useSyncExternalStore(
+    ageLabel.subscribe,
+    ageLabel.getSnapshot
+  );
+  let elapsed = formatMessage({ id: 'location.tracking.unknownAge' });
+  if (seconds !== null) {
+    elapsed =
+      seconds < 60
+        ? formatRelativeTime(-seconds, 'second', { style: 'short' })
+        : formatRelativeTime(-seconds / 60, 'minute', { style: 'short' });
+  }
+  return formatMessage({ id: 'location.tracking.last' }, { elapsed });
+};
+
+const LocationControl = () => {
+  const { formatMessage } = useIntl();
   const theme = useTheme();
   const map = useMap();
   const { onError: notifyError } = useNotification();
@@ -55,7 +78,6 @@ const LocationControl = () => {
     isFresh,
     isStale,
     isUpdating,
-    ageSeconds,
     error: geoError,
     permission,
     permissionRevoked,
@@ -417,18 +439,7 @@ const LocationControl = () => {
   let status = formatMessage({ id: 'location.acquisition.searching' });
   if (isStale && !hasLocation)
     status = formatMessage({ id: 'location.error.unavailable' });
-  if (isStale && hasLocation) {
-    let elapsed = formatMessage({ id: 'location.tracking.unknownAge' });
-    if (Number.isFinite(ageSeconds)) {
-      elapsed =
-        ageSeconds < 60
-          ? formatRelativeTime(-ageSeconds, 'second', { style: 'short' })
-          : formatRelativeTime(-Math.floor(ageSeconds / 60), 'minute', {
-              style: 'short'
-            });
-    }
-    status = formatMessage({ id: 'location.tracking.last' }, { elapsed });
-  }
+  if (isStale && hasLocation) status = <LastPosition />;
 
   return (
     <>

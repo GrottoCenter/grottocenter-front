@@ -277,6 +277,27 @@ describe('LocationControl', () => {
     }
   });
 
+  it('updates the last position label and handles an unknown age after rollback', () => {
+    vi.useFakeTimers();
+    try {
+      permissionState = 'granted';
+      renderControl();
+      emitPosition();
+      act(() => vi.advanceTimersByTime(30000));
+      const status = screen.getByTestId('map-location-status');
+      expect(status).toHaveTextContent('Last position 30 sec. ago');
+      act(() => vi.advanceTimersByTime(1000));
+      expect(status).toHaveTextContent('Last position 31 sec. ago');
+      act(() => vi.advanceTimersByTime(29000));
+      expect(status).toHaveTextContent('Last position 1 min. ago');
+      vi.setSystemTime(Date.now() - 300000);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(status).toHaveTextContent('Last position unknown age');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not count hidden time against the initial compass timeout', () => {
     vi.useFakeTimers();
     const hidden = vi.spyOn(document, 'hidden', 'get');

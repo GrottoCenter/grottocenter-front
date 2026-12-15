@@ -350,7 +350,11 @@ describe('useGeolocation', () => {
       expect(result.current.isStale).toBe(false);
       act(() => vi.advanceTimersByTime(15000));
       expect(result.current.isStale).toBe(true);
-      expect(result.current.ageSeconds).toBe(30);
+      const stale = result.current;
+      act(() => vi.advanceTimersByTime(1000));
+      expect(result.current).toBe(stale);
+      act(() => vi.advanceTimersByTime(120000));
+      expect(result.current).toBe(stale);
       expect(geolocation.getCurrentPosition).not.toHaveBeenCalled();
       deliverFix();
       expect(result.current.isFresh).toBe(true);

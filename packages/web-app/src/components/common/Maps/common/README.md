@@ -57,6 +57,10 @@ after a fresh measurement has arrived.
 | 15–30 s               | Searching. Pause automatic recentering, direction cone, line and distance                             |
 | 30 s or more          | Grey last position with age, or unavailable when there is no position. Tap retry to start a new watch |
 
+Only the last-position label subscribes to the age clock. It counts seconds
+for the first minute and whole minutes thereafter. An unknown age is exposed
+as `null`. The shared position updates at the freshness thresholds.
+
 A fresh fix whose accuracy radius reaches the target still gives a distance
 estimate. The HUD explains the uncertainty and suppresses the precise bearing
 and arrow. A stale fix never drives live guidance. Fresh timestamps at frozen
@@ -88,9 +92,17 @@ coordinates cannot reliably be distinguished from standing still.
 
 [One-shot framing](../../../../hooks/useGeolocation.js) is separate. The main
 map requests it only on an existing grant with no explicit or saved target.
+If the reported age exceeds the requested 10-second cache limit, the map
+keeps its fallback view. A single reading cannot distinguish a slow clock
+from an old cached location. This check does not stop the navigation watch.
+
 [Entrance placement](../../../../hooks/usePreciseGeolocation.js) instead keeps
-the best accuracy within a 60-second survey. It accepts readings dated within
-the session with one second of clock tolerance and stops at 3 m or better.
+the best accuracy within a 60-second survey and stops at 3 m or better.
+Ahead-of-device timestamps are allowed. A reading dated more than one second
+before the survey needs a second, advancing timestamp whose elapsed time
+matches the monotonic receipt interval within one second. Only the confirming
+reading is eligible. A lone old reading or a repeated timestamp cannot finish
+the survey, even if its reported accuracy is excellent.
 
 ## Verification
 
