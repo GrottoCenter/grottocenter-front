@@ -416,7 +416,13 @@ describe('Entrance accuracy', () => {
   it('keeps GPS and its status working when entering and leaving fullscreen', () => {
     cy.viewport(375, 812);
     visitForm('/entrances/1/edit', {
-      positions: [{ ...POSITION, accuracy: 100 }],
+      positions: [
+        [
+          { ...POSITION, accuracy: 100 },
+          { ...POSITION, accuracy: 25 },
+          { ...POSITION, accuracy: 3 }
+        ]
+      ],
       usePseudoFullscreen: true
     });
     cy.clock();
@@ -458,12 +464,7 @@ describe('Entrance accuracy', () => {
           .invoke('text')
           .should('eq', text);
       });
-    cy.get('@watchPosition').then(watchPosition => {
-      watchPosition.firstCall.args[0]({
-        coords: { ...POSITION, accuracy: 25 },
-        timestamp: Date.now()
-      });
-    });
+    emitLocation();
     cy.get('[data-testid="location-status"]').should('contain.text', '±25 m');
     cy.tick(1000);
     cy.get('[role="button"][aria-label="Exit Full Screen"]').click();
@@ -473,12 +474,7 @@ describe('Entrance accuracy', () => {
       .should('not.exist');
     cy.get('[data-testid="location-status"]').should('be.visible');
     cy.get('@clearWatch').should('not.have.been.called');
-    cy.get('@watchPosition').then(watchPosition => {
-      watchPosition.firstCall.args[0]({
-        coords: { ...POSITION, accuracy: 3 },
-        timestamp: Date.now()
-      });
-    });
+    emitLocation();
     accuracyInput().should('have.value', '3');
     inputByLabel('Latitude').should('have.value', '45.125000');
     cy.get('@clearWatch').should('have.been.calledOnce');

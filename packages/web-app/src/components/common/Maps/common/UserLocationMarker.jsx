@@ -1,11 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Circle, useMap } from 'react-leaflet';
 import * as L from 'leaflet';
-import {
-  useUserLocation,
-  useDeviceHeading,
-  useRequestHeading
-} from './MapLocationContext';
+import { useUserLocation, useDeviceHeading } from './MapLocationContext';
 import {
   USER_LOCATION_COLOR,
   ACCURACY_CIRCLE_STYLE
@@ -44,17 +40,14 @@ const buildIcon = () => {
 
 const UserLocationMarker = () => {
   const map = useMap();
-  const { location, accuracy, hasLocation, active, gpsHeading } =
+  const { location, accuracy, hasLocation, isFresh, isStale, course } =
     useUserLocation();
   const { heading } = useDeviceHeading();
   const markerRef = useRef(null);
 
   // Magnetometer heading when available, else the GPS course (only while moving).
-  const facing = heading ?? gpsHeading;
-  const shown = active && hasLocation;
-
-  // The cone is the reason we need a heading, so it asks for one itself.
-  useRequestHeading(shown);
+  const facing = isFresh ? (heading ?? course) : null;
+  const shown = hasLocation;
 
   // Create the marker once (rotateWithView lets leaflet-rotate spin it with the
   // map bearing). interactive:false so it never swallows clicks meant for the map.
@@ -88,6 +81,10 @@ const UserLocationMarker = () => {
       marker.remove();
     }
     const el = marker.getElement();
+    if (el) {
+      el.style.filter = isStale ? 'grayscale(1)' : '';
+      el.dataset.stale = String(isStale);
+    }
     const cone = el && el.querySelector('.user-location-cone');
     if (!cone) return;
     if (facing == null) {
@@ -96,9 +93,9 @@ const UserLocationMarker = () => {
     }
     cone.style.display = '';
     cone.style.transform = `rotate(${facing}deg)`;
-  }, [map, shown, location, facing]);
+  }, [map, shown, location, facing, isStale]);
 
-  if (!shown || !accuracy) return null;
+  if (!shown || isStale || !accuracy) return null;
   return (
     <Circle
       center={[location.lat, location.lng]}

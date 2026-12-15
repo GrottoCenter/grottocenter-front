@@ -13,7 +13,7 @@ const USER = { latitude: 45.111, longitude: 5.5244, accuracy: 15 };
 
 // Stub navigator.geolocation before the app boots so the control's watch gets a
 // deterministic position, and expose a setter to simulate the user moving.
-const stubGeolocation = (win, permission) => {
+const stubGeolocation = (win, permission, initialAge) => {
   // The app checks Permissions API state before starting a watch. Stubbing
   // coordinates alone still lets the headless browser deny that activation
   // or auto-start tracking before the first tap.
@@ -53,7 +53,8 @@ const stubGeolocation = (win, permission) => {
         win.setTimeout(() => {
           permissionStatus.state = 'granted';
           permissionStatus.dispatchEvent(new win.Event('change'));
-          success(makePosition(USER));
+          success(makePosition(USER, win.Date.now() - initialAge));
+          initialAge = 0;
         }, 30);
         return 1;
       },
@@ -89,7 +90,12 @@ const stubOrientation = win => {
   });
 };
 
-const visitMap = ({ permission = 'prompt', path = '/map' } = {}) => {
+const visitMap = ({
+  permission = 'prompt',
+  path = '/map',
+  initialAge = 0,
+  waypoint
+} = {}) => {
   // The map triggers bulk-coordinate fetches on every pan/zoom. The suite
   // under test is the location/orientation control, not the map data — mock
   // the API out so CI doesn't hit the production bulk-coordinate endpoint
@@ -98,7 +104,22 @@ const visitMap = ({ permission = 'prompt', path = '/map' } = {}) => {
   cy.visit(path, {
     onBeforeLoad: win => {
       win.localStorage.setItem('selectedLanguage', 'en');
-      stubGeolocation(win, permission);
+      if (waypoint) {
+        // The global map offers waypoint navigation on touch screens only.
+        const matchMedia = win.matchMedia.bind(win);
+        cy.stub(win, 'matchMedia').callsFake(query => {
+          const result = matchMedia(query);
+          if (query === '(pointer: coarse)') {
+            Object.defineProperty(result, 'matches', { value: true });
+          }
+          return result;
+        });
+        win.localStorage.setItem(
+          'grottocenter_waypoint',
+          JSON.stringify(waypoint)
+        );
+      }
+      stubGeolocation(win, permission, initialAge);
       stubOrientation(win);
     }
   });
@@ -218,6 +239,32 @@ describe('Map location control', () => {
         });
         userDot().parent().should('have.attr', 'style', currentStyle);
       });
+  });
+
+  it('suspends guidance for an old fix, retries and stops on demand', () => {
+    visitMap({
+      permission: 'granted',
+      path: '/map/45.111,5.5244,16',
+      initialAge: 600000,
+      waypoint: { lat: 45.112, lng: 5.5244 }
+    });
+    userDot().parent().should('have.attr', 'data-stale', 'true');
+    cy.get('[data-testid="map-location-status"]').should(
+      'contain.text',
+      'Last position'
+    );
+    cy.get('[data-testid="waypoint-guidance"]').should('not.exist');
+    locationButton().should('have.attr', 'aria-label', 'Try again').click();
+    userDot().parent().should('have.attr', 'data-stale', 'false');
+    cy.get('[data-testid="waypoint-guidance"]').should('contain.text', '111 m');
+    cy.window().then(win => win.__emitPosition({ ...USER, accuracy: 130 }));
+    cy.get('[data-testid="waypoint-guidance"]')
+      .should('contain.text', '±130 m')
+      .and('not.contain.text', '0° N');
+    cy.get('[data-testid="map-location-stop"]').click();
+    userDot().should('not.exist');
+    cy.get('[data-testid="waypoint-guidance"]').should('not.exist');
+    locationButton().should('have.attr', 'aria-label', 'Use my location');
   });
 
   it('does not start a watch when location permission is denied', () => {

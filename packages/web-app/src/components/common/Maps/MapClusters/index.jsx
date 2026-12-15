@@ -536,10 +536,7 @@ const HydratedMap = ({
           onConvert={handleConvertPersonalMarker}
         />
       )}
-      {/* HydratedMap is always rendered inside CustomMapContainer's
-          MapLocationProvider, so WaypointNavigation needs no provider of its
-          own — the provider only starts subscribing on the first
-          enable()/requestHeading() call, so non-touch users pay nothing. */}
+      {/* Read the shared position without starting a watch for a saved waypoint. */}
       {isTouch && waypoint && (
         <WaypointNavigation
           waypoint={waypoint}

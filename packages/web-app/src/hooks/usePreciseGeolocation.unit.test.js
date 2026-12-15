@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import usePreciseGeolocation from './usePreciseGeolocation';
 
 const makePosition = (accuracy, latitude = 45) => ({
+  timestamp: Date.now(),
   coords: { latitude, longitude: 5, accuracy }
 });
 
@@ -21,6 +22,18 @@ describe('usePreciseGeolocation', () => {
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it('ignores a precise cached position from before the survey', () => {
+    const onPosition = vi.fn();
+    const { result } = renderHook(() => usePreciseGeolocation());
+    act(() => result.current.locate(onPosition));
+    const [onFix] = geolocation.watchPosition.mock.calls[0];
+    act(() => onFix({ ...makePosition(2), timestamp: Date.now() - 3600000 }));
+    expect(result.current.isLocating).toBe(true);
+    expect(onPosition).not.toHaveBeenCalled();
+    act(() => onFix(makePosition(3)));
+    expect(onPosition).toHaveBeenCalledTimes(1);
+  });
 
   it('lets a coarse first fix converge, ignoring less accurate fixes', () => {
     const onPosition = vi.fn();
@@ -61,13 +74,14 @@ describe('usePreciseGeolocation', () => {
     act(() => result.current.locate(onPosition));
     const [onFix] = geolocation.watchPosition.mock.calls[0];
     act(() => onFix(makePosition(100)));
-    act(() => onFix(makePosition(6.4, 45.1)));
+    const best = makePosition(6.4, 45.1);
+    act(() => onFix(best));
     expect(result.current.isLocating).toBe(true);
     act(() => vi.advanceTimersByTime(60000));
     expect(result.current.isLocating).toBe(false);
     expect(result.current.error).toBeNull();
     expect(result.current.hasTimedOut).toBe(true);
-    expect(onPosition).toHaveBeenLastCalledWith(makePosition(6.4, 45.1));
+    expect(onPosition).toHaveBeenLastCalledWith(best);
     expect(geolocation.clearWatch).toHaveBeenCalledWith(42);
   });
 

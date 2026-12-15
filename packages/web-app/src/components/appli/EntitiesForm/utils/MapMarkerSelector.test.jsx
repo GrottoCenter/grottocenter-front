@@ -135,6 +135,11 @@ const MapHarness = ({
   );
 };
 
+const makeFix = (latitude, longitude, accuracy) => ({
+  timestamp: Date.now(),
+  coords: { latitude, longitude, accuracy }
+});
+
 describe('MapMarkerSelector entrance accuracy', () => {
   let geolocation;
 
@@ -170,9 +175,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
       render(<MapHarness />);
       fireEvent.click(screen.getByTestId('locate-me'));
       const [onFix] = geolocation.watchPosition.mock.calls[0];
-      act(() =>
-        onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy } })
-      );
+      act(() => onFix(makeFix(45.1, 5.1, accuracy)));
       const message = 'Approximate position — limited accuracy on Firefox.';
       if (shouldWarn) {
         expect(screen.getByRole('status')).toHaveTextContent(message);
@@ -192,16 +195,12 @@ describe('MapMarkerSelector entrance accuracy', () => {
     render(<MapHarness />);
     fireEvent.click(screen.getByTestId('locate-me'));
     const [onFix] = geolocation.watchPosition.mock.calls[0];
-    act(() =>
-      onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 100 } })
-    );
+    act(() => onFix(makeFix(45.1, 5.1, 100)));
     act(() => mapHandlers.enterFullscreen());
     expect(screen.getByTestId('entrance-precision-legend')).toHaveTextContent(
       'Approximate position — limited accuracy on Firefox.'
     );
-    act(() =>
-      onFix({ coords: { latitude: 45.2, longitude: 5.2, accuracy: 6.4 } })
-    );
+    act(() => onFix(makeFix(45.2, 5.2, 6.4)));
     expect(screen.getByRole('status')).toHaveTextContent(
       'Estimated accuracy: ±7 m — improving'
     );
@@ -291,9 +290,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
     render(<MapHarness />);
     fireEvent.click(screen.getByTestId('locate-me'));
     const [onFix] = geolocation.watchPosition.mock.calls[0];
-    act(() =>
-      onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 100 } })
-    );
+    act(() => onFix(makeFix(45.1, 5.1, 100)));
     act(() => {
       vi.advanceTimersByTime(1000);
       map.getSize.mockReturnValue({ x: 1000, y: 800 });
@@ -325,9 +322,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
       /^Accuracy$/
     );
     expect(geolocation.clearWatch).not.toHaveBeenCalled();
-    act(() =>
-      onFix({ coords: { latitude: 45.2, longitude: 5.2, accuracy: 7 } })
-    );
+    act(() => onFix(makeFix(45.2, 5.2, 7)));
     expect(screen.getByRole('textbox', { name: 'Accuracy' })).toHaveValue('7');
   });
 
@@ -344,17 +339,13 @@ describe('MapMarkerSelector entrance accuracy', () => {
     const button = screen.getByTestId('locate-me');
     fireEvent.click(button);
     const [onFix] = geolocation.watchPosition.mock.calls[0];
-    act(() =>
-      onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 100 } })
-    );
+    act(() => onFix(makeFix(45.1, 5.1, 100)));
     expect(button).toHaveAccessibleName('Stop searching');
     expect(screen.getByTestId('accuracy-circle')).toHaveAttribute(
       'data-radius',
       '100'
     );
-    act(() =>
-      onFix({ coords: { latitude: 45.2, longitude: 5.2, accuracy: 6.4 } })
-    );
+    act(() => onFix(makeFix(45.2, 5.2, 6.4)));
     expect(button).not.toBeDisabled();
     expect(screen.getByRole('textbox', { name: 'Latitude' })).toHaveValue(
       '45.200000'
@@ -373,9 +364,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
     );
     expect(button).toHaveAccessibleName('Stop searching');
     expect(geolocation.clearWatch).not.toHaveBeenCalled();
-    act(() =>
-      onFix({ coords: { latitude: 45.2, longitude: 5.2, accuracy: 3 } })
-    );
+    act(() => onFix(makeFix(45.2, 5.2, 3)));
     expect(screen.getByRole('textbox', { name: 'Accuracy' })).toHaveValue('3');
     expect(screen.getByTestId('accuracy-circle')).toHaveAttribute(
       'data-radius',
@@ -390,15 +379,11 @@ describe('MapMarkerSelector entrance accuracy', () => {
       render(<MapHarness />);
       fireEvent.click(screen.getByTestId('locate-me'));
       const [onFix] = geolocation.watchPosition.mock.calls[0];
-      act(() =>
-        onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 100 } })
-      );
+      act(() => onFix(makeFix(45.1, 5.1, 100)));
       fireEvent.change(screen.getByRole('textbox', { name: field }), {
         target: { value: '25' }
       });
-      act(() =>
-        onFix({ coords: { latitude: 45.2, longitude: 5.2, accuracy: 6.4 } })
-      );
+      act(() => onFix(makeFix(45.2, 5.2, 6.4)));
       expect(screen.getByRole('textbox', { name: field })).toHaveValue('25');
       expect(geolocation.clearWatch).toHaveBeenCalledWith(42);
       expect(screen.getByTestId('locate-me')).not.toBeDisabled();
@@ -410,17 +395,13 @@ describe('MapMarkerSelector entrance accuracy', () => {
     fireEvent.click(screen.getByTestId('locate-me'));
     const [onFix] = geolocation.watchPosition.mock.calls[0];
     act(() => mapHandlers.dragstart());
-    act(() =>
-      onFix({ coords: { latitude: 45.3, longitude: 5.4, accuracy: 6.4 } })
-    );
+    act(() => onFix(makeFix(45.3, 5.4, 6.4)));
     expect(screen.getByRole('textbox', { name: 'Latitude' })).toHaveValue('45');
     act(() => {
       vi.advanceTimersByTime(501);
       mapHandlers.moveend();
     });
-    act(() =>
-      onFix({ coords: { latitude: 45.3, longitude: 5.4, accuracy: 6.4 } })
-    );
+    act(() => onFix(makeFix(45.3, 5.4, 6.4)));
     expect(screen.getByRole('textbox', { name: 'Latitude' })).toHaveValue(
       '45.200000'
     );
@@ -434,9 +415,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
     fireEvent.change(screen.getByRole('textbox', { name: 'Latitude' }), {
       target: { value: '' }
     });
-    act(() =>
-      onFix({ coords: { latitude: 45.3, longitude: 5.4, accuracy: 6.4 } })
-    );
+    act(() => onFix(makeFix(45.3, 5.4, 6.4)));
     expect(screen.getByRole('textbox', { name: 'Latitude' })).toHaveValue('');
     expect(geolocation.clearWatch).toHaveBeenCalledWith(42);
   });
@@ -448,14 +427,10 @@ describe('MapMarkerSelector entrance accuracy', () => {
       'Searching for your position'
     );
     const [onFix] = geolocation.watchPosition.mock.calls[0];
-    act(() =>
-      onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 100 } })
-    );
+    act(() => onFix(makeFix(45.1, 5.1, 100)));
     expect(screen.getByTestId('location-status')).toHaveTextContent('±100 m');
     fireEvent.click(screen.getByRole('button', { name: 'Stop searching' }));
-    act(() =>
-      onFix({ coords: { latitude: 45.2, longitude: 5.2, accuracy: 5 } })
-    );
+    act(() => onFix(makeFix(45.2, 5.2, 5)));
     expect(screen.getByRole('textbox', { name: 'Accuracy' })).toHaveValue(
       '100'
     );
@@ -469,9 +444,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
     render(<MapHarness />);
     fireEvent.click(screen.getByTestId('locate-me'));
     const [onFix] = geolocation.watchPosition.mock.calls[0];
-    act(() =>
-      onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 100 } })
-    );
+    act(() => onFix(makeFix(45.1, 5.1, 100)));
     act(() => vi.advanceTimersByTime(60000));
     expect(screen.getByTestId('location-status')).toHaveTextContent(
       'Best accuracy received: ±100 m.'
@@ -489,9 +462,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
       render(<MapHarness />);
       fireEvent.click(screen.getByTestId('locate-me'));
       const [onFix] = geolocation.watchPosition.mock.calls[0];
-      act(() =>
-        onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 3 } })
-      );
+      act(() => onFix(makeFix(45.1, 5.1, 3)));
       if (action === 'Latitude') {
         fireEvent.change(screen.getByRole('textbox', { name: action }), {
           target: { value: '46' }
@@ -533,9 +504,7 @@ describe('MapMarkerSelector entrance accuracy', () => {
     render(<MapHarness hasAccuracyField={false} />);
     fireEvent.click(screen.getByTestId('locate-me'));
     const [onFix] = geolocation.watchPosition.mock.calls[0];
-    act(() =>
-      onFix({ coords: { latitude: 45.1, longitude: 5.1, accuracy: 5 } })
-    );
+    act(() => onFix(makeFix(45.1, 5.1, 5)));
     act(() => {
       vi.advanceTimersByTime(501);
       mapHandlers.moveend();

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CLOCK_TOLERANCE_MS, isValidPosition } from '@/utils/locationTracking';
 
 const TARGET_ACCURACY_METERS = 3;
 const ACQUISITION_TIMEOUT_MS = 60000;
 
 // Placement needs a bounded acquisition that keeps the best fix, unlike
-// useGeolocation's ongoing navigation watch, which follows every new position.
+// useLocationTracking's navigation watch, which follows every new position.
 // Start directly from the button's gesture so temporary permissions work too.
 const usePreciseGeolocation = () => {
   const [isLocating, setIsLocating] = useState(false);
@@ -44,6 +45,7 @@ const usePreciseGeolocation = () => {
       setIsLocating(true);
       const session = {
         geolocation,
+        startedAt: Date.now(),
         watchId: null,
         timerId: null,
         bestAccuracy: null,
@@ -60,8 +62,15 @@ const usePreciseGeolocation = () => {
       session.watchId = geolocation.watchPosition(
         position => {
           if (sessionRef.current !== session) return;
+          // A cached point from a previous visit may look more precise than
+          // every live reading and would otherwise end this survey immediately.
+          if (
+            !isValidPosition(position) ||
+            position.timestamp < session.startedAt - CLOCK_TOLERANCE_MS ||
+            position.timestamp > Date.now() + CLOCK_TOLERANCE_MS
+          )
+            return;
           const { accuracy } = position.coords;
-          if (!Number.isFinite(accuracy) || accuracy < 0) return;
           if (
             session.bestAccuracy !== null &&
             accuracy >= session.bestAccuracy

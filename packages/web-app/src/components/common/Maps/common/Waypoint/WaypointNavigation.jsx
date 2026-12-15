@@ -17,19 +17,23 @@ import WaypointOffscreenIndicator from './WaypointOffscreenIndicator';
 // and the off-screen indicator stand alone, while the line and the HUD appear as
 // soon as the user turns the location control on.
 const WaypointNavigation = ({ waypoint, onDelete }) => {
-  const { location, hasLocation } = useUserLocation();
+  const { location, isFresh, accuracy } = useUserLocation();
   return (
     <>
       <WaypointLayer
         waypoint={waypoint}
         userLocation={location}
-        hasLocation={hasLocation}
+        hasLocation={isFresh}
         onDelete={onDelete}
       />
       <WaypointOffscreenIndicator waypoint={waypoint} />
       {/* HUD only while navigation is active, i.e. a live position is known. */}
-      {hasLocation && (
-        <WaypointHud waypoint={waypoint} userLocation={location} />
+      {isFresh && (
+        <WaypointHud
+          accuracy={accuracy}
+          waypoint={waypoint}
+          userLocation={location}
+        />
       )}
     </>
   );

@@ -10,10 +10,7 @@ import {
   formatDistance,
   relativeBearing
 } from '@/utils/geo';
-import {
-  useDeviceHeading,
-  useRequestHeading
-} from '@/components/common/Maps/common/MapLocationContext';
+import { useDeviceHeading } from '@/components/common/Maps/common/MapLocationContext';
 import useContinuousAngle from '@/hooks/useContinuousAngle';
 import { WAYPOINT_COLOR } from './waypointIcon';
 
@@ -27,22 +24,10 @@ const pointShape = PropTypes.shape({
 // the device heading is known, a large arrow points to the waypoint relative to
 // where the user faces ("turn this way"); otherwise it falls back to the text
 // absolute bearing only.
-const WaypointHud = ({ waypoint, userLocation }) => {
-  const { locale } = useIntl();
+const WaypointHud = ({ waypoint, userLocation, accuracy }) => {
+  const { locale, formatMessage } = useIntl();
   const theme = useTheme();
-  // The relative arrow needs a compass heading, so the HUD asks for one — it
-  // works whether or not the user also turned the location control on.
-  //
-  // Gate on the sensor actually being usable: on a device with no compass
-  // (isSupported=false, or the first probe already returned 'unavailable'),
-  // an unconditional request would keep restarting the orientation subscription
-  // forever, each attempt failing the same way.
-  const {
-    heading,
-    isSupported: compassSupported,
-    error: compassError
-  } = useDeviceHeading();
-  useRequestHeading(compassSupported && compassError !== 'unavailable');
+  const { heading } = useDeviceHeading();
 
   // Keep the banner from bleeding taps/scroll through to the map underneath.
   // Attach through a ref callback so the effect runs exactly once per DOM node,
@@ -59,11 +44,13 @@ const WaypointHud = ({ waypoint, userLocation }) => {
   const distance = L.latLng(userLocation.lat, userLocation.lng).distanceTo(
     L.latLng(waypoint.lat, waypoint.lng)
   );
+  const isUncertain = distance <= accuracy;
   const bearing = initialBearing(userLocation, waypoint);
 
   // Direction to the waypoint relative to where the user currently faces (0 =
   // straight ahead). Null when the device has no usable compass heading.
-  const relative = heading == null ? null : relativeBearing(bearing, heading);
+  const relative =
+    isUncertain || heading == null ? null : relativeBearing(bearing, heading);
   // relativeBearing wraps to [0, 360), and its discontinuity sits exactly on
   // 0 — i.e. on alignment, the one angle the user aims for. The animated
   // transform below would read 359° → 2° as "turn 357° the other way" and spin
@@ -84,9 +71,10 @@ const WaypointHud = ({ waypoint, userLocation }) => {
         transform: 'translateX(-50%)',
         zIndex: theme.zIndex.tooltip,
         pointerEvents: 'auto',
-        maxWidth: `calc(100% - ${theme.spacing(4)})`
+        maxWidth: `calc(100% - ${theme.spacing(16)})`
       }}>
       <Card
+        data-testid="waypoint-guidance"
         elevation={4}
         sx={{
           px: 2,
@@ -119,7 +107,12 @@ const WaypointHud = ({ waypoint, userLocation }) => {
               color: 'text.secondary',
               lineHeight: 1.2
             }}>
-            {`${Math.round(bearing)}° ${bearingToCardinal(bearing)}`}
+            {isUncertain
+              ? formatMessage(
+                  { id: 'location.tracking.nearby' },
+                  { accuracy: Math.ceil(accuracy) }
+                )
+              : `${Math.round(bearing)}° ${bearingToCardinal(bearing)}`}
           </Typography>
         </Box>
       </Card>
@@ -128,6 +121,7 @@ const WaypointHud = ({ waypoint, userLocation }) => {
 };
 
 WaypointHud.propTypes = {
+  accuracy: PropTypes.number.isRequired,
   waypoint: pointShape.isRequired,
   userLocation: pointShape.isRequired
 };
