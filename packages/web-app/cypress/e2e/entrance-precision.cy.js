@@ -318,6 +318,26 @@ describe('Entrance accuracy', () => {
     inputByLabel('Longitude').should('have.value', '5');
   });
 
+  it('explains an unknown geolocation error and offers a retry', () => {
+    const message = 'Your position could not be determined.';
+    visitForm('/entrances/1/edit');
+    cy.clock().as('surveyClock');
+    cy.get('[data-testid="locate-me"]').click();
+    cy.get('@watchPosition').then(watchPosition => {
+      const [, onError] = watchPosition.lastCall.args;
+      onError({ code: 0 });
+    });
+    cy.tick(60000);
+    cy.get('@surveyClock').then(clock => clock.restore());
+
+    cy.get('[data-testid="location-status"]').should('have.text', message);
+    cy.get('[data-testid="locate-me"]')
+      .should('have.attr', 'aria-label', 'Try again')
+      .trigger('mouseover');
+    cy.get('[role="tooltip"]').should('have.text', message);
+    accuracyInput().should('have.value', '12');
+  });
+
   it('groups the coordinate system and accuracy beside coordinates on mobile', () => {
     cy.viewport(375, 812);
     visitForm('/entrances/1/edit');

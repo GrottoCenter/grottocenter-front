@@ -3,7 +3,7 @@ import { useIntl } from 'react-intl';
 import { IconButton, Tooltip } from '@mui/material';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import StopIcon from '@mui/icons-material/Stop';
-import { GEO_ERROR_MESSAGES } from '@/utils/locationTracking';
+import { getGeolocationErrorMessageId } from '@/utils/locationTracking';
 import CustomControl from './CustomControl';
 import useMapOverlayContainer from './useMapOverlayContainer';
 
@@ -19,11 +19,12 @@ const LocateMeControl = ({
   if (loading) labelId = 'location.acquisition.stop';
   else if (retry) labelId = 'location.acquisition.retry';
   const label = formatMessage({ id: labelId });
+  const errorMessageId = getGeolocationErrorMessageId(error);
 
   return (
     <CustomControl position="bottomright" useLeafletControl>
       <Tooltip
-        title={error ? formatMessage({ id: GEO_ERROR_MESSAGES[error] }) : label}
+        title={errorMessageId ? formatMessage({ id: errorMessageId }) : label}
         placement="left"
         slotProps={{ popper: { container: overlayContainer } }}
         arrow>
@@ -33,12 +34,12 @@ const LocateMeControl = ({
             data-testid="locate-me"
             onClick={onClick}
             sx={{
-              bgcolor: error ? 'error.main' : 'background.paper',
+              bgcolor: errorMessageId ? 'error.main' : 'background.paper',
               borderRadius: '4px',
-              color: error ? 'white' : 'mapControlIcon',
+              color: errorMessageId ? 'white' : 'mapControlIcon',
               height: 44,
               width: 44,
-              '&:hover': { bgcolor: error ? 'error.dark' : '#f4f4f4' },
+              '&:hover': { bgcolor: errorMessageId ? 'error.dark' : '#f4f4f4' },
               '&.Mui-disabled': { bgcolor: 'background.paper', opacity: 0.6 }
             }}>
             {loading ? (

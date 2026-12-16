@@ -17,7 +17,7 @@ import { ACCURACY_CIRCLE_STYLE } from '@/components/common/Maps/common/userLocat
 import LocateMeControl from '@/components/common/Maps/common/LocateMeControl';
 import useIsFullscreen from '@/components/common/Maps/common/useIsFullscreen';
 import usePreciseGeolocation from '@/hooks/usePreciseGeolocation';
-import { GEO_ERROR_MESSAGES } from '@/utils/locationTracking';
+import { getGeolocationErrorMessageId } from '@/utils/locationTracking';
 import { entranceMarkerIcon } from '../../../../assets/icons';
 import useMarkers from '../../../common/Maps/common/Markers/useMarkers';
 import { EntrancePopup } from '../../../common/Maps/common/Markers/Components';
@@ -401,11 +401,13 @@ const MapMarkerSelector = ({
   const showAccuracyLegend = Boolean(formAccuracyKey) && hasAccuracyCircle;
   const showNearbyLegend =
     additionalMarkersLabel && additionalPositions.length > 0;
+  const locateErrorMessageId = getGeolocationErrorMessageId(locateError);
+  const hasLocateError = locateErrorMessageId !== null;
   const shouldMergeAccuracyStatus =
-    isFullscreen && showAccuracyLegend && Boolean(deviceFix) && !locateError;
+    isFullscreen && showAccuracyLegend && Boolean(deviceFix) && !hasLocateError;
 
   let statusId = accuracyHint;
-  if (locateError) statusId = GEO_ERROR_MESSAGES[locateError];
+  if (hasLocateError) statusId = locateErrorMessageId;
   else if (isAndroid && isFirefox && deviceFix?.accuracy === 100) {
     // The exact device estimate is a hint of Mozilla bug 1946736, not proof.
     // Keep acquiring: a better fix automatically restores the usual status.
@@ -429,7 +431,7 @@ const MapMarkerSelector = ({
       sx={{
         m: 0,
         mt: isFullscreen ? 0 : 0.5,
-        color: locateError ? 'error.main' : 'text.secondary'
+        color: hasLocateError ? 'error.main' : 'text.secondary'
       }}>
       {formatMessage(
         { id: statusId },
@@ -495,7 +497,7 @@ const MapMarkerSelector = ({
             onClick={handleLocateMe}
             loading={locating}
             error={locateError}
-            retry={Boolean(locateError || (hasTimedOut && deviceFix))}
+            retry={hasLocateError || Boolean(hasTimedOut && deviceFix)}
           />
         )}
 

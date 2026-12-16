@@ -647,6 +647,18 @@ describe('LocationControl', () => {
     await waitFor(() => expect(mockOnError).toHaveBeenCalledTimes(1));
   });
 
+  it.each([0, 42])('reports unknown geolocation error code %s', async code => {
+    renderControl();
+    act(() => button().click());
+    await waitFor(() => expect(watchError).toBeDefined());
+
+    act(() => watchError({ code }));
+
+    const message = MESSAGES['location.error.unavailable'];
+    await waitFor(() => expect(mockOnError).toHaveBeenCalledWith(message));
+    expect(label()).toBe(message);
+  });
+
   it('re-notifies and drops back to off when the user retries after a denial', async () => {
     renderControl();
     act(() => button().click());

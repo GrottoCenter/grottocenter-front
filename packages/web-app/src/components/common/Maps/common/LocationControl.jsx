@@ -21,7 +21,7 @@ import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
 import { useMap, useMapEvent } from 'react-leaflet';
 import { headingToBearing } from '@/utils/compass';
 import { followCenterYOffset } from '@/utils/geo';
-import { GEO_ERROR_MESSAGES } from '@/utils/locationTracking';
+import { getGeolocationErrorMessageId } from '@/utils/locationTracking';
 import { useNotification } from '@/hooks';
 import useContinuousAngle from '@/hooks/useContinuousAngle';
 import { focusZoom } from '@/conf/config';
@@ -289,19 +289,16 @@ const LocationControl = () => {
 
   // Surface geolocation failures as a toast — never a silent no-op. A denied
   // permission ends tracking; a transient error keeps the current mode.
+  const geoErrorMessageId = getGeolocationErrorMessageId(geoError);
   const notifiedGeoErrorRef = useRef(null);
   useEffect(() => {
-    if (!geoError) {
+    if (!geoErrorMessageId) {
       notifiedGeoErrorRef.current = null;
       return;
     }
     if (mode !== MODE.OFF && geoError !== notifiedGeoErrorRef.current) {
       notifiedGeoErrorRef.current = geoError;
-      notifyError(
-        formatMessage({
-          id: GEO_ERROR_MESSAGES[geoError] || GEO_ERROR_MESSAGES[2]
-        })
-      );
+      notifyError(formatMessage({ id: geoErrorMessageId }));
       // PERMISSION_DENIED is only terminal when the permission really is gone.
       // Chrome reports code 1 for a dialog the user merely dismissed, and again
       // — without any dialog — once an origin is under its auto-embargo, so
@@ -310,7 +307,15 @@ const LocationControl = () => {
       // hiccup: report it, keep tracking.
       if (geoError === 1 && permission !== 'granted') setMode(MODE.OFF);
     }
-  }, [geoError, mode, permission, notifyError, formatMessage, setMode]);
+  }, [
+    geoError,
+    geoErrorMessageId,
+    mode,
+    permission,
+    notifyError,
+    formatMessage,
+    setMode
+  ]);
 
   // A compass failure while heading-up drops back to north-up follow + a toast.
   useEffect(() => {
@@ -325,11 +330,12 @@ const LocationControl = () => {
     setMode(MODE.OFF);
   };
 
-  const shouldRetry = mode !== MODE.OFF && (isStale || !!geoError);
+  const isError = Boolean(geoErrorMessageId) && mode !== MODE.OFF;
+  const shouldRetry = mode !== MODE.OFF && (isStale || isError);
   const handleClick = () => {
     autoStartDoneRef.current = true;
     if (permission === 'denied') {
-      notifyError(formatMessage({ id: GEO_ERROR_MESSAGES[1] }));
+      notifyError(formatMessage({ id: getGeolocationErrorMessageId(1) }));
       return;
     }
     if (!isNavigating) {
@@ -367,8 +373,7 @@ const LocationControl = () => {
     }
   };
 
-  const isError = Boolean(geoError) && mode !== MODE.OFF;
-  const isLocating = mode !== MODE.OFF && !hasLocation && !geoError;
+  const isLocating = mode !== MODE.OFF && !hasLocation && !isError;
 
   let icon;
   if (isError) {
@@ -417,7 +422,7 @@ const LocationControl = () => {
   // unrelated i18n key churn; it already exists in every lang file.
   let tooltipId = 'Use my location';
   if (isError) {
-    tooltipId = GEO_ERROR_MESSAGES[geoError] || GEO_ERROR_MESSAGES[2];
+    tooltipId = geoErrorMessageId;
   } else if (isStale) {
     tooltipId = 'location.acquisition.retry';
   } else if (mode === MODE.COMPASS) {
