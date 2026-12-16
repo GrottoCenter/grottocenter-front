@@ -16,10 +16,13 @@ const setConnectivity = (win, isOnline) => {
   win.dispatchEvent(new win.Event(isOnline ? 'online' : 'offline'));
 };
 
-const visitSearch = (entity, isOnline) => {
+const visitSearch = (entity, isOnline, { storedRowsPerPage } = {}) => {
   cy.visit(`/${entity}`, {
     onBeforeLoad: win => {
       win.localStorage.setItem('selectedLanguage', 'en');
+      if (storedRowsPerPage !== undefined) {
+        win.localStorage.setItem('entityTable_rowsPerPage', storedRowsPerPage);
+      }
       // No offline event: this reproduces opening the app already disconnected.
       Object.defineProperty(win.navigator, 'onLine', {
         configurable: true,
@@ -200,26 +203,39 @@ describe('Offline entity searches', () => {
     cy.contains('No results').should('be.visible');
   });
 
-  it('keeps earlier contribution cards when loading the next page', () => {
-    cy.intercept('POST', '**/api/v1/advanced-search', req => {
-      const page = req.body.page ?? 1;
-      req.reply({
-        results: [{ id: page, title: `Contribution page ${page}` }],
-        totalResults: 40
-      });
-    }).as('search');
-    cy.loginAs();
-    visitSearch('contributions', true);
-    cy.wait('@search').its('request.body.size').should('eq', 20);
-    cy.contains('Contribution page 1').should('be.visible');
-
-    cy.get('button[aria-label="Card view"]').click();
-    cy.contains('button', 'Load more').click();
-    cy.wait('@search').its('request.body').should('include', {
-      page: 2,
+  [
+    { preference: 'with the default page size', size: 20 },
+    {
+      preference: 'with a saved page size',
+      storedRowsPerPage: '200',
+      size: 200
+    },
+    {
+      preference: 'with a saved size above the API maximum',
+      storedRowsPerPage: '1001',
       size: 20
+    }
+  ].forEach(({ preference, storedRowsPerPage, size }) => {
+    it(`keeps earlier contribution cards ${preference}`, () => {
+      cy.intercept('POST', '**/api/v1/advanced-search', req => {
+        const page = req.body.page ?? 1;
+        req.reply({
+          results: [{ id: page, title: `Contribution page ${page}` }],
+          totalResults: size * 2
+        });
+      }).as('search');
+      cy.loginAs();
+      visitSearch('contributions', true, { storedRowsPerPage });
+      cy.wait('@search').its('request.body.size').should('eq', size);
+      cy.contains('Contribution page 1').should('be.visible');
+
+      cy.get('button[aria-label="Card view"]').click();
+      cy.contains('button', 'Load more').click();
+      cy.wait('@search')
+        .its('request.body')
+        .should('include', { page: 2, size });
+      cy.contains('Contribution page 2').should('be.visible');
+      cy.contains('Contribution page 1').should('be.visible');
     });
-    cy.contains('Contribution page 2').should('be.visible');
-    cy.contains('Contribution page 1').should('be.visible');
   });
 });

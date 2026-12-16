@@ -1,5 +1,5 @@
 import { createTestQueryClient } from '@/test/renderWithProviders';
-import { organizationKeys } from '@/api/queryKeys';
+import { advancedSearchKeys, organizationKeys } from '@/api/queryKeys';
 import {
   invalidateOrganizationCaches,
   subscribeOrganizationMapChanges
@@ -15,7 +15,7 @@ it('invalidates embedded references and refreshes map subscribers, without clear
   const client = createTestQueryClient();
   const orgKey = ['organization', 'detail', '42'];
   const documentKey = ['document', 'detail', '7'];
-  const searchKey = ['advancedSearch', 'results', { entity: 'organizations' }];
+  const searchKey = advancedSearchKeys.results({ entity: 'organizations' });
   const quickKey = [
     'quicksearch',
     'results',
