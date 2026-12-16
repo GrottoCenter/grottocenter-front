@@ -1,8 +1,10 @@
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import LocationControl from './LocationControl';
-import { MapLocationProvider } from './MapLocationContext';
+import * as MapLocationContext from './MapLocationContext';
 import { HEADING_UP_OFFSET_RATIO } from './userLocationStyle';
+
+const { MapLocationProvider, MODE } = MapLocationContext;
 
 // --- Mocks ---
 
@@ -660,6 +662,38 @@ describe('LocationControl', () => {
     expect(navigator.geolocation.clearWatch).toHaveBeenCalledOnce();
     expect(lock.release).toHaveBeenCalledOnce();
     expect(label()).toBe('Use my location');
+  });
+
+  it('reports a denied permission on tap while Follow is waiting for a fix', () => {
+    const setMode = vi.fn();
+    // Hold the Follow state so the click can be tested independently of the
+    // revocation effect, which normally switches tracking off immediately.
+    const userLocation = vi
+      .spyOn(MapLocationContext, 'useUserLocation')
+      .mockReturnValue({
+        hasLocation: false,
+        isFresh: false,
+        isNavigating: true,
+        mode: MODE.FOLLOW,
+        permission: 'denied',
+        permissionRevoked: true,
+        setMode
+      });
+
+    try {
+      renderControl();
+      expect(button()).toHaveAttribute('aria-disabled', 'true');
+      setMode.mockClear();
+
+      act(() => button().click());
+
+      expect(mockOnError).toHaveBeenCalledExactlyOnceWith(
+        MESSAGES['location.error.denied']
+      );
+      expect(setMode).not.toHaveBeenCalled();
+    } finally {
+      userLocation.mockRestore();
+    }
   });
 
   it('reports a denied permission instead of failing silently', async () => {
