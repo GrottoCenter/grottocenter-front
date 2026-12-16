@@ -257,6 +257,16 @@ describe('Messaging participant profiles', () => {
     cy.get('[data-testid="app-snackbar"]').should('not.exist');
     composer().should('have.value', 'My first message');
 
+    cy.intercept('POST', '**/api/v1/messages', {
+      statusCode: 429,
+      body: {}
+    }).as('sendRateLimited');
+    sendMessage();
+    cy.wait('@sendRateLimited');
+    cy.contains('[role="alert"]', 'Too many requests').should('be.visible');
+    cy.get('[data-testid="app-snackbar"]').should('not.exist');
+    composer().should('have.value', 'My first message');
+
     cy.intercept('POST', '**/api/v1/messages', req => {
       conversationCreated = true;
       req.reply({ body: { ...ownMessage, conversation: 73 } });
