@@ -171,6 +171,36 @@ describe('SearchDocumentForm submission', () => {
   });
 });
 
+it('keeps the first page of a submitted search when loading more cards', async () => {
+  fetch.mockImplementation(async (_url, { body }) => {
+    const page = JSON.parse(body).page ?? 1;
+    return new Response(
+      JSON.stringify({
+        results: [{ id: page, title: `Document on page ${page}` }],
+        totalResults: 40
+      })
+    );
+  });
+  renderSearch(
+    <>
+      <DocumentSearch />
+      <SearchResults />
+    </>
+  );
+  submitSearch();
+  await screen.findByText('Document on page 1');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
+  fireEvent.click(screen.getByRole('button', { name: /Load more/ }));
+
+  expect(await screen.findByText('Document on page 2')).toBeVisible();
+  expect(screen.getByText('Document on page 1')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Table view' }));
+  expect(screen.getByText('Document on page 2')).toBeVisible();
+  expect(screen.queryByText('Document on page 1')).not.toBeInTheDocument();
+});
+
 describe('document search validation scope', () => {
   it('posts includePendingDocuments from the association search', async () => {
     renderForm();

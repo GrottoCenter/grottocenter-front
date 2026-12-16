@@ -199,4 +199,27 @@ describe('Offline entity searches', () => {
     cy.wait('@search').its('request.body.filter.creatorId').should('eq', 1);
     cy.contains('No results').should('be.visible');
   });
+
+  it('keeps earlier contribution cards when loading the next page', () => {
+    cy.intercept('POST', '**/api/v1/advanced-search', req => {
+      const page = req.body.page ?? 1;
+      req.reply({
+        results: [{ id: page, title: `Contribution page ${page}` }],
+        totalResults: 40
+      });
+    }).as('search');
+    cy.loginAs();
+    visitSearch('contributions', true);
+    cy.wait('@search').its('request.body.size').should('eq', 20);
+    cy.contains('Contribution page 1').should('be.visible');
+
+    cy.get('button[aria-label="Card view"]').click();
+    cy.contains('button', 'Load more').click();
+    cy.wait('@search').its('request.body').should('include', {
+      page: 2,
+      size: 20
+    });
+    cy.contains('Contribution page 2').should('be.visible');
+    cy.contains('Contribution page 1').should('be.visible');
+  });
 });

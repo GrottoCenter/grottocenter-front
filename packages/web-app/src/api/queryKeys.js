@@ -201,7 +201,12 @@ export const listKeys = {
 // reducer state), so `results(params)` is the only key.
 export const advancedSearchKeys = {
   all: ['advancedSearch'],
-  results: params => ['advancedSearch', 'results', params]
+  // Forms can omit the first page, while card accumulation looks it up by number.
+  results: params => [
+    'advancedSearch',
+    'results',
+    params ? { ...params, page: params.page ?? 1 } : params
+  ]
 };
 
 // Autocomplete-style search backing the AppBar quick lookup and the entity
