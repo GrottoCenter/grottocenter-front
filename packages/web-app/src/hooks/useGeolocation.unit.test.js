@@ -214,13 +214,11 @@ describe('useGeolocation', () => {
     expect(geolocation.clearWatch).not.toHaveBeenCalled();
   });
 
-  it('never re-subscribes while a permission dialog could appear', () => {
+  it('does not restart on foreground return while the initial dialog is pending', () => {
     vi.useFakeTimers();
     try {
       permissionState = 'prompt';
       renderHook(() => useLocationTracking());
-      const onPosition = geolocation.watchPosition.mock.calls[0][0];
-      act(() => onPosition(makePosition()));
       act(() => vi.advanceTimersByTime(16000));
 
       goToBackgroundAndBack();
@@ -345,8 +343,7 @@ describe('useGeolocation', () => {
       deliverFix();
       expect(result.current.isFresh).toBe(true);
       act(() => vi.advanceTimersByTime(15000));
-      expect(result.current.isFresh).toBe(false);
-      expect(result.current.isUpdating).toBe(true);
+      expect(result.current.isFresh).toBe(true);
       expect(result.current.isStale).toBe(false);
       act(() => vi.advanceTimersByTime(15000));
       expect(result.current.isStale).toBe(true);
@@ -360,28 +357,33 @@ describe('useGeolocation', () => {
       expect(result.current.isFresh).toBe(true);
     });
 
-    it('slows down probes at rest and resets on movement', () => {
-      geolocation.getCurrentPosition.mockImplementation(success =>
-        success(makePosition())
-      );
-      renderHook(() => useLocationTracking());
+    it('keeps guidance live at rest and updates accuracy without movement', () => {
+      const { result } = renderHook(() => useLocationTracking());
       deliverFix();
-      act(() => vi.advanceTimersByTime(50000));
-      expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(2);
+      for (let i = 0; i < 5; i += 1) {
+        act(() => vi.advanceTimersByTime(15000));
+        expect(result.current.isFresh).toBe(true);
+        act(() => vi.advanceTimersByTime(9000));
+        expect(result.current.isFresh).toBe(true);
+        const [success] = geolocation.getCurrentPosition.mock.calls[i];
+        act(() => success(makePosition({ accuracy: 10 - i })));
+        expect(result.current.accuracy).toBe(10 - i);
+        expect(result.current.timestamp).toBe(Date.now());
+      }
+      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
+      act(() => vi.advanceTimersByTime(1000));
       act(() =>
         geolocation.watchPosition.mock.calls[0][0](
-          makePosition({ latitude: 46 })
+          makePosition({ latitude: 45.1001 })
         )
       );
-      act(() => vi.advanceTimersByTime(15000));
-      expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(3);
+      expect(result.current.location.lat).toBe(45.1001);
     });
 
-    it('allows a manual restart during a stuck probe without accepting its result', () => {
+    it('automatically restarts during a stuck probe without accepting its result', () => {
       const { result } = renderHook(() => useLocationTracking());
       deliverFix();
       act(() => vi.advanceTimersByTime(30000));
-      act(() => result.current.retry());
       expect(geolocation.clearWatch).toHaveBeenCalledTimes(1);
       expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
       act(() => vi.advanceTimersByTime(5000));
@@ -394,6 +396,21 @@ describe('useGeolocation', () => {
       expect(result.current.isStale).toBe(true);
       deliverFix();
       expect(result.current.isFresh).toBe(true);
+    });
+
+    it('allows a late probe to finish before replacing the watch', () => {
+      const { result } = renderHook(() => useLocationTracking());
+      deliverFix();
+      setVisibility('hidden');
+      act(() => vi.advanceTimersByTime(27000));
+      setVisibility('visible');
+      act(() => vi.advanceTimersByTime(5000));
+      expect(result.current.isStale).toBe(true);
+      act(() =>
+        geolocation.getCurrentPosition.mock.calls[0][0](makePosition())
+      );
+      expect(result.current.isFresh).toBe(true);
+      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
     });
 
     it('stays out of the way while the watch keeps delivering', () => {
@@ -442,14 +459,14 @@ describe('useGeolocation', () => {
       expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps a silent watch stable instead of repeatedly rebuilding it', () => {
+    it('limits restarts to once a minute during a prolonged outage', () => {
       const { result } = renderHook(() => useLocationTracking());
       deliverFix();
 
       act(() => vi.advanceTimersByTime(120000));
 
-      expect(geolocation.clearWatch).not.toHaveBeenCalled();
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
+      expect(geolocation.clearWatch).toHaveBeenCalledTimes(2);
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(3);
       expect(result.current.hasLocation).toBe(true);
       expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
     });
@@ -461,42 +478,33 @@ describe('useGeolocation', () => {
       expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
     });
 
-    it('never rebuilds a watch that only ever returned coarse fixes', () => {
-      renderHook(() => useLocationTracking({ enableHighAccuracy: true }));
-      // Accuracy does not identify the source or determine watch liveness.
-      act(() => {
-        const { calls } = geolocation.watchPosition.mock;
-        calls[calls.length - 1][0](makePosition({ accuracy: 1200 }));
-      });
+    it.each([8, 1200])(
+      'recovers even when a %i m fix is replayed as a success',
+      accuracy => {
+        const first = makePosition({ accuracy });
+        geolocation.getCurrentPosition.mockImplementation(success =>
+          success(first)
+        );
+        const { result } = renderHook(() => useLocationTracking());
+        act(() => geolocation.watchPosition.mock.calls[0][0](first));
+        act(() => vi.advanceTimersByTime(29000));
+        expect(geolocation.watchPosition).toHaveBeenCalledOnce();
+        act(() => vi.advanceTimersByTime(1000));
+        expect(result.current.isStale).toBe(true);
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+        deliverFix();
+        expect(result.current.isFresh).toBe(true);
+      }
+    );
 
-      act(() => vi.advanceTimersByTime(120000));
-
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
-      expect(geolocation.clearWatch).not.toHaveBeenCalled();
-      expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not use a precise fix as permission to restart on silence', () => {
-      renderHook(() => useLocationTracking({ enableHighAccuracy: true }));
-      act(() => {
-        const { calls } = geolocation.watchPosition.mock;
-        calls[calls.length - 1][0](makePosition({ accuracy: 1200 }));
-        calls[calls.length - 1][0](makePosition({ accuracy: 8 }));
-      });
-
-      act(() => vi.advanceTimersByTime(31000));
-
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
-    });
-
-    it('never rebuilds a watch that has not delivered yet', () => {
+    it('gives a cold start a minute before replacing an unresponsive watch', () => {
       renderHook(() => useLocationTracking());
-
-      act(() => vi.advanceTimersByTime(120000));
-
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
-      expect(geolocation.clearWatch).not.toHaveBeenCalled();
-      expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(1);
+      act(() => vi.advanceTimersByTime(59000));
+      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+      expect(geolocation.clearWatch).toHaveBeenCalledOnce();
+      expect(geolocation.getCurrentPosition).toHaveBeenCalledOnce();
     });
 
     it('stays quiet while the page is hidden, where silence is expected', () => {
@@ -526,14 +534,30 @@ describe('useGeolocation', () => {
       expect(geolocation.getCurrentPosition).not.toHaveBeenCalled();
     });
 
-    it('goes silent while a permission dialog is pending or was dismissed', () => {
+    it('recovers during a temporary grant still reported as prompt', () => {
       permissionState = 'prompt';
-      renderHook(() => useLocationTracking({ enableHighAccuracy: true }));
-      act(() => {
-        const { calls } = geolocation.watchPosition.mock;
-        calls[calls.length - 1][0](makePosition({ accuracy: 8 }));
-      });
+      renderHook(() => useLocationTracking());
+      deliverFix();
+      act(() => vi.advanceTimersByTime(30000));
+      expect(geolocation.getCurrentPosition).toHaveBeenCalledOnce();
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+    });
 
+    it('does not renew a temporary permission after a denial', () => {
+      permissionState = 'prompt';
+      const { result } = renderHook(() => useLocationTracking());
+      deliverFix();
+      act(() => vi.advanceTimersByTime(15000));
+      act(() => geolocation.getCurrentPosition.mock.calls[0][1]({ code: 1 }));
+      act(() => vi.advanceTimersByTime(120000));
+      expect(result.current.error).toBe(1);
+      expect(geolocation.getCurrentPosition).toHaveBeenCalledOnce();
+      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
+    });
+
+    it('goes silent while a permission dialog is pending', () => {
+      permissionState = 'prompt';
+      renderHook(() => useLocationTracking());
       act(() => vi.advanceTimersByTime(120000));
 
       // Recovery must not initiate another permission request.
@@ -577,7 +601,7 @@ describe('useGeolocation', () => {
       act(() => vi.advanceTimersByTime(31000));
 
       expect(geolocation.getCurrentPosition).toHaveBeenCalled();
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(1);
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
     });
 
     it('resumes supervising as soon as the permission is granted', () => {
@@ -621,7 +645,7 @@ describe('useGeolocation', () => {
       expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(3);
     });
 
-    it('caps retry spacing and rebuilds once after two confirmed failures', () => {
+    it('caps probe spacing while periodically restoring the watch', () => {
       geolocation.getCurrentPosition.mockImplementation((_success, failure) =>
         failure({ code: 3 })
       );
@@ -637,7 +661,7 @@ describe('useGeolocation', () => {
         act(() => vi.advanceTimersByTime(5000));
         expect(geolocation.getCurrentPosition).toHaveBeenCalledTimes(count + 1);
       });
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(7);
     });
 
     it.each(['watch', 'recovery'])(
@@ -889,7 +913,7 @@ describe('useGeolocation', () => {
           failedProbes
         );
 
-        const watches = failedProbes >= 2 ? 2 : 1;
+        const watches = failedProbes;
         expect(geolocation.watchPosition).toHaveBeenCalledTimes(watches);
         setVisibility('hidden');
         act(() => document.dispatchEvent(new Event('visibilitychange')));

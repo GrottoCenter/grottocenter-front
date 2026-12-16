@@ -47,19 +47,14 @@ may be less accurate. A repeated date can refine the position without renewing
 its age. Future provider times are capped at receipt for age calculations.
 A wall/monotonic offset change over one second marks a discontinuity. Wall
 time accounts for sleep when the monotonic timer pauses. A backward jump
-shows an unknown age until reacquisition. Until wall time catches up with
+suspends guidance until reacquisition. Until wall time catches up with
 the old clock, timestamps more than one second ahead are rejected, including
 after a fresh measurement has arrived.
 
-| Age since acquisition | Display                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| Under 15 s            | Live marker and accuracy circle. Follow and waypoint guidance available                               |
-| 15–30 s               | Searching. Pause automatic recentering, direction cone, line and distance                             |
-| 30 s or more          | Grey last position with age, or unavailable when there is no position. Tap retry to start a new watch |
-
-Only the last-position label subscribes to the age clock. It counts seconds
-for the first minute and whole minutes thereafter. An unknown age is exposed
-as `null`. The shared position updates at the freshness thresholds.
+For 30 seconds the marker keeps its accuracy circle and guidance stays active,
+including during a refresh. After that the dot turns grey and the map pauses
+recentering and waypoint guidance. The next fresh measurement restores them
+automatically in the selected mode. A detached camera stays detached.
 
 A fresh fix whose accuracy radius reaches the target still gives a distance
 estimate. The HUD explains the uncertainty and suppresses the precise bearing
@@ -73,20 +68,18 @@ coordinates cannot reliably be distinguished from standing still.
 - Only explicit navigation issues timed one-shot probes. The first is eligible
   after 15 seconds, including while awaiting an initial position. A probe has
   a 10-second acquisition timeout. Further attempts wait 30, 60 and at most
-  120 seconds between starts. Repeated stationary successes space probes to
-  25 seconds. A new watch reading restores the normal schedule.
-- Silence alone keeps the watch intact. After two failed probes on a previously
-  working subscription, one automatic rebuild is allowed until a fresh fix.
-  An initial acquisition stays uninterrupted, with manual retry available.
-- Hidden pages and known prompt/denied permissions suppress automatic recovery.
-  Unknown permission on browsers without Permissions API support allows recovery
-  once the user has requested navigation. An ordinary recent return leaves the
-  watch alone. Stale or persisted returns may rearm a previously working watch,
+  120 seconds between starts. A recent fix with a new timestamp resets this
+  schedule even when the coordinates have not changed.
+- After 30 seconds without an update following a fresh fix, navigation replaces
+  the watch. Cold starts and subsequent replacements get a minute. A probe
+  in progress gets its acquisition timeout first. A hung probe retains its
+  lock across subscriptions but cannot prevent watch replacement. Obsolete
+  callbacks cannot publish results.
+- Recovery pauses while hidden or waiting for the initial permission decision.
+  A temporary grant can still appear as `prompt`. A successful position during
+  this session permits recovery in that case. Losing a known grant ends the
+  session. A stale or persisted foreground return can rearm a working watch
   once across paired visibility and page restoration events.
-- Obsolete callbacks cannot publish results. A one-shot cannot be cancelled.
-  Its lock spans subscription changes until the callback settles. A browser
-  that never calls back can block further probes, but manual retry can still
-  replace the watch. A browser may share the same provider for both requests.
 
 ## Other uses
 
@@ -114,7 +107,7 @@ waypoint and placement tests with Vitest. For real Leaflet interactions run
 `yarn start --mode e2e` and `yarn e2e:run --spec cypress/e2e/map-location-control.cy.js`.
 Browser tests inject positions. Validate walking, stopping, loss of reception,
 resuming after lock, permission changes and power consumption separately on
-Android Chrome/PWA/TWA and iOS Safari/Home Screen. A desktop WebKit test
+Android Firefox/Home Screen, Android Chrome/PWA/TWA and iOS Safari/Home Screen. A desktop WebKit test
 cannot establish iPhone sensor or permission behavior.
 
 See [W3C Geolocation](https://www.w3.org/TR/geolocation/#request-a-position)

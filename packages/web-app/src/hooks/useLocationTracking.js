@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   EXPIRED_MS,
   REFRESH_MS,
@@ -11,29 +11,7 @@ import useGeolocationPermission from './useGeolocationPermission';
 const WATCH_TIMEOUT = 0xffffffff;
 const PROBE_TIMEOUT_MS = 10000;
 const MAX_RETRY_MS = 120000;
-
-// Only the last-position label subscribes to the clock. Reuse the recovery
-// timer and notify the label only when the displayed unit changes.
-const createAgeLabel = () => {
-  const listeners = new Set();
-  let seconds = null;
-  return {
-    subscribe: listener => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getSnapshot: () => seconds,
-    update: elapsed => {
-      const step = elapsed < 60000 ? 1 : 60;
-      const next = Number.isFinite(elapsed)
-        ? Math.floor(elapsed / (1000 * step)) * step
-        : null;
-      if (seconds === next) return;
-      seconds = next;
-      listeners.forEach(listener => listener());
-    }
-  };
-};
+const RESTART_INTERVAL_MS = 60000;
 
 const useLocationTracking = ({
   enabled = true,
@@ -48,10 +26,7 @@ const useLocationTracking = ({
   const active = enabled && !permissionRevoked;
   const [fix, setFix] = useState(null);
   const [error, setError] = useState(null);
-  const [ageLabel] = useState(createAgeLabel);
-  const [freshness, setFreshness] = useState('fresh');
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt(n => n + 1), []);
+  const [isStale, setIsStale] = useState(false);
   const latest = useRef(null);
   // A native one-shot cannot be cancelled, even when the subscription changes.
   const pending = useRef(null);
@@ -67,7 +42,7 @@ const useLocationTracking = ({
     if (!active) {
       latest.current = null;
       setFix(null);
-      setFreshness('fresh');
+      setIsStale(false);
       return undefined;
     }
     const geo = navigator.geolocation;
@@ -84,28 +59,23 @@ const useLocationTracking = ({
     let resumed = false;
     let nextProbe = 0;
     let delay = REFRESH_MS;
-    let failures = 0;
-    let rebuilt = false;
-    let wasStationary = false;
+    let restartAt;
+    let receivedPosition = false;
 
-    const canRecover = () =>
-      document.visibilityState === 'visible' && !needsGesture.current;
+    // Some browsers still report prompt during a temporary grant. Only
+    // recover in that case after this watch has actually delivered a fix.
+    const canRecover = () => !needsGesture.current || receivedPosition;
 
     const updateAge = () => {
       const now = performance.now();
       const elapsed = latest.current
         ? fixAge(latest.current, now, Date.now())
         : now - started;
-      if (elapsed >= EXPIRED_MS) {
-        if (latest.current) ageLabel.update(elapsed);
-        setFreshness('stale');
-      } else {
-        setFreshness(elapsed >= REFRESH_MS ? 'updating' : 'fresh');
-      }
+      setIsStale(elapsed >= EXPIRED_MS);
       return elapsed;
     };
 
-    const accept = (position, fromProbe = false) => {
+    const accept = position => {
       const now = performance.now();
       const previous = latest.current;
       const next = readFix(position, previous, now, Date.now());
@@ -113,25 +83,20 @@ const useLocationTracking = ({
         updateAge();
         return;
       }
+      receivedPosition = true;
       offset = next.offset;
       latest.current = next;
       setFix(next);
       setError(null);
       if (updateAge() >= REFRESH_MS || previous?.timestamp === next.timestamp)
         return;
-      failures = 0;
-      rebuilt = false;
       delay = REFRESH_MS;
-      const stationary =
-        fromProbe &&
-        previous &&
-        previous.location.lat === next.location.lat &&
-        previous.location.lng === next.location.lng;
-      nextProbe = stationary && wasStationary ? now + 25000 : 0;
-      wasStationary = !!stationary;
+      nextProbe = 0;
+      restartAt = now + EXPIRED_MS;
     };
 
     const startWatch = () => {
+      restartAt = performance.now() + RESTART_INTERVAL_MS;
       const current = ++generation;
       if (watchId !== null) geo.clearWatch(watchId);
       watchId = geo.watchPosition(
@@ -139,8 +104,9 @@ const useLocationTracking = ({
           if (current === generation) accept(position);
         },
         ({ code }) => {
-          if (current === generation && (code === 1 || !latest.current))
-            setError(code);
+          if (current !== generation) return;
+          if (code === 1) receivedPosition = false;
+          if (code === 1 || !latest.current) setError(code);
         },
         { ...options, timeout: WATCH_TIMEOUT }
       );
@@ -148,16 +114,10 @@ const useLocationTracking = ({
 
     const probe = () => {
       const now = performance.now();
-      if (
-        !enableHighAccuracy ||
-        !canRecover() ||
-        pending.current ||
-        now < nextProbe
-      )
-        return;
+      if (!enableHighAccuracy || pending.current || now < nextProbe) return;
       const current = generation;
       const clock = Date.now() - now;
-      const request = {};
+      const request = { deadline: now + PROBE_TIMEOUT_MS };
       pending.current = request;
       delay = Math.min(delay * 2, MAX_RETRY_MS);
       nextProbe = now + delay;
@@ -172,23 +132,12 @@ const useLocationTracking = ({
           // A first watch fix initializes chronology without invalidating
           // a newer probe. Only a genuine discontinuity separates epochs.
           if (finish() && !hasClockJump(clock, Date.now() - performance.now()))
-            accept(position, true);
+            accept(position);
         },
         ({ code }) => {
-          if (!finish()) return;
-          if (code === 1) {
-            setError(code);
-            return;
-          }
-          // Silence alone is normal at rest. Two failed acquisitions allow
-          // one restart per outage, without interrupting an initial fix.
-          if (!latest.current || updateAge() < REFRESH_MS || !canRecover())
-            return;
-          failures += 1;
-          if (failures >= 2 && !rebuilt) {
-            rebuilt = true;
-            startWatch();
-          }
+          if (!finish() || code !== 1) return;
+          receivedPosition = false;
+          setError(code);
         },
         { ...options, timeout: PROBE_TIMEOUT_MS }
       );
@@ -209,7 +158,6 @@ const useLocationTracking = ({
         now - (latest.current?.acquiredAt ?? started) >= REFRESH_MS;
       if (latest.current && needsWatch && !resumed) {
         resumed = true;
-        rebuilt = true;
         startWatch();
       }
       if (jumped || elapsed >= REFRESH_MS) probe();
@@ -229,8 +177,23 @@ const useLocationTracking = ({
     updateAge();
     startWatch();
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible' && updateAge() >= REFRESH_MS)
-        probe();
+      if (document.visibilityState !== 'visible') return;
+      if (updateAge() < REFRESH_MS || !enableHighAccuracy) return;
+      if (!canRecover()) {
+        // Waiting for permission does not count towards a cold start.
+        restartAt = performance.now() + RESTART_INTERVAL_MS;
+        return;
+      }
+
+      // A one-shot may replay the cache or never settle. Re-arm the watch
+      // independently, allowing a pending acquisition its normal timeout.
+      const now = performance.now();
+      if (
+        now >= restartAt &&
+        (!pending.current || now >= pending.current.deadline)
+      )
+        startWatch();
+      probe();
     }, 1000);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', resetResume);
@@ -243,7 +206,7 @@ const useLocationTracking = ({
       window.removeEventListener('pagehide', resetResume);
       window.removeEventListener('pageshow', onShow);
     };
-  }, [active, enableHighAccuracy, attempt, ageLabel]);
+  }, [active, enableHighAccuracy]);
 
   const hasLocation = active && !!fix;
   return useMemo(
@@ -251,29 +214,16 @@ const useLocationTracking = ({
       active,
       permission,
       permissionRevoked,
-      retry,
       error,
       hasLocation,
       location: hasLocation ? fix.location : null,
       accuracy: fix?.accuracy ?? null,
       timestamp: fix?.timestamp ?? null,
       course: fix?.course ?? null,
-      isFresh: hasLocation && freshness === 'fresh',
-      isUpdating: freshness !== 'fresh',
-      isStale: freshness === 'stale',
-      ageLabel
+      isFresh: hasLocation && !isStale,
+      isStale
     }),
-    [
-      active,
-      permission,
-      permissionRevoked,
-      retry,
-      error,
-      hasLocation,
-      fix,
-      freshness,
-      ageLabel
-    ]
+    [active, permission, permissionRevoked, error, hasLocation, fix, isStale]
   );
 };
 

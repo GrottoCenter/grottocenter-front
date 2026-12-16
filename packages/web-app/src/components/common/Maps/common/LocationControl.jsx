@@ -1,20 +1,7 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore
-} from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
-import {
-  CircularProgress,
-  IconButton,
-  Tooltip,
-  Typography,
-  useTheme
-} from '@mui/material';
+import { CircularProgress, IconButton, Tooltip, useTheme } from '@mui/material';
 import LocationDisabledIcon from '@mui/icons-material/LocationDisabled';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import ExploreIcon from '@mui/icons-material/Explore';
 import LocationSearchingIcon from '@mui/icons-material/LocationSearching';
@@ -39,23 +26,6 @@ const COMPASS_ERROR_MESSAGES = {
   unavailable: 'compass.error.unavailable'
 };
 
-const LastPosition = () => {
-  const { formatMessage, formatRelativeTime } = useIntl();
-  const { ageLabel } = useUserLocation();
-  const seconds = useSyncExternalStore(
-    ageLabel.subscribe,
-    ageLabel.getSnapshot
-  );
-  let elapsed = formatMessage({ id: 'location.tracking.unknownAge' });
-  if (seconds !== null) {
-    elapsed =
-      seconds < 60
-        ? formatRelativeTime(-seconds, 'second', { style: 'short' })
-        : formatRelativeTime(-seconds / 60, 'minute', { style: 'short' });
-  }
-  return formatMessage({ id: 'location.tracking.last' }, { elapsed });
-};
-
 const LocationControl = () => {
   const { formatMessage } = useIntl();
   const theme = useTheme();
@@ -69,12 +39,9 @@ const LocationControl = () => {
     timestamp,
     hasLocation,
     isFresh,
-    isStale,
-    isUpdating,
     error: geoError,
     permission,
     permissionRevoked,
-    retry,
     mode,
     setMode,
     isNavigating
@@ -287,9 +254,10 @@ const LocationControl = () => {
     map.fire('compassfollowchange', { following: mode === MODE.COMPASS });
   }, [map, mode]);
 
-  // Surface geolocation failures as a toast — never a silent no-op. A denied
-  // permission ends tracking; a transient error keeps the current mode.
-  const geoErrorMessageId = getGeolocationErrorMessageId(geoError);
+  // A watch timeout is recovered automatically. The retry message belongs
+  // to the one-shot form, where a new acquisition needs a user gesture.
+  const geoErrorMessageId =
+    geoError === 3 ? null : getGeolocationErrorMessageId(geoError);
   const notifiedGeoErrorRef = useRef(null);
   useEffect(() => {
     if (!geoErrorMessageId) {
@@ -331,7 +299,6 @@ const LocationControl = () => {
   };
 
   const isError = Boolean(geoErrorMessageId) && mode !== MODE.OFF;
-  const shouldRetry = mode !== MODE.OFF && (isStale || isError);
   const handleClick = () => {
     autoStartDoneRef.current = true;
     if (permission === 'denied') {
@@ -341,11 +308,6 @@ const LocationControl = () => {
     if (!isNavigating) {
       // Changing from browsing to navigation starts a high-accuracy watch.
       pendingZoomRef.current = map.getZoom() < focusZoom ? focusZoom : null;
-      setMode(MODE.FOLLOW);
-      return;
-    }
-    if (shouldRetry) {
-      retry();
       setMode(MODE.FOLLOW);
       return;
     }
@@ -378,8 +340,6 @@ const LocationControl = () => {
   let icon;
   if (isError) {
     icon = <MyLocationIcon sx={{ fontSize: 26, color: 'white' }} />;
-  } else if (isStale) {
-    icon = <RefreshIcon sx={{ color: theme.palette.mapControlIcon }} />;
   } else if (isLocating) {
     icon = (
       <CircularProgress
@@ -423,8 +383,6 @@ const LocationControl = () => {
   let tooltipId = 'Use my location';
   if (isError) {
     tooltipId = geoErrorMessageId;
-  } else if (isStale) {
-    tooltipId = 'location.acquisition.retry';
   } else if (mode === MODE.COMPASS) {
     tooltipId = 'Reset to north';
   } else if (mode === MODE.FOLLOW) {
@@ -434,10 +392,6 @@ const LocationControl = () => {
   }
   const label = formatMessage({ id: tooltipId });
   const stopLabel = formatMessage({ id: 'location.tracking.stop' });
-  let status = formatMessage({ id: 'location.acquisition.searching' });
-  if (isStale && !hasLocation)
-    status = formatMessage({ id: 'location.error.unavailable' });
-  if (isStale && hasLocation) status = <LastPosition />;
 
   return (
     <>
@@ -466,29 +420,6 @@ const LocationControl = () => {
             </IconButton>
           </span>
         </Tooltip>
-        {mode !== MODE.OFF && isUpdating && (
-          <Typography
-            component="span"
-            variant="body2"
-            data-testid="map-location-status"
-            sx={{
-              position: 'absolute',
-              right: '100%',
-              bottom: '100%',
-              mb: 1.5,
-              mr: 1,
-              bgcolor: 'background.paper',
-              color: 'text.primary',
-              borderRadius: 1,
-              boxShadow: 2,
-              px: 1.5,
-              py: 0.75,
-              width: 'max-content',
-              maxWidth: 'min(48vw, 14rem)'
-            }}>
-            {status}
-          </Typography>
-        )}
       </CustomControl>
       {mode !== MODE.OFF && (
         <CustomControl position="bottomright" useLeafletControl>

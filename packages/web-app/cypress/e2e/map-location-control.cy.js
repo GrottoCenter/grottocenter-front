@@ -241,20 +241,19 @@ describe('Map location control', () => {
       });
   });
 
-  it('suspends guidance for an old fix, retries and stops on demand', () => {
+  it('recovers guidance automatically from an old fix and stops on demand', () => {
     visitMap({
-      permission: 'granted',
       path: '/map/45.111,5.5244,16',
       initialAge: 600000,
       waypoint: { lat: 45.112, lng: 5.5244 }
     });
+    cy.clock(Date.now(), ['Date', 'setInterval', 'clearInterval']);
+    locationButton().click();
     userDot().parent().should('have.attr', 'data-stale', 'true');
-    cy.get('[data-testid="map-location-status"]').should(
-      'contain.text',
-      'Last position'
-    );
+    cy.get('[data-testid="map-location-status"]').should('not.exist');
     cy.get('[data-testid="waypoint-guidance"]').should('not.exist');
-    locationButton().should('have.attr', 'aria-label', 'Try again').click();
+    locationButton().should('have.attr', 'aria-label', 'Compass mode');
+    cy.tick(1000);
     userDot().parent().should('have.attr', 'data-stale', 'false');
     cy.get('[data-testid="waypoint-guidance"]').should('contain.text', '111 m');
     cy.window().then(win => win.__emitPosition({ ...USER, accuracy: 130 }));

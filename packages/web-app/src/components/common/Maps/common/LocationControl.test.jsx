@@ -143,10 +143,6 @@ const emitHeading = heading =>
 // missing translation into a failure rather than a silent pass.
 const MESSAGES = {
   'location.tracking.stop': 'Stop tracking',
-  'location.tracking.last': 'Last position {elapsed}',
-  'location.tracking.unknownAge': 'unknown age',
-  'location.acquisition.searching': 'Searching for your position…',
-  'location.acquisition.retry': 'Try again',
   'Use my location': 'Use my location',
   'Compass mode': 'Compass mode',
   'Recenter on your location': 'Recenter on your location',
@@ -251,48 +247,31 @@ describe('LocationControl', () => {
     expect(navigator.geolocation.clearWatch).toHaveBeenCalledOnce();
   });
 
-  it('offers retry for an expired fix and resumes following a fresh one', () => {
+  it('recovers without leaving compass mode or asking for a retry', () => {
     vi.useFakeTimers();
     try {
       permissionState = 'granted';
       renderControl();
       act(() => button().click());
       emitPosition();
-      act(() => vi.advanceTimersByTime(30000));
-      expect(screen.getByTestId('map-location-status')).toHaveTextContent(
-        'Last position'
-      );
-      expect(label()).toBe('Try again');
-      mockMap.setView.mockClear();
+      emitHeading(90);
       act(() => button().click());
-      expect(mockMap.setView).not.toHaveBeenCalled();
-      expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(3);
-      emitPosition();
-      expect(mockMap.setView).toHaveBeenCalled();
+      expect(label()).toBe('Reset to north');
+      act(() => vi.advanceTimersByTime(16000));
       expect(
         screen.queryByTestId('map-location-status')
       ).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('updates the last position label and handles an unknown age after rollback', () => {
-    vi.useFakeTimers();
-    try {
-      permissionState = 'granted';
-      renderControl();
-      emitPosition();
-      act(() => vi.advanceTimersByTime(30000));
-      const status = screen.getByTestId('map-location-status');
-      expect(status).toHaveTextContent('Last position 30 sec. ago');
-      act(() => vi.advanceTimersByTime(1000));
-      expect(status).toHaveTextContent('Last position 31 sec. ago');
-      act(() => vi.advanceTimersByTime(29000));
-      expect(status).toHaveTextContent('Last position 1 min. ago');
-      vi.setSystemTime(Date.now() - 300000);
-      act(() => vi.advanceTimersByTime(1000));
-      expect(status).toHaveTextContent('Last position unknown age');
+      act(() => vi.advanceTimersByTime(23000));
+      expect(
+        screen.queryByTestId('map-location-status')
+      ).not.toBeInTheDocument();
+      expect(label()).toBe('Reset to north');
+      expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(3);
+      mockMap.setView.mockClear();
+      emitPosition({ latitude: 45.1111 });
+      expect(mockMap.setView).toHaveBeenCalled();
+      expect(label()).toBe('Reset to north');
+      expect(mockWakeLockRequest).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }
@@ -635,6 +614,16 @@ describe('LocationControl', () => {
       setTimeout(r, 20);
     });
     expect(mockMap.setView.mock.calls.length).toBe(callsAfterDrag);
+  });
+
+  it('keeps waiting after a timeout without asking for manual action', () => {
+    renderControl();
+    act(() => button().click());
+    act(() => watchError({ code: 3 }));
+    expect(mockOnError).not.toHaveBeenCalled();
+    expect(label()).toBe('Compass mode');
+    emitPosition();
+    expect(mockMap.setView).toHaveBeenCalled();
   });
 
   it('reports a denied permission instead of failing silently', async () => {
