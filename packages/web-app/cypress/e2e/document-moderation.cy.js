@@ -624,12 +624,16 @@ describe('Document moderation preview', () => {
             ? 'Document après validation'
             : 'Document after validation'
         )
-        .and('contain.text', 'Proposed document');
+        .and('contain.text', 'Proposed document')
+        .find(
+          '[data-testid="document-moderation-notice"], [data-testid="document-validation-badge"]'
+        )
+        .should('not.exist');
       cy.get('[data-testid="document-moderation-preview"]').should(
         'not.contain.text',
         locale === 'fr'
           ? 'Un modérateur doit valider la dernière modification'
-          : 'A moderator needs to validate the last modification'
+          : 'A moderator must validate the last modification'
       );
       cy.get('[data-testid="preview-decline"]').should(
         'contain.text',

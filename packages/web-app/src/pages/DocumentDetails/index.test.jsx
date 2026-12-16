@@ -590,16 +590,21 @@ it.each([
 );
 
 it.each([
-  ['pending', 'This document is awaiting validation by a moderator.'],
+  [
+    'pending',
+    'Awaiting validation',
+    'This document is awaiting validation by a moderator.',
+    'document-validation-pending-icon'
+  ],
   [
     'modificationPending',
-    messages[
-      'A moderator needs to validate the last modification before being able to edit the document again.'
-    ]
+    'Awaiting re-validation',
+    'A moderator must validate the last modification of this document.',
+    'document-validation-modification-pending-icon'
   ]
 ])(
-  'shows the pending notice for the submission kind (%j)',
-  (validationStatus, text) => {
+  'shows a single pending notice and its status icon for %s',
+  (validationStatus, title, text, icon) => {
     useDocument.mockReturnValue({
       data: {
         ...document,
@@ -612,7 +617,16 @@ it.each([
       refetch: vi.fn()
     });
     renderPage();
-    expect(screen.getByRole('alert')).toHaveTextContent(text);
+    const notice = screen.getByRole('alert');
+    expect(within(notice).getByText(title)).toBeVisible();
+    expect(notice).toHaveTextContent(text);
+    expect(within(notice).getByTestId(icon)).toBeVisible();
+    expect(
+      within(notice).getByRole('link', { name: 'Document validation' })
+    ).toHaveAttribute('href', '/ui/documents/validation');
+    expect(
+      screen.queryByTestId('document-validation-badge')
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByText('This document has been rejected.')
     ).not.toBeInTheDocument();
@@ -620,17 +634,53 @@ it.each([
 );
 
 it.each(['pending', 'modificationPending', 'rejected'])(
-  'shows the header badge %s even when actions are hidden',
+  'shows the same moderation message for %s to signed-in and anonymous readers',
+  validationStatus => {
+    useDocument.mockReturnValue({
+      data: {
+        ...document,
+        validationStatus,
+        validatorComment: 'Wrong entrance',
+        dateValidation: '2026-10-18T12:00:00Z'
+      },
+      isPending: false,
+      refetch: vi.fn()
+    });
+    usePermissions.mockReturnValue({ isAuth: true, isModerator: false });
+    const signedIn = renderPage();
+    const signedInNotice = screen.getByTestId('document-moderation-notice');
+    const message = signedInNotice.textContent;
+    expect(message).not.toBe('');
+    expect(
+      within(signedInNotice).queryByRole('link', {
+        name: 'Document validation'
+      })
+    ).not.toBeInTheDocument();
+    signedIn.unmount();
+
+    usePermissions.mockReturnValue({ isAuth: false, isModerator: false });
+    renderPage();
+    expect(screen.getByTestId('document-moderation-notice').textContent).toBe(
+      message
+    );
+  }
+);
+
+it.each(['pending', 'modificationPending', 'rejected'])(
+  'omits moderation status from the preview for %s',
   validationStatus => {
     useDocument.mockReturnValue({
       data: { ...document, validationStatus },
       isPending: false,
       refetch: vi.fn()
     });
-    renderPage(true);
-    expect(screen.getByTestId('document-validation-badge')).toBeVisible();
+    renderPage(false, true);
+    expect(screen.getByTestId('document-preview-sections')).toBeVisible();
     expect(
       screen.queryByTestId('document-moderation-notice')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('document-validation-badge')
     ).not.toBeInTheDocument();
   }
 );
@@ -666,11 +716,17 @@ it('shows the refusal, plain-text reason and localized decision date', () => {
   renderPage();
   const notice = screen.getByRole('alert');
   expect(notice).toHaveTextContent('This document has been rejected.');
+  expect(
+    within(notice).getByTestId('document-validation-rejected-icon')
+  ).toBeVisible();
   expect(notice).toHaveTextContent('Reason: <b>Wrong entrance</b>');
   expect(notice).toHaveTextContent('Decision on October 18, 2026');
+  expect(
+    within(notice).queryByRole('link', { name: 'Document validation' })
+  ).not.toBeInTheDocument();
   expect(notice.querySelector('b')).toBeNull();
   expect(notice).not.toHaveTextContent('awaiting validation');
-  expect(notice).not.toHaveTextContent('A moderator needs to validate');
+  expect(notice).not.toHaveTextContent('A moderator must validate');
 });
 
 it('shows a refusal without an empty reason when no comment is available', () => {
@@ -720,46 +776,30 @@ it.each([
     screen.queryByTestId('document-moderation-notice')
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByText(/A moderator needs to validate/)
+    screen.queryByText(/A moderator must validate/)
   ).not.toBeInTheDocument();
 });
 
-it.each([null, '2026-10-18T12:00:00Z'])(
-  'hides the moderation notice when actions are hidden (decision: %s)',
-  dateValidation => {
-    useDocument.mockReturnValue({
-      data: {
-        ...document,
-        isValidated: false,
-        validationStatus: dateValidation ? 'rejected' : 'pending',
-        dateValidation
-      },
-      isPending: false,
-      refetch: vi.fn()
-    });
-    renderPage(true);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  }
-);
-
-it.each([null, '2026-10-18T12:00:00Z'])(
-  'hides the moderation notice for anonymous readers (decision: %s)',
-  dateValidation => {
-    usePermissions.mockReturnValue({ isAuth: false, isModerator: false });
-    useDocument.mockReturnValue({
-      data: {
-        ...document,
-        isValidated: false,
-        validationStatus: dateValidation ? 'rejected' : 'pending',
-        dateValidation
-      },
-      isPending: false,
-      refetch: vi.fn()
-    });
-    renderPage();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  }
-);
+it('preserves the full refusal notice when the moderator actions are hidden', () => {
+  useDocument.mockReturnValue({
+    data: {
+      ...document,
+      validationStatus: 'rejected',
+      dateValidation: '2026-10-18T12:00:00Z',
+      validatorComment: 'Wrong entrance'
+    },
+    isPending: false,
+    refetch: vi.fn()
+  });
+  renderPage(true);
+  const notice = screen.getByTestId('document-moderation-notice');
+  expect(notice).toHaveTextContent('This document has been rejected.');
+  expect(notice).toHaveTextContent('Reason: Wrong entrance');
+  expect(notice).toHaveTextContent('Decision on October 18, 2026');
+  expect(
+    within(notice).queryByRole('link', { name: 'Document validation' })
+  ).not.toBeInTheDocument();
+});
 
 it.each([true, false])(
   'hides all unlink actions for a non-moderator (authenticated: %s)',

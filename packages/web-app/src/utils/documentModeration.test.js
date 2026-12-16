@@ -26,6 +26,52 @@ const current = {
 };
 
 describe('document moderation', () => {
+  it('lists an added PDF without a panorama setting', () => {
+    const proposed = {
+      newFiles: [{ id: 1, fileName: 'article.pdf', isPanorama: false }]
+    };
+
+    expect(getDocumentChanges({ files: [] }, proposed)).toEqual([
+      {
+        field: 'newFiles-1',
+        label: 'Files',
+        oldText: '',
+        newText: 'article.pdf'
+      }
+    ]);
+  });
+
+  it('only shows panorama changes for modified files that support them', () => {
+    const stored = {
+      files: [
+        { id: 1, fileName: 'sphere.jpg', isPanorama: true },
+        { id: 2, fileName: 'article.pdf', isPanorama: true },
+        { id: 3, isPanorama: true }
+      ]
+    };
+    const proposed = {
+      modifiedFiles: [
+        { id: 1, isPanorama: false },
+        { id: 2, isPanorama: false },
+        { id: 3, isPanorama: false }
+      ]
+    };
+
+    expect(
+      getDocumentChanges(stored, proposed).filter(
+        change => change.label === 'panorama.display'
+      )
+    ).toEqual([
+      {
+        field: 'isPanorama-1',
+        label: 'panorama.display',
+        fileName: 'sphere.jpg',
+        oldText: 'true',
+        newText: 'false'
+      }
+    ]);
+  });
+
   it.each([null, undefined])(
     'omits an undecided panorama flag %s from new and modified file diffs',
     isPanorama => {

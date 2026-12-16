@@ -2,6 +2,7 @@ import {
   IS_DELETED,
   IS_MODIFIED
 } from '@/components/appli/EntitiesForm/Document/formElements/AddFileForm/FileHelpers';
+import { canSetPanorama } from './documentPanorama';
 import { documentTypeHelpers } from './documentTypeHelpers';
 import { getSubjectCode } from './subjectHelpers';
 
@@ -232,6 +233,7 @@ export const getDocumentChanges = (current, proposed) => {
       const old = (current.files ?? []).find(
         item => String(item.id) === String(file.id)
       );
+      const fileName = file.fileName ?? old?.fileName;
       changes.push({
         field: `${field}-${file.id}`,
         label: 'Files',
@@ -240,6 +242,7 @@ export const getDocumentChanges = (current, proposed) => {
         newText: field === 'deletedFiles' ? '' : file.fileName || ''
       });
       if (
+        canSetPanorama(fileName) &&
         typeof file.isPanorama === 'boolean' &&
         (field === 'newFiles' ||
           (field === 'modifiedFiles' &&
@@ -248,7 +251,7 @@ export const getDocumentChanges = (current, proposed) => {
         changes.push({
           field: `isPanorama-${file.id}`,
           label: 'panorama.display',
-          fileName: file.fileName ?? old?.fileName,
+          fileName,
           oldText: field === 'newFiles' ? '' : String(old?.isPanorama ?? false),
           newText: String(file.isPanorama)
         });

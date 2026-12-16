@@ -53,6 +53,7 @@ describe('Document moderation notice', () => {
       cy.get('[data-testid="document-moderation-notice"]')
         .should('be.visible')
         .and('have.class', 'MuiAlert-colorWarning')
+        .and('contain.text', 'Awaiting validation')
         .and(
           'contain.text',
           'This document is awaiting validation by a moderator.'
@@ -76,7 +77,7 @@ describe('Document moderation notice', () => {
         .and('contain.text', 'Reason: <b>Wrong entrance</b>')
         .and('contain.text', 'Decision on October 18, 2026')
         .and('not.contain.text', 'awaiting validation')
-        .and('not.contain.text', 'A moderator needs to validate')
+        .and('not.contain.text', 'A moderator must validate')
         .find('b')
         .should('not.exist');
       cy.document().then(page => {
@@ -94,11 +95,28 @@ describe('Document moderation notice', () => {
       validator: { id: 9, nickname: 'Moderator' }
     });
     cy.get('[data-testid="document-moderation-notice"]')
+      .should('contain.text', 'Awaiting re-validation')
       .should(
         'contain.text',
-        'A moderator needs to validate the last modification before being able to edit the document again.'
+        'A moderator must validate the last modification of this document.'
       )
-      .and('have.class', 'MuiAlert-colorInfo');
+      .and('have.class', 'MuiAlert-colorInfo')
+      .find('[data-testid="document-validation-modification-pending-icon"]')
+      .should('be.visible');
+    cy.get('[data-testid="document-validation-badge"]').should('not.exist');
+    cy.get('[data-testid="document-moderation-notice"]')
+      .contains('a', 'Document validation')
+      .should('not.exist');
+  });
+
+  it('lets a moderator open the document validation queue from the notice', () => {
+    cy.loginAs({ groups: ['User', 'Moderator'] });
+    visitDocument({ validationStatus: 'modificationPending' });
+    cy.get('[data-testid="document-moderation-notice"]')
+      .contains('a', 'Document validation')
+      .should('have.attr', 'href', '/ui/documents/validation')
+      .click();
+    cy.location('pathname').should('eq', '/ui/documents/validation');
   });
 
   it('does not show an old refusal on the accepted version', () => {
@@ -119,10 +137,8 @@ describe('Document moderation notice', () => {
       dateValidation: '2026-10-18T12:00:00Z',
       validatorComment: 'Old refusal'
     });
-    cy.get('[data-testid="document-validation-badge"]')
-      .should('contain.text', 'Awaiting validation')
-      .and('have.class', 'MuiChip-colorWarning');
     cy.get('[data-testid="document-moderation-notice"]')
+      .should('have.class', 'MuiAlert-colorWarning')
       .should(
         'contain.text',
         'This document is awaiting validation by a moderator.'

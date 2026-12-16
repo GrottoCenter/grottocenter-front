@@ -72,7 +72,7 @@ describe('Document validation badges in ordinary search', () => {
         .and('have.class', 'MuiIconButton-colorInfo')
         .and('have.attr', 'aria-label', 'En attente de re-validation');
       cy.get('[data-testid="document-validation-badge"]')
-        .find('[data-testid="document-validation-revalidation-icon"]')
+        .find('[data-testid="document-validation-modification-pending-icon"]')
         .should('be.visible');
       cy.get('[data-testid="document-validation-badge"]')
         .parents('h1,h2,h3,h4,h5,h6')
@@ -98,10 +98,12 @@ describe('Document validation badges in ordinary search', () => {
       cy.contains('h1', 'Currently accepted survey content')
         .should('be.visible')
         .and('have.css', 'color', 'rgb(245, 124, 0)');
-      cy.get('[data-testid="document-validation-badge"]').should(
-        'have.length',
-        1
-      );
+      cy.get('[data-testid="document-moderation-notice"]')
+        .should('have.length', 1)
+        .and('contain.text', 'En attente de re-validation')
+        .find('[data-testid="document-validation-modification-pending-icon"]')
+        .should('be.visible');
+      cy.get('[data-testid="document-validation-badge"]').should('not.exist');
     });
   });
 });
