@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
-import { CircularProgress, IconButton, Tooltip, useTheme } from '@mui/material';
+import {
+  Box,
+  CircularProgress,
+  IconButton,
+  Tooltip,
+  useTheme
+} from '@mui/material';
 import LocationDisabledIcon from '@mui/icons-material/LocationDisabled';
 import MyLocationIcon from '@mui/icons-material/MyLocation';
 import ExploreIcon from '@mui/icons-material/Explore';
@@ -9,6 +15,7 @@ import { useMap, useMapEvent } from 'react-leaflet';
 import { headingToBearing } from '@/utils/compass';
 import { followCenterYOffset } from '@/utils/geo';
 import { getGeolocationErrorMessageId } from '@/utils/locationTracking';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 import { useNotification } from '@/hooks';
 import useContinuousAngle from '@/hooks/useContinuousAngle';
 import { focusZoom } from '@/conf/config';
@@ -300,16 +307,16 @@ const LocationControl = () => {
 
   const isError = Boolean(geoErrorMessageId) && mode !== MODE.OFF;
   const isWaitingForFix = mode === MODE.FOLLOW && !isFresh;
-  const positionStatus = formatMessage({
-    id: 'location.acquisition.searching'
-  });
+  const positionStatusId = useId();
+  const describePendingPosition =
+    isNavigating && hasLocation && !isFresh && !isWaitingForFix;
   const handleClick = () => {
-    if (isWaitingForFix) return;
     autoStartDoneRef.current = true;
     if (permission === 'denied') {
       notifyError(formatMessage({ id: getGeolocationErrorMessageId(1) }));
       return;
     }
+    if (isWaitingForFix) return;
     if (!isNavigating) {
       // Changing from browsing to navigation starts a high-accuracy watch.
       pendingZoomRef.current = map.getZoom() < focusZoom ? focusZoom : null;
@@ -340,14 +347,15 @@ const LocationControl = () => {
     }
   };
 
-  const isLocating = mode !== MODE.OFF && !hasLocation && !isError;
+  const isLocating = mode !== MODE.OFF && !hasLocation;
 
   let icon;
   if (isError) {
     icon = <MyLocationIcon sx={{ fontSize: 26, color: 'white' }} />;
-  } else if (isLocating) {
+  } else if (isLocating || isWaitingForFix) {
     icon = (
       <CircularProgress
+        aria-hidden="true"
         size={20}
         sx={{ color: theme.palette.mapControlIcon }}
       />
@@ -404,7 +412,7 @@ const LocationControl = () => {
     <>
       <CustomControl position="bottomright" useLeafletControl>
         <Tooltip
-          title={isWaitingForFix && !isError ? '' : label}
+          title={label}
           open={isError ? true : undefined}
           placement="left"
           arrow
@@ -415,10 +423,8 @@ const LocationControl = () => {
               onClick={handleClick}
               aria-label={label}
               aria-disabled={isWaitingForFix || undefined}
-              aria-description={
-                isNavigating && hasLocation && !isFresh && !isWaitingForFix
-                  ? positionStatus
-                  : undefined
+              aria-describedby={
+                describePendingPosition ? positionStatusId : undefined
               }
               data-testid="map-location-control"
               data-tour="location-control-toggle"
@@ -431,6 +437,11 @@ const LocationControl = () => {
               }}>
               {icon}
             </IconButton>
+            {describePendingPosition && (
+              <Box component="span" id={positionStatusId} sx={VISUALLY_HIDDEN}>
+                {formatMessage({ id: 'location.acquisition.searching' })}
+              </Box>
+            )}
           </span>
         </Tooltip>
       </CustomControl>

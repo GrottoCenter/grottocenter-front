@@ -548,6 +548,23 @@ describe('useGeolocation', () => {
       expect(geolocation.getCurrentPosition).toHaveBeenCalledOnce();
     });
 
+    it('preserves the extended cold-start window after waiting for permission', () => {
+      permissionState = 'unknown';
+      const { rerender } = renderHook(() => useLocationTracking());
+      act(() => vi.advanceTimersByTime(60000));
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+
+      permissionState = 'prompt';
+      rerender();
+      act(() => vi.advanceTimersByTime(30000));
+      permissionState = 'granted';
+      rerender();
+      act(() => vi.advanceTimersByTime(119000));
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+      act(() => vi.advanceTimersByTime(1000));
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(3);
+    });
+
     it('stays quiet while the page is hidden, where silence is expected', () => {
       renderHook(() => useLocationTracking());
       deliverFix();

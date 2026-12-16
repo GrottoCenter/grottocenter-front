@@ -267,6 +267,9 @@ describe('LocationControl', () => {
         screen.queryByTestId('map-location-status')
       ).not.toBeInTheDocument();
       expect(label()).toBe('Reset to north');
+      expect(button()).toHaveAccessibleDescription(
+        MESSAGES['location.acquisition.searching']
+      );
       expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(3);
       mockMap.setView.mockClear();
       emitPosition({ latitude: 45.1111 });
@@ -644,6 +647,19 @@ describe('LocationControl', () => {
     expect(button()).not.toHaveAttribute('aria-disabled');
     expect(label()).toBe('Compass mode');
     expect(mockMap.setView).toHaveBeenCalled();
+  });
+
+  it('lets the user stop tracking while the first fix is pending', async () => {
+    renderControl();
+    act(() => button().click());
+    const lock = await mockWakeLockRequest.mock.results[0].value;
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('progressbar', { hidden: true })).toBeVisible();
+
+    act(() => screen.getByRole('button', { name: 'Stop tracking' }).click());
+    expect(navigator.geolocation.clearWatch).toHaveBeenCalledOnce();
+    expect(lock.release).toHaveBeenCalledOnce();
+    expect(label()).toBe('Use my location');
   });
 
   it('reports a denied permission instead of failing silently', async () => {

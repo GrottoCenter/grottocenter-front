@@ -115,10 +115,10 @@ const useLocationTracking = ({
     };
 
     const startWatch = () => {
+      if (watchId !== null && !latest.current)
+        coldStartMs = Math.min(coldStartMs * 2, MAX_COLD_START_MS);
       const interval = latest.current ? RESTART_INTERVAL_MS : coldStartMs;
       restartAt = performance.now() + interval;
-      if (!latest.current)
-        coldStartMs = Math.min(coldStartMs * 2, MAX_COLD_START_MS);
       const current = ++generation;
       if (watchId !== null) geo.clearWatch(watchId);
       watchId = geo.watchPosition(
@@ -202,7 +202,8 @@ const useLocationTracking = ({
       if (!enableHighAccuracy) return;
       if (!canRecover()) {
         // Waiting for permission does not count towards a cold start.
-        restartAt = performance.now() + RESTART_INTERVAL_MS;
+        const interval = latest.current ? RESTART_INTERVAL_MS : coldStartMs;
+        restartAt = performance.now() + interval;
         return;
       }
 
