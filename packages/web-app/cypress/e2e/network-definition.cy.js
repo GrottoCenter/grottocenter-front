@@ -59,25 +59,22 @@ describe('Network definition', () => {
   });
 
   [1280, 390].forEach(width => {
-    it(`keeps help beside the last line of a long network title at ${width}px`, () => {
+    it(`keeps the network icon by the name and puts help by Characteristics at ${width}px`, () => {
       const name = 'A long network name with several words '.repeat(3).trim();
       cy.intercept('GET', '**/api/v1/caves/2', { ...network, name });
       cy.viewport(width, 900);
       visit('/caves/2');
-      cy.get('h1').should('have.text', name);
-      cy.get('[data-testid="network-definition-help"]').should($help => {
-        const heading = $help[0].ownerDocument.querySelector('h1');
-        const range = heading.ownerDocument.createRange();
-        range.selectNodeContents(heading.lastChild);
-        const lines = [...range.getClientRects()];
-        expect(lines.length).to.be.greaterThan(1);
-        const lastLine = lines.at(-1);
-        const help = $help[0].getBoundingClientRect();
-        expect(help.left).to.be.closeTo(lastLine.right + 4, 1);
-        expect(help.top).to.be.lessThan(lastLine.bottom);
-        expect(help.bottom).to.be.greaterThan(lastLine.top);
-        expect(heading.contains($help[0])).to.eq(false);
-      });
+      cy.get('h1')
+        .should('have.text', name)
+        .find('img[alt="Network"]')
+        .should('be.visible');
+      cy.contains('h2', 'Characteristics')
+        .next('[data-testid="network-definition-help"]')
+        .should('be.visible');
+      cy.get('[data-testid="network-definition-help"]').should(
+        'have.length',
+        1
+      );
     });
 
     ['/entity/add/entrance', '/caves/2', '/entrances/1/edit'].forEach(path => {

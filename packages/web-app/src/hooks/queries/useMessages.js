@@ -19,7 +19,24 @@ const selectPaginated =
   });
 
 const selectConversations = selectPaginated('conversations');
-const selectMessages = selectPaginated('messages');
+const paginateMessages = selectPaginated('messages');
+const selectMessages = response => ({
+  ...paginateMessages(response),
+  otherParticipant: response.data?.otherParticipant
+});
+
+// Scan at most 1,000 rows per list. Beyond that the composer may open as a
+// draft, and the API can still find the existing conversation when we send.
+const MAX_RECIPIENT_LOOKUP_PAGES = 20;
+
+const getConversationsPage = (isArchived, limit, skip, signal) =>
+  apiGetWithRange(
+    makeUrl(isArchived ? getArchivedConversationsUrl : getConversationsUrl, {
+      limit,
+      skip
+    }),
+    { signal }
+  );
 
 /**
  * Paginated conversation list. The two tabs (active / archived) hit different
@@ -30,18 +47,67 @@ export const useConversations = ({
   isArchived = false,
   page = 1,
   pageSize
-} = {}) => {
-  const criteria = { limit: pageSize, skip: (page - 1) * pageSize };
-  const baseUrl = isArchived
-    ? getArchivedConversationsUrl
-    : getConversationsUrl;
-  return useQuery({
+} = {}) =>
+  useQuery({
     queryKey: messageKeys.conversations({ isArchived, page, pageSize }),
-    queryFn: () => apiGetWithRange(makeUrl(baseUrl, criteria)),
+    queryFn: ({ signal }) =>
+      getConversationsPage(isArchived, pageSize, (page - 1) * pageSize, signal),
     select: selectConversations,
     staleTime: STALE.VOLATILE
   });
+
+const findConversationId = async (recipientId, isArchived, signal) => {
+  // The listings have no recipient filter and the API caps pages at 50.
+  const limit = 50;
+  const seenConversationIds = new Set();
+  let skip = 0;
+  for (let page = 0; page < MAX_RECIPIENT_LOOKUP_PAGES; page += 1) {
+    signal.throwIfAborted();
+    // Each response determines whether another page is needed.
+    // eslint-disable-next-line no-await-in-loop
+    const response = await getConversationsPage(
+      isArchived,
+      limit,
+      skip,
+      signal
+    );
+    const { items, totalCount } = selectConversations(response);
+    const match = items.find(
+      conversation => String(conversation.otherParticipant?.id) === recipientId
+    );
+    if (match) return String(match.id);
+    skip += items.length;
+    if (items.length < limit || (response.contentRange && skip >= totalCount)) {
+      return null;
+    }
+    // A server or proxy that ignores the offset can repeat a full page.
+    if (items.every(({ id }) => seenConversationIds.has(id))) return null;
+    items.forEach(({ id }) => seenConversationIds.add(id));
+  }
+  return null;
 };
+
+export const useConversationForRecipient = (recipientId, { enabled }) =>
+  useQuery({
+    queryKey: messageKeys.conversationForRecipient(recipientId),
+    queryFn: async ({ signal }) => {
+      const results = await Promise.allSettled([
+        findConversationId(recipientId, false, signal),
+        findConversationId(recipientId, true, signal)
+      ]);
+      const match = results.find(
+        result => result.status === 'fulfilled' && result.value
+      );
+      if (match) return match.value;
+      const failure = results.find(result => result.status === 'rejected');
+      if (failure) throw failure.reason;
+      return null;
+    },
+    enabled,
+    staleTime: STALE.VOLATILE,
+    retry: false,
+    meta: { skipErrorNotification: true }
+  });
 
 /**
  * One page of a conversation's messages. The legacy reducer accumulated older

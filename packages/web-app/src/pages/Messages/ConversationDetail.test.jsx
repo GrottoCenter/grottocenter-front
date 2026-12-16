@@ -22,7 +22,6 @@ const makeMessage = (id, body = `Message ${id}`) => ({
   caverSender: { id: 1, nickname: 'Me' }
 });
 const headKey = messageKeys.messages('7', { skip: 0, pageSize: 20 });
-const originalScrollIntoView = Element.prototype.scrollIntoView;
 let serverMessages;
 let apiPost;
 let apiGetWithRange;
@@ -56,7 +55,6 @@ const enterReply = (body = 'New reply') => {
 const pressEnter = input => fireEvent.keyDown(input, { key: 'Enter' });
 
 beforeEach(() => {
-  Element.prototype.scrollIntoView = vi.fn();
   serverMessages = Array.from({ length: 25 }, (_, index) =>
     makeMessage(25 - index)
   );
@@ -85,11 +83,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  if (originalScrollIntoView) {
-    Element.prototype.scrollIntoView = originalScrollIntoView;
-  } else {
-    delete Element.prototype.scrollIntoView;
-  }
 });
 
 it.each(['Enter', 'Send button'])(

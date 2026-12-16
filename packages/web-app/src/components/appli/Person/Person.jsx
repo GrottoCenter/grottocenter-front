@@ -15,7 +15,7 @@ import {
   usePermissions,
   useSharePage
 } from '@/hooks';
-import { messageKeys, personKeys } from '@/api/queryKeys';
+import { personKeys } from '@/api/queryKeys';
 import { PersonPropTypes } from '@/types/person.type';
 import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
@@ -23,9 +23,6 @@ import SectionStack from '@/components/common/Layouts/SectionStack';
 import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
 import CustomIcon from '@/components/common/CustomIcon';
 import FetchErrorState from '@/components/common/FetchErrorState';
-import { apiGetWithRange } from '@/api/client';
-import { getConversationsUrl } from '@/conf/apiRoutes';
-import { makeUrl } from '@/actions/utils';
 import { DEFAULT_DELETED_CAVER_ID } from '@/utils/personConstants';
 import { getPersonIconType } from '@/utils/personTypes';
 
@@ -71,38 +68,6 @@ const Person = ({
       queryClient.invalidateQueries({ queryKey: personKeys.detail(person.id) });
   }, [queryClient, person?.id]);
 
-  const handleMessageClick = useCallback(async () => {
-    if (!person?.id) return;
-    try {
-      // Reuse the cache if the Messages page has already loaded the first
-      // active conversations page; otherwise fetchQuery does exactly one
-      // request and hydrates the same cache entry the Messages page uses.
-      // Keep pageSize in sync with pages/Messages/index.jsx (PAGE_SIZE = 20)
-      // — RQ hashes the key structurally, so a mismatched pageSize keys a
-      // separate cache entry and defeats the intended reuse.
-      // TODO: replace with a dedicated /conversations?participant=id endpoint
-      // — if the target conversation is beyond the first page, it won't be found.
-      const criteria = { isArchived: false, page: 1, pageSize: 20 };
-      const { data } = await queryClient.fetchQuery({
-        queryKey: messageKeys.conversations(criteria),
-        queryFn: () =>
-          apiGetWithRange(makeUrl(getConversationsUrl, { limit: 20, skip: 0 }))
-      });
-      const items = data?.conversations ?? [];
-      const existingConv = items.find(
-        c => Number(c.otherParticipant?.id) === Number(person.id)
-      );
-      if (existingConv) {
-        navigate(`/ui/messages/${existingConv.id}`);
-      } else {
-        navigate(`/ui/messages?composeTo=${person.id}`);
-      }
-    } catch (err) {
-      console.error('Failed to check existing conversations:', err);
-      navigate(`/ui/messages?composeTo=${person.id}`);
-    }
-  }, [queryClient, person?.id, navigate]);
-
   let onDelete = null;
   if (
     permissions.isAuth &&
@@ -147,7 +112,7 @@ const Person = ({
           key: 'message',
           icon: <MailIcon />,
           label: formatMessage({ id: 'Message this caver' }),
-          onClick: handleMessageClick,
+          href: `/ui/messages?composeTo=${person.id}`,
           hidden: !canMessage
         },
         {

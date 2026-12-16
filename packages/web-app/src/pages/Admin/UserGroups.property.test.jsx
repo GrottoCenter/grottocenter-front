@@ -5,7 +5,7 @@ import fc from 'fast-check';
 import UserGroups from './UserGroups';
 
 const messages = {
-  Groups: 'Groups',
+  Roles: 'Roles',
   Banned: 'Banned',
   Save: 'Save',
   Reset: 'Reset',

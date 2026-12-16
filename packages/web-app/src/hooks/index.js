@@ -189,6 +189,7 @@ export {
 } from './mutations/useSubscriptions';
 export {
   useConversations,
+  useConversationForRecipient,
   useConversationMessages,
   useUnreadMessageCount
 } from './queries/useMessages';

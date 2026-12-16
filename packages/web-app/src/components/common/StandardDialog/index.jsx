@@ -39,9 +39,8 @@ const DialogContent = styled(MuiDialogContent, {
           ? {
               display: 'flex',
               flexDirection: 'column',
-              // Auto margins collapse on overflow, keeping the start reachable.
-              '& > :first-child': { marginTop: 'auto' },
-              '& > :last-child': { marginBottom: 'auto' }
+              // Keep the start reachable when the content overflows.
+              justifyContent: 'safe center'
             }
           : ''}
     }

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { useIntl, FormattedDate } from 'react-intl';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -33,12 +33,13 @@ import OfflineDisabled from '@/components/common/OfflineDisabled';
 import {
   useArchiveConversation,
   useConversations,
+  useIsDesktopLayout,
   useOnlineStatus,
   useUnarchiveConversation
 } from '@/hooks';
 import AuthChecker from '../../components/appli/AuthChecker';
 import ConversationDetail from './ConversationDetail';
-import ComposeDialog from './ComposeDialog';
+import RecipientSearchDialog from './RecipientSearchDialog';
 
 const PAGE_SIZE = 20;
 
@@ -71,8 +72,9 @@ const EmptyStateContainer = styled(Box)(({ theme }) => ({
 // rendered inside <PageContainer fullHeight>, which adds no padding of its own,
 // so the only chrome to subtract is the card's own margin: none on xs (the card
 // is edge to edge), and spacing(1) top + bottom on md and up.
-const StyledCard = styled(Card)(({ theme }) => {
-  const chromeXs = '0px';
+const StyledCard = styled(Card, {
+  shouldForwardProp: prop => prop !== '$fitVisualViewport'
+})(({ theme, $fitVisualViewport }) => {
   const chromeMd = `${theme.spacing(1)} * 2`; // top + bottom margins
   return `
   display: flex;
@@ -80,8 +82,19 @@ const StyledCard = styled(Card)(({ theme }) => {
   margin: 0;
   border-radius: 0;
   box-shadow: none;
-  height: calc(100vh - ${theme.appBarHeight}px - (${chromeXs})); /* fallback */
-  height: calc(100dvh - ${theme.appBarHeight}px - (${chromeXs}));
+  height: calc(100vh - ${theme.appBarHeight}px);
+  height: calc(100dvh - ${theme.appBarHeight}px);
+
+  ${
+    $fitVisualViewport
+      ? `
+  position: fixed;
+  inset-inline: 0;
+  top: calc(var(--messages-viewport-top, 0px) + ${theme.appBarHeight}px);
+  height: max(0px, calc(var(--messages-viewport-height, 100vh) - ${theme.appBarHeight}px));
+  height: max(0px, calc(var(--messages-viewport-height, 100dvh) - ${theme.appBarHeight}px));`
+      : ''
+  }
 
   ${theme.breakpoints.up('md')} {
     margin: ${theme.spacing(1)};
@@ -108,26 +121,52 @@ const MessagesPage = () => {
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const isDesktop = useIsDesktopLayout();
+  const [searchParams] = useSearchParams();
 
   const { conversationId } = useParams();
   const [tabValue, setTabValue] = useState(0); // 0 = Active, 1 = Archived
   const [page, setPage] = useState(1);
-  const [isComposeOpen, setComposeOpen] = useState(false);
+  const [isRecipientSearchOpen, setRecipientSearchOpen] = useState(false);
 
   const composeTo = searchParams.get('composeTo');
+  const hasOpenThread = Boolean(conversationId || composeTo);
+  const fitVisualViewport = hasOpenThread && !isDesktop;
 
-  useEffect(() => {
-    if (composeTo) {
-      setComposeOpen(true);
-    }
-  }, [composeTo]);
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!fitVisualViewport || !viewport) return undefined;
 
-  const handleCloseCompose = () => {
-    setComposeOpen(false);
-    if (composeTo) {
-      setSearchParams({});
-    }
+    // The global app bar and this pane share the same visible viewport origin.
+    const { style } = document.documentElement;
+    const resetViewport = () => {
+      style.removeProperty('--messages-viewport-top');
+      style.removeProperty('--messages-viewport-height');
+    };
+    const updateViewport = () => {
+      if (viewport.scale !== 1) {
+        resetViewport();
+        return;
+      }
+      style.setProperty('--messages-viewport-top', `${viewport.offsetTop}px`);
+      style.setProperty('--messages-viewport-height', `${viewport.height}px`);
+    };
+
+    updateViewport();
+    viewport.addEventListener('resize', updateViewport);
+    viewport.addEventListener('scroll', updateViewport);
+    return () => {
+      viewport.removeEventListener('resize', updateViewport);
+      viewport.removeEventListener('scroll', updateViewport);
+      resetViewport();
+    };
+  }, [fitVisualViewport]);
+
+  const handleSelectRecipient = id => {
+    setRecipientSearchOpen(false);
+    navigate(`/ui/messages?composeTo=${id}`, {
+      replace: Boolean(composeTo)
+    });
   };
 
   const isArchived = tabValue === 1;
@@ -135,6 +174,9 @@ const MessagesPage = () => {
   const { data, isFetching, isPending, isSuccess, error, refetch } =
     useConversations({ isArchived, page, pageSize: PAGE_SIZE });
   const conversations = data?.items ?? [];
+  const listedParticipant = conversations.find(
+    conversation => String(conversation.id) === conversationId
+  )?.otherParticipant;
   const totalCount = data?.totalCount ?? 0;
 
   const archiveMutation = useArchiveConversation();
@@ -246,6 +288,7 @@ const MessagesPage = () => {
                   invisible={!isUnread}>
                   <UserAvatar
                     username={conv.otherParticipant?.nickname}
+                    src={conv.otherParticipant?.avatarUrl ?? undefined}
                     color="primary"
                     size={40}
                   />
@@ -285,8 +328,9 @@ const MessagesPage = () => {
 
   return (
     <PageContainer fullHeight>
-      <StyledCard>
-        <StyledCardContent>
+      <StyledCard $fitVisualViewport={fitVisualViewport}>
+        <StyledCardContent
+          sx={fitVisualViewport && { overscrollBehaviorY: 'contain' }}>
           <AuthChecker
             componentToDisplay={
               <Box sx={{ display: 'flex', height: '100%', width: '100%' }}>
@@ -298,7 +342,7 @@ const MessagesPage = () => {
                     borderRight: 1,
                     borderColor: 'divider',
                     display: {
-                      xs: conversationId ? 'none' : 'flex',
+                      xs: hasOpenThread ? 'none' : 'flex',
                       md: 'flex'
                     },
                     flexDirection: 'column',
@@ -329,9 +373,7 @@ const MessagesPage = () => {
                         color="secondary"
                         disabled={!isOnline}
                         startIcon={<RateReviewIcon />}
-                        onClick={() => {
-                          setComposeOpen(true);
-                        }}
+                        onClick={() => setRecipientSearchOpen(true)}
                         sx={{ display: { xs: 'none', md: 'inline-flex' } }}>
                         {formatMessage({ id: 'New Message' })}
                       </Button>
@@ -380,7 +422,7 @@ const MessagesPage = () => {
                     <Fab
                       aria-label={formatMessage({ id: 'New Message' })}
                       disabled={!isOnline}
-                      onClick={() => setComposeOpen(true)}
+                      onClick={() => setRecipientSearchOpen(true)}
                       sx={{
                         display: { xs: 'inline-flex', md: 'none' },
                         position: 'absolute',
@@ -402,21 +444,27 @@ const MessagesPage = () => {
                 <Box
                   sx={{
                     flexGrow: 1,
+                    minWidth: 0,
                     display: {
-                      xs: conversationId ? 'block' : 'none',
+                      xs: hasOpenThread ? 'block' : 'none',
                       md: 'block'
                     },
                     height: '100%',
                     bgcolor: 'background.default'
                   }}>
-                  <ConversationDetail />
+                  <ConversationDetail
+                    key={conversationId ?? `compose:${composeTo ?? ''}`}
+                    listedParticipant={listedParticipant}
+                    recipientId={conversationId ? null : composeTo}
+                  />
                 </Box>
 
-                <ComposeDialog
-                  open={isComposeOpen}
-                  onClose={handleCloseCompose}
-                  prefilledRecipientId={composeTo || undefined}
-                />
+                {isRecipientSearchOpen && (
+                  <RecipientSearchDialog
+                    onClose={() => setRecipientSearchOpen(false)}
+                    onSelect={handleSelectRecipient}
+                  />
+                )}
               </Box>
             }
           />

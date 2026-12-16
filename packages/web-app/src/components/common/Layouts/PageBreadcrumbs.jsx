@@ -21,7 +21,7 @@ const PageBreadcrumbs = ({ children }) => {
         overflowWrap: 'anywhere',
         [`& .${breadcrumbsClasses.separator}`]: { mx: BREADCRUMB_GAP },
         // The link's gap accounts for all spacing after a CustomIcon.
-        '& a > span:first-child': { m: 0 }
+        '& a > span:has(> img)': { m: 0 }
       }}
       separator={
         <NavigateNext

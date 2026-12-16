@@ -2,15 +2,14 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Chip, Typography } from '@mui/material';
 
+import { getPublicRoleNames } from '@/utils/getPublicRoleNames';
 import RoleChip from '../RoleChip';
 import PersonType from './PersonType';
 
 const PersonProperties = ({ person }) => {
   const { formatMessage } = useIntl();
 
-  const groups = [
-    ...new Set((person.groups ?? []).map(g => g.name).filter(Boolean))
-  ];
+  const roles = getPublicRoleNames(person.groups);
 
   const detailRows = [
     {
@@ -50,11 +49,11 @@ const PersonProperties = ({ person }) => {
         label: formatMessage({ id: 'Language' }),
         value: person.language
       },
-    groups.length > 0 && {
-      label: formatMessage({ id: 'Groups' }),
+    roles.length > 0 && {
+      label: formatMessage({ id: 'Roles' }),
       value: (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-          {groups.map(role => (
+          {roles.map(role => (
             <RoleChip key={role} roleName={role} />
           ))}
         </Box>

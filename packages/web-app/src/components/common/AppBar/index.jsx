@@ -46,6 +46,7 @@ const StyledMuiAppBar = styled(MuiAppBar, {
   shouldForwardProp: prop => prop !== '$offset' && prop !== '$transition'
 })(({ $offset, $transition }) => ({
   flexGrow: 1,
+  top: 'var(--messages-viewport-top, 0px)',
   // The bar overlays the full-screen map, which handles pinch itself. Without
   // this, a pinch that lands on the bar zooms the whole page instead — and the
   // bar is then the only spot left to pinch back out, since the map swallows

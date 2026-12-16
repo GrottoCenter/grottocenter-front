@@ -81,7 +81,7 @@ const UserGroups = ({
   return (
     <>
       <Typography variant="h3" gutterBottom>
-        {formatMessage({ id: 'Groups' })}
+        {formatMessage({ id: 'Roles' })}
       </Typography>
       {GROUPS.filter(g => g.canBeChanged).map(g => (
         <FormControlLabel

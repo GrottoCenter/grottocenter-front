@@ -145,6 +145,7 @@ export const subscriptionKeys = {
 export const messageKeys = {
   all: ['message'],
   conversations: opts => ['message', 'conversations', opts],
+  conversationForRecipient: id => ['message', 'conversationForRecipient', id],
   messages: (conversationId, opts) => [
     'message',
     'messages',

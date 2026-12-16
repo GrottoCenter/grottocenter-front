@@ -172,7 +172,7 @@ const Properties = ({
             gridTemplateColumns: 'minmax(0, 1fr)',
             gap: 0.5,
             overflowWrap: 'anywhere',
-            '&:has(> :nth-child(2))': {
+            '&:has(> :not(style) ~ :not(style))': {
               gridTemplateColumns: 'minmax(0, 1fr) fit-content(40%)',
               [WIDE_OVERVIEW]: {
                 gridTemplateColumns: 'repeat(2, minmax(0, 1fr))'
@@ -270,7 +270,7 @@ const Properties = ({
                 gap: 1.25,
                 pt: hasVisitActions ? 0.5 : 0,
                 '@container (min-width: 20rem)': {
-                  '&:has(> [data-photo-orientation="portrait"]:not(:first-child))':
+                  '&:has(> :not(style) ~ [data-photo-orientation="portrait"])':
                     { gridTemplateColumns: 'minmax(0, 1fr) max-content' }
                 },
                 [WIDE_OVERVIEW]: {
@@ -278,11 +278,11 @@ const Properties = ({
                   '--featured-landscape-height': '176px',
                   '--featured-portrait-width': '132px',
                   '--featured-portrait-height': '176px',
-                  '&:has(> [data-photo-orientation="landscape"]:not(:first-child))':
+                  '&:has(> :not(style) ~ [data-photo-orientation="landscape"])':
                     {
                       gridTemplateColumns: 'minmax(0, 1fr) minmax(0, .8fr)'
                     },
-                  '& > [data-photo-orientation]:not(:first-child)': {
+                  '& > :not(style) ~ [data-photo-orientation]': {
                     justifySelf: 'end'
                   }
                 }

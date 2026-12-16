@@ -2,9 +2,10 @@ import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useQueryClient } from '@tanstack/react-query';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Navigate, useParams, useNavigate } from 'react-router-dom';
 import { useIntl, FormattedDate } from 'react-intl';
 import {
+  Alert,
   Box,
   Typography,
   Paper,
@@ -24,25 +25,28 @@ import SendIcon from '@mui/icons-material/Send';
 import FlagIcon from '@mui/icons-material/Flag';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { styled, alpha } from '@mui/material/styles';
-import linkifyOptions from '../../helpers/linkifyOptions';
-import UserAvatar from '../../components/common/UserAvatar';
-import AppLink from '../../components/common/AppLink';
-
+import { styled, alpha, useTheme } from '@mui/material/styles';
+import { DEFAULT_DELETED_CAVER_ID } from '@/utils/personConstants';
 import FetchErrorState from '../../components/common/FetchErrorState';
 import OfflineDisabled from '../../components/common/OfflineDisabled';
 import StandardDialog from '../../components/common/StandardDialog';
+import MessageParticipant, {
+  messageParticipantType
+} from './MessageParticipant';
+import linkifyOptions from '../../helpers/linkifyOptions';
 import {
+  useConversationForRecipient,
   useConversationMessages,
-  useConversations,
   useLongPress,
   useNotification,
   useOnlineStatus,
+  usePerson,
   useSendMessage
 } from '../../hooks';
 import { messageKeys } from '../../api/queryKeys';
 
 const MESSAGES_PAGE_SIZE = 20;
+const MAX_MESSAGE_LENGTH = 5000;
 const GROUP_GAP_MS = 5 * 60 * 1000; // Consecutive messages within 5 min are grouped
 
 const DetailContainer = styled(Box)(({ theme }) => ({
@@ -54,8 +58,10 @@ const DetailContainer = styled(Box)(({ theme }) => ({
 
 const MessagesList = styled(List)(({ theme }) => ({
   flexGrow: 1,
+  minHeight: 0,
   overflowY: 'auto',
   overflowX: 'hidden',
+  overscrollBehaviorY: 'contain',
   minWidth: 0,
   padding: theme.spacing(1, 1.5),
   display: 'flex',
@@ -149,6 +155,7 @@ const DaySeparatorChip = styled(Typography)(({ theme }) => ({
 }));
 
 const InputArea = styled(Box)(({ theme }) => ({
+  flexShrink: 0,
   padding: theme.spacing(1),
   paddingBottom: `max(${theme.spacing(1)}, env(safe-area-inset-bottom))`,
   backgroundColor: theme.palette.background.paper,
@@ -170,6 +177,7 @@ const RoundInput = styled(TextField)(({ theme }) => ({
     borderRadius: '22px',
     backgroundColor: theme.palette.background.default,
     minHeight: 40,
+    [theme.breakpoints.down('md')]: { fontSize: '1rem' },
     [theme.breakpoints.down('sm')]: {
       minHeight: 44
     }
@@ -365,11 +373,17 @@ const BlankStateContainer = styled(Box)(({ theme }) => ({
   textAlign: 'center'
 }));
 
-const ConversationDetail = () => {
+const ConversationDetail = ({
+  listedParticipant = null,
+  recipientId = null
+}) => {
   const { conversationId } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { formatMessage } = useIntl();
+  const theme = useTheme();
+  const isSinglePane = useMediaQuery(theme.breakpoints.down('md'));
+  const heading = isSinglePane ? 'h1' : 'h2';
 
   // Virtual keyboards have no usable Shift+Enter, so Enter must insert a line
   // break there and sending goes through the button only — as in every mobile
@@ -382,6 +396,41 @@ const ConversationDetail = () => {
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   const { onSuccess, onError } = useNotification();
   const isOnline = useOnlineStatus();
+  const myCaverId = useSelector(state => state.login.authTokenDecoded?.id);
+  const isDraft = recipientId !== null;
+  const canLoadRecipient =
+    isDraft &&
+    Boolean(myCaverId) &&
+    /^[1-9]\d*$/.test(recipientId) &&
+    Number.isSafeInteger(Number(recipientId)) &&
+    Number(recipientId) !== Number(myCaverId) &&
+    Number(recipientId) !== DEFAULT_DELETED_CAVER_ID;
+  const shouldLookUpConversation = canLoadRecipient && isOnline;
+  const { data: existingConversationId, isPending: isLookupPending } =
+    useConversationForRecipient(recipientId, {
+      enabled: shouldLookUpConversation
+    });
+  const {
+    data: draftParticipant,
+    isSuccess: isRecipientLoaded,
+    error: recipientError,
+    fetchStatus: recipientFetchStatus,
+    refetch: refetchRecipient
+  } = usePerson(canLoadRecipient ? recipientId : undefined);
+  const isRecipientUnavailable =
+    !canLoadRecipient ||
+    recipientError?.status === 404 ||
+    recipientError?.status === 403 ||
+    (isRecipientLoaded &&
+      (!draftParticipant ||
+        String(draftParticipant.id) !== recipientId ||
+        draftParticipant.type === 'AUTHOR' ||
+        draftParticipant.isBanned ||
+        draftParticipant.isDeleted));
+  const isRecipientPaused = recipientFetchStatus === 'paused';
+  const canShowRecipient =
+    !isRecipientUnavailable && !recipientError && !isRecipientPaused;
+  const isLookingUpConversation = shouldLookUpConversation && isLookupPending;
 
   // Skip-based pagination: `skip` grows as the user scrolls up. Each skip
   // maps to a distinct queryKey, so RQ caches every page independently and
@@ -389,14 +438,9 @@ const ConversationDetail = () => {
   const [skip, setSkip] = useState(0);
   const skipRef = useRef(skip);
   skipRef.current = skip;
-  const [accumulated, setAccumulated] = useState([]);
+  const [loadedPage, setLoadedPage] = useState({ items: [] });
+  const messages = loadedPage.items;
   const isSendingRef = useRef(false);
-
-  // Reset accumulation when navigating to a different conversation.
-  useEffect(() => {
-    setSkip(0);
-    setAccumulated([]);
-  }, [conversationId]);
 
   const {
     data: pageData,
@@ -410,57 +454,40 @@ const ConversationDetail = () => {
     pageSize: MESSAGES_PAGE_SIZE
   });
 
-  // Prepend older pages, replace on the initial page. Guarded on isSuccess
-  // to avoid flushing accumulated when the query is transitioning between
-  // pages and pageData briefly reads the previous shape.
+  // Keep the newer messages when loading or refreshing an older page.
   useEffect(() => {
     if (!isSuccess || !pageData) return;
-    setAccumulated(prev =>
-      skip === 0 ? pageData.items : [...pageData.items, ...prev]
-    );
+    setLoadedPage(prev => ({
+      items:
+        skip === 0
+          ? pageData.items
+          : [...pageData.items, ...prev.items.slice(-skip)],
+      otherParticipant:
+        pageData.otherParticipant === undefined
+          ? prev.otherParticipant
+          : pageData.otherParticipant
+    }));
   }, [pageData, skip, isSuccess]);
 
   // Opening a conversation marks its messages as read server-side; invalidate
   // the unread-count and conversation lists so the badges catch up. Ran once
-  // per initial load per conversation (skip === 0 && isSuccess).
+  // per initial load per conversation.
+  const hasLoadedLatestPage = skip === 0 && isSuccess;
   useEffect(() => {
-    if (skip === 0 && isSuccess) {
+    if (hasLoadedLatestPage) {
       queryClient.invalidateQueries({ queryKey: messageKeys.unreadCount() });
       queryClient.invalidateQueries({
         queryKey: messageKeys.conversations({}),
         exact: false
       });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversationId, skip === 0 && isSuccess]);
+  }, [hasLoadedLatestPage, queryClient]);
 
-  const messages = accumulated;
   const totalCount = pageData?.totalCount ?? 0;
 
-  const sendMessageMutation = useSendMessage();
-
-  // Read the active conversation from the paged lists' cached data — the
-  // otherParticipant lives on the conversation shape, not on individual
-  // messages, and we want the same nickname/link as the sidebar shows.
-  // getConversationsData combs both active and archived caches; the first
-  // match wins.
-  const { data: activeData } = useConversations({
-    isArchived: false,
-    page: 1,
-    pageSize: 20
+  const sendMessageMutation = useSendMessage({
+    errorPresentation: isDraft ? 'inline' : undefined
   });
-  const { data: archivedData } = useConversations({
-    isArchived: true,
-    page: 1,
-    pageSize: 20
-  });
-  const convIdNum = Number(conversationId);
-  const currentConversation =
-    activeData?.items?.find(c => c.id === convIdNum) ||
-    archivedData?.items?.find(c => c.id === convIdNum);
-
-  const authState = useSelector(state => state.login);
-  const myCaverId = authState?.authTokenDecoded?.id;
 
   const renderedItems = useMemo(
     () => buildRenderedItems(messages, myCaverId).reverse(),
@@ -473,34 +500,33 @@ const ConversationDetail = () => {
   }, []);
   const handleCloseActionsMenu = useCallback(() => setActionsMenu(null), []);
 
-  // Do NOT fall back on the last-visited profile: it holds no guaranteed link
-  // to this conversation. Using it would render the wrong nickname and link
-  // the header to an unrelated user (misattribution / data leak).
-  const otherParticipant =
-    currentConversation?.otherParticipant ||
-    messages.find(m => m.caverSender?.id !== myCaverId)?.caverSender ||
-    null;
+  // Keep the header visible while loading another page. An explicit null from
+  // the API means the other membership is gone. Older cached responses omit it.
+  const detailParticipant =
+    pageData?.otherParticipant === undefined
+      ? loadedPage.otherParticipant
+      : pageData.otherParticipant;
+  const threadParticipant =
+    detailParticipant === undefined
+      ? listedParticipant ||
+        messages.find(m => m.caverSender?.id && m.caverSender.id !== myCaverId)
+          ?.caverSender
+      : detailParticipant;
+  const otherParticipant = isDraft
+    ? canShowRecipient && draftParticipant
+    : threadParticipant;
 
-  const titleText =
-    otherParticipant?.nickname || formatMessage({ id: 'Conversation details' });
-
-  const messagesEndRef = useRef(null);
   const messagesListRef = useRef(null);
   const sentinelRef = useRef(null);
   const isFirstLoad = useRef(true);
 
-  // Gate hasMore on isSuccess: between conversations, accumulated resets to
-  // [] but totalCount briefly holds the previous value, so a naive check
-  // would spawn a duplicate skip=0 fetch that races the initial one.
   const hasMore = isSuccess && messages.length < totalCount;
 
   useEffect(() => {
-    isFirstLoad.current = true;
-  }, [conversationId]);
-
-  useEffect(() => {
-    if (messages.length > 0 && isFirstLoad.current) {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+    const list = messagesListRef.current;
+    if (list && messages.length > 0 && isFirstLoad.current) {
+      // The bottom of the reversed list is zero. Scroll the list in isolation.
+      list.scrollTop = 0;
       isFirstLoad.current = false;
     }
   }, [messages]);
@@ -537,7 +563,7 @@ const ConversationDetail = () => {
     };
   }, [hasMore, isFetching, loadMore]);
 
-  if (!conversationId) {
+  if (!conversationId && !isDraft) {
     return (
       <BlankStateContainer>
         <Typography variant="body1" sx={{ fontWeight: 500 }}>
@@ -565,7 +591,11 @@ const ConversationDetail = () => {
     );
   }
 
-  if (isPending || (isFetching && messages.length === 0)) {
+  if (existingConversationId) {
+    return <Navigate to={`/ui/messages/${existingConversationId}`} replace />;
+  }
+
+  if (!isDraft && (isPending || isFetching) && messages.length === 0) {
     return (
       <Box
         sx={{
@@ -591,32 +621,85 @@ const ConversationDetail = () => {
     );
   }
 
-  const handleSend = async () => {
-    if (isSendingRef.current || !replyText.trim() || replyText.length > 5000)
-      return;
+  const isSending = sendMessageMutation.isPending;
+  const canCompose = !isDraft || (otherParticipant && !isLookingUpConversation);
+  const canSend =
+    canCompose &&
+    isOnline &&
+    replyText.trim() &&
+    replyText.length <= MAX_MESSAGE_LENGTH;
+  const draftSendError = isDraft ? sendMessageMutation.error : null;
+  let draftSendErrorId = 'Failed to send message.';
+  if (draftSendError?.status === 404 || draftSendError?.status === 403) {
+    draftSendErrorId = 'messages.recipientUnavailable';
+  } else if (draftSendError?.status === 429) {
+    draftSendErrorId = 'Too many requests';
+  }
+
+  const renderDraftStatus = () => {
+    if (isRecipientUnavailable) {
+      return (
+        <Alert severity="warning">
+          {formatMessage({ id: 'messages.recipientUnavailable' })}
+        </Alert>
+      );
+    }
+    if (recipientError || isRecipientPaused) {
+      return (
+        <FetchErrorState
+          error={recipientError}
+          isPaused={isRecipientPaused}
+          onRetry={refetchRecipient}
+          messageId="messages.recipientProfileError"
+        />
+      );
+    }
+    return (
+      <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <CircularProgress size={20} aria-hidden="true" />
+        <Typography variant="body2">
+          {formatMessage({ id: 'Loading ...' })}
+        </Typography>
+      </Box>
+    );
+  };
+
+  const handleSend = () => {
+    if (!canSend || isSendingRef.current) return;
     // Lock synchronously: repeated Enter events can arrive before the
     // mutation's isPending state renders and disables the Send button.
     isSendingRef.current = true;
-    try {
-      await sendMessageMutation.mutateAsync({
-        conversationId,
-        body: replyText.trim()
-      });
-      setReplyText('');
-      // At the head, the accumulation effect replaces messages when pageData
-      // changes. Preserve that list: an unchanged refetch can keep the same
-      // dependency reference and cannot refill a wipe (see issue #1535).
-      // Read the current skip because pagination can advance during the POST.
-      if (skipRef.current !== 0) {
-        setSkip(0);
-        setAccumulated([]);
+    sendMessageMutation.mutate(
+      { conversationId, recipientId, body: replyText.trim() },
+      {
+        onSuccess: sentMessage => {
+          setReplyText('');
+          if (isDraft) {
+            navigate(
+              sentMessage?.conversation
+                ? `/ui/messages/${sentMessage.conversation}`
+                : '/ui/messages',
+              { replace: true }
+            );
+          } else if (skipRef.current !== 0) {
+            // Return to the head if pagination advanced during the POST.
+            // Preserve the current list at the head so an unchanged refetch
+            // can keep its dependency reference (see issue #1535).
+            setSkip(0);
+            setLoadedPage(prev => ({ ...prev, items: [] }));
+          }
+        },
+        onError: err => {
+          if (!isDraft) {
+            console.error('Failed to send reply:', err);
+            onError(formatMessage({ id: 'Failed to send message.' }));
+          }
+        },
+        onSettled: () => {
+          isSendingRef.current = false;
+        }
       }
-    } catch (err) {
-      console.error('Failed to send reply:', err);
-      onError(formatMessage({ id: 'Failed to send message.' }));
-    } finally {
-      isSendingRef.current = false;
-    }
+    );
   };
 
   const handleReportClick = msg => {
@@ -669,8 +752,6 @@ Message Body: ${body}`;
     handleCloseReportDialog();
   };
 
-  const isSending = sendMessageMutation.isPending;
-
   return (
     <DetailContainer>
       <Box
@@ -680,44 +761,44 @@ Message Body: ${body}`;
           boxShadow: '0 2px 4px rgba(0,0,0,0.06)',
           zIndex: 1,
           display: 'flex',
-          alignItems: 'center',
+          alignItems: 'flex-start',
+          flexShrink: 0,
           gap: 1
         }}>
         <IconButton
+          aria-label={formatMessage({ id: 'Go back' })}
           sx={{
-            display: { xs: 'inline-flex', md: 'none' },
+            display: isDraft
+              ? 'inline-flex'
+              : { xs: 'inline-flex', md: 'none' },
             border: '1px solid',
             borderColor: 'divider',
             borderRadius: '8px',
-            p: '6px'
+            minWidth: 44,
+            minHeight: 44,
+            flexShrink: 0
           }}
-          onClick={() => navigate('/ui/messages')}>
+          onClick={() => navigate('/ui/messages', { replace: isDraft })}>
           <ArrowBackIcon />
         </IconButton>
-        {otherParticipant && (
-          <UserAvatar
-            username={otherParticipant.nickname}
-            color="primary"
-            size={36}
-            sx={{
-              display: { xs: 'inline-flex', md: 'none' }
-            }}
+        {otherParticipant ? (
+          <MessageParticipant
+            participant={otherParticipant}
+            heading={heading}
           />
+        ) : (
+          <Typography
+            variant="h2"
+            component={heading}
+            sx={{ alignSelf: 'center' }}>
+            {isDraft
+              ? formatMessage({ id: 'New Message' })
+              : formatMessage({ id: 'Conversation details' })}
+          </Typography>
         )}
-        <Typography variant="h3" component="h2">
-          {otherParticipant ? (
-            <AppLink
-              to={`/ui/persons/${otherParticipant.id}`}
-              sx={{ color: 'inherit', textDecoration: 'underline' }}>
-              {titleText}
-            </AppLink>
-          ) : (
-            titleText
-          )}
-        </Typography>
       </Box>
+      {isDraft && !canCompose && <Box sx={{ p: 2 }}>{renderDraftStatus()}</Box>}
       <MessagesList ref={messagesListRef}>
-        <div ref={messagesEndRef} />
         {renderedItems.map(item => {
           if (item.type === 'separator') {
             return <DaySeparator key={item.key} date={item.date} />;
@@ -748,69 +829,80 @@ Message Body: ${body}`;
           </Box>
         )}
       </MessagesList>
-      <InputArea>
-        <OfflineDisabled fullWidth>
-          <InputRow>
-            <RoundInput
-              fullWidth
-              multiline
-              maxRows={4}
-              variant="outlined"
-              disabled={!isOnline}
-              placeholder={formatMessage({ id: 'Type a message...' })}
-              value={replyText}
-              onChange={e => setReplyText(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' && !e.shiftKey && !hasVirtualKeyboard) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              slotProps={{
-                htmlInput: {
-                  maxLength: 5100,
-                  enterKeyHint: hasVirtualKeyboard ? 'enter' : 'send'
-                }
-              }}
-              error={replyText.length > 5000}
-              size="small"
-            />
-            <SendButton
-              aria-label={formatMessage({ id: 'Send' })}
-              onClick={handleSend}
-              onMouseDown={e => e.preventDefault()}
-              disabled={
-                !isOnline ||
-                !replyText.trim() ||
-                replyText.length > 5000 ||
-                isSending
-              }>
-              {isSending ? (
-                <CircularProgress size={20} color="inherit" />
-              ) : (
-                <SendIcon fontSize="small" />
-              )}
-            </SendButton>
-          </InputRow>
-        </OfflineDisabled>
-        {replyText.length >= 4000 && (
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              px: 1,
-              color: replyText.length > 5000 ? 'error.main' : 'text.secondary',
-              fontSize: '0.75rem'
-            }}>
-            {replyText.length > 5000 &&
-              `${formatMessage({
-                id: 'Message exceeds 5000 characters limit.',
-                defaultMessage: 'Message exceeds 5000 characters limit.'
-              })} `}
-            {replyText.length} / 5000
-          </Box>
-        )}
-      </InputArea>
+      {canCompose && (
+        <InputArea>
+          {draftSendError && (
+            <Alert severity="error" sx={{ mb: 1 }}>
+              {formatMessage({ id: draftSendErrorId })}
+            </Alert>
+          )}
+          <OfflineDisabled fullWidth>
+            <InputRow>
+              <RoundInput
+                fullWidth
+                multiline
+                maxRows={4}
+                variant="outlined"
+                autoFocus={isDraft && !hasVirtualKeyboard}
+                disabled={!isOnline || (isDraft && isSending)}
+                placeholder={formatMessage({ id: 'Type a message...' })}
+                value={replyText}
+                onChange={e => setReplyText(e.target.value)}
+                onKeyDown={e => {
+                  if (
+                    e.key === 'Enter' &&
+                    !e.shiftKey &&
+                    !e.nativeEvent.isComposing &&
+                    !hasVirtualKeyboard
+                  ) {
+                    e.preventDefault();
+                    handleSend();
+                  }
+                }}
+                slotProps={{
+                  htmlInput: {
+                    maxLength: MAX_MESSAGE_LENGTH + 100,
+                    enterKeyHint: hasVirtualKeyboard ? 'enter' : 'send'
+                  }
+                }}
+                error={replyText.length > MAX_MESSAGE_LENGTH}
+                size="small"
+              />
+              <SendButton
+                aria-label={formatMessage({ id: 'Send' })}
+                onClick={handleSend}
+                onMouseDown={e => e.preventDefault()}
+                disabled={!canSend || isSending}>
+                {isSending ? (
+                  <CircularProgress size={20} color="inherit" />
+                ) : (
+                  <SendIcon fontSize="small" />
+                )}
+              </SendButton>
+            </InputRow>
+          </OfflineDisabled>
+          {replyText.length >= 4000 && (
+            <Box
+              sx={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                px: 1,
+                color:
+                  replyText.length > MAX_MESSAGE_LENGTH
+                    ? 'error.main'
+                    : 'text.secondary',
+                fontSize: '0.75rem'
+              }}>
+              {replyText.length > MAX_MESSAGE_LENGTH &&
+                `${formatMessage({
+                  id: 'Message exceeds 5000 characters limit.',
+                  defaultMessage: 'Message exceeds 5000 characters limit.'
+                })} `}
+              {replyText.length} / {MAX_MESSAGE_LENGTH}
+            </Box>
+          )}
+        </InputArea>
+      )}
       <Menu
         id={MESSAGE_ACTIONS_MENU_ID}
         open={Boolean(actionsMenu)}
@@ -868,6 +960,11 @@ Message Body: ${body}`;
       </StandardDialog>
     </DetailContainer>
   );
+};
+
+ConversationDetail.propTypes = {
+  listedParticipant: messageParticipantType,
+  recipientId: PropTypes.string
 };
 
 export default ConversationDetail;
