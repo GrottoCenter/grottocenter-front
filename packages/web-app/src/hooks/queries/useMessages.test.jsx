@@ -22,7 +22,9 @@ const renderLookup = () => {
 
 const mockFullPages = ({ repeatPage }) => {
   apiGetWithRange.mockImplementation(async url => {
-    const skip = Number(new URL(url).searchParams.get('skip'));
+    const skip = Number(
+      new URL(url, 'http://localhost').searchParams.get('skip')
+    );
     const start = repeatPage ? 0 : skip;
     return {
       data: {

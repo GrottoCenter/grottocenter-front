@@ -485,7 +485,9 @@ const ConversationDetail = ({
 
   const totalCount = pageData?.totalCount ?? 0;
 
-  const sendMessageMutation = useSendMessage();
+  const sendMessageMutation = useSendMessage({
+    errorPresentation: isDraft ? 'inline' : undefined
+  });
 
   const renderedItems = useMemo(
     () => buildRenderedItems(messages, myCaverId).reverse(),
@@ -627,6 +629,12 @@ const ConversationDetail = ({
     replyText.trim() &&
     replyText.length <= MAX_MESSAGE_LENGTH;
   const draftSendError = isDraft ? sendMessageMutation.error : null;
+  let draftSendErrorId = 'Failed to send message.';
+  if (draftSendError?.status === 404 || draftSendError?.status === 403) {
+    draftSendErrorId = 'messages.recipientUnavailable';
+  } else if (draftSendError?.status === 429) {
+    draftSendErrorId = 'Too many requests';
+  }
 
   const renderDraftStatus = () => {
     if (isRecipientUnavailable) {
@@ -825,12 +833,7 @@ Message Body: ${body}`;
         <InputArea>
           {draftSendError && (
             <Alert severity="error" sx={{ mb: 1 }}>
-              {formatMessage({
-                id:
-                  draftSendError.status === 404 || draftSendError.status === 403
-                    ? 'messages.recipientUnavailable'
-                    : 'Failed to send message.'
-              })}
+              {formatMessage({ id: draftSendErrorId })}
             </Alert>
           )}
           <OfflineDisabled fullWidth>

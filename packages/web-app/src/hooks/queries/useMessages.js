@@ -25,6 +25,8 @@ const selectMessages = response => ({
   otherParticipant: response.data?.otherParticipant
 });
 
+// Scan at most 1,000 rows per list. Beyond that the composer may open as a
+// draft, and the API can still find the existing conversation when we send.
 const MAX_RECIPIENT_LOOKUP_PAGES = 20;
 
 const getConversationsPage = (isArchived, limit, skip, signal) =>
@@ -82,7 +84,6 @@ const findConversationId = async (recipientId, isArchived, signal) => {
     if (items.every(({ id }) => seenConversationIds.has(id))) return null;
     items.forEach(({ id }) => seenConversationIds.add(id));
   }
-  // Sending by recipient ID still lets the API find an existing conversation.
   return null;
 };
 

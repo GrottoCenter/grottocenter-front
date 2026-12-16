@@ -38,10 +38,11 @@ export const useUnarchiveConversation = () => {
 // bubble, so hydrate from the decoded token when the server didn't. Reads
 // login state at call time — a token appearing later still hydrates the
 // next send correctly.
-export const useSendMessage = () => {
+export const useSendMessage = ({ errorPresentation } = {}) => {
   const queryClient = useQueryClient();
   const myCaver = useSelector(state => state.login.authTokenDecoded);
   return useMutation({
+    meta: { errorPresentation },
     mutationFn: async ({ conversationId, recipientId, body }) => {
       const payload = { body };
       if (conversationId) payload.conversationId = Number(conversationId);

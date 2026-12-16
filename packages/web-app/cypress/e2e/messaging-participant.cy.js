@@ -251,7 +251,10 @@ describe('Messaging participant profiles', () => {
     composer().type('My first message');
     sendMessage();
     cy.wait('@sendFailure');
-    cy.contains('Failed to send message.').should('be.visible');
+    cy.contains('[role="alert"]', 'Failed to send message.').should(
+      'be.visible'
+    );
+    cy.get('[data-testid="app-snackbar"]').should('not.exist');
     composer().should('have.value', 'My first message');
 
     cy.intercept('POST', '**/api/v1/messages', req => {
