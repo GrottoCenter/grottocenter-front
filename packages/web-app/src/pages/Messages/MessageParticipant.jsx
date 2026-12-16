@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl';
 import AppLink from '@/components/common/AppLink';
 import RoleChip from '@/components/common/RoleChip';
 import UserAvatar from '@/components/common/UserAvatar';
+import { getPublicRoleNames } from '@/utils/getPublicRoleNames';
 import { languageIdToLocale } from '@/utils/languageMapping';
 
 export const messageParticipantType = PropTypes.shape({
@@ -20,9 +21,7 @@ const MessageParticipant = ({ participant, heading }) => {
   const theme = useTheme();
   const compact = useMediaQuery(theme.breakpoints.down('sm'));
   const { id, nickname, avatarUrl, language, groups } = participant;
-  const roleNames = [
-    ...new Set((groups ?? []).map(group => group.name).filter(Boolean))
-  ];
+  const roleNames = getPublicRoleNames(groups);
   const languageName = /^[a-z]{2,3}$/i.test(language ?? '')
     ? formatDisplayName(languageIdToLocale(language) ?? language, {
         type: 'language',
@@ -43,48 +42,44 @@ const MessageParticipant = ({ participant, heading }) => {
         sx={{ flexShrink: 0 }}
       />
       <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-        <Typography
-          component={heading ?? 'p'}
-          variant={heading ? 'h2' : 'subtitle1'}>
-          {heading ? (
+        <Box
+          sx={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            columnGap: 1,
+            rowGap: 0.5
+          }}>
+          <Typography component={heading} variant="h2" sx={{ minWidth: 0 }}>
             <AppLink
               to={`/ui/persons/${id}`}
               sx={{ color: 'inherit', textDecoration: 'underline' }}>
               {name}
             </AppLink>
-          ) : (
-            name
+          </Typography>
+          {roleNames.length > 0 && (
+            <Box
+              role="group"
+              aria-label={formatMessage({ id: 'Roles' })}
+              sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+              {roleNames.map(roleName => (
+                <RoleChip
+                  key={roleName}
+                  roleName={roleName}
+                  compact={compact}
+                />
+              ))}
+            </Box>
           )}
+        </Box>
+        <Typography variant="body2" color="text.secondary">
+          {languageName
+            ? formatMessage(
+                { id: 'messages.preferredLanguage' },
+                { language: languageName }
+              )
+            : formatMessage({ id: 'messages.preferredLanguageUnset' })}
         </Typography>
-        {(roleNames.length > 0 || languageName) && (
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75, mt: 0.5 }}>
-            {roleNames.length > 0 && (
-              <Box
-                role="group"
-                aria-label={formatMessage({ id: 'Roles' })}
-                sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                {roleNames.map(roleName => (
-                  <RoleChip
-                    key={roleName}
-                    roleName={roleName}
-                    compact={compact}
-                  />
-                ))}
-              </Box>
-            )}
-            {languageName && (
-              <Typography
-                variant="body2"
-                color="text.secondary"
-                sx={{ alignSelf: 'center' }}>
-                {formatMessage(
-                  { id: 'messages.preferredLanguage' },
-                  { language: languageName }
-                )}
-              </Typography>
-            )}
-          </Box>
-        )}
       </Box>
     </Box>
   );
@@ -92,7 +87,7 @@ const MessageParticipant = ({ participant, heading }) => {
 
 MessageParticipant.propTypes = {
   participant: messageParticipantType.isRequired,
-  heading: PropTypes.oneOf(['h1', 'h2'])
+  heading: PropTypes.oneOf(['h1', 'h2']).isRequired
 };
 
 export default MessageParticipant;

@@ -5,6 +5,7 @@ import { Box } from '@mui/material';
 import InfoPanel, {
   INFO_SECTION_DIVIDER_SX
 } from '@/components/common/InfoPanel';
+import NetworkDefinitionHelp from '@/components/common/NetworkDefinitionHelp';
 import {
   DepthProperty,
   LengthProperty,
@@ -46,13 +47,13 @@ ExploringOrganizations.propTypes = {
 
 const Properties = ({ isLoading, cave, showOrganizations = true }) => {
   const { formatMessage } = useIntl();
+  if (!cave) return null;
 
   const hasCharacteristics = Boolean(
-    cave?.depth || cave?.length || cave?.isDiving || cave?.temperature
+    cave.depth || cave.length || cave.isDiving || cave.temperature
   );
   const hasOrganizations =
-    showOrganizations && cave?.exploringOrganizations?.length > 0;
-  if (!hasCharacteristics && !hasOrganizations) return null;
+    showOrganizations && cave.exploringOrganizations?.length > 0;
 
   return (
     <Box
@@ -62,27 +63,28 @@ const Properties = ({ isLoading, cave, showOrganizations = true }) => {
         gap: 1.5,
         '& > * + *': INFO_SECTION_DIVIDER_SX
       }}>
-      {hasCharacteristics && (
-        <InfoPanel
-          framed={false}
-          title={formatMessage({ id: 'Characteristics' })}
-          titleVariant="h4">
+      <InfoPanel
+        framed={false}
+        title={formatMessage({ id: 'Characteristics' })}
+        titleAction={<NetworkDefinitionHelp />}
+        titleVariant="h4">
+        {hasCharacteristics && (
           <Box
             sx={{
               display: 'grid',
               gridTemplateColumns: 'repeat(2, 1fr)',
               gap: 0.5
             }}>
-            <DepthProperty depth={cave?.depth} isLoading={isLoading} />
-            <LengthProperty length={cave?.length} isLoading={isLoading} />
+            <DepthProperty depth={cave.depth} isLoading={isLoading} />
+            <LengthProperty length={cave.length} isLoading={isLoading} />
             <TemperatureProperty
-              temperature={cave?.temperature}
+              temperature={cave.temperature}
               isLoading={isLoading}
             />
-            <DivingProperty isDiving={cave?.isDiving} isLoading={isLoading} />
+            <DivingProperty isDiving={cave.isDiving} isLoading={isLoading} />
           </Box>
-        </InfoPanel>
-      )}
+        )}
+      </InfoPanel>
       {hasOrganizations && (
         <ExploringOrganizations organizations={cave.exploringOrganizations} />
       )}

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import messages from '@/../public/lang/en.json';
 import NetworkProperties from '@/components/appli/Network/Properties';
+import { getOrganizationIconSource } from '@/utils/organizationIcons';
 import Properties from './Properties';
 
 const cave = {
@@ -10,11 +11,22 @@ const cave = {
   depth: 40,
   length: 120,
   temperature: 8,
-  exploringOrganizations: [{ id: 9, name: 'Exploring organization' }]
+  exploringOrganizations: [
+    { id: 9, name: 'Exploring organization', type: 'SPELEOLOGY' }
+  ]
 };
 
 const renderProperties = element =>
   renderWithProviders(<MemoryRouter>{element}</MemoryRouter>, { messages });
+
+const expectExploringOrganization = () => {
+  const link = screen.getByRole('link', { name: 'Exploring organization' });
+  expect(link).toHaveAttribute('href', '/ui/organizations/9');
+  expect(link.parentElement.parentElement.querySelector('img')).toHaveAttribute(
+    'src',
+    getOrganizationIconSource('SPELEOLOGY')
+  );
+};
 
 it('groups the photo and contribution with visit information and the map with location', () => {
   renderProperties(
@@ -56,9 +68,7 @@ it('groups the photo and contribution with visit information and the map with lo
   expect(screen.getByText('40 m')).toBeVisible();
   expect(screen.getByText('120 m')).toBeVisible();
   expect(screen.getByText('Bat habitat')).toBeVisible();
-  expect(
-    screen.getByRole('link', { name: 'Exploring organization' })
-  ).toHaveAttribute('href', '/ui/organizations/9');
+  expectExploringOrganization();
   for (const title of [
     'Location',
     'Characteristics',
@@ -127,7 +137,7 @@ it('shows help beside the data-quality heading and keeps the category details in
   ).toBeVisible();
 });
 
-it('preserves network properties and hides absent network panels', () => {
+it('keeps network help beside Characteristics even without property values', () => {
   const { rerender } = renderProperties(
     <NetworkProperties cave={cave} isLoading={false} />
   );
@@ -135,13 +145,20 @@ it('preserves network properties and hides absent network panels', () => {
     screen.getByRole('heading', { name: 'Characteristics', level: 2 })
   ).toBeVisible();
   expect(screen.getByText('8 °C')).toBeVisible();
-  expect(
-    screen.getByRole('link', { name: 'Exploring organization' })
-  ).toHaveAttribute('href', '/ui/organizations/9');
+  expectExploringOrganization();
   rerender(
     <MemoryRouter>
       <NetworkProperties cave={{ id: 7 }} isLoading={false} />
     </MemoryRouter>
   );
-  expect(screen.queryByRole('heading')).toBeNull();
+  const heading = screen.getByRole('heading', {
+    name: 'Characteristics',
+    level: 2
+  });
+  const help = screen.getByRole('button', { name: 'What is a network?' });
+  expect(heading.nextElementSibling).toBe(help);
+  expect(screen.queryByText('8 °C')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('heading', { name: 'Exploring organizations' })
+  ).not.toBeInTheDocument();
 });

@@ -116,7 +116,6 @@ const ContributionMarkdown = ({
         overflowWrap: 'anywhere',
         ...(isDeleted && { fontStyle: 'italic', opacity: 0.6 }),
         '& p, & pre, & blockquote, & ul, & ol': { my: 1 },
-        '& > :first-child': { mt: 0 },
         '& > :last-child': { mb: 0 },
         '& ul, & ol': { paddingInlineStart: '1.5em' },
         '& :is(h3, h4, h5, h6)': { typography: 'h6', mt: 1.5, mb: 0.5 },
@@ -138,7 +137,9 @@ const ContributionMarkdown = ({
         '& input[type="checkbox"]': { verticalAlign: 'middle' },
         '& li.task-list-item': { listStyle: 'none' },
         '& [data-footnote-label]': VISUALLY_HIDDEN,
-        '& [data-markdown-literal]': { whiteSpace: 'pre-wrap' }
+        '& [data-markdown-literal]': { whiteSpace: 'pre-wrap' },
+        // Ignore injected style tags when locating the first Markdown block.
+        '& > :not(style, :not(style) ~ *)': { mt: 0 }
       }}>
       {deletedLabel && (
         <Box

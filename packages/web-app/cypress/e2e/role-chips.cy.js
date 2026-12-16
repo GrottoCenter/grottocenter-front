@@ -45,7 +45,7 @@ describe('Shared role chips', () => {
       });
     });
 
-    it(`shows all person roles with icons at ${width}px`, () => {
+    it(`shows person roles with icons and hides the base User group at ${width}px`, () => {
       cy.viewport(width, 900);
       cy.intercept('GET', '**/api/v1/cavers/42', {
         body: {
@@ -62,7 +62,8 @@ describe('Shared role chips', () => {
       });
       visit('/persons/42');
       cy.get('[data-testid="person-properties"]').within(() => {
-        roles.forEach(expectRoleIcon);
+        roles.filter(role => role !== 'User').forEach(expectRoleIcon);
+        cy.get('[data-testid="role-chip-User"]').should('not.exist');
       });
       cy.screenshot(`role-chips-person-${width}`, { capture: 'viewport' });
     });

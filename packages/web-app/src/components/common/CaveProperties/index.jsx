@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { styled } from '@mui/material/styles';
 import { OrganizationSimplePropTypes } from '@/types/organization.type';
 import CustomIcon from '../CustomIcon';
+import OrganizationIcon from '../OrganizationIcon';
 import { Property } from '../Properties';
 
 export const SecondaryPropertiesWrapper = styled('div')`
@@ -82,7 +83,7 @@ export const OrganizationProperty = ({ organization }) => (
     key={organization.id}
     value={organization.name}
     url={`/ui/organizations/${organization.id}`}
-    icon={<CustomIcon type="organization" alt="" />}
+    icon={<OrganizationIcon organizationType={organization.type} />}
     secondary
   />
 );

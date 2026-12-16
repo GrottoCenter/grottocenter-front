@@ -11,7 +11,6 @@ import ShareIcon from '@mui/icons-material/Share';
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
-import NetworkDefinitionHelp from '@/components/common/NetworkDefinitionHelp';
 import PageBreadcrumbs, {
   BREADCRUMB_ROW_SX
 } from '@/components/common/Layouts/PageBreadcrumbs';
@@ -219,7 +218,6 @@ export const Network = ({
         <PageHeader
           title={cave?.name ?? (isLoading ? undefined : '')}
           icon={<CustomIcon type="network" />}
-          titleAdornment={cave && <NetworkDefinitionHelp />}
           subheader={breadcrumb}
           actions={isPreview ? null : actions}
         />

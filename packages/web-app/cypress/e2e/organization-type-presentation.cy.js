@@ -71,6 +71,45 @@ describe('Organization type presentation', () => {
     );
   });
 
+  it('shows exploring organizations from the cave detail on a single-entrance cave', () => {
+    const cave = { id: 8, name: 'Example cave', entrances: [7] };
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/entrances/7' },
+      {
+        body: {
+          id: 7,
+          name: 'Example entrance',
+          language: 'eng',
+          cave,
+          descriptions: [],
+          documents: [],
+          comments: [],
+          locations: [],
+          riggings: []
+        }
+      }
+    );
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/caves/8' },
+      {
+        body: {
+          ...cave,
+          exploringOrganizations: [
+            { id: 42, name: 'Example organization', type: 'SPELEOLOGY' }
+          ]
+        }
+      }
+    );
+
+    visit('/entrances/7');
+    cy.contains('h2', 'Exploring organizations').should('be.visible');
+    cy.contains('a', 'Example organization').should(
+      'have.attr',
+      'href',
+      '/ui/organizations/42'
+    );
+  });
+
   [
     ['EDITION', 'Publisher', false],
     ['RESEARCH', 'Research organization', true],
