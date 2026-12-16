@@ -380,6 +380,45 @@ describe('useGeolocation', () => {
       expect(result.current.location.lat).toBe(45.1001);
     });
 
+    it('replaces a silent watch when successive probes show movement', () => {
+      const { result } = renderHook(() => useLocationTracking());
+      deliverFix();
+
+      act(() => vi.advanceTimersByTime(15000));
+      act(() =>
+        geolocation.getCurrentPosition.mock.calls[0][0](
+          makePosition({ latitude: 45.10015 })
+        )
+      );
+      act(() => vi.advanceTimersByTime(21000));
+      act(() =>
+        geolocation.getCurrentPosition.mock.calls[1][0](
+          makePosition({ latitude: 45.1003 })
+        )
+      );
+      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
+
+      act(() => vi.advanceTimersByTime(9000));
+      expect(result.current.isFresh).toBe(true);
+      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
+      expect(geolocation.clearWatch).toHaveBeenCalledOnce();
+    });
+
+    it('keeps a watch delivering advancing timestamps behind the system clock', () => {
+      renderHook(() => useLocationTracking());
+      const [success] = geolocation.watchPosition.mock.calls[0];
+      act(() => {
+        success(makePosition({}, Date.now() - 20000));
+        for (let i = 0; i < 120; i += 1) {
+          vi.advanceTimersByTime(1000);
+          success(makePosition({}, Date.now() - 20000));
+        }
+      });
+      goToBackgroundAndBack();
+      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
+      expect(geolocation.clearWatch).not.toHaveBeenCalled();
+    });
+
     it('automatically restarts during a stuck probe without accepting its result', () => {
       const { result } = renderHook(() => useLocationTracking());
       deliverFix();
@@ -497,13 +536,15 @@ describe('useGeolocation', () => {
       }
     );
 
-    it('gives a cold start a minute before replacing an unresponsive watch', () => {
+    it('allows progressively longer acquisitions during a cold start', () => {
       renderHook(() => useLocationTracking());
-      act(() => vi.advanceTimersByTime(59000));
-      expect(geolocation.watchPosition).toHaveBeenCalledOnce();
-      act(() => vi.advanceTimersByTime(1000));
-      expect(geolocation.watchPosition).toHaveBeenCalledTimes(2);
-      expect(geolocation.clearWatch).toHaveBeenCalledOnce();
+      [60000, 120000, 240000, 240000].forEach((interval, index) => {
+        act(() => vi.advanceTimersByTime(interval - 1000));
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(index + 1);
+        act(() => vi.advanceTimersByTime(1000));
+        expect(geolocation.watchPosition).toHaveBeenCalledTimes(index + 2);
+      });
+      expect(geolocation.clearWatch).toHaveBeenCalledTimes(4);
       expect(geolocation.getCurrentPosition).toHaveBeenCalledOnce();
     });
 

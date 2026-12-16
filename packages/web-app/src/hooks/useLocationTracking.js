@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { latLng } from 'leaflet';
 import {
   EXPIRED_MS,
   REFRESH_MS,
@@ -12,6 +13,7 @@ const WATCH_TIMEOUT = 0xffffffff;
 const PROBE_TIMEOUT_MS = 10000;
 const MAX_RETRY_MS = 120000;
 const RESTART_INTERVAL_MS = 60000;
+const MAX_COLD_START_MS = 240000;
 
 const useLocationTracking = ({
   enabled = true,
@@ -60,6 +62,9 @@ const useLocationTracking = ({
     let nextProbe = 0;
     let delay = REFRESH_MS;
     let restartAt;
+    let coldStartMs = RESTART_INTERVAL_MS;
+    let lastWatchFix = null;
+    let lastWatchReceivedAt = started;
     let receivedPosition = false;
 
     // Some browsers still report prompt during a temporary grant. Only
@@ -75,7 +80,7 @@ const useLocationTracking = ({
       return elapsed;
     };
 
-    const accept = position => {
+    const accept = (position, fromWatch) => {
       const now = performance.now();
       const previous = latest.current;
       const next = readFix(position, previous, now, Date.now());
@@ -88,20 +93,37 @@ const useLocationTracking = ({
       latest.current = next;
       setFix(next);
       setError(null);
-      if (updateAge() >= REFRESH_MS || previous?.timestamp === next.timestamp)
-        return;
+      const age = updateAge();
+      // An advancing watch timestamp confirms delivery even with clock skew.
+      if (fromWatch && lastWatchFix?.timestamp !== next.timestamp) {
+        lastWatchFix = next;
+        lastWatchReceivedAt = now;
+        restartAt = now + EXPIRED_MS;
+      }
+      if (age >= REFRESH_MS || previous?.timestamp === next.timestamp) return;
       delay = REFRESH_MS;
       nextProbe = 0;
-      restartAt = now + EXPIRED_MS;
+      // A probe can confirm that the user is still in the same area. Measure
+      // from the last watch fix so several small steps can reveal a stall.
+      if (
+        !fromWatch &&
+        lastWatchFix &&
+        latLng(lastWatchFix.location).distanceTo(next.location) <=
+          lastWatchFix.accuracy + next.accuracy
+      )
+        restartAt = now + EXPIRED_MS;
     };
 
     const startWatch = () => {
-      restartAt = performance.now() + RESTART_INTERVAL_MS;
+      const interval = latest.current ? RESTART_INTERVAL_MS : coldStartMs;
+      restartAt = performance.now() + interval;
+      if (!latest.current)
+        coldStartMs = Math.min(coldStartMs * 2, MAX_COLD_START_MS);
       const current = ++generation;
       if (watchId !== null) geo.clearWatch(watchId);
       watchId = geo.watchPosition(
         position => {
-          if (current === generation) accept(position);
+          if (current === generation) accept(position, true);
         },
         ({ code }) => {
           if (current !== generation) return;
@@ -132,7 +154,7 @@ const useLocationTracking = ({
           // A first watch fix initializes chronology without invalidating
           // a newer probe. Only a genuine discontinuity separates epochs.
           if (finish() && !hasClockJump(clock, Date.now() - performance.now()))
-            accept(position);
+            accept(position, false);
         },
         ({ code }) => {
           if (!finish() || code !== 1) return;
@@ -153,9 +175,7 @@ const useLocationTracking = ({
       if (!canRecover()) return;
       if (jumped) nextProbe = 0;
       const needsWatch =
-        persisted ||
-        jumped ||
-        now - (latest.current?.acquiredAt ?? started) >= REFRESH_MS;
+        persisted || jumped || now - lastWatchReceivedAt >= REFRESH_MS;
       if (latest.current && needsWatch && !resumed) {
         resumed = true;
         startWatch();
@@ -178,7 +198,8 @@ const useLocationTracking = ({
     startWatch();
     const timer = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      if (updateAge() < REFRESH_MS || !enableHighAccuracy) return;
+      const age = updateAge();
+      if (!enableHighAccuracy) return;
       if (!canRecover()) {
         // Waiting for permission does not count towards a cold start.
         restartAt = performance.now() + RESTART_INTERVAL_MS;
@@ -193,7 +214,7 @@ const useLocationTracking = ({
         (!pending.current || now >= pending.current.deadline)
       )
         startWatch();
-      probe();
+      if (age >= REFRESH_MS) probe();
     }, 1000);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', resetResume);

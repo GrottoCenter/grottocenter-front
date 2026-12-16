@@ -252,9 +252,12 @@ describe('Map location control', () => {
     userDot().parent().should('have.attr', 'data-stale', 'true');
     cy.get('[data-testid="map-location-status"]').should('not.exist');
     cy.get('[data-testid="waypoint-guidance"]').should('not.exist');
-    locationButton().should('have.attr', 'aria-label', 'Compass mode');
+    locationButton()
+      .should('have.attr', 'aria-label', 'Searching for your position…')
+      .and('have.attr', 'aria-disabled', 'true');
     cy.tick(1000);
     userDot().parent().should('have.attr', 'data-stale', 'false');
+    locationButton().should('not.have.attr', 'aria-disabled');
     cy.get('[data-testid="waypoint-guidance"]').should('contain.text', '111 m');
     cy.window().then(win => win.__emitPosition({ ...USER, accuracy: 130 }));
     cy.get('[data-testid="waypoint-guidance"]')

@@ -70,11 +70,15 @@ coordinates cannot reliably be distinguished from standing still.
   a 10-second acquisition timeout. Further attempts wait 30, 60 and at most
   120 seconds between starts. A recent fix with a new timestamp resets this
   schedule even when the coordinates have not changed.
-- After 30 seconds without an update following a fresh fix, navigation replaces
-  the watch. Cold starts and subsequent replacements get a minute. A probe
-  in progress gets its acquisition timeout first. A hung probe retains its
-  lock across subscriptions but cannot prevent watch replacement. Obsolete
-  callbacks cannot publish results.
+- Navigation replaces a silent watch after 30 seconds. A new watch timestamp
+  defers replacement even if clock skew makes the reading appear old. A fresh
+  probe also defers replacement if its location is within the combined accuracy
+  radii of the probe and the last watch fix.
+- Until the first reading, successive watch attempts get 60, 120, then up to
+  240 seconds. After a reading, replacements during a sustained outage are
+  spaced by 60 seconds. A probe in progress gets its acquisition timeout first.
+  A hung probe retains its lock across subscriptions. Obsolete callbacks
+  cannot publish results.
 - Recovery pauses while hidden or waiting for the initial permission decision.
   A temporary grant can still appear as `prompt`. A successful position during
   this session permits recovery in that case. Losing a known grant ends the
@@ -107,8 +111,9 @@ waypoint and placement tests with Vitest. For real Leaflet interactions run
 `yarn start --mode e2e` and `yarn e2e:run --spec cypress/e2e/map-location-control.cy.js`.
 Browser tests inject positions. Validate walking, stopping, loss of reception,
 resuming after lock, permission changes and power consumption separately on
-Android Firefox/Home Screen, Android Chrome/PWA/TWA and iOS Safari/Home Screen. A desktop WebKit test
-cannot establish iPhone sensor or permission behavior.
+Android Firefox/Home Screen, Android Chrome/PWA/TWA and iOS Safari/Home Screen.
+Check a cold start with mobile data disabled and reduced sky visibility,
+including an initial acquisition that takes longer than a minute.
 
 See [W3C Geolocation](https://www.w3.org/TR/geolocation/#request-a-position)
 and the [Android wrapper](../../../../../../../twa/README.md).

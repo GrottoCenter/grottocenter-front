@@ -1,15 +1,19 @@
 import { shortestAngleDelta } from './compass';
 
+const POSITION_UNAVAILABLE = 2;
+
 // GeolocationPositionError code → semantic i18n key.
 const GEO_ERROR_MESSAGES = {
   1: 'location.error.denied',
-  2: 'location.error.unavailable',
+  [POSITION_UNAVAILABLE]: 'location.error.unavailable',
   3: 'location.error.timeout'
 };
 
 export const getGeolocationErrorMessageId = code => {
   if (code === null || code === undefined) return null;
-  return GEO_ERROR_MESSAGES[Object.hasOwn(GEO_ERROR_MESSAGES, code) ? code : 2];
+  return Object.hasOwn(GEO_ERROR_MESSAGES, code)
+    ? GEO_ERROR_MESSAGES[code]
+    : GEO_ERROR_MESSAGES[POSITION_UNAVAILABLE];
 };
 
 export const REFRESH_MS = 15000;

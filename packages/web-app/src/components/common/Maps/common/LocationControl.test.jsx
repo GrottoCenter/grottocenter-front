@@ -142,6 +142,7 @@ const emitHeading = heading =>
 // and the semantic error keys — whose value differs from the id — turn a
 // missing translation into a failure rather than a silent pass.
 const MESSAGES = {
+  'location.acquisition.searching': 'Searching for your position…',
   'location.tracking.stop': 'Stop tracking',
   'Use my location': 'Use my location',
   'Compass mode': 'Compass mode',
@@ -621,8 +622,27 @@ describe('LocationControl', () => {
     act(() => button().click());
     act(() => watchError({ code: 3 }));
     expect(mockOnError).not.toHaveBeenCalled();
-    expect(label()).toBe('Compass mode');
+    expect(label()).toBe(MESSAGES['location.acquisition.searching']);
     emitPosition();
+    expect(mockMap.setView).toHaveBeenCalled();
+  });
+
+  it('does not rotate when the user taps while the first fix is unavailable', () => {
+    renderControl();
+    act(() => button().click());
+    act(() => watchError({ code: 2 }));
+    emitHeading(45);
+    mockMap.setBearing.mockClear();
+
+    expect(label()).toBe(MESSAGES['location.error.unavailable']);
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    act(() => button().click());
+    expect(mockMap.setBearing).not.toHaveBeenCalled();
+    expect(navigator.geolocation.watchPosition).toHaveBeenCalledOnce();
+
+    emitPosition();
+    expect(button()).not.toHaveAttribute('aria-disabled');
+    expect(label()).toBe('Compass mode');
     expect(mockMap.setView).toHaveBeenCalled();
   });
 

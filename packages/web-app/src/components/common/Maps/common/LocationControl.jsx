@@ -299,7 +299,12 @@ const LocationControl = () => {
   };
 
   const isError = Boolean(geoErrorMessageId) && mode !== MODE.OFF;
+  const isWaitingForFix = mode === MODE.FOLLOW && !isFresh;
+  const positionStatus = formatMessage({
+    id: 'location.acquisition.searching'
+  });
   const handleClick = () => {
+    if (isWaitingForFix) return;
     autoStartDoneRef.current = true;
     if (permission === 'denied') {
       notifyError(formatMessage({ id: getGeolocationErrorMessageId(1) }));
@@ -383,6 +388,8 @@ const LocationControl = () => {
   let tooltipId = 'Use my location';
   if (isError) {
     tooltipId = geoErrorMessageId;
+  } else if (isWaitingForFix) {
+    tooltipId = 'location.acquisition.searching';
   } else if (mode === MODE.COMPASS) {
     tooltipId = 'Reset to north';
   } else if (mode === MODE.FOLLOW) {
@@ -397,7 +404,7 @@ const LocationControl = () => {
     <>
       <CustomControl position="bottomright" useLeafletControl>
         <Tooltip
-          title={label}
+          title={isWaitingForFix && !isError ? '' : label}
           open={isError ? true : undefined}
           placement="left"
           arrow
@@ -407,6 +414,12 @@ const LocationControl = () => {
               size="small"
               onClick={handleClick}
               aria-label={label}
+              aria-disabled={isWaitingForFix || undefined}
+              aria-description={
+                isNavigating && hasLocation && !isFresh && !isWaitingForFix
+                  ? positionStatus
+                  : undefined
+              }
               data-testid="map-location-control"
               data-tour="location-control-toggle"
               sx={{
