@@ -25,6 +25,8 @@ const selectMessages = response => ({
   otherParticipant: response.data?.otherParticipant
 });
 
+const MAX_RECIPIENT_LOOKUP_PAGES = 20;
+
 const getConversationsPage = (isArchived, limit, skip, signal) =>
   apiGetWithRange(
     makeUrl(isArchived ? getArchivedConversationsUrl : getConversationsUrl, {
@@ -55,8 +57,9 @@ export const useConversations = ({
 const findConversationId = async (recipientId, isArchived, signal) => {
   // The listings have no recipient filter and the API caps pages at 50.
   const limit = 50;
+  const seenConversationIds = new Set();
   let skip = 0;
-  while (true) {
+  for (let page = 0; page < MAX_RECIPIENT_LOOKUP_PAGES; page += 1) {
     signal.throwIfAborted();
     // Each response determines whether another page is needed.
     // eslint-disable-next-line no-await-in-loop
@@ -75,7 +78,12 @@ const findConversationId = async (recipientId, isArchived, signal) => {
     if (items.length < limit || (response.contentRange && skip >= totalCount)) {
       return null;
     }
+    // A server or proxy that ignores the offset can repeat a full page.
+    if (items.every(({ id }) => seenConversationIds.has(id))) return null;
+    items.forEach(({ id }) => seenConversationIds.add(id));
   }
+  // Sending by recipient ID still lets the API find an existing conversation.
+  return null;
 };
 
 export const useConversationForRecipient = (recipientId, { enabled }) =>

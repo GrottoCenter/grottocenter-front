@@ -211,8 +211,17 @@ describe('Messaging participant profiles', () => {
     });
   });
 
-  it('opens the thread composer directly and retains the draft after an error', () => {
+  it('retains the draft after an error and reopens the thread after sending', () => {
     cy.viewport(390, 844);
+    cy.clock(Date.now(), ['Date']);
+    let conversationCreated = false;
+    cy.intercept('GET', `**${conversationsUrl}?limit=50&skip=0`, req => {
+      req.reply({
+        conversations: conversationCreated
+          ? [{ id: 73, otherParticipant: bob }]
+          : []
+      });
+    });
     let releaseProfile;
     const profileReady = new Cypress.Promise(resolve => {
       releaseProfile = resolve;
@@ -245,8 +254,9 @@ describe('Messaging participant profiles', () => {
     cy.contains('Failed to send message.').should('be.visible');
     composer().should('have.value', 'My first message');
 
-    cy.intercept('POST', '**/api/v1/messages', {
-      body: { ...ownMessage, conversation: 73 }
+    cy.intercept('POST', '**/api/v1/messages', req => {
+      conversationCreated = true;
+      req.reply({ body: { ...ownMessage, conversation: 73 } });
     }).as('send');
     stubConversation(73, bob, [{ ...ownMessage, body: 'My first message' }]);
     sendMessage();
@@ -259,6 +269,13 @@ describe('Messaging participant profiles', () => {
     participant()
       .contains('Preferred language: not specified')
       .should('be.visible');
+    cy.contains('My first message').should('be.visible');
+
+    cy.get('button[aria-label="Go back"]').click();
+    cy.get('button[aria-label="New Message"]').click();
+    dialog().find('input[role="combobox"]').type('Bob');
+    cy.contains('[role="option"]', 'Bob').click();
+    cy.location('pathname').should('eq', '/ui/messages/73');
     cy.contains('My first message').should('be.visible');
   });
 
