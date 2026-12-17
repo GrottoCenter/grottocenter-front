@@ -52,7 +52,7 @@ const DocumentReferences = ({ documents }) => {
     ? MOBILE_REFERENCE_PREVIEW_LIMIT
     : REFERENCE_PREVIEW_LIMIT;
   const labels = {
-    authorLabels: formatMessage,
+    formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   };

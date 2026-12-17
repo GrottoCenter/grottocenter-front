@@ -83,7 +83,7 @@ export const getPdfAttachments = documents => {
 };
 
 const documentMetadata = (document, intl, origin) => {
-  const authorLabels = intl.formatMessage;
+  const { formatMessage } = intl;
   const citation = formatDocumentReference(
     {
       ...document,
@@ -91,14 +91,14 @@ const documentMetadata = (document, intl, origin) => {
       authorsOrganization: document.authorsOrganization ?? []
     },
     {
-      authorLabels,
+      formatMessage,
       availableAt: intl.formatMessage({ id: 'Available at:' }),
       online: intl.formatMessage({ id: 'online' })
     }
   );
   const authors = [
     ...(document.authors ?? []).map(author =>
-      getDocumentAuthorName(author, authorLabels)
+      getDocumentAuthorName(author, formatMessage)
     ),
     ...(document.authorsOrganization ?? []).map(author => author.name)
   ]

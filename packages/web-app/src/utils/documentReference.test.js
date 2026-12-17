@@ -20,9 +20,9 @@ describe('formatDocumentReference', () => {
       ],
       authorsOrganization: []
     };
-    expect(
-      formatDocumentReference(document, { authorLabels: formatMessage })
-    ).toBe('Jean Dupont; amartin. Karst atlas.');
+    expect(formatDocumentReference(document, { formatMessage })).toBe(
+      'Jean Dupont; amartin. Karst atlas.'
+    );
     expect(formatMessage).not.toHaveBeenCalled();
 
     expect(
@@ -35,7 +35,7 @@ describe('formatDocumentReference', () => {
             { id: 41378, nickname: 'Multiple authors' }
           ]
         },
-        { authorLabels: formatMessage }
+        { formatMessage }
       )
     ).toBe(
       'Jean Dupont; amartin; Auteur inconnu; Multiples auteurs inconnus. Karst atlas.'
@@ -69,10 +69,11 @@ describe('formatDocumentReference', () => {
       );
       expect(
         formatDocumentReference(document, {
-          authorLabels: {
-            'authorDuplicates.unknownAuthor': 'Auteur inconnu',
-            'authorDuplicates.multipleAuthors': 'Multiples auteurs inconnus'
-          }
+          formatMessage: ({ id: messageId }) =>
+            ({
+              'authorDuplicates.unknownAuthor': 'Auteur inconnu',
+              'authorDuplicates.multipleAuthors': 'Multiples auteurs inconnus'
+            })[messageId]
         })
       ).toBe(`${label}. Karst atlas.`);
     }

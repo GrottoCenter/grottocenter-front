@@ -9,7 +9,7 @@ import { formatDocumentReference } from '@/utils/documentReference';
 const BibliographicReference = ({ document }) => {
   const { formatMessage } = useIntl();
   const reference = formatDocumentReference(document, {
-    authorLabels: formatMessage,
+    formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   });

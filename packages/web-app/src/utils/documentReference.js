@@ -22,7 +22,7 @@ const extractYear = date => {
 const getAuthorNames = (document, labels) =>
   [
     ...document.authors.map(author =>
-      getDocumentAuthorName(author, labels.authorLabels)
+      getDocumentAuthorName(author, labels.formatMessage)
     ),
     ...document.authorsOrganization.map(author => author.name)
   ].filter(Boolean);
