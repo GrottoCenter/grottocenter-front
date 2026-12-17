@@ -1,5 +1,6 @@
 import { createIntl } from 'react-intl';
 import messages from '../../../public/lang/en.json';
+import frenchMessages from '../../../public/lang/fr.json';
 import {
   buildDocumentIndex,
   getPdfAttachments,
@@ -120,6 +121,43 @@ it('credits one document once and associates its selected files', () => {
   expect(result.references).toHaveLength(1);
   expect(result.references[0].credit).toContain('Surveyor');
   expect(result.references[0].files).toEqual(getPdfAttachments([document]));
+});
+
+it('uses full names and localized shared attributions in PDF references and credits', () => {
+  const result = buildDocumentIndex({
+    documents: [
+      {
+        ...document,
+        type: 'Book',
+        authors: [
+          {
+            id: 1,
+            nickname: 'jdupont',
+            name: 'Jean',
+            surname: 'Dupont',
+            type: 'CAVER'
+          },
+          {
+            id: 33,
+            nickname: 'Unknown',
+            name: 'Unknown',
+            surname: 'Unknown',
+            type: 'AUTHOR'
+          }
+        ]
+      }
+    ],
+    attachments: [],
+    includeReferences: true,
+    intl: createIntl({ locale: 'fr', messages: frenchMessages })
+  });
+  expect(result.references[0].bibliography).toBe(
+    'Jean Dupont; Auteur inconnu. Survey.'
+  );
+  expect(result.references[0].authors).toBe('Jean Dupont, Auteur inconnu');
+  expect(result.references[0].credit).toBe(
+    'Jean Dupont, Auteur inconnu · CC BY-SA 3.0'
+  );
 });
 
 it('keeps the preview prefix in exported document links', () => {

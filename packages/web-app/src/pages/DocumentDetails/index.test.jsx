@@ -114,6 +114,48 @@ beforeEach(() => {
   });
 });
 
+it('shows full author names and shared attributions without changing profile links', () => {
+  useDocument.mockReturnValue({
+    data: {
+      ...document,
+      authors: [
+        {
+          id: 1,
+          nickname: 'jdupont',
+          name: 'Jean',
+          surname: 'Dupont',
+          type: 'CAVER'
+        },
+        {
+          id: 2,
+          nickname: 'amartin',
+          name: 'Alice',
+          surname: 'Martin',
+          type: 'AUTHOR'
+        },
+        {
+          id: 33,
+          nickname: 'Unknown',
+          name: 'Unknown',
+          surname: 'Unknown',
+          type: 'AUTHOR'
+        }
+      ]
+    }
+  });
+  renderPage();
+  for (const [id, name] of [
+    [1, 'Jean Dupont'],
+    [2, 'Alice Martin'],
+    [33, messages['authorDuplicates.unknownAuthor']]
+  ]) {
+    expect(
+      screen.getByRole('link', { name: new RegExp(name) })
+    ).toHaveAttribute('href', `/ui/persons/${id}`);
+  }
+  expect(screen.queryByText('Unknown Unknown', { exact: false })).toBeNull();
+});
+
 it('describes the granted license on an authorization without attachments', () => {
   useDocument.mockReturnValue({
     data: {

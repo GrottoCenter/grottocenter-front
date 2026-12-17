@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
-import { Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 
+import { getDocumentAuthorName } from '@/utils/documentAuthor';
 import {
   getPersonIconType,
   getPersonTypeLabelId,
@@ -15,12 +15,13 @@ const DocumentAuthorLabel = ({
   author,
   entityType = 'persons',
   size = 18,
-  alignToFirstLine = false,
-  showPersonType = true
+  alignToFirstLine = false
 }) => {
   const { formatMessage } = useIntl();
   const isOrganization = entityType === 'organizations';
-  const name = isOrganization ? author.name : author.nickname;
+  const name = isOrganization
+    ? author.name
+    : getDocumentAuthorName(author, formatMessage);
   return (
     <IconLabel
       alignToFirstLine={alignToFirstLine}
@@ -32,7 +33,7 @@ const DocumentAuthorLabel = ({
             type={getPersonIconType(author.type)}
             size={size}
             alt={
-              !showPersonType && isPersonType(author.type)
+              isPersonType(author.type)
                 ? formatMessage({ id: getPersonTypeLabelId(author.type) })
                 : ''
             }
@@ -40,28 +41,21 @@ const DocumentAuthorLabel = ({
         )
       }>
       {name}
-      {showPersonType && !isOrganization && isPersonType(author.type) && (
-        <Typography
-          component="span"
-          variant="body2"
-          sx={{ ml: 0.5, opacity: 0.8 }}>
-          ({formatMessage({ id: getPersonTypeLabelId(author.type) })})
-        </Typography>
-      )}
     </IconLabel>
   );
 };
 
 DocumentAuthorLabel.propTypes = {
   author: PropTypes.shape({
+    id: PropTypes.number,
     name: PropTypes.string,
+    surname: PropTypes.string,
     nickname: PropTypes.string,
     type: PropTypes.string
   }).isRequired,
   entityType: PropTypes.oneOf(['persons', 'organizations']),
   size: PropTypes.number,
-  alignToFirstLine: PropTypes.bool,
-  showPersonType: PropTypes.bool
+  alignToFirstLine: PropTypes.bool
 };
 
 export default DocumentAuthorLabel;

@@ -19,7 +19,9 @@ const messages = {
   'Copy reference': 'Copy reference',
   online: 'en ligne',
   'Reference copied': 'Reference copied',
-  'Unable to copy reference': 'Unable to copy reference'
+  'Unable to copy reference': 'Unable to copy reference',
+  'authorDuplicates.unknownAuthor': 'Auteur inconnu',
+  'authorDuplicates.multipleAuthors': 'Multiples auteurs inconnus'
 };
 
 const reference = 'DUPONT, 2022. Underground rivers. Speleology Review.';
@@ -70,6 +72,35 @@ describe('BibliographicReference', () => {
     expect(
       screen.getByRole('button', { name: 'Reference copied' })
     ).toBeVisible();
+  });
+
+  it('uses the same translated attribution in the display and clipboard', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <BibliographicReference
+        document={{
+          ...document,
+          authors: [
+            {
+              id: 33,
+              nickname: 'Unknown',
+              name: 'Unknown',
+              surname: 'Unknown',
+              type: 'AUTHOR'
+            }
+          ]
+        }}
+      />,
+      { messages, locale: 'fr' }
+    );
+
+    expect(
+      screen.getByText('Auteur inconnu, 2022.', { exact: false })
+    ).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Copy reference' }));
+    expect(clipboard.values).toEqual([
+      'Auteur inconnu, 2022. Underground rivers. Speleology Review.'
+    ]);
   });
 
   it('reports a clipboard failure without losing the reference', async () => {

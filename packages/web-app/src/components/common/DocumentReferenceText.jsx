@@ -10,6 +10,7 @@ import { formatDocumentReferenceParts } from '@/utils/documentReference';
 const DocumentReferenceText = ({ document }) => {
   const { formatMessage } = useIntl();
   const parts = formatDocumentReferenceParts(document, {
+    formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   });

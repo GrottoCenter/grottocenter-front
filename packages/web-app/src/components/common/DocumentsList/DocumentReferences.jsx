@@ -52,6 +52,7 @@ const DocumentReferences = ({ documents }) => {
     ? MOBILE_REFERENCE_PREVIEW_LIMIT
     : REFERENCE_PREVIEW_LIMIT;
   const labels = {
+    formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   };

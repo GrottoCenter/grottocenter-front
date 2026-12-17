@@ -5,6 +5,80 @@ import {
 import { DocumentTypes } from './documentTypeHelpers';
 
 describe('formatDocumentReference', () => {
+  it('translates only the shared attributions present in a reference', () => {
+    const labels = {
+      'authorDuplicates.unknownAuthor': 'Auteur inconnu',
+      'authorDuplicates.multipleAuthors': 'Multiples auteurs inconnus'
+    };
+    const formatMessage = vi.fn(({ id }) => labels[id]);
+    const document = {
+      type: DocumentTypes.BOOK,
+      title: 'Karst atlas',
+      authors: [
+        { id: 1, nickname: 'jdupont', name: 'Jean', surname: 'Dupont' },
+        { id: 2, nickname: 'amartin' }
+      ],
+      authorsOrganization: []
+    };
+    expect(formatDocumentReference(document, { formatMessage })).toBe(
+      'Jean Dupont; amartin. Karst atlas.'
+    );
+    expect(formatMessage).not.toHaveBeenCalled();
+
+    expect(
+      formatDocumentReference(
+        {
+          ...document,
+          authors: [
+            ...document.authors,
+            { id: 33, nickname: 'Unknown' },
+            { id: 41378, nickname: 'Multiple authors' }
+          ]
+        },
+        { formatMessage }
+      )
+    ).toBe(
+      'Jean Dupont; amartin; Auteur inconnu; Multiples auteurs inconnus. Karst atlas.'
+    );
+    expect(formatMessage.mock.calls).toEqual([
+      [{ id: 'authorDuplicates.unknownAuthor' }],
+      [{ id: 'authorDuplicates.multipleAuthors' }]
+    ]);
+  });
+
+  it.each([
+    [33, 'Unknown', 'Unknown', 'Unknown', 'Auteur inconnu'],
+    [
+      41378,
+      'Auteurs multiples',
+      'Auteurs',
+      'multiples',
+      'Multiples auteurs inconnus'
+    ]
+  ])(
+    'preserves and localizes the shared attribution for author %s',
+    (id, nickname, name, surname, label) => {
+      const document = {
+        type: DocumentTypes.BOOK,
+        title: 'Karst atlas',
+        authors: [{ id, nickname, name, surname, type: 'AUTHOR' }],
+        authorsOrganization: []
+      };
+      expect(formatDocumentReference(document)).toBe(
+        `${nickname}. Karst atlas.`
+      );
+      expect(
+        formatDocumentReference(document, {
+          formatMessage: ({ id: messageId }) =>
+            ({
+              'authorDuplicates.unknownAuthor': 'Auteur inconnu',
+              'authorDuplicates.multipleAuthors': 'Multiples auteurs inconnus'
+            })[messageId]
+        })
+      ).toBe(`${label}. Karst atlas.`);
+    }
+  );
+
   it('formats an article with person and organization authors', () => {
     const document = {
       type: DocumentTypes.ARTICLE,

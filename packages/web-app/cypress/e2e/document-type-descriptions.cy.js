@@ -12,6 +12,62 @@ const SCREENSHOT_OPTIONS = {
 describe('Document type descriptions', () => {
   beforeEach(mockDocumentFormApis);
 
+  it('shows full author names and translated unknown authors on document details', () => {
+    cy.intercept('GET', '**/api/v1/documents/42', {
+      id: 42,
+      title: 'Karst atlas',
+      type: 'Book',
+      isValidated: true,
+      authors: [
+        {
+          id: 1,
+          nickname: 'jdupont',
+          name: 'Jean',
+          surname: 'Dupont',
+          type: 'CAVER'
+        },
+        {
+          id: 2,
+          nickname: 'amartin',
+          name: 'Alice',
+          surname: 'Martin',
+          type: 'AUTHOR'
+        },
+        {
+          id: 33,
+          nickname: 'Unknown',
+          name: 'Unknown',
+          surname: 'Unknown',
+          type: 'AUTHOR'
+        },
+        {
+          id: 41378,
+          nickname: 'Auteurs multiples',
+          name: 'Auteurs',
+          surname: 'multiples',
+          type: 'AUTHOR'
+        }
+      ],
+      authorsOrganization: [],
+      files: []
+    });
+    cy.visit('/documents/42', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'fr')
+    });
+    for (const [id, name] of [
+      [1, 'Jean Dupont'],
+      [2, 'Alice Martin'],
+      [33, messages['authorDuplicates.unknownAuthor']],
+      [41378, messages['authorDuplicates.multipleAuthors']]
+    ]) {
+      cy.get(`a[href$="/persons/${id}"]`).should('contain.text', name);
+    }
+    cy.contains(
+      'Jean Dupont; Alice Martin; Auteur inconnu; Multiples auteurs inconnus.'
+    ).should('be.visible');
+    cy.contains('Unknown Unknown').should('not.exist');
+  });
+
   it('accepts a file dropped on an article when the issue already has a PDF', () => {
     cy.viewport(1280, 900);
     cy.intercept('GET', '**/api/v1/documents/42', {

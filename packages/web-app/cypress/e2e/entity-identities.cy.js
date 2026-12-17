@@ -175,9 +175,11 @@ describe('Entity family identities and useful author types', () => {
   it('uses supplied author types and falls back without fetching people', () => {
     visit('/documents/42');
     cy.wait('@document');
-    cy.get('a[href="/ui/persons/2"]').should('contain.text', 'Caver');
+    cy.get('a[href="/ui/persons/2"]').should('have.text', 'Known caver');
+    cy.get('a[href="/ui/persons/2"] img').should('have.attr', 'alt', 'Caver');
     assertIcon('a[href="/ui/persons/2"]', 'caver');
-    cy.get('a[href="/ui/persons/3"]').should('contain.text', 'Author');
+    cy.get('a[href="/ui/persons/3"]').should('have.text', 'Known author');
+    cy.get('a[href="/ui/persons/3"] img').should('have.attr', 'alt', 'Author');
     assertIcon('a[href="/ui/persons/3"]', 'author');
     cy.get('a[href="/ui/persons/4"]').should(
       'have.text',
