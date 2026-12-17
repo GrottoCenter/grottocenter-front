@@ -442,7 +442,7 @@ const entrances = {
     {
       visible: false,
       field: 'cave.name',
-      label: 'Network name',
+      label: 'Network',
       sortable: true,
       render: (name, entrance) => (entrance.cave?.nbEntrances > 1 ? name : null)
     },

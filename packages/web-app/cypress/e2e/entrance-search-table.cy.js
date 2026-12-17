@@ -71,7 +71,7 @@ describe('Entrance search table', () => {
         'Id',
         'Nom',
         'Code ISO',
-        'Nom du réseau',
+        'Réseau',
         'Profondeur',
         'Longueur',
         'Intérêt de la visite',
