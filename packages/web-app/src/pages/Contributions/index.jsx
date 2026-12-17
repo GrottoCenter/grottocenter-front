@@ -3,6 +3,7 @@ import { Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 
 import SearchResults from '@/components/appli/AdvancedSearch/SearchResults';
+import { getStoredRowsPerPage } from '@/components/common/EntityTable';
 import { useUserProperties, startAdvancedSearch } from '../../hooks';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 import AuthChecker from '../../components/appli/AuthChecker';
@@ -21,7 +22,8 @@ const ContributionsPage = () => {
     if (!userId) return;
     startAdvancedSearch({
       entity: 'documents',
-      filter: { creatorId: userId }
+      filter: { creatorId: userId },
+      size: getStoredRowsPerPage()
     });
   }, [userId]);
 
