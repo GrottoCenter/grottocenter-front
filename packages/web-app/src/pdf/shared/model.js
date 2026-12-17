@@ -1,9 +1,6 @@
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import { formatDocumentReference } from '@/utils/documentReference';
-import {
-  getDocumentAuthorLabels,
-  getDocumentAuthorName
-} from '@/utils/documentAuthor';
+import { getDocumentAuthorName } from '@/utils/documentAuthor';
 import { findDocumentPdfUrl, isPdfUrl } from '@/utils/pdfUrl';
 import { getMediaThumbnailSources, isGalleryFile } from '@/utils/mediaUtils';
 import { withBase } from '@/utils/publicUrl';
@@ -86,7 +83,7 @@ export const getPdfAttachments = documents => {
 };
 
 const documentMetadata = (document, intl, origin) => {
-  const authorLabels = getDocumentAuthorLabels(intl.formatMessage);
+  const authorLabels = intl.formatMessage;
   const citation = formatDocumentReference(
     {
       ...document,

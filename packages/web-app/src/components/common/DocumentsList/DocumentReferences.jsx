@@ -15,7 +15,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import DocumentReferenceText from '@/components/common/DocumentReferenceText';
 import { DocumentChildPropTypes } from '@/types/document.type';
 import { formatDocumentReference } from '@/utils/documentReference';
-import { getDocumentAuthorLabels } from '@/utils/documentAuthor';
 
 const MOBILE_REFERENCE_PREVIEW_LIMIT = 5;
 const REFERENCE_PREVIEW_LIMIT = 10;
@@ -53,7 +52,7 @@ const DocumentReferences = ({ documents }) => {
     ? MOBILE_REFERENCE_PREVIEW_LIMIT
     : REFERENCE_PREVIEW_LIMIT;
   const labels = {
-    authorLabels: getDocumentAuthorLabels(formatMessage),
+    authorLabels: formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   };

@@ -6,12 +6,11 @@ import {
   DocumentPropTypes
 } from '@/types/document.type';
 import { formatDocumentReferenceParts } from '@/utils/documentReference';
-import { getDocumentAuthorLabels } from '@/utils/documentAuthor';
 
 const DocumentReferenceText = ({ document }) => {
   const { formatMessage } = useIntl();
   const parts = formatDocumentReferenceParts(document, {
-    authorLabels: getDocumentAuthorLabels(formatMessage),
+    authorLabels: formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   });
