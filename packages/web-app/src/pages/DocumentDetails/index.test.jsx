@@ -280,21 +280,32 @@ describe('document breadcrumbs', () => {
   const getBreadcrumbs = () =>
     within(screen.getByRole('navigation', { name: 'Navigation' }));
 
-  it('links to the journal and issue in order after looking up the issue', () => {
-    useDocument.mockImplementation(id => ({
-      data:
+  it.each([
+    ['the issue lookup succeeds', {}],
+    [
+      'a refetch fails with the issue still cached',
+      { isError: true, isRefetchError: true, error: new Error('Unavailable') }
+    ]
+  ])(
+    'links to the journal and issue in order when %s',
+    (_description, state) => {
+      useDocument.mockImplementation(id =>
         id === issue.id
-          ? { ...issue, parent: collection }
-          : { ...document, parent: issue }
-    }));
-    renderPage();
+          ? { ...state, data: { ...issue, parent: collection } }
+          : { data: { ...document, parent: issue } }
+      );
+      renderPage();
 
-    const [journalLink, issueLink] = getBreadcrumbs().getAllByRole('link');
-    expect(journalLink).toHaveAccessibleName(collection.title);
-    expect(journalLink).toHaveAttribute('href', '/ui/documents/789');
-    expect(issueLink).toHaveAccessibleName(issue.title);
-    expect(issueLink).toHaveAttribute('href', '/ui/documents/456');
-  });
+      expect(useDocument).toHaveBeenCalledWith(issue.id, {
+        skipErrorNotification: true
+      });
+      const [journalLink, issueLink] = getBreadcrumbs().getAllByRole('link');
+      expect(journalLink).toHaveAccessibleName(collection.title);
+      expect(journalLink).toHaveAttribute('href', '/ui/documents/789');
+      expect(issueLink).toHaveAccessibleName(issue.title);
+      expect(issueLink).toHaveAttribute('href', '/ui/documents/456');
+    }
+  );
 
   it('uses an embedded journal without looking up the issue for navigation', () => {
     useDocument.mockReturnValue({
@@ -376,6 +387,9 @@ describe('external PDF fallback', () => {
       }));
       renderPage();
 
+      expect(useDocument).toHaveBeenCalledWith(issue.id, {
+        skipErrorNotification: false
+      });
       expect(screen.getByTestId('pdf-preview')).toHaveAttribute(
         'data-src',
         `${parentUrl}#page=12`

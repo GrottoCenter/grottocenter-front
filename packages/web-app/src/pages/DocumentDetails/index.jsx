@@ -388,7 +388,7 @@ const Document = ({
   const issueId =
     needsIssueLicense || needsIssueForBreadcrumb ? parent?.id : null;
   // The issue detail supplies the collection and, when needed, the PDF license.
-  const { data: issue, isError: isIssueQueryError } = useDocument(issueId, {
+  const { data: issue } = useDocument(issueId, {
     skipErrorNotification: needsIssueForBreadcrumb && !needsIssueLicense
   });
   const isMatchingIssue = hasSameDocumentId(issueId, issue?.id);
@@ -400,7 +400,6 @@ const Document = ({
     embeddedCollection ??
     (needsIssueForBreadcrumb &&
     isMatchingIssue &&
-    !isIssueQueryError &&
     !issue.isDeleted &&
     documentTypeHelpers.isIssue(issue.type)
       ? getCollectionAncestor(issue, documentData.id)
