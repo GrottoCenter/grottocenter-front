@@ -202,7 +202,6 @@ const AuthorsSection = ({ ownWork = false, showHelp = true }) => {
                 <DocumentAuthorLabel
                   author={option}
                   entityType={option._type}
-                  showPersonType={false}
                 />
               }
             />

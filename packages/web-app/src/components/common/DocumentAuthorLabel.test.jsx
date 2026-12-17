@@ -30,12 +30,27 @@ it.each([
       <button type="button">
         <DocumentAuthorLabel
           author={{ nickname: 'mdupont', type, ...fields }}
-          showPersonType={false}
         />
       </button>
     </IntlProvider>
   );
-  expect(screen.getByRole('button')).toHaveTextContent(name);
+  expect(screen.getByRole('button').textContent).toBe(name);
+});
+
+it('preserves organization labels without interpreting their type as a person type', () => {
+  render(
+    <IntlProvider locale="fr" messages={messages}>
+      <button type="button">
+        <DocumentAuthorLabel
+          author={{ name: 'Caving group', type: 'SPELEOLOGY' }}
+          entityType="organizations"
+        />
+      </button>
+    </IntlProvider>
+  );
+  const button = screen.getByRole('button');
+  expect(button.textContent).toBe('Caving group');
+  expect(button).toHaveAccessibleName('Caving group');
 });
 
 it.each([
@@ -48,10 +63,7 @@ it.each([
     render(
       <IntlProvider locale="fr" messages={messages}>
         <button type="button">
-          <DocumentAuthorLabel
-            author={{ nickname: 'Marie Dupont', type }}
-            showPersonType={false}
-          />
+          <DocumentAuthorLabel author={{ nickname: 'Marie Dupont', type }} />
         </button>
       </IntlProvider>
     );

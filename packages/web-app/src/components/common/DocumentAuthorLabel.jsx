@@ -1,5 +1,4 @@
 import PropTypes from 'prop-types';
-import { Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 
 import { getDocumentAuthorName } from '@/utils/documentAuthor';
@@ -16,8 +15,7 @@ const DocumentAuthorLabel = ({
   author,
   entityType = 'persons',
   size = 18,
-  alignToFirstLine = false,
-  showPersonType = true
+  alignToFirstLine = false
 }) => {
   const { formatMessage } = useIntl();
   const isOrganization = entityType === 'organizations';
@@ -35,7 +33,7 @@ const DocumentAuthorLabel = ({
             type={getPersonIconType(author.type)}
             size={size}
             alt={
-              !showPersonType && isPersonType(author.type)
+              isPersonType(author.type)
                 ? formatMessage({ id: getPersonTypeLabelId(author.type) })
                 : ''
             }
@@ -43,14 +41,6 @@ const DocumentAuthorLabel = ({
         )
       }>
       {name}
-      {showPersonType && !isOrganization && isPersonType(author.type) && (
-        <Typography
-          component="span"
-          variant="body2"
-          sx={{ ml: 0.5, opacity: 0.8 }}>
-          ({formatMessage({ id: getPersonTypeLabelId(author.type) })})
-        </Typography>
-      )}
     </IconLabel>
   );
 };
@@ -65,8 +55,7 @@ DocumentAuthorLabel.propTypes = {
   }).isRequired,
   entityType: PropTypes.oneOf(['persons', 'organizations']),
   size: PropTypes.number,
-  alignToFirstLine: PropTypes.bool,
-  showPersonType: PropTypes.bool
+  alignToFirstLine: PropTypes.bool
 };
 
 export default DocumentAuthorLabel;
