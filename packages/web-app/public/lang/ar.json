@@ -1980,6 +1980,8 @@
   "location.error.denied": "تم رفض الوصول إلى الموقع. قم بتفعيله في إعدادات المتصفح.",
   "location.error.timeout": "انتهت مهلة طلب الموقع. يرجى المحاولة مرة أخرى.",
   "location.error.unavailable": "تعذر تحديد موقعك.",
+  "location.tracking.nearby": "الهدف ضمن نطاق الدقة (±{accuracy} م)",
+  "location.tracking.stop": "إيقاف التتبع",
   "Locations": "المواقع",
   "Lock sensitivity": "قفل الحساسية",
   "Log in": "تسجيل الدخول",

@@ -1,7 +1,11 @@
 import React from 'react';
 import { render, act, waitFor } from '@testing-library/react';
 import UserLocationMarker from './UserLocationMarker';
-import { MapLocationProvider, useUserLocation } from './MapLocationContext';
+import {
+  MapLocationProvider,
+  MODE,
+  useUserLocation
+} from './MapLocationContext';
 
 // --- Mocks ---
 
@@ -64,10 +68,10 @@ const setupGeolocation = () => {
 
 // Turns the shared watch on, the way the location control does.
 const Activate = () => {
-  const { enable } = useUserLocation();
+  const { setMode } = useUserLocation();
   React.useEffect(() => {
-    enable();
-  }, [enable]);
+    setMode(MODE.FOLLOW);
+  }, [setMode]);
   return null;
 };
 
@@ -79,9 +83,10 @@ const renderMarker = () =>
     </MapLocationProvider>
   );
 
-const emitPosition = (coords = {}) =>
+const emitPosition = (coords = {}, timestamp = Date.now()) =>
   act(() => {
     watchSuccess({
+      timestamp,
       coords: {
         latitude: 45.111,
         longitude: 5.5244,
@@ -163,18 +168,49 @@ describe('UserLocationMarker', () => {
     expect(cone().style.display).not.toBe('none');
   });
 
-  it('falls back to the GPS course when there is no magnetometer', async () => {
+  it('uses only consistent moving GPS courses when there is no magnetometer', async () => {
     renderMarker();
     await waitFor(() => expect(watchSuccess).toBeDefined());
-    emitPosition({ heading: 42, speed: 1.5 });
+    const now = Date.now();
+    emitPosition({ heading: 90, speed: 1.5 }, now - 3000);
+    expect(cone().style.display).toBe('none');
+    emitPosition({ heading: 359, speed: 1.5 }, now - 2000);
+    expect(cone().style.display).toBe('none');
+    emitPosition({ heading: 1, speed: 1.5 }, now - 1000);
+    expect(cone().style.transform).toBe('rotate(1deg)');
+    expect(cone().style.display).toBe('');
+    emitPosition({ heading: 1, speed: 0.2 }, now);
+    expect(cone().style.display).toBe('none');
+  });
 
-    await waitFor(() => expect(cone().style.transform).toBe('rotate(42deg)'));
+  it('does not use a stationary course and drops a stale compass reading', () => {
+    vi.useFakeTimers();
+    try {
+      renderMarker();
+      emitPosition({ heading: 42, speed: 0 });
+      expect(cone().style.display).toBe('none');
+      emitHeading(45);
+      expect(cone().style.display).toBe('');
+      act(() => vi.advanceTimersByTime(9000));
+      emitHeading(45);
+      act(() => vi.advanceTimersByTime(2000));
+      expect(cone().style.display).toBe('');
+      emitPosition();
+      act(() => vi.advanceTimersByTime(9000));
+      expect(cone().style.display).toBe('none');
+      emitHeading(45);
+      expect(cone().style.display).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('prefers the magnetometer over the GPS course', async () => {
     renderMarker();
     await waitFor(() => expect(watchSuccess).toBeDefined());
+    emitPosition({ heading: 40, speed: 1.5 }, Date.now() - 1000);
     emitPosition({ heading: 42, speed: 1.5 });
+    expect(cone().style.transform).toBe('rotate(42deg)');
     emitHeading(200);
 
     await waitFor(() => expect(cone().style.transform).toBe('rotate(200deg)'));

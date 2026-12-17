@@ -1,9 +1,8 @@
 import { useEffect } from 'react';
 
 // Hold a screen wake lock while `active`. Field navigation is the whole point of
-// the map's location tracking, and the screen locking is precisely what silently
-// kills the geolocation watch — on top of making the map unreadable while
-// walking towards an entrance.
+// the map's location tracking. A screen lock makes the map unreadable and can
+// background the page, where browsers may suspend geolocation updates.
 //
 // Best-effort by design: the API is missing on some browsers and the request can
 // be refused (low battery, no user activation). The browser also releases the

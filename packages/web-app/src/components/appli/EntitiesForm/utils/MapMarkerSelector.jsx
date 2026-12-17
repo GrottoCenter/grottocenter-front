@@ -14,15 +14,14 @@ import { alpha, styled } from '@mui/material/styles';
 import { orange } from '@mui/material/colors';
 import { Box, Typography } from '@mui/material';
 import { ACCURACY_CIRCLE_STYLE } from '@/components/common/Maps/common/userLocationStyle';
-import usePreciseGeolocation from '@/hooks/usePreciseGeolocation';
+import LocateMeControl from '@/components/common/Maps/common/LocateMeControl';
 import useIsFullscreen from '@/components/common/Maps/common/useIsFullscreen';
+import usePreciseGeolocation from '@/hooks/usePreciseGeolocation';
+import { getGeolocationErrorMessageId } from '@/utils/locationTracking';
 import { entranceMarkerIcon } from '../../../../assets/icons';
 import useMarkers from '../../../common/Maps/common/Markers/useMarkers';
 import { EntrancePopup } from '../../../common/Maps/common/Markers/Components';
 import LayersControl from '../../../common/Maps/common/LayersControl';
-import LocateMeControl, {
-  LOCATE_ERRORS
-} from '../../../common/Maps/common/LocateMeControl';
 import GeocodingControl from '../../../common/Maps/common/GeocodingControl';
 import FullscreenControl from '../../../common/Maps/common/FullscreenControl';
 import TileReloader from '../../../common/Maps/common/TileReloader';
@@ -402,11 +401,13 @@ const MapMarkerSelector = ({
   const showAccuracyLegend = Boolean(formAccuracyKey) && hasAccuracyCircle;
   const showNearbyLegend =
     additionalMarkersLabel && additionalPositions.length > 0;
+  const locateErrorMessageId = getGeolocationErrorMessageId(locateError);
+  const hasLocateError = locateErrorMessageId !== null;
   const shouldMergeAccuracyStatus =
-    isFullscreen && showAccuracyLegend && Boolean(deviceFix) && !locateError;
+    isFullscreen && showAccuracyLegend && Boolean(deviceFix) && !hasLocateError;
 
   let statusId = accuracyHint;
-  if (locateError) statusId = LOCATE_ERRORS[locateError];
+  if (hasLocateError) statusId = locateErrorMessageId;
   else if (isAndroid && isFirefox && deviceFix?.accuracy === 100) {
     // The exact device estimate is a hint of Mozilla bug 1946736, not proof.
     // Keep acquiring: a better fix automatically restores the usual status.
@@ -430,7 +431,7 @@ const MapMarkerSelector = ({
       sx={{
         m: 0,
         mt: isFullscreen ? 0 : 0.5,
-        color: locateError ? 'error.main' : 'text.secondary'
+        color: hasLocateError ? 'error.main' : 'text.secondary'
       }}>
       {formatMessage(
         { id: statusId },
@@ -496,7 +497,7 @@ const MapMarkerSelector = ({
             onClick={handleLocateMe}
             loading={locating}
             error={locateError}
-            retry={Boolean(locateError || (hasTimedOut && deviceFix))}
+            retry={hasLocateError || Boolean(hasTimedOut && deviceFix)}
           />
         )}
 

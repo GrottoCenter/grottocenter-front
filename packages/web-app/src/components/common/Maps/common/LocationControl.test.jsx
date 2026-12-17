@@ -1,13 +1,16 @@
 import { render, screen, act, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import LocationControl from './LocationControl';
-import { MapLocationProvider } from './MapLocationContext';
+import * as MapLocationContext from './MapLocationContext';
 import { HEADING_UP_OFFSET_RATIO } from './userLocationStyle';
+
+const { MapLocationProvider, MODE } = MapLocationContext;
 
 // --- Mocks ---
 
 const mapEventHandlers = {};
 const mockMap = {
+  distance: vi.fn(() => 0),
   setBearing: vi.fn(),
   getBearing: vi.fn(() => 0),
   setView: vi.fn(),
@@ -109,9 +112,10 @@ const setupOrientation = () => {
     }));
 };
 
-const emitPosition = (coords = {}) =>
+const emitPosition = (coords = {}, timestamp = Date.now()) =>
   act(() => {
     watchSuccess({
+      timestamp,
       coords: {
         latitude: 45.111,
         longitude: 5.5244,
@@ -140,6 +144,8 @@ const emitHeading = heading =>
 // and the semantic error keys — whose value differs from the id — turn a
 // missing translation into a failure rather than a silent pass.
 const MESSAGES = {
+  'location.acquisition.searching': 'Searching for your position…',
+  'location.tracking.stop': 'Stop tracking',
   'Use my location': 'Use my location',
   'Compass mode': 'Compass mode',
   'Recenter on your location': 'Recenter on your location',
@@ -153,19 +159,19 @@ const MESSAGES = {
   'compass.error.unavailable': 'No compass available on this device.'
 };
 
-const tree = (
+const controlTree = (isFullscreen = true) => (
   <IntlProvider locale="en" messages={MESSAGES}>
     <MapLocationProvider>
-      <LocationControl />
+      {isFullscreen && <LocationControl />}
     </MapLocationProvider>
   </IntlProvider>
 );
 
-const renderControl = () => render(tree);
+const renderControl = () => render(controlTree());
 
-const button = () => screen.getByRole('button');
+const button = () => screen.getByTestId('map-location-control');
 // The north badge joins the stack in compass mode, so read the main control.
-const label = () => screen.getAllByRole('button')[0].getAttribute('aria-label');
+const label = () => button().getAttribute('aria-label');
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -186,6 +192,168 @@ describe('LocationControl', () => {
   it('does not track the position until the user activates it', () => {
     renderControl();
     expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
+  });
+
+  it('switches accuracy on demand and fully stops after a drag', async () => {
+    permissionState = 'granted';
+    renderControl();
+    const geo = navigator.geolocation;
+    expect(geo.watchPosition.mock.calls[0][2].enableHighAccuracy).toBe(false);
+    emitPosition();
+    act(() => button().click());
+    expect(geo.clearWatch).toHaveBeenCalledTimes(1);
+    expect(geo.watchPosition.mock.calls[1][2].enableHighAccuracy).toBe(true);
+    act(() => mapEventHandlers.dragstart());
+    expect(geo.clearWatch).toHaveBeenCalledTimes(1);
+    const lock = await mockWakeLockRequest.mock.results[0].value;
+    act(() => screen.getByTestId('map-location-stop').click());
+    expect(geo.clearWatch).toHaveBeenCalledTimes(2);
+    expect(lock.release).toHaveBeenCalledTimes(1);
+    expect(label()).toBe('Use my location');
+    expect(screen.queryByTestId('map-location-stop')).not.toBeInTheDocument();
+  });
+
+  it('stops on permission revocation without waiting for a GPS error', () => {
+    permissionState = 'granted';
+    const view = renderControl();
+    emitPosition();
+    permissionState = 'denied';
+    view.rerender(controlTree());
+    expect(navigator.geolocation.clearWatch).toHaveBeenCalledTimes(1);
+    expect(label()).toBe('Use my location');
+  });
+
+  it('releases the screen when a grant expires and allows a new tap at prompt', async () => {
+    permissionState = 'granted';
+    const view = renderControl();
+    act(() => button().click());
+    emitPosition();
+    const lock = await mockWakeLockRequest.mock.results[0].value;
+    permissionState = 'prompt';
+    view.rerender(controlTree());
+    expect(lock.release).toHaveBeenCalledOnce();
+    expect(navigator.geolocation.clearWatch).toHaveBeenCalledTimes(2);
+    expect(label()).toBe('Use my location');
+    act(() => button().click());
+    expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(3);
+    expect(mockWakeLockRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('auto-starts on entering fullscreen under Strict Mode with a known grant', () => {
+    permissionState = 'granted';
+    const view = render(controlTree(false), { reactStrictMode: true });
+    expect(navigator.geolocation.watchPosition).not.toHaveBeenCalled();
+    view.rerender(controlTree(true));
+    expect(label()).toBe('Recenter on your location');
+    expect(navigator.geolocation.watchPosition).toHaveBeenCalledOnce();
+    view.rerender(controlTree(false));
+    expect(navigator.geolocation.clearWatch).toHaveBeenCalledOnce();
+  });
+
+  it('recovers without leaving compass mode or asking for a retry', () => {
+    vi.useFakeTimers();
+    try {
+      permissionState = 'granted';
+      renderControl();
+      act(() => button().click());
+      emitPosition();
+      emitHeading(90);
+      act(() => button().click());
+      expect(label()).toBe('Reset to north');
+      act(() => vi.advanceTimersByTime(16000));
+      expect(
+        screen.queryByTestId('map-location-status')
+      ).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(23000));
+      expect(
+        screen.queryByTestId('map-location-status')
+      ).not.toBeInTheDocument();
+      expect(label()).toBe('Reset to north');
+      expect(button()).toHaveAccessibleDescription(
+        MESSAGES['location.acquisition.searching']
+      );
+      expect(navigator.geolocation.watchPosition).toHaveBeenCalledTimes(3);
+      mockMap.setView.mockClear();
+      emitPosition({ latitude: 45.1111 });
+      expect(mockMap.setView).toHaveBeenCalled();
+      expect(label()).toBe('Reset to north');
+      expect(mockWakeLockRequest).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not count hidden time against the initial compass timeout', () => {
+    vi.useFakeTimers();
+    const hidden = vi.spyOn(document, 'hidden', 'get');
+    const setHidden = value => {
+      hidden.mockReturnValue(value);
+      act(() => document.dispatchEvent(new Event('visibilitychange')));
+    };
+    try {
+      renderControl();
+      act(() => button().click());
+      emitPosition();
+      setHidden(true);
+      act(() => vi.advanceTimersByTime(5000));
+      setHidden(false);
+      emitHeading(45);
+      expect(label()).toBe('Compass mode');
+      act(() => button().click());
+      expect(mockMap.setBearing).toHaveBeenLastCalledWith(-45);
+      setHidden(true);
+      setHidden(false);
+      act(() => vi.advanceTimersByTime(5000));
+      emitHeading(90);
+      expect(mockMap.setBearing).toHaveBeenLastCalledWith(-90);
+    } finally {
+      hidden.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it('requests iOS orientation only on the compass tap and keeps following on refusal', async () => {
+    const requestPermission = vi.fn().mockResolvedValue('denied');
+    vi.stubGlobal('DeviceOrientationEvent', { requestPermission });
+    try {
+      renderControl();
+      act(() => button().click());
+      emitPosition();
+      expect(requestPermission).not.toHaveBeenCalled();
+      await act(async () => button().click());
+      expect(requestPermission).toHaveBeenCalledTimes(1);
+      expect(label()).toBe('Recenter on your location');
+      expect(navigator.geolocation.clearWatch).not.toHaveBeenCalled();
+      expect(mockOnError).toHaveBeenCalledWith(
+        MESSAGES['compass.error.denied']
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('ignores a late iOS compass grant after stopping navigation', async () => {
+    const { promise, resolve } = Promise.withResolvers();
+    vi.stubGlobal('DeviceOrientationEvent', {
+      requestPermission: () => promise
+    });
+    const listen = vi.spyOn(window, 'addEventListener');
+    try {
+      renderControl();
+      act(() => button().click());
+      emitPosition();
+      act(() => button().click());
+      act(() => screen.getByTestId('map-location-stop').click());
+      await act(async () => resolve('granted'));
+      expect(listen).not.toHaveBeenCalledWith(
+        'deviceorientationabsolute',
+        expect.any(Function),
+        true
+      );
+    } finally {
+      listen.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('starts a single high-accuracy watch on activation', async () => {
@@ -219,6 +387,10 @@ describe('LocationControl', () => {
     await waitFor(() => expect(mockMap.setView).toHaveBeenCalled());
 
     const callsAfterFirstFix = mockMap.setView.mock.calls.length;
+    mockMap.latLngToContainerPoint.mockReturnValueOnce({ x: 401, y: 300 });
+    emitPosition({ latitude: 45.111001 });
+    expect(mockMap.setView).toHaveBeenCalledTimes(callsAfterFirstFix);
+    mockMap.latLngToContainerPoint.mockReturnValueOnce({ x: 440, y: 310 });
     emitPosition({ latitude: 45.2, longitude: 5.6 });
 
     await waitFor(() =>
@@ -226,6 +398,22 @@ describe('LocationControl', () => {
         callsAfterFirstFix
       )
     );
+  });
+
+  it('waits for confirmation before following a large isolated jump', () => {
+    renderControl();
+    act(() => button().click());
+    const now = Date.now();
+    emitPosition({}, now - 2000);
+    mockMap.setView.mockClear();
+    mockMap.distance.mockReturnValueOnce(900);
+    emitPosition({ latitude: 45.119 }, now - 1000);
+    expect(mockMap.setView).not.toHaveBeenCalled();
+    mockMap.latLngToContainerPoint.mockReturnValueOnce({ x: 900, y: 300 });
+    emitPosition({ latitude: 45.119 }, now - 1000);
+    expect(mockMap.setView).not.toHaveBeenCalled();
+    emitPosition({ latitude: 45.11901 }, now);
+    expect(mockMap.setView).toHaveBeenCalledOnce();
   });
 
   it('centers the user (no offset) while north-up', async () => {
@@ -276,9 +464,7 @@ describe('LocationControl', () => {
     await waitFor(() => expect(mockMap.setBearing).toHaveBeenCalledWith(-90));
 
     // The round north badge now appears (top-right) to exit compass mode.
-    const buttons = screen.getAllByRole('button');
-    expect(buttons).toHaveLength(2);
-    act(() => buttons[1].click());
+    act(() => screen.getByTestId('map-north-reset').click());
     await waitFor(() => expect(mockMap.setBearing).toHaveBeenCalledWith(0));
   });
 
@@ -291,16 +477,16 @@ describe('LocationControl', () => {
     act(() => button().click()); // → compass
     emitHeading(90);
     await waitFor(() => expect(mockMap.setBearing).toHaveBeenCalledWith(-90));
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByTestId('map-north-reset')).toBeInTheDocument();
 
     // The map already recenters on every fix in compass mode, so the main
     // button closes the cycle instead: back to north-up follow, north button
     // gone — same outcome as tapping the north button itself.
     mockMap.setBearing.mockClear();
-    act(() => screen.getAllByRole('button')[0].click());
+    act(() => button().click());
 
     await waitFor(() => expect(mockMap.setBearing).toHaveBeenCalledWith(0));
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryByTestId('map-north-reset')).not.toBeInTheDocument();
   });
 
   it('straightens the map before recentering when leaving compass mode', async () => {
@@ -315,7 +501,7 @@ describe('LocationControl', () => {
 
     mockMap.setBearing.mockClear();
     mockMap.setView.mockClear();
-    act(() => screen.getAllByRole('button')[0].click()); // → follow
+    act(() => button().click()); // → follow
     await waitFor(() => expect(mockMap.setBearing).toHaveBeenCalledWith(0));
 
     // The recenter target comes from the map's rotation-aware container
@@ -331,24 +517,20 @@ describe('LocationControl', () => {
 
   it('shows a distinct button state for each of the four modes', async () => {
     renderControl();
-    // The north button joins the stack in compass mode, so always read the
-    // main one: it is the first control rendered.
-    const mainButton = () => screen.getAllByRole('button')[0];
-    const labelOf = () => mainButton().getAttribute('aria-label');
 
-    expect(labelOf()).toBe('Use my location'); // off
-    act(() => mainButton().click());
+    expect(label()).toBe('Use my location'); // off
+    act(() => button().click());
     await waitFor(() => expect(watchSuccess).toBeDefined());
     emitPosition();
     emitHeading(90);
-    await waitFor(() => expect(labelOf()).toBe('Compass mode')); // follow
+    await waitFor(() => expect(label()).toBe('Compass mode')); // follow
 
-    act(() => mainButton().click());
-    await waitFor(() => expect(labelOf()).toBe('Reset to north')); // compass
+    act(() => button().click());
+    await waitFor(() => expect(label()).toBe('Reset to north')); // compass
 
     act(() => mapEventHandlers.dragstart());
     await waitFor(
-      () => expect(labelOf()).toBe('Recenter on your location') // located
+      () => expect(label()).toBe('Recenter on your location') // located
     );
   });
 
@@ -392,7 +574,7 @@ describe('LocationControl', () => {
     });
     expect(mockMap.setBearing).not.toHaveBeenCalled();
     // The bearing stays where it was; the north button remains to straighten it.
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.getByTestId('map-north-reset')).toBeInTheDocument();
   });
 
   it('settles the needle on north instead of unwinding a full turn', async () => {
@@ -407,7 +589,7 @@ describe('LocationControl', () => {
 
     // Freeze the rotation so the north badge stays up while we tap it.
     act(() => mapEventHandlers.followdetach());
-    const northButton = () => screen.getAllByRole('button')[1];
+    const northButton = () => screen.getByTestId('map-north-reset');
     // The needle carries the unwrapped bearing, not a value wrapped to [0, 360).
     expect(northButton().querySelector('svg').style.transform).toBe(
       'rotate(-90deg)'
@@ -416,7 +598,9 @@ describe('LocationControl', () => {
     // Straightening must reach north the short way: assigning 0 outright would
     // have animated -90° → 0° here, but +270° once the user had turned around.
     act(() => northButton().click());
-    await waitFor(() => expect(screen.getAllByRole('button')).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.queryByTestId('map-north-reset')).not.toBeInTheDocument()
+    );
   });
 
   it('detaches following when the user drags the map', async () => {
@@ -438,6 +622,80 @@ describe('LocationControl', () => {
     expect(mockMap.setView.mock.calls.length).toBe(callsAfterDrag);
   });
 
+  it('keeps waiting after a timeout without asking for manual action', () => {
+    renderControl();
+    act(() => button().click());
+    act(() => watchError({ code: 3 }));
+    expect(mockOnError).not.toHaveBeenCalled();
+    expect(label()).toBe(MESSAGES['location.acquisition.searching']);
+    emitPosition();
+    expect(mockMap.setView).toHaveBeenCalled();
+  });
+
+  it('does not rotate when the user taps while the first fix is unavailable', () => {
+    renderControl();
+    act(() => button().click());
+    act(() => watchError({ code: 2 }));
+    emitHeading(45);
+    mockMap.setBearing.mockClear();
+
+    expect(label()).toBe(MESSAGES['location.error.unavailable']);
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    act(() => button().click());
+    expect(mockMap.setBearing).not.toHaveBeenCalled();
+    expect(navigator.geolocation.watchPosition).toHaveBeenCalledOnce();
+
+    emitPosition();
+    expect(button()).not.toHaveAttribute('aria-disabled');
+    expect(label()).toBe('Compass mode');
+    expect(mockMap.setView).toHaveBeenCalled();
+  });
+
+  it('lets the user stop tracking while the first fix is pending', async () => {
+    renderControl();
+    act(() => button().click());
+    const lock = await mockWakeLockRequest.mock.results[0].value;
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('progressbar', { hidden: true })).toBeVisible();
+
+    act(() => screen.getByRole('button', { name: 'Stop tracking' }).click());
+    expect(navigator.geolocation.clearWatch).toHaveBeenCalledOnce();
+    expect(lock.release).toHaveBeenCalledOnce();
+    expect(label()).toBe('Use my location');
+  });
+
+  it('reports a denied permission on tap while Follow is waiting for a fix', () => {
+    const setMode = vi.fn();
+    // Hold the Follow state so the click can be tested independently of the
+    // revocation effect, which normally switches tracking off immediately.
+    const userLocation = vi
+      .spyOn(MapLocationContext, 'useUserLocation')
+      .mockReturnValue({
+        hasLocation: false,
+        isFresh: false,
+        isNavigating: true,
+        mode: MODE.FOLLOW,
+        permission: 'denied',
+        permissionRevoked: true,
+        setMode
+      });
+
+    try {
+      renderControl();
+      expect(button()).toHaveAttribute('aria-disabled', 'true');
+      setMode.mockClear();
+
+      act(() => button().click());
+
+      expect(mockOnError).toHaveBeenCalledExactlyOnceWith(
+        MESSAGES['location.error.denied']
+      );
+      expect(setMode).not.toHaveBeenCalled();
+    } finally {
+      userLocation.mockRestore();
+    }
+  });
+
   it('reports a denied permission instead of failing silently', async () => {
     renderControl();
     act(() => button().click());
@@ -446,6 +704,18 @@ describe('LocationControl', () => {
     act(() => watchError({ code: 1 }));
 
     await waitFor(() => expect(mockOnError).toHaveBeenCalledTimes(1));
+  });
+
+  it.each([0, 42])('reports unknown geolocation error code %s', async code => {
+    renderControl();
+    act(() => button().click());
+    await waitFor(() => expect(watchError).toBeDefined());
+
+    act(() => watchError({ code }));
+
+    const message = MESSAGES['location.error.unavailable'];
+    await waitFor(() => expect(mockOnError).toHaveBeenCalledWith(message));
+    expect(label()).toBe(message);
   });
 
   it('re-notifies and drops back to off when the user retries after a denial', async () => {
@@ -496,7 +766,7 @@ describe('LocationControl', () => {
       await waitFor(() => expect(mockWakeLockRequest).toHaveBeenCalled());
     });
 
-    it('zooms in and asks for the compass on the first tap after an auto-start', async () => {
+    it('zooms in and switches to high accuracy on the first tap after an auto-start', async () => {
       permissionState = 'granted';
       renderControl();
       await waitFor(() => expect(watchSuccess).toBeDefined());
@@ -541,7 +811,7 @@ describe('LocationControl', () => {
       // must have closed the auto-start, or the arriving 'granted' would pull
       // FOLLOW back down to LOCATED and undo it.
       permissionState = 'granted';
-      act(() => view.rerender(tree));
+      view.rerender(controlTree());
 
       expect(label()).toBe('Compass mode');
     });

@@ -1980,6 +1980,8 @@
   "location.error.denied": "Accesul la locație a fost refuzat. Activați-l în setările browserului.",
   "location.error.timeout": "Solicitarea de localizare a expirat. Vă rugăm să încercați din nou.",
   "location.error.unavailable": "Poziția dvs. nu a putut fi determinată.",
+  "location.tracking.nearby": "Ținta se află în raza de precizie (±{accuracy} m)",
+  "location.tracking.stop": "Oprește urmărirea",
   "Locations": "Localizări",
   "Lock sensitivity": "Blochează sensibilitatea",
   "Log in": "Autentificare",

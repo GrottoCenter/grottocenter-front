@@ -1980,6 +1980,8 @@
   "location.error.denied": "Acesso à localização negado. Ative-o nas configurações do seu navegador.",
   "location.error.timeout": "Solicitação de localização expirou. Por favor, tente novamente.",
   "location.error.unavailable": "Sua posição não pôde ser determinada.",
+  "location.tracking.nearby": "Destino dentro do raio de precisão (±{accuracy} m)",
+  "location.tracking.stop": "Parar o seguimento",
   "Locations": "Localizações",
   "Lock sensitivity": "Bloquear a sensibilidade",
   "Log in": "Entrar",

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { CLOCK_TOLERANCE_MS, isValidPosition } from '@/utils/locationTracking';
 
 const TARGET_ACCURACY_METERS = 3;
 const ACQUISITION_TIMEOUT_MS = 60000;
 
 // Placement needs a bounded acquisition that keeps the best fix, unlike
-// useGeolocation's ongoing navigation watch, which follows every new position.
+// useLocationTracking's navigation watch, which follows every new position.
 // Start directly from the button's gesture so temporary permissions work too.
 const usePreciseGeolocation = () => {
   const [isLocating, setIsLocating] = useState(false);
@@ -44,6 +45,8 @@ const usePreciseGeolocation = () => {
       setIsLocating(true);
       const session = {
         geolocation,
+        startedAt: Date.now(),
+        lastReading: null,
         watchId: null,
         timerId: null,
         bestAccuracy: null,
@@ -60,8 +63,28 @@ const usePreciseGeolocation = () => {
       session.watchId = geolocation.watchPosition(
         position => {
           if (sessionRef.current !== session) return;
+          if (!isValidPosition(position)) return;
+          const { timestamp } = position;
+          const previous = session.lastReading;
+          const receivedAt = performance.now();
+          // A pre-survey timestamp can be a cache replay or a slow provider
+          // clock. Require a second distinct reading advancing at the pace
+          // of receipt time before using a reading from that clock.
+          const predatesSurvey =
+            timestamp < session.startedAt - CLOCK_TOLERANCE_MS;
+          if (predatesSurvey && previous && timestamp <= previous.timestamp)
+            return;
+          session.lastReading = { timestamp, receivedAt };
+          if (predatesSurvey) {
+            if (!previous) return;
+            const elapsed = receivedAt - previous.receivedAt;
+            if (
+              Math.abs(timestamp - previous.timestamp - elapsed) >
+              CLOCK_TOLERANCE_MS
+            )
+              return;
+          }
           const { accuracy } = position.coords;
-          if (!Number.isFinite(accuracy) || accuracy < 0) return;
           if (
             session.bestAccuracy !== null &&
             accuracy >= session.bestAccuracy

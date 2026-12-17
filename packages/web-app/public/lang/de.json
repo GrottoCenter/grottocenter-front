@@ -1980,6 +1980,8 @@
   "location.error.denied": "Standortzugriff verweigert. Aktivieren Sie ihn in den Browsereinstellungen.",
   "location.error.timeout": "Standortanfrage abgelaufen. Bitte versuchen Sie es erneut.",
   "location.error.unavailable": "Ihr Standort konnte nicht ermittelt werden.",
+  "location.tracking.nearby": "Ziel im Genauigkeitsradius (±{accuracy} m)",
+  "location.tracking.stop": "Standortverfolgung beenden",
   "Locations": "Standorte",
   "Lock sensitivity": "Sensibilität sperren",
   "Log in": "Anmelden",

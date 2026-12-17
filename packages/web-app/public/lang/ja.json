@@ -1980,6 +1980,8 @@
   "location.error.denied": "位置情報へのアクセスが拒否されました。ブラウザの設定で有効にしてください。",
   "location.error.timeout": "位置情報のリクエストがタイムアウトしました。もう一度お試しください。",
   "location.error.unavailable": "現在地を特定できませんでした。",
+  "location.tracking.nearby": "目的地は誤差範囲内です（±{accuracy} m）",
+  "location.tracking.stop": "追跡を停止",
   "Locations": "場所",
   "Lock sensitivity": "感度をロック",
   "Log in": "ログイン",

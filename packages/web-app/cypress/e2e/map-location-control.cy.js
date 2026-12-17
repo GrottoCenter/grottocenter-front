@@ -13,7 +13,7 @@ const USER = { latitude: 45.111, longitude: 5.5244, accuracy: 15 };
 
 // Stub navigator.geolocation before the app boots so the control's watch gets a
 // deterministic position, and expose a setter to simulate the user moving.
-const stubGeolocation = (win, permission) => {
+const stubGeolocation = (win, permission, initialAge) => {
   // The app checks Permissions API state before starting a watch. Stubbing
   // coordinates alone still lets the headless browser deny that activation
   // or auto-start tracking before the first tap.
@@ -31,13 +31,16 @@ const stubGeolocation = (win, permission) => {
     )
     .as('queryPermission');
   const listeners = new Set();
-  const makePosition = ({ latitude, longitude, accuracy }) => ({
+  const makePosition = (
+    { latitude, longitude, accuracy },
+    timestamp = win.Date.now()
+  ) => ({
     coords: { latitude, longitude, accuracy, heading: null, speed: null },
-    timestamp: Date.now()
+    timestamp
   });
 
-  win.__emitPosition = coords => {
-    listeners.forEach(cb => cb(makePosition(coords)));
+  win.__emitPosition = (coords, timestamp) => {
+    listeners.forEach(cb => cb(makePosition(coords, timestamp)));
   };
 
   Object.defineProperty(win.navigator, 'geolocation', {
@@ -50,7 +53,8 @@ const stubGeolocation = (win, permission) => {
         win.setTimeout(() => {
           permissionStatus.state = 'granted';
           permissionStatus.dispatchEvent(new win.Event('change'));
-          success(makePosition(USER));
+          success(makePosition(USER, win.Date.now() - initialAge));
+          initialAge = 0;
         }, 30);
         return 1;
       },
@@ -86,16 +90,36 @@ const stubOrientation = win => {
   });
 };
 
-const visitMap = ({ permission = 'prompt' } = {}) => {
+const visitMap = ({
+  permission = 'prompt',
+  path = '/map',
+  initialAge = 0,
+  waypoint
+} = {}) => {
   // The map triggers bulk-coordinate fetches on every pan/zoom. The suite
   // under test is the location/orientation control, not the map data — mock
   // the API out so CI doesn't hit the production bulk-coordinate endpoint
   // repeatedly per run (see issue #1554).
   cy.mockApiCatchAll();
-  cy.visit('/map', {
+  cy.visit(path, {
     onBeforeLoad: win => {
       win.localStorage.setItem('selectedLanguage', 'en');
-      stubGeolocation(win, permission);
+      if (waypoint) {
+        // The global map offers waypoint navigation on touch screens only.
+        const matchMedia = win.matchMedia.bind(win);
+        cy.stub(win, 'matchMedia').callsFake(query => {
+          const result = matchMedia(query);
+          if (query === '(pointer: coarse)') {
+            Object.defineProperty(result, 'matches', { value: true });
+          }
+          return result;
+        });
+        win.localStorage.setItem(
+          'grottocenter_waypoint',
+          JSON.stringify(waypoint)
+        );
+      }
+      stubGeolocation(win, permission, initialAge);
       stubOrientation(win);
     }
   });
@@ -184,6 +208,65 @@ describe('Map location control', () => {
       'Recenter on your location'
     );
     northReset().should('not.exist');
+  });
+
+  it('does not move the blue dot backwards when an older fix arrives', () => {
+    visitMap({ permission: 'granted', path: '/map/45.111,5.5244,16' });
+    userDot().should('be.visible');
+    userDot()
+      .parent()
+      .invoke('attr', 'style')
+      .then(initialStyle => {
+        cy.window().then(win => {
+          win.__emitPosition(
+            { ...USER, latitude: 45.112 },
+            win.Date.now() + 1000
+          );
+        });
+        userDot().parent().should('not.have.attr', 'style', initialStyle);
+      });
+    userDot()
+      .parent()
+      .invoke('attr', 'style')
+      .then(currentStyle => {
+        cy.window().then(win => {
+          win.__emitPosition(USER, win.Date.now() - 60000);
+          // Wait for React and Leaflet to consume the callback before asserting
+          // unchanged DOM, rather than passing before a backwards move renders.
+          return new win.Promise(resolve => {
+            win.requestAnimationFrame(() => win.requestAnimationFrame(resolve));
+          });
+        });
+        userDot().parent().should('have.attr', 'style', currentStyle);
+      });
+  });
+
+  it('recovers guidance automatically from an old fix and stops on demand', () => {
+    visitMap({
+      path: '/map/45.111,5.5244,16',
+      initialAge: 600000,
+      waypoint: { lat: 45.112, lng: 5.5244 }
+    });
+    cy.clock(Date.now(), ['Date', 'setInterval', 'clearInterval']);
+    locationButton().click();
+    userDot().parent().should('have.attr', 'data-stale', 'true');
+    cy.get('[data-testid="map-location-status"]').should('not.exist');
+    cy.get('[data-testid="waypoint-guidance"]').should('not.exist');
+    locationButton()
+      .should('have.attr', 'aria-label', 'Searching for your position…')
+      .and('have.attr', 'aria-disabled', 'true');
+    cy.tick(1000);
+    userDot().parent().should('have.attr', 'data-stale', 'false');
+    locationButton().should('not.have.attr', 'aria-disabled');
+    cy.get('[data-testid="waypoint-guidance"]').should('contain.text', '111 m');
+    cy.window().then(win => win.__emitPosition({ ...USER, accuracy: 130 }));
+    cy.get('[data-testid="waypoint-guidance"]')
+      .should('contain.text', '±130 m')
+      .and('not.contain.text', '0° N');
+    cy.get('[data-testid="map-location-stop"]').click();
+    userDot().should('not.exist');
+    cy.get('[data-testid="waypoint-guidance"]').should('not.exist');
+    locationButton().should('have.attr', 'aria-label', 'Use my location');
   });
 
   it('does not start a watch when location permission is denied', () => {

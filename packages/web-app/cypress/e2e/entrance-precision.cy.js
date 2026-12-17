@@ -318,6 +318,26 @@ describe('Entrance accuracy', () => {
     inputByLabel('Longitude').should('have.value', '5');
   });
 
+  it('explains an unknown geolocation error and offers a retry', () => {
+    const message = 'Your position could not be determined.';
+    visitForm('/entrances/1/edit');
+    cy.clock().as('surveyClock');
+    cy.get('[data-testid="locate-me"]').click();
+    cy.get('@watchPosition').then(watchPosition => {
+      const [, onError] = watchPosition.lastCall.args;
+      onError({ code: 0 });
+    });
+    cy.tick(60000);
+    cy.get('@surveyClock').then(clock => clock.restore());
+
+    cy.get('[data-testid="location-status"]').should('have.text', message);
+    cy.get('[data-testid="locate-me"]')
+      .should('have.attr', 'aria-label', 'Try again')
+      .trigger('mouseover');
+    cy.get('[role="tooltip"]').should('have.text', message);
+    accuracyInput().should('have.value', '12');
+  });
+
   it('groups the coordinate system and accuracy beside coordinates on mobile', () => {
     cy.viewport(375, 812);
     visitForm('/entrances/1/edit');
@@ -416,7 +436,13 @@ describe('Entrance accuracy', () => {
   it('keeps GPS and its status working when entering and leaving fullscreen', () => {
     cy.viewport(375, 812);
     visitForm('/entrances/1/edit', {
-      positions: [{ ...POSITION, accuracy: 100 }],
+      positions: [
+        [
+          { ...POSITION, accuracy: 100 },
+          { ...POSITION, accuracy: 25 },
+          { ...POSITION, accuracy: 3 }
+        ]
+      ],
       usePseudoFullscreen: true
     });
     cy.clock();
@@ -458,12 +484,7 @@ describe('Entrance accuracy', () => {
           .invoke('text')
           .should('eq', text);
       });
-    cy.get('@watchPosition').then(watchPosition => {
-      watchPosition.firstCall.args[0]({
-        coords: { ...POSITION, accuracy: 25 },
-        timestamp: Date.now()
-      });
-    });
+    emitLocation();
     cy.get('[data-testid="location-status"]').should('contain.text', '±25 m');
     cy.tick(1000);
     cy.get('[role="button"][aria-label="Exit Full Screen"]').click();
@@ -473,12 +494,7 @@ describe('Entrance accuracy', () => {
       .should('not.exist');
     cy.get('[data-testid="location-status"]').should('be.visible');
     cy.get('@clearWatch').should('not.have.been.called');
-    cy.get('@watchPosition').then(watchPosition => {
-      watchPosition.firstCall.args[0]({
-        coords: { ...POSITION, accuracy: 3 },
-        timestamp: Date.now()
-      });
-    });
+    emitLocation();
     accuracyInput().should('have.value', '3');
     inputByLabel('Latitude').should('have.value', '45.125000');
     cy.get('@clearWatch').should('have.been.calledOnce');

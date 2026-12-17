@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { computeHeading } from '../utils/compass';
+import { computeHeading, shortestAngleDelta } from '../utils/compass';
 
 // Hard rate limit (ms) between two heading updates, plus the minimum angular
 // change (degrees) required to emit a new value. The sensor fires at ~60Hz;
@@ -11,6 +11,7 @@ const MIN_DELTA_DEG = 2;
 // the device has no usable compass (e.g. a desktop that exposes the API but has
 // no sensor) and surface an 'unavailable' error instead of silently doing nothing.
 const NO_DATA_TIMEOUT_MS = 2500;
+const HEADING_EXPIRY_MS = 10000;
 
 // The compass only makes sense on a device with an orientation sensor: a phone
 // or tablet. Desktops expose DeviceOrientationEvent but never fire it, so we
@@ -51,108 +52,117 @@ const useDeviceOrientation = () => {
   // null | 'denied' | 'unavailable'
   const [error, setError] = useState(null);
 
-  const lastEmitRef = useRef(0);
-  const lastHeadingRef = useRef(null);
-  const noDataTimerRef = useRef(null);
-  const mountedRef = useRef(true);
-
-  const clearNoDataTimer = useCallback(() => {
-    if (noDataTimerRef.current) {
-      clearTimeout(noDataTimerRef.current);
-      noDataTimerRef.current = null;
-    }
+  const sessionRef = useRef(0);
+  const unsubscribe = useRef(null);
+  const disconnect = useCallback(() => {
+    sessionRef.current += 1;
+    unsubscribe.current?.();
+    unsubscribe.current = null;
   }, []);
 
-  const handleOrientation = useCallback(
-    event => {
-      const nextHeading = computeHeading(event, getScreenAngle());
-      if (nextHeading === null) return;
-
-      // First real reading: the device has a working compass.
-      clearNoDataTimer();
-
-      // Hard rate cap first: never emit more than once per THROTTLE_MS,
-      // whatever the sensor frequency.
-      const now = Date.now();
-      if (now - lastEmitRef.current < THROTTLE_MS) return;
-
-      // Then drop sub-threshold jitter to avoid needless redraws.
-      const previous = lastHeadingRef.current;
-      const delta =
-        previous === null
-          ? MIN_DELTA_DEG
-          : Math.abs(((nextHeading - previous + 540) % 360) - 180);
-      if (delta < MIN_DELTA_DEG) return;
-
-      lastEmitRef.current = now;
-      lastHeadingRef.current = nextHeading;
-      setHeading(Math.round(nextHeading));
-    },
-    [clearNoDataTimer]
-  );
-
-  const removeListeners = useCallback(() => {
-    window.removeEventListener(
-      'deviceorientationabsolute',
-      handleOrientation,
-      true
-    );
-    window.removeEventListener('deviceorientation', handleOrientation, true);
-  }, [handleOrientation]);
+  useEffect(() => disconnect, [disconnect]);
 
   const stop = useCallback(() => {
-    clearNoDataTimer();
-    removeListeners();
+    disconnect();
     setError(null);
     setHeading(null);
-    lastHeadingRef.current = null;
-    // Reset the throttle clock so a quick off→on toggle isn't rate-limited.
-    lastEmitRef.current = 0;
-  }, [clearNoDataTimer, removeListeners]);
+  }, [disconnect]);
 
   const start = useCallback(async () => {
     if (!isSupported) return false;
-    setError(null);
+    stop();
+    const session = sessionRef.current;
     if (needsPermissionRequest()) {
       try {
         const result = await DeviceOrientationEvent.requestPermission();
+        if (sessionRef.current !== session) return false;
         if (result !== 'granted') {
           setError('denied');
           return false;
         }
       } catch {
-        setError('denied');
+        if (sessionRef.current === session) setError('denied');
         return false;
       }
     }
-    // The component may have unmounted while awaiting the permission prompt.
-    if (!mountedRef.current) return false;
+
+    let lastHeading = null;
+    let lastEmit = 0;
+    let lastReading = null;
+    let hasSensor = false;
+    let timer;
+
+    // One timeout per session. A steady stream of sensor events updates
+    // lastReading without creating a new timer at sensor frequency.
+    const checkHeading = () => {
+      if (document.hidden) return;
+      if (lastReading === null) {
+        disconnect();
+        setError('unavailable');
+        return;
+      }
+      const remaining = HEADING_EXPIRY_MS - (performance.now() - lastReading);
+      if (remaining > 0) {
+        timer = setTimeout(checkHeading, remaining);
+        return;
+      }
+      lastHeading = null;
+      lastReading = null;
+      setHeading(null);
+    };
+
+    const handleOrientation = event => {
+      if (document.hidden) return;
+      const next = computeHeading(event, getScreenAngle());
+      if (!Number.isFinite(next)) return;
+      const now = performance.now();
+      if (lastReading === null) {
+        hasSensor = true;
+        clearTimeout(timer);
+        timer = setTimeout(checkHeading, HEADING_EXPIRY_MS);
+      }
+      lastReading = now;
+      if (
+        lastHeading !== null &&
+        (now - lastEmit < THROTTLE_MS ||
+          Math.abs(shortestAngleDelta(lastHeading, next)) < MIN_DELTA_DEG)
+      )
+        return;
+      lastEmit = now;
+      lastHeading = next;
+      setHeading(Math.round(next));
+    };
+
+    const onVisibility = () => {
+      clearTimeout(timer);
+      lastHeading = null;
+      setHeading(null);
+      if (document.hidden) return;
+      // Only test for a missing sensor if it has never delivered a reading.
+      // Keep listening to a known sensor even after a long interruption.
+      if (!hasSensor) timer = setTimeout(checkHeading, NO_DATA_TIMEOUT_MS);
+      lastReading = null;
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener(
       'deviceorientationabsolute',
       handleOrientation,
       true
     );
     window.addEventListener('deviceorientation', handleOrientation, true);
-    // Surface a clear error if no reading ever comes (device without a sensor).
-    clearNoDataTimer();
-    noDataTimerRef.current = setTimeout(() => {
-      removeListeners();
-      setError('unavailable');
-    }, NO_DATA_TIMEOUT_MS);
-    return true;
-  }, [isSupported, handleOrientation, clearNoDataTimer, removeListeners]);
-
-  // Safety net: always detach listeners / timers when the consumer unmounts.
-  // Set mountedRef true in the effect body so StrictMode's mount→cleanup→mount
-  // cycle (dev) restores it — otherwise start() would think we are unmounted.
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-      clearNoDataTimer();
-      removeListeners();
+    unsubscribe.current = () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener(
+        'deviceorientationabsolute',
+        handleOrientation,
+        true
+      );
+      window.removeEventListener('deviceorientation', handleOrientation, true);
     };
-  }, [clearNoDataTimer, removeListeners]);
+    onVisibility();
+    return true;
+  }, [isSupported, stop, disconnect]);
 
   // needsPermissionRequest() is a pure feature detect (iOS gate) — stable for
   // the life of the tab, safe to compute once.
