@@ -48,7 +48,9 @@ import {
   DOCUMENT_TYPE_ICONS,
   DOCUMENT_TYPE_FALLBACK_ICON,
   DocumentTypes,
-  documentTypeHelpers
+  documentTypeHelpers,
+  getDocumentTypeIcon,
+  hasSameDocumentId
 } from '../../utils/documentTypeHelpers';
 import {
   DetailItem,
@@ -109,6 +111,18 @@ const getDocumentMetadataLicense = (document, files = document?.files) =>
   files?.length || documentTypeHelpers.isAuthorizationToPublish(document?.type)
     ? document?.license
     : undefined;
+
+const getCollectionAncestor = (issue, articleId) => {
+  const collection = issue?.parent;
+  return documentTypeHelpers.isCollection(collection?.type) &&
+    collection.id &&
+    collection.title?.trim() &&
+    !collection.isDeleted &&
+    !hasSameDocumentId(collection.id, issue.id) &&
+    !hasSameDocumentId(collection.id, articleId)
+    ? collection
+    : null;
+};
 
 const InternalTextLink = ({ value, url, icon }) => (
   <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}>
@@ -360,14 +374,37 @@ const Document = ({
   const showsIssuePdf =
     pageFiles.length > 0 ||
     (!!parentPdfUrl && !ownPdfUrl && allFiles.length === 0);
+  const needsIssueLicense = isArticle && !hasArticleLicense && showsIssuePdf;
+  const hasIssueParent =
+    isArticle &&
+    documentTypeHelpers.isIssue(parent?.type) &&
+    !!parent.id &&
+    !parent.isDeleted &&
+    !hasSameDocumentId(parent.id, documentData.id);
+  const embeddedCollection = hasIssueParent
+    ? getCollectionAncestor(parent, documentData.id)
+    : null;
+  const needsIssueForBreadcrumb = hasIssueParent && !embeddedCollection;
   const issueId =
-    isArticle && !hasArticleLicense && showsIssuePdf ? parent?.id : null;
-  // The embedded parent identifies the PDF. Its full record carries the license.
-  const { data: issue } = useDocument(issueId);
+    needsIssueLicense || needsIssueForBreadcrumb ? parent?.id : null;
+  // The issue detail supplies the collection and, when needed, the PDF license.
+  const { data: issue, isError: isIssueQueryError } = useDocument(issueId, {
+    skipErrorNotification: needsIssueForBreadcrumb && !needsIssueLicense
+  });
+  const isMatchingIssue = hasSameDocumentId(issueId, issue?.id);
   const issueLicense =
-    issueId && issue?.id && String(issue.id) === String(issueId)
+    needsIssueLicense && isMatchingIssue
       ? getDocumentMetadataLicense(issue)
       : undefined;
+  const collection =
+    embeddedCollection ??
+    (needsIssueForBreadcrumb &&
+    isMatchingIssue &&
+    !isIssueQueryError &&
+    !issue.isDeleted &&
+    documentTypeHelpers.isIssue(issue.type)
+      ? getCollectionAncestor(issue, documentData.id)
+      : null);
 
   const childIssues = useMemo(
     () => (documentChildren ?? []).filter(d => d.type === 'Issue'),
@@ -487,20 +524,23 @@ const Document = ({
     ? `/ui/documents/${documentData.id}/snapshots`
     : null;
 
-  const ParentTypeIcon =
-    (documentData?.parent?.type &&
-      DOCUMENT_TYPE_ICONS[documentData.parent.type]) ||
-    DOCUMENT_TYPE_FALLBACK_ICON;
-  const breadcrumb = documentData?.parent ? (
+  const ParentTypeIcon = getDocumentTypeIcon(parent?.type);
+  const breadcrumb = parent ? (
     <PageBreadcrumbs>
-      <AppLink
-        to={`/ui/documents/${documentData.parent.id}`}
-        underline="hover"
-        color="inherit"
-        sx={BREADCRUMB_ROW_SX}>
-        <ParentTypeIcon sx={{ fontSize: 'inherit' }} />
-        {documentData.parent.title}
-      </AppLink>
+      {(collection ? [collection, parent] : [parent]).map(ancestor => {
+        const AncestorIcon = getDocumentTypeIcon(ancestor.type);
+        return (
+          <AppLink
+            key={ancestor.id}
+            to={`/ui/documents/${ancestor.id}`}
+            underline="hover"
+            color="inherit"
+            sx={BREADCRUMB_ROW_SX}>
+            <AncestorIcon sx={{ fontSize: 'inherit' }} />
+            {ancestor.title}
+          </AppLink>
+        );
+      })}
     </PageBreadcrumbs>
   ) : null;
 
