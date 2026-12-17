@@ -274,6 +274,89 @@ it.each(['EDITION', 'SPELEOLOGY', null, undefined, 'FUTURE'])(
   }
 );
 
+describe('document breadcrumbs', () => {
+  const issue = { id: 456, type: 'Issue', title: 'Parent issue' };
+  const collection = { id: 789, type: 'Collection', title: 'Parent journal' };
+  const getBreadcrumbs = () =>
+    within(screen.getByRole('navigation', { name: 'Navigation' }));
+
+  it.each([
+    ['the issue lookup succeeds', {}],
+    [
+      'a refetch fails with the issue still cached',
+      { isError: true, isRefetchError: true, error: new Error('Unavailable') }
+    ]
+  ])(
+    'links to the journal and issue in order when %s',
+    (_description, state) => {
+      useDocument.mockImplementation(id =>
+        id === issue.id
+          ? { ...state, data: { ...issue, parent: collection } }
+          : { data: { ...document, parent: issue } }
+      );
+      renderPage();
+
+      expect(useDocument).toHaveBeenCalledWith(issue.id, {
+        skipErrorNotification: true
+      });
+      const [journalLink, issueLink] = getBreadcrumbs().getAllByRole('link');
+      expect(journalLink).toHaveAccessibleName(collection.title);
+      expect(journalLink).toHaveAttribute('href', '/ui/documents/789');
+      expect(issueLink).toHaveAccessibleName(issue.title);
+      expect(issueLink).toHaveAttribute('href', '/ui/documents/456');
+    }
+  );
+
+  it('uses an embedded journal without looking up the issue for navigation', () => {
+    useDocument.mockReturnValue({
+      data: { ...document, parent: { ...issue, parent: collection } }
+    });
+    renderPage(false, true);
+
+    expect(getBreadcrumbs().getAllByRole('link')).toHaveLength(2);
+    expect(useDocument.mock.calls.map(([id]) => id)).not.toContain(issue.id);
+  });
+
+  it.each([
+    ['is pending', { isPending: true }],
+    ['fails', { isError: true, error: new Error('Forbidden') }],
+    ['returns no journal', { data: issue }],
+    [
+      'returns a deleted journal',
+      { data: { ...issue, parent: { ...collection, isDeleted: true } } }
+    ],
+    [
+      'returns a circular relation',
+      { data: { ...issue, parent: { ...collection, id: issue.id } } }
+    ]
+  ])('keeps the issue link when its lookup %s', (_description, result) => {
+    useDocument.mockImplementation(id =>
+      id === issue.id ? result : { data: { ...document, parent: issue } }
+    );
+    renderPage();
+
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading).toBeVisible();
+    expect(heading).toHaveTextContent(document.title);
+    expect(getBreadcrumbs().getAllByRole('link')).toHaveLength(1);
+    expect(
+      getBreadcrumbs().getByRole('link', { name: issue.title })
+    ).toHaveAttribute('href', '/ui/documents/456');
+  });
+
+  it('keeps just the journal link on the issue page', () => {
+    useDocument.mockReturnValue({
+      data: { ...document, type: 'Issue', parent: collection }
+    });
+    renderPage();
+
+    expect(getBreadcrumbs().getAllByRole('link')).toHaveLength(1);
+    expect(useDocument.mock.calls.map(([id]) => id)).not.toContain(
+      collection.id
+    );
+  });
+});
+
 describe('external PDF fallback', () => {
   const ownUrl = 'https://example.org/article.pdf';
   const parentUrl = 'https://example.org/issue.pdf?download=1';
@@ -304,6 +387,9 @@ describe('external PDF fallback', () => {
       }));
       renderPage();
 
+      expect(useDocument).toHaveBeenCalledWith(issue.id, {
+        skipErrorNotification: false
+      });
       expect(screen.getByTestId('pdf-preview')).toHaveAttribute(
         'data-src',
         `${parentUrl}#page=12`
@@ -332,7 +418,10 @@ describe('external PDF fallback', () => {
     (label, overrides) => {
       const data = { ...document, parent, license: 'CC-BY-SA', ...overrides };
       useDocument.mockImplementation(id => ({
-        data: String(id) === '456' ? { ...parent, license: 'CC-BY' } : data
+        data:
+          id === parent.id
+            ? { ...parent, files: [hostedPdf], license: 'CC-BY' }
+            : data
       }));
       renderPage();
 
@@ -342,27 +431,30 @@ describe('external PDF fallback', () => {
       expect(metadata.getByText(label)).toBeVisible();
       expect(metadata.getByRole('img', { name: data.license })).toBeVisible();
       expect(metadata.queryByText('Issue license')).toBeNull();
-      expect(useDocument).not.toHaveBeenCalledWith(456);
+      expect(useDocument.mock.calls.map(([id]) => id)).toContain(parent.id);
     }
   );
 
   it('leaves the issue license out when the article links to its own PDF', () => {
-    useDocument.mockReturnValue({
-      data: {
-        ...document,
-        parent,
-        license: 'CC-BY-SA',
-        identifier: ownUrl,
-        identifierType: 'url'
-      }
-    });
+    useDocument.mockImplementation(id => ({
+      data:
+        id === parent.id
+          ? { ...parent, files: [hostedPdf], license: 'CC-BY' }
+          : {
+              ...document,
+              parent,
+              license: 'CC-BY-SA',
+              identifier: ownUrl,
+              identifierType: 'url'
+            }
+    }));
     renderPage();
     expect(screen.getByTestId('pdf-preview')).toHaveAttribute(
       'data-src',
       ownUrl
     );
     expect(screen.queryByText('Issue license')).toBeNull();
-    expect(useDocument).not.toHaveBeenCalledWith(456);
+    expect(useDocument.mock.calls.map(([id]) => id)).toContain(parent.id);
   });
 
   it.each([

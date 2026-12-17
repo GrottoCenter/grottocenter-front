@@ -10,9 +10,15 @@ import { documentQueryOptions } from '@/api/documentQueryOptions';
  * key so the two shapes never overwrite each other in cache.
  *
  * @param {number|string} documentId
- * @param {{ requireUpdate?: boolean }} [options]
+ * @param {{ requireUpdate?: boolean, skipErrorNotification?: boolean }} [options]
  */
-export const useDocument = (documentId, { requireUpdate } = {}) =>
-  useQuery(documentQueryOptions(documentId, { requireUpdate }));
+export const useDocument = (
+  documentId,
+  { requireUpdate, skipErrorNotification } = {}
+) =>
+  useQuery({
+    ...documentQueryOptions(documentId, { requireUpdate }),
+    meta: { skipErrorNotification }
+  });
 
 export default useDocument;
