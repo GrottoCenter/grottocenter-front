@@ -236,6 +236,14 @@ describe('PDF analysis during document creation and editing', () => {
         .should('have.value', 'Suggested summary')
         .type(' corrected');
       cy.get('[data-testid="document-author-me"]').check();
+      cy.get('[data-testid="document-author-persons-1"]').should(
+        'have.text',
+        'TestCaver'
+      );
+      cy.get('[data-testid="document-license"] input').should(
+        'have.value',
+        'CC-BY-SA'
+      );
       cy.get('[data-testid="document-submit"]').should('be.enabled').click();
       cy.wait('@createDocument').then(({ request }) => {
         expect(request.body).to.include(
