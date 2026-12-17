@@ -1,5 +1,9 @@
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import { formatDocumentReference } from '@/utils/documentReference';
+import {
+  getDocumentAuthorLabels,
+  getDocumentAuthorName
+} from '@/utils/documentAuthor';
 import { findDocumentPdfUrl, isPdfUrl } from '@/utils/pdfUrl';
 import { getMediaThumbnailSources, isGalleryFile } from '@/utils/mediaUtils';
 import { withBase } from '@/utils/publicUrl';
@@ -82,6 +86,7 @@ export const getPdfAttachments = documents => {
 };
 
 const documentMetadata = (document, intl, origin) => {
+  const authorLabels = getDocumentAuthorLabels(intl.formatMessage);
   const citation = formatDocumentReference(
     {
       ...document,
@@ -89,12 +94,15 @@ const documentMetadata = (document, intl, origin) => {
       authorsOrganization: document.authorsOrganization ?? []
     },
     {
+      authorLabels,
       availableAt: intl.formatMessage({ id: 'Available at:' }),
       online: intl.formatMessage({ id: 'online' })
     }
   );
   const authors = [
-    ...(document.authors ?? []).map(personName),
+    ...(document.authors ?? []).map(author =>
+      getDocumentAuthorName(author, authorLabels)
+    ),
     ...(document.authorsOrganization ?? []).map(author => author.name)
   ]
     .filter(Boolean)

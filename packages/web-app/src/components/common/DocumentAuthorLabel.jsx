@@ -3,6 +3,10 @@ import { Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 
 import {
+  getDocumentAuthorLabels,
+  getDocumentAuthorName
+} from '@/utils/documentAuthor';
+import {
   getPersonIconType,
   getPersonTypeLabelId,
   isPersonType
@@ -20,7 +24,9 @@ const DocumentAuthorLabel = ({
 }) => {
   const { formatMessage } = useIntl();
   const isOrganization = entityType === 'organizations';
-  const name = isOrganization ? author.name : author.nickname;
+  const name = isOrganization
+    ? author.name
+    : getDocumentAuthorName(author, getDocumentAuthorLabels(formatMessage));
   return (
     <IconLabel
       alignToFirstLine={alignToFirstLine}
@@ -54,7 +60,9 @@ const DocumentAuthorLabel = ({
 
 DocumentAuthorLabel.propTypes = {
   author: PropTypes.shape({
+    id: PropTypes.number,
     name: PropTypes.string,
+    surname: PropTypes.string,
     nickname: PropTypes.string,
     type: PropTypes.string
   }).isRequired,

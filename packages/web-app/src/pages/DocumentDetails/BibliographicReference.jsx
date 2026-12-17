@@ -5,10 +5,12 @@ import CopyToClipboardIconButton from '@/components/common/CopyToClipboardIconBu
 import DocumentReferenceText from '@/components/common/DocumentReferenceText';
 import { DocumentPropTypes } from '@/types/document.type';
 import { formatDocumentReference } from '@/utils/documentReference';
+import { getDocumentAuthorLabels } from '@/utils/documentAuthor';
 
 const BibliographicReference = ({ document }) => {
   const { formatMessage } = useIntl();
   const reference = formatDocumentReference(document, {
+    authorLabels: getDocumentAuthorLabels(formatMessage),
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   });

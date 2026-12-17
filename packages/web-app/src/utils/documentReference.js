@@ -1,5 +1,6 @@
 import { DocumentTypes } from './documentTypeHelpers';
 import { normalizeIdentifierType } from './documentIdentifier';
+import { getDocumentAuthorName } from './documentAuthor';
 
 const REFERENCE_TYPES = new Set([
   DocumentTypes.ARTICLE,
@@ -18,19 +19,18 @@ const extractYear = date => {
   return match ? match[0] : null;
 };
 
-const getPersonAuthorName = author =>
-  author.name && author.surname
-    ? `${author.name} ${author.surname}`
-    : author.nickname;
-
-const getAuthorNames = document =>
+const getAuthorNames = (document, labels) =>
   [
-    ...document.authors.map(getPersonAuthorName),
+    ...document.authors.map(author =>
+      getDocumentAuthorName(author, labels.authorLabels)
+    ),
     ...document.authorsOrganization.map(author => author.name)
   ].filter(Boolean);
 
 const isPublisherSoleCorporateAuthor = document => {
-  const personAuthors = document.authors.filter(getPersonAuthorName);
+  const personAuthors = document.authors.filter(author =>
+    getDocumentAuthorName(author)
+  );
   const organizationAuthors = document.authorsOrganization.filter(
     author => author.name
   );
@@ -118,7 +118,7 @@ export const formatDocumentReferenceParts = (
     document.type === DocumentTypes.ARTICLE
       ? getArticleMetadata(document)
       : null;
-  const authors = getAuthorNames(document);
+  const authors = getAuthorNames(document, labels);
   const year = extractYear(
     article?.publicationDate ?? document.datePublication
   );

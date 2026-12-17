@@ -5,6 +5,38 @@ import {
 import { DocumentTypes } from './documentTypeHelpers';
 
 describe('formatDocumentReference', () => {
+  it.each([
+    [33, 'Unknown', 'Unknown', 'Unknown', 'Auteur inconnu'],
+    [
+      41378,
+      'Auteurs multiples',
+      'Auteurs',
+      'multiples',
+      'Multiples auteurs inconnus'
+    ]
+  ])(
+    'preserves and localizes the shared attribution for author %s',
+    (id, nickname, name, surname, label) => {
+      const document = {
+        type: DocumentTypes.BOOK,
+        title: 'Karst atlas',
+        authors: [{ id, nickname, name, surname, type: 'AUTHOR' }],
+        authorsOrganization: []
+      };
+      expect(formatDocumentReference(document)).toBe(
+        `${nickname}. Karst atlas.`
+      );
+      expect(
+        formatDocumentReference(document, {
+          authorLabels: {
+            'authorDuplicates.unknownAuthor': 'Auteur inconnu',
+            'authorDuplicates.multipleAuthors': 'Multiples auteurs inconnus'
+          }
+        })
+      ).toBe(`${label}. Karst atlas.`);
+    }
+  );
+
   it('formats an article with person and organization authors', () => {
     const document = {
       type: DocumentTypes.ARTICLE,
