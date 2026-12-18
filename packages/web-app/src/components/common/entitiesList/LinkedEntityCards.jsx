@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { IconButton, Tooltip } from '@mui/material';
+import { IconButton, Tooltip, Typography } from '@mui/material';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { useIntl } from 'react-intl';
 
@@ -52,6 +52,8 @@ const LinkedEntityCards = ({
     <>
       <EntityCardsGrid>
         {entities.map(entity => {
+          // Countries and regions share an icon, so keep their type visible.
+          const isGeographic = ['country', 'region'].includes(entity.type);
           const unlinkLabel = `${formatMessage({ id: 'unlink' })} ${
             entity.label
           }`;
@@ -87,15 +89,18 @@ const LinkedEntityCards = ({
                 <CustomIcon
                   type={entity.iconType}
                   size={32}
-                  alt={entity.typeLabel}
+                  alt={isGeographic ? '' : entity.typeLabel}
                 />
               }
               itemActionButton={itemActionButton}>
               <CardLabel
-                id={
-                  ['country', 'region'].includes(entity.type)
-                    ? undefined
-                    : entity.id
+                id={isGeographic ? undefined : entity.id}
+                secondary={
+                  isGeographic && (
+                    <Typography variant="body2" color="text.secondary">
+                      {entity.typeLabel}
+                    </Typography>
+                  )
                 }>
                 {entity.label}
               </CardLabel>

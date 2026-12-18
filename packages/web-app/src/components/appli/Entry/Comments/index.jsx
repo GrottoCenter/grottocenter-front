@@ -67,8 +67,8 @@ const Comments = ({
   const moveMutation = useMoveCommentRelevance();
   const { movingId, handleMove } = useMoveRelevanceWithUndo(moveMutation);
 
-  const handleMarkVisited = message =>
-    updateStatus({ id: entranceId }, VISITED, message);
+  const handleMarkVisited = messageId =>
+    updateStatus({ id: entranceId }, VISITED, { messageId });
 
   const onSubmitForm = async data => {
     await createMutation.mutateAsync({

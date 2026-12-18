@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { SnackbarProvider } from 'notistack';
 import { apiGet, apiPut, apiDelete } from '@/api/client';
+import { observePracticeChanges } from '@/api/practiceSync';
 import { personKeys, entranceKeys } from '@/api/queryKeys';
 import { useUpdateEntrancePractice } from '@/hooks/mutations/useUpdateEntrancePractice';
 import { useEntrancePractice } from '@/hooks/useEntrancePractice';
@@ -91,6 +92,76 @@ it.each([
   }
 );
 
+it('refreshes other tabs after a move and its undo', async () => {
+  const first = setup('goal');
+  const second = createTestQueryClient();
+  const stopFirst = observePracticeChanges(first);
+  const stopSecond = observePracticeChanges(second);
+  try {
+    await screen.findByRole('button', { name: 'Goal' });
+    renderWithProviders(
+      <SnackbarProvider>
+        <TestButton />
+      </SnackbarProvider>,
+      { queryClient: second, messages }
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Goal' })).toHaveLength(2)
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Goal' })[1]);
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Mark as visited' })
+    );
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Visited' })).toHaveLength(2)
+    );
+    expect(first.getQueryState(entranceKeys.detail(9)).isInvalidated).toBe(
+      true
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(screen.getAllByRole('button', { name: 'Goal' })).toHaveLength(2)
+    );
+    expect(apiPut).toHaveBeenCalledTimes(2);
+  } finally {
+    stopFirst();
+    stopSecond();
+  }
+});
+
+it('does not delete a visit when a tab missed a goal change', async () => {
+  setup('goal');
+  await screen.findByRole('button', { name: 'Goal' });
+  apiGet.mockResolvedValue({
+    id: 2,
+    goalEntrances: [],
+    exploredEntrances: [entrance]
+  });
+  await choose('Goal', 'Remove from goals');
+  expect(await screen.findByRole('button', { name: 'Visited' })).toBeEnabled();
+  expect(apiGet).toHaveBeenNthCalledWith(
+    2,
+    expect.stringContaining('/cavers/2'),
+    {
+      cache: 'reload'
+    }
+  );
+  expect(apiDelete).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
+it('keeps the previous status if the check before removal fails', async () => {
+  setup('explored');
+  await screen.findByRole('button', { name: 'Visited' });
+  apiGet.mockRejectedValueOnce(new Error('503'));
+  await choose('Visited', 'Remove from visited entrances');
+  expect(
+    await screen.findByText('Could not update the status of Cave.')
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Visited' })).toBeEnabled();
+  expect(apiDelete).not.toHaveBeenCalled();
+});
+
 it('blocks repeat clicks during a write and keeps the previous goal after failure', async () => {
   const client = setup('goal');
   const response = Promise.withResolvers();
@@ -134,6 +205,11 @@ it('undoes only confirmed items after a partially successful selection', async (
     .mockRejectedValueOnce(new Error('Unavailable'))
     .mockResolvedValue(null);
   apiDelete.mockResolvedValue(null);
+  apiGet.mockResolvedValue({
+    id: 2,
+    goalEntrances: [{ id: 11, name: 'C' }],
+    exploredEntrances: [entrance]
+  });
   const client = createTestQueryClient();
   const key = personKeys.detail(2);
   client.setQueryData(key, {
@@ -174,7 +250,9 @@ it('restores a removed profile marker when both refreshes fail', async () => {
       exploredEntrances: []
     })
   );
-  apiGet.mockRejectedValue(new Error('503'));
+  apiGet
+    .mockResolvedValueOnce(client.getQueryData(key))
+    .mockRejectedValue(new Error('503'));
   await choose('Goal', 'Remove from goals');
   const undo = await screen.findByRole('button', { name: 'Undo' });
   await waitFor(() => expect(client.getQueryState(key).status).toBe('error'));
@@ -184,6 +262,6 @@ it('restores a removed profile marker when both refreshes fail', async () => {
   );
   fireEvent.click(undo);
   await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(3));
+  await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(4));
   expect(client.getQueryData(key).goalEntrances).toEqual([record]);
 });

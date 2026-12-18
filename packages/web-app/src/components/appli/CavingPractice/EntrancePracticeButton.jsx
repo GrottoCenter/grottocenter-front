@@ -63,7 +63,9 @@ const EntrancePracticeButton = ({
     setIsOpen(false);
     if (!isOnline || isBusy) return;
     try {
-      const changed = await updateStatus(entrance, next);
+      const changed = await updateStatus(entrance, next, {
+        expectedStatus: status
+      });
       if (changed && onMoved) {
         onMoved();
         return;
@@ -135,6 +137,7 @@ const EntrancePracticeButton = ({
         <Menu
           id={menuId}
           anchorEl={trigger.current}
+          sx={{ zIndex: theme => theme.zIndex.snackbar + 1 }}
           open
           onClose={() => setIsOpen(false)}
           slotProps={{

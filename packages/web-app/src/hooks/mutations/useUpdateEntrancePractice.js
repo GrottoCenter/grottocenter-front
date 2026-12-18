@@ -4,9 +4,10 @@ import {
   useQueryClient
 } from '@tanstack/react-query';
 import { useIntl } from 'react-intl';
-import { apiDelete, apiPut } from '@/api/client';
+import { apiDelete, apiGet, apiPut } from '@/api/client';
+import { notifyPracticeChanges, withPracticeLock } from '@/api/practiceSync';
 import { entranceKeys, personKeys } from '@/api/queryKeys';
-import { entrancePracticeUrl } from '@/conf/apiRoutes';
+import { entrancePracticeUrl, getCaverUrl } from '@/conf/apiRoutes';
 import { createRetryAction } from '@/components/common/snackbarActions';
 import {
   applyPracticeStatus,
@@ -42,12 +43,26 @@ export const useUpdateEntrancePractice = (
     mutationKey,
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
-    mutationFn: ({ entrance, status }) => {
-      const url = entrancePracticeUrl(entrance.id, caverId);
-      if (status === NONE) return apiDelete(url);
-      // The API still calls a personal visit "explored".
-      return apiPut(url, { status: status === VISITED ? 'explored' : status });
-    },
+    mutationFn: ({ entrance, status, previous }) =>
+      withPracticeLock(caverId, entrance.id, async () => {
+        const url = entrancePracticeUrl(entrance.id, caverId);
+        if (status === NONE) {
+          // DELETE clears either status. A stale menu must not remove a visit
+          // that replaced a goal (or vice versa), even if a tab missed a message.
+          const person = await apiGet(`${getCaverUrl}${caverId}`, {
+            cache: 'reload'
+          });
+          if (getPracticeStatus(person, entrance.id) !== previous) {
+            client.invalidateQueries({ queryKey: profileKey });
+            throw new Error('Entrance practice status changed');
+          }
+          return apiDelete(url);
+        }
+        // The API still calls a personal visit "explored".
+        return apiPut(url, {
+          status: status === VISITED ? 'explored' : status
+        });
+      }),
     onError: (error, { entrance, undo }) => {
       // The comment form owns its partial-success warning and retry action.
       if ((isInline && !undo) || error.status === 401) return;
@@ -65,28 +80,35 @@ export const useUpdateEntrancePractice = (
     }
   });
 
-  // One atomic request per entrance. Keep the successful subset of a bulk
-  // selection so a single Undo can restore each one's own previous status.
+  const isPending = entranceId =>
+    client.isMutating({
+      mutationKey,
+      predicate: item =>
+        String(item.state.variables.entrance.id) === String(entranceId)
+    }) > 0;
+
+  // Undo restores only the successful part of a bulk selection.
   const write = async (changes, undo = false) => {
     const saved = [];
     for (const change of changes) {
       const { entrance, previous, status } = change;
-      const pending = client.isMutating({
-        mutationKey,
-        predicate: item =>
-          String(item.state.variables.entrance.id) === String(entrance.id)
-      });
       const current = getPracticeStatus(
         client.getQueryData(profileKey),
         entrance.id
       );
-      if (pending || current !== previous || current === status || !current)
+      if (
+        isPending(entrance.id) ||
+        current !== previous ||
+        current === status ||
+        !current
+      )
         continue;
       try {
         // Serialize the selection to avoid bursting the API rate limit.
         // eslint-disable-next-line no-await-in-loop
         await mutateAsync({
           entrance,
+          previous,
           status,
           undo,
           previousRecord: undo ? change.previousRecord : undefined
@@ -97,19 +119,42 @@ export const useUpdateEntrancePractice = (
         if (error.status === 401 || error.status === 429) break;
       }
     }
-    if (saved.length) client.invalidateQueries({ queryKey: profileKey });
+    if (saved.length) {
+      client.invalidateQueries({ queryKey: profileKey });
+      notifyPracticeChanges(
+        client,
+        caverId,
+        saved.map(item => item.entrance.id)
+      );
+    }
     return saved;
   };
 
-  const updateStatus = async (selection, status, messageId) => {
+  const updateStatus = async (
+    selection,
+    status,
+    { messageId, expectedStatus } = {}
+  ) => {
     const entrances = Array.isArray(selection) ? selection : [selection];
+    // Comment publication can finish while the entrance menu is still saving.
+    // Read the previous status only after that write settles, including on retry.
+    if (isInline && isPending(selection.id)) {
+      await new Promise(resolve => {
+        const unsubscribe = client.getMutationCache().subscribe(() => {
+          if (isPending(selection.id)) return;
+          unsubscribe();
+          resolve();
+        });
+      });
+    }
     // A persistent comment retry can outlive every profile observer and its cache.
     const profile =
       client.getQueryData(profileKey) ??
       (await client.fetchQuery(personQueryOptions(caverId)));
     const saved = await write(
       entrances.map(entrance => {
-        const previous = getPracticeStatus(profile, entrance.id);
+        const previous =
+          expectedStatus ?? getPracticeStatus(profile, entrance.id);
         return {
           entrance,
           status,

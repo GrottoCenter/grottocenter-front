@@ -12,6 +12,7 @@ import { apiGet, apiPost, apiPatch, apiPut } from '@/api/client';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import messages from '@/../public/lang/en.json';
 import { personKeys } from '@/api/queryKeys';
+import { useUpdateEntrancePractice } from '@/hooks/mutations/useUpdateEntrancePractice';
 import AppSnackbar from '@/components/common/AppSnackbar';
 import Comments from './index';
 import Comment from './Comment';
@@ -345,6 +346,52 @@ it('keeps edits on failure, saves after retry, and shows no visit controls', asy
     expect.objectContaining({ body: 'My visit notes.' })
   );
   expect(apiPut).not.toHaveBeenCalled();
+});
+
+const AddGoalButton = () => {
+  const { updateStatus } = useUpdateEntrancePractice(7);
+  return (
+    <button type="button" onClick={() => updateStatus({ id: 42 }, 'goal')}>
+      Add goal
+    </button>
+  );
+};
+
+it('waits for a pending goal before marking a comment visit and restores the goal on undo', async () => {
+  const goal = Promise.withResolvers();
+  const entrance = { id: 42 };
+  let status;
+  apiGet.mockImplementation(async () => ({
+    id: 7,
+    goalEntrances: status === 'goal' ? [entrance] : [],
+    exploredEntrances: status === 'explored' ? [entrance] : []
+  }));
+  apiPut.mockImplementation(async (_, body) => {
+    if (!status) await goal.promise;
+    status = body.status;
+  });
+  renderComments(
+    <>
+      <AddGoalButton />
+      <Comments entranceId={42} comments={[]} isEditAllowed />
+    </>
+  );
+  fireEvent.click(await openComment());
+  fireEvent.click(screen.getByText('Add goal'));
+  await waitFor(() => expect(apiPut).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Publish my comment' }));
+  await waitFor(() => expect(screen.queryByTestId('comment-form')).toBeNull());
+  expect(apiPut).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('app-snackbar')).toBeNull();
+  await act(async () => goal.resolve());
+  const undo = await screen.findByRole('button', {
+    name: 'Undo status change'
+  });
+  expect(status).toBe('explored');
+  fireEvent.click(undo);
+  await waitFor(() => expect(status).toBe('goal'));
+  expect(apiPost).toHaveBeenCalledTimes(1);
+  expect(apiPut).toHaveBeenCalledTimes(3);
 });
 
 it('moves a goal after publication and undoes only the practice change', async () => {

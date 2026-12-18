@@ -59,6 +59,36 @@ it('renders linked entities as cards without actions by default', () => {
   expect(screen.queryByRole('button', { name: /unlink/ })).toBeNull();
 });
 
+it('distinguishes countries and regions with the same name and icon', () => {
+  renderCards({
+    linkedEntities: [
+      {
+        id: 'GE',
+        type: 'country',
+        iconType: 'country',
+        label: 'Georgia',
+        typeLabel: 'Country',
+        url: '/ui/countries/GE'
+      },
+      {
+        id: 12,
+        type: 'region',
+        iconType: 'country',
+        label: 'Georgia',
+        typeLabel: 'Region',
+        url: '/ui/countries/US/regions/12'
+      }
+    ]
+  });
+  expect(screen.getByText('Country')).toBeVisible();
+  expect(screen.getByText('Region')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Georgia Region' })).toHaveAttribute(
+    'href',
+    '/ui/countries/US/regions/12'
+  );
+  expect(screen.queryByText('#12')).toBeNull();
+});
+
 it('confirms an optional unlink action', async () => {
   const user = userEvent.setup();
   const onUnlink = vi.fn().mockResolvedValue(undefined);
