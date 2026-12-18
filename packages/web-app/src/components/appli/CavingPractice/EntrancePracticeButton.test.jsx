@@ -139,6 +139,11 @@ it('does not delete a visit when a tab missed a goal change', async () => {
   });
   await choose('Goal', 'Remove from goals');
   expect(await screen.findByRole('button', { name: 'Visited' })).toBeEnabled();
+  expect(
+    await screen.findByText(
+      'The status of Cave has changed. Check the updated status before trying again.'
+    )
+  ).toBeVisible();
   expect(apiGet).toHaveBeenNthCalledWith(
     2,
     expect.stringContaining('/cavers/2'),
@@ -183,21 +188,58 @@ it('blocks repeat clicks during a write and keeps the previous goal after failur
   expect(apiPut).toHaveBeenCalledTimes(1);
 });
 
+it('explains why undo made no change after the status was updated elsewhere', async () => {
+  const client = setup('goal');
+  await choose('Goal', 'Mark as visited');
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  act(() =>
+    client.setQueryData(personKeys.detail(2), {
+      id: 2,
+      goalEntrances: [],
+      exploredEntrances: []
+    })
+  );
+  fireEvent.click(undo);
+  expect(
+    await screen.findByText(messages['practice.undoUnavailable'])
+  ).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Mark as' })).toBeEnabled();
+  expect(apiPut).toHaveBeenCalledTimes(1);
+  expect(apiDelete).not.toHaveBeenCalled();
+});
+
+const bulkSelection = [entrance, { id: 10, name: 'B' }, { id: 11, name: 'C' }];
 const BulkButton = () => {
   const { updateStatus } = useUpdateEntrancePractice(2);
   return (
-    <button
-      type="button"
-      onClick={() =>
-        updateStatus(
-          [entrance, { id: 10, name: 'B' }, { id: 11, name: 'C' }],
-          'goal'
-        )
-      }>
+    <button type="button" onClick={() => updateStatus(bulkSelection, 'goal')}>
       Add
     </button>
   );
 };
+
+it('explains why bulk add was skipped when all entries are already goals', async () => {
+  vi.clearAllMocks();
+  const client = createTestQueryClient();
+  client.setQueryData(personKeys.detail(2), {
+    id: 2,
+    goalEntrances: bulkSelection,
+    exploredEntrances: []
+  });
+  renderWithProviders(
+    <SnackbarProvider>
+      <BulkButton />
+    </SnackbarProvider>,
+    { queryClient: client, messages }
+  );
+  fireEvent.click(screen.getByText('Add'));
+  expect(
+    await screen.findByText(messages['practice.alreadyInList'])
+  ).toBeVisible();
+  expect(apiPut).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+});
+
 it('undoes only confirmed items after a partially successful selection', async () => {
   vi.clearAllMocks();
   apiPut

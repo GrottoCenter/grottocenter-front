@@ -24,6 +24,7 @@ const successLabels = {
   [GOAL]: 'practice.goalAdded',
   [VISITED]: 'Entrance marked as visited.'
 };
+const PRACTICE_CONFLICT = 'E_PRACTICE_CONFLICT';
 
 export const useUpdateEntrancePractice = (
   caverId,
@@ -31,7 +32,7 @@ export const useUpdateEntrancePractice = (
 ) => {
   const client = useQueryClient();
   const { formatMessage } = useIntl();
-  const { onSuccess, onClose, onError } = useNotification();
+  const { onSuccess, onClose, onError, onInfo, onWarning } = useNotification();
   const profileKey = personKeys.detail(caverId);
   const mutationKey = [...profileKey, 'practice'];
   const savingIds = useMutationState({
@@ -54,7 +55,9 @@ export const useUpdateEntrancePractice = (
           });
           if (getPracticeStatus(person, entrance.id) !== previous) {
             client.invalidateQueries({ queryKey: profileKey });
-            throw new Error('Entrance practice status changed');
+            throw Object.assign(new Error('Entrance practice status changed'), {
+              code: PRACTICE_CONFLICT
+            });
           }
           return apiDelete(url);
         }
@@ -66,10 +69,15 @@ export const useUpdateEntrancePractice = (
     onError: (error, { entrance, undo }) => {
       // The comment form owns its partial-success warning and retry action.
       if ((isInline && !undo) || error.status === 401) return;
+      const name = entrance.name || entrance.id;
+      if (error.code === PRACTICE_CONFLICT) {
+        onWarning(formatMessage({ id: 'practice.conflict' }, { name }));
+        return;
+      }
       let id = 'practice.error';
       if (error.status === 429) id = 'Too many requests';
       if (error.body?.code === 'E_GOALS_UNAVAILABLE') id = error.body.code;
-      onError(formatMessage({ id }, { name: entrance.name || entrance.id }));
+      onError(formatMessage({ id }, { name }));
     },
     onSuccess: async (_data, { entrance, status, previousRecord }) => {
       await client.cancelQueries({ queryKey: profileKey });
@@ -151,6 +159,16 @@ export const useUpdateEntrancePractice = (
     const profile =
       client.getQueryData(profileKey) ??
       (await client.fetchQuery(personQueryOptions(caverId)));
+    if (
+      Array.isArray(selection) &&
+      entrances.length > 0 &&
+      entrances.every(
+        entrance => getPracticeStatus(profile, entrance.id) === status
+      )
+    ) {
+      onInfo(formatMessage({ id: 'practice.alreadyInList' }));
+      return false;
+    }
     const saved = await write(
       entrances.map(entrance => {
         const previous =
@@ -185,8 +203,8 @@ export const useUpdateEntrancePractice = (
         action: createRetryAction({
           labelId: messageId ? 'practice.undoStatusChange' : 'Undo',
           onClose,
-          onRetry: () =>
-            write(
+          onRetry: async () => {
+            const restored = await write(
               saved.map(item => ({
                 entrance: item.entrance,
                 previousRecord: item.previousRecord,
@@ -194,7 +212,10 @@ export const useUpdateEntrancePractice = (
                 status: item.previous
               })),
               true
-            )
+            );
+            if (restored.length === 0)
+              onWarning(formatMessage({ id: 'practice.undoUnavailable' }));
+          }
         })
       }
     );

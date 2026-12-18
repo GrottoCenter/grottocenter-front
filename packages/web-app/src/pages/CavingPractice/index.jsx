@@ -1,15 +1,18 @@
 import { useIntl } from 'react-intl';
-import { Alert, Button, Skeleton } from '@mui/material';
+import { Skeleton } from '@mui/material';
 import CavingPracticeContent from '@/components/appli/CavingPractice';
 import { HelmetIcon } from '@/components/appli/CavingPractice/PracticeIcons';
+import FetchErrorState from '@/components/common/FetchErrorState';
 import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
-import { usePerson, useUserProperties } from '@/hooks';
+import { usePerson, useRefetchOnReconnect, useUserProperties } from '@/hooks';
 
 const CavingPracticePage = () => {
   const { formatMessage } = useIntl();
   const userId = useUserProperties()?.id;
-  const { data: person, isError, isPaused, refetch } = usePerson(userId);
+  const { data: person, error, isPaused, refetch } = usePerson(userId);
+  useRefetchOnReconnect(refetch, !person && Boolean(error));
+  const hasLoadError = !person && (Boolean(error) || isPaused);
   return (
     <PageContainer>
       <PageHeader
@@ -22,20 +25,15 @@ const CavingPracticePage = () => {
           />
         }
       />
-      {(isError || isPaused) && (
-        <Alert
-          severity="error"
-          action={
-            <Button onClick={() => refetch()}>
-              {formatMessage({ id: 'Retry' })}
-            </Button>
-          }>
-          {formatMessage({ id: 'genericError' })}
-        </Alert>
+      {hasLoadError && (
+        <FetchErrorState
+          error={error}
+          isPaused={isPaused}
+          messageId="genericError"
+          onRetry={refetch}
+        />
       )}
-      {!person && !isError && !isPaused && (
-        <Skeleton variant="rounded" height={240} />
-      )}
+      {!person && !hasLoadError && <Skeleton variant="rounded" height={240} />}
       {person && String(person.id) === String(userId) && (
         <CavingPracticeContent key={userId} person={person} canManage isOwner />
       )}

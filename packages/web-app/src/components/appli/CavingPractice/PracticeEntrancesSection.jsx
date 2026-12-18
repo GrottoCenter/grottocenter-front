@@ -37,6 +37,8 @@ const PracticeEntrancesSection = ({
     ? 'practice.emptyGoals'
     : 'No visited entrances yet';
   const focusSection = () => section.current?.focus({ preventScroll: true });
+  // Keep the original anchor for existing links to the visited entrances.
+  const anchorId = isGoal ? 'goals' : 'related-caves';
 
   const addEntrances = async selected => {
     setIsSubmitting(true);
@@ -67,7 +69,7 @@ const PracticeEntrancesSection = ({
 
   return (
     <ScrollableContent
-      anchorId={isGoal ? 'goals' : 'related-caves'}
+      anchorId={anchorId}
       title={title}
       dense
       defaultExpanded={Boolean(updateStatus) || total > 0}
