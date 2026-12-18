@@ -20,7 +20,6 @@ const pointType = PropTypes.shape({
   names: PropTypes.arrayOf(NamePropTypes),
   description: PropTypes.string,
   isDeleted: PropTypes.bool,
-  redirectTo: PropTypes.number,
   author: authorType,
   reviewer: authorType,
   dateInscription: PropTypes.string,

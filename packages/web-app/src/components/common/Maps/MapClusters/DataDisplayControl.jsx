@@ -40,9 +40,9 @@ export const layerTypes = {
 export const LAYER_TYPES_LIST = [
   layerTypes.ENTRANCES,
   layerTypes.NETWORKS,
+  layerTypes.POINTS,
   layerTypes.MASSIFS,
-  layerTypes.ORGANIZATIONS,
-  layerTypes.POINTS
+  layerTypes.ORGANIZATIONS
 ];
 
 const MARKER_ICON = {

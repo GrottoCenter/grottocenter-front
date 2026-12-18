@@ -1,9 +1,3 @@
-export const getPointLocationMessageId = underground => {
-  if (underground === true) return 'points.underground';
-  if (underground === false) return 'points.surface';
-  return 'points.unclassified';
-};
-
 const hasGeographicCoordinates = (longitude, latitude) =>
   Number.isFinite(longitude) &&
   Math.abs(longitude) <= 180 &&

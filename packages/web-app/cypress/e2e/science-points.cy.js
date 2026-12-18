@@ -86,13 +86,31 @@ describe('Associated points in Science', () => {
       cy.get('@associatedPoints.all').should('have.length', 0);
       cy.contains('[role="tab"]', 'Science').click();
       cy.wait('@associatedPoints');
+      cy.get('#science [role="alert"]').should(
+        'contain.text',
+        'Science data integration in progress.'
+      );
       cy.get('[data-testid="science-points"]').within(() => {
         cy.contains('td', /^Station 1$/).should('be.visible');
         cy.contains('21 results').should('be.visible');
-        cy.get('th').should('have.length', 3);
-        cy.contains('td', /^Underground$/).should('be.visible');
-        cy.contains('td', /^Surface$/).should('be.visible');
-        cy.contains('td', /^Unclassified$/).should('be.visible');
+        cy.get('thead:not([aria-hidden="true"]) th').should('have.length', 3);
+        cy.contains('thead:not([aria-hidden="true"]) th', /^Underground$/).as(
+          'undergroundColumn'
+        );
+        cy.contains('tr', 'Station 1')
+          .contains('svg[role="img"] title', /^Yes$/)
+          .should('exist');
+        cy.contains('tr', 'Station 2')
+          .contains('svg[role="img"] title', /^No$/)
+          .should('exist');
+        cy.get('@undergroundColumn')
+          .invoke('index')
+          .then(columnIndex => {
+            cy.contains('tr', 'Station 3')
+              .find('td')
+              .eq(columnIndex)
+              .should('have.text', '-');
+          });
         cy.get('button[aria-label="Next page"]').click();
       });
       cy.wait('@associatedPoints').its('request.query.page').should('eq', '2');

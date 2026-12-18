@@ -1,11 +1,11 @@
 import { ADVANCED_SEARCH_TYPES } from '@/conf/config';
 
 export const DELETED_ENTITIES = {
+  // No searchType until grottocenter-api#2113 supports redirects and merges.
   point: {
     iconType: 'point',
     str: 'Point',
-    url: '/ui/points/',
-    searchType: 'points'
+    url: '/ui/points/'
   },
   entrance: {
     iconType: 'entrance',

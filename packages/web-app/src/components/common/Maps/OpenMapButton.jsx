@@ -9,7 +9,8 @@ const MAP_ZOOM = 16;
 
 const OpenMapButton = ({ latitude, longitude, entityType, entityId }) => {
   const { formatMessage } = useIntl();
-  const popup = entityId ? `?entity=${entityType}:${entityId}` : '';
+  const popup =
+    entityId && entityType ? `?entity=${entityType}:${entityId}` : '';
 
   return (
     <Button
@@ -36,7 +37,7 @@ const OpenMapButton = ({ latitude, longitude, entityType, entityId }) => {
 OpenMapButton.propTypes = {
   latitude: PropTypes.number.isRequired,
   longitude: PropTypes.number.isRequired,
-  entityType: PropTypes.oneOf(['entrance', 'point']).isRequired,
+  entityType: PropTypes.oneOf(['entrance', 'point']),
   entityId: PropTypes.number
 };
 

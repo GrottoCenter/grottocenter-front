@@ -7,6 +7,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { divIcon } from 'leaflet';
 
 import PointDocuments from '@/components/appli/Point/PointDocuments';
+import PointObservations from '@/components/appli/Point/PointObservations';
 import {
   getLocatedEntrances,
   getUndergroundLocation
@@ -42,7 +43,6 @@ import OpenMapButton from '@/components/common/Maps/OpenMapButton';
 import { EntranceDiscMarker } from '@/components/common/Maps/common/Markers/Components/LocalEntranceMarker';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
-import { getDeletedEntityRedirectUrl } from '@/utils/deletedEntityRedirect';
 import { entranceIcon, pointIcon } from '@/assets/icons';
 import {
   useCave,
@@ -94,7 +94,10 @@ const Point = () => {
   const caveQuery = useCave(point?.network?.id ?? legacyCaveId);
   const entranceQuery = useEntrance(point?.entrance?.id);
   const cave = caveQuery.data;
-  const association = getPointAssociation(point, cave);
+  const association = useMemo(
+    () => getPointAssociation(point, cave),
+    [point, cave]
+  );
   const locationQuery = point?.entrance ? entranceQuery : caveQuery;
   const deleteMutation = useDeletePoint();
   const restoreMutation = useRestorePoint();
@@ -128,13 +131,27 @@ const Point = () => {
     Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude);
   const hasSurfaceLocation = point?.underground === false && hasCoordinates;
   const isUnderground = point?.underground === true;
-  const location = isUnderground
+  const associatedEntrance =
+    association?.type === 'entrance' ? association : null;
+  const usesAssociatedLocation =
+    isUnderground || (!hasSurfaceLocation && Boolean(associatedEntrance));
+  const location = usesAssociatedLocation
     ? undergroundLocation.coordinates
     : hasSurfaceLocation && point;
   const positions = useMemo(() => {
     if (!location) return [];
     const pointPosition = { ...point, ...location };
-    if (!hasSurfaceLocation) return [pointPosition];
+    if (!hasSurfaceLocation) {
+      if (!associatedEntrance) return [pointPosition];
+      return [
+        {
+          ...location,
+          id: `entrance-${associatedEntrance.id}`,
+          name: associatedEntrance.name ?? `#${associatedEntrance.id}`,
+          isEntrance: true
+        }
+      ];
+    }
 
     const entrances = getLocatedEntrances(relatedEntrances, permissions.isAdmin)
       .filter(entrance => entrance.id != null)
@@ -153,18 +170,20 @@ const Point = () => {
     location,
     permissions.isAdmin,
     point,
-    relatedEntrances
+    relatedEntrances,
+    associatedEntrance
   ]);
   const hasLocationSource = Boolean(
     point?.entrance?.id || point?.network?.id || legacyCaveId
   );
   const isLocationPending =
-    isUnderground && hasLocationSource && locationQuery.isPending;
+    usesAssociatedLocation && hasLocationSource && locationQuery.isPending;
   const hasLocationError =
-    isUnderground &&
+    usesAssociatedLocation &&
     hasLocationSource &&
     (locationQuery.error || locationQuery.isPaused);
-  const isLocationProtected = isUnderground && undergroundLocation.isSensitive;
+  const isLocationProtected =
+    usesAssociatedLocation && undergroundLocation.isSensitive;
   const canShowLocation = !isLocationProtected || permissions.isAdmin;
   const showMap =
     Boolean(location) &&
@@ -190,19 +209,12 @@ const Point = () => {
   const hasError = query.error || query.isPaused;
   const isActionLoading = deleteMutation.isPending || restoreMutation.isPending;
 
-  const handleDelete = async destination => {
+  const handleDelete = async () => {
     await deleteMutation.mutateAsync({
       id: pointId,
-      entityId: destination?.id,
       isPermanent: isDeletePermanent
     });
-    if (isDeletePermanent) {
-      navigate(
-        getDeletedEntityRedirectUrl(DELETED_ENTITIES.point, destination?.id) ??
-          '/ui/points',
-        { replace: true }
-      );
-    }
+    if (isDeletePermanent) navigate('/ui/points', { replace: true });
   };
 
   const handleRestore = () => restoreMutation.mutate({ id: pointId });
@@ -299,6 +311,14 @@ const Point = () => {
           {
             id: 'information'
           },
+          ...(permissions.isAdmin
+            ? [
+                {
+                  id: 'science',
+                  count: point?.observationCount ?? point?.observations?.length
+                }
+              ]
+            : []),
           {
             id: 'documents',
             count: point?.documents?.length,
@@ -356,12 +376,20 @@ const Point = () => {
                       titleVariant="h4"
                       testId="point-location"
                       titleAction={
-                        hasSurfaceLocation && (
+                        showMap && (
                           <OpenMapButton
-                            latitude={point.latitude}
-                            longitude={point.longitude}
-                            entityType="point"
-                            entityId={point.id}
+                            latitude={location.latitude}
+                            longitude={location.longitude}
+                            entityType={
+                              hasSurfaceLocation
+                                ? 'point'
+                                : associatedEntrance?.type
+                            }
+                            entityId={
+                              hasSurfaceLocation
+                                ? point.id
+                                : associatedEntrance?.id
+                            }
                           />
                         )
                       }>
@@ -397,7 +425,7 @@ const Point = () => {
                             flexDirection: 'column',
                             gap: 0.5
                           }}>
-                          {isUnderground && (
+                          {usesAssociatedLocation && (
                             <Typography
                               component="figcaption"
                               variant="body2"
@@ -538,6 +566,12 @@ const Point = () => {
               </ScrollableContent>
             </SectionStack>
           ),
+          science: permissions.isAdmin && point && (
+            <PointObservations
+              observations={point.observations}
+              total={point.observationCount}
+            />
+          ),
           documents: point && (
             <PointDocuments
               key={point.id}
@@ -553,7 +587,6 @@ const Point = () => {
           entityType={DELETED_ENTITIES.point}
           entityId={point.id}
           entityName={point.label}
-          existingRedirectId={isDeleted ? point.redirectTo : null}
           isOpen={isDeleteOpen}
           isLoading={deleteMutation.isPending}
           error={deleteMutation.error}

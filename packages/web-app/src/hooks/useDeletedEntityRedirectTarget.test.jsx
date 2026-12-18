@@ -26,8 +26,7 @@ it.each([
   ['Entrance', 'entrances'],
   ['Network', 'caves'],
   ['Massif', 'massifs'],
-  ['Organization', 'organizations'],
-  ['Point', 'points']
+  ['Organization', 'organizations']
 ])(
   'loads only the %s target through its existing detail query',
   async (kind, path) => {

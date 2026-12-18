@@ -391,7 +391,7 @@ describe('Point management', () => {
       .should('be.visible');
     cy.get('[data-testid="point-location"]')
       .contains('a', 'Open map')
-      .should('not.exist');
+      .should('have.attr', 'href', '/ui/map/49,11,16');
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
 
     cy.intercept(
@@ -408,6 +408,9 @@ describe('Point management', () => {
       'not.exist'
     );
     cy.get('[data-testid="point-map"]').should('not.exist');
+    cy.get('[data-testid="point-location"]')
+      .contains('a', 'Open map')
+      .should('not.exist');
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
   });
 
@@ -432,6 +435,13 @@ describe('Point management', () => {
     cy.get('[data-testid="point-location"] a[href="/ui/entrances/101"]').should(
       'not.exist'
     );
+    cy.get('[data-testid="point-map"]').within(() => {
+      cy.get('[data-testid="entrance-disc-marker"]').should('be.visible');
+      cy.get('.point-marker').should('not.exist');
+    });
+    cy.get('[data-testid="point-location"]')
+      .contains('a', 'Open map')
+      .should('have.attr', 'href', '/ui/map/48,10,16?entity=entrance:101');
     cy.get('[data-testid="point-overview"]').should(([overview]) => {
       const [location, details] = overview.children;
       const characteristics = details.querySelector(
@@ -448,6 +458,14 @@ describe('Point management', () => {
     });
     cy.get('a[href="/ui/caves/11"]').should('not.exist');
     cy.get('[data-testid="point-properties"]').should('not.contain', 'Cave');
+
+    cy.intercept('GET', '**/api/v1/points/5', {
+      body: { ...undergroundPoint, underground: null }
+    });
+    visit('/points/5');
+    cy.get(
+      '[data-testid="point-map"] [data-testid="entrance-disc-marker"]'
+    ).should('be.visible');
   });
 
   it('reads the future entrance and network associations without a caveId fallback', () => {
@@ -475,7 +493,9 @@ describe('Point management', () => {
       'contain',
       'Associated entrance'
     );
-    cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.get(
+      '[data-testid="point-map"] [data-testid="entrance-disc-marker"]'
+    ).should('be.visible');
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/5' },
       {
@@ -533,13 +553,21 @@ describe('Point management', () => {
       .should('not.exist');
     cy.get('[data-testid="point-map"]').should('not.exist');
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
+    cy.get('[data-testid="point-location"]')
+      .contains('a', 'Open map')
+      .should('not.exist');
     cy.loginAs({ groups: ['Administrator'] });
     visit('/points/5');
     cy.get('[data-testid="point-location"]').should(
       'contain',
       'Sensitive entrance'
     );
-    cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.get(
+      '[data-testid="point-map"] [data-testid="entrance-disc-marker"]'
+    ).should('be.visible');
+    cy.get('[data-testid="point-location"]')
+      .contains('a', 'Open map')
+      .should('have.attr', 'href', '/ui/map/48,10,16?entity=entrance:101');
     cy.get(
       '[aria-label="The sensitivity of this entrance is locked by an administrator."]'
     ).should('be.visible');
@@ -574,7 +602,7 @@ describe('Point management', () => {
     cy.get('[data-testid="point-map"]').should('not.exist');
   });
 
-  it('displays Point types and filters them through the API', () => {
+  it('displays the underground boolean and filters it through the API', () => {
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points', middleware: true },
       req => {
@@ -587,9 +615,13 @@ describe('Point management', () => {
     cy.wait('@points')
       .its('request.query')
       .should('not.have.property', 'underground');
-    cy.contains('th', 'Type').should('be.visible');
-    cy.contains('tr', undergroundPoint.label).should('contain', 'Underground');
-    cy.contains('tr', surfacePoint.label).should('contain', 'Surface');
+    cy.contains('th', /^Underground$/).should('be.visible');
+    cy.contains('tr', undergroundPoint.label)
+      .contains('svg[role="img"] title', /^Yes$/)
+      .should('exist');
+    cy.contains('tr', surfacePoint.label)
+      .contains('svg[role="img"] title', /^No$/)
+      .should('exist');
     cy.get('button[aria-label="Next page"]').click();
     cy.wait('@points').its('request.query.page').should('eq', '2');
     cy.contains('button', 'Advanced filters')
@@ -640,7 +672,14 @@ describe('Point management', () => {
       .and('not.have.property', 'underground');
     cy.contains('1 result').should('be.visible');
     cy.contains('td', 'Écho').should('be.visible');
-    cy.contains('tr', 'Écho').should('contain', 'Unclassified');
+    cy.contains('th', /^Underground$/)
+      .invoke('index')
+      .then(columnIndex => {
+        cy.contains('tr', 'Écho')
+          .find('td')
+          .eq(columnIndex)
+          .should('have.text', '-');
+      });
   });
 
   it('searches the server-side catalogue on mobile', () => {
@@ -693,6 +732,9 @@ describe('Point management', () => {
       'be.visible'
     );
     cy.get('[data-testid="point-label"] input').type('Underground station');
+    cy.get(
+      '[data-testid="point-description-input"] textarea[name="description"]'
+    ).type('  Near the lake  ');
     setUnderground(false);
     setUnderground(true);
     cy.get('[name="latitude"]').should('not.exist');
@@ -720,6 +762,7 @@ describe('Point management', () => {
     cy.get('[data-testid="point-submit"]').click();
     cy.wait('@create').its('request.body').should('deep.equal', {
       label: 'Underground station',
+      description: 'Near the lake',
       underground: true,
       caveId: 11
     });
@@ -769,6 +812,74 @@ describe('Point management', () => {
     cy.get(
       '[data-testid="coordinate-map-marker"] [data-testid="point-map-marker"] path'
     ).should('have.attr', 'fill', '#7b1fa2');
+  });
+
+  it('shows the latest observations and the full count in the Science tab', () => {
+    cy.loginAs({ groups: ['Administrator'] });
+    const observationDate = '2021-01-01T00:00:00.000Z';
+    cy.intercept('GET', '**/api/v1/points/6', {
+      body: {
+        ...surfacePoint,
+        observationCount: 24,
+        observations: Array.from({ length: 20 }, (_, index) => ({
+          id: 24 - index,
+          observationDate,
+          observationTypeCode: index ? 'pollution' : 'physical_measurements'
+        }))
+      }
+    });
+    visit('/points/6?tab=science');
+    cy.get('[data-testid="page-tab-science"]').should('contain', '24');
+    cy.get('#observations [role="alert"]').should(
+      'contain.text',
+      'Science data integration in progress.'
+    );
+    cy.contains('Showing the 20 most recent observations out of 24.').should(
+      'be.visible'
+    );
+    cy.get('ul[aria-label="Observations"] > li')
+      .should('have.length', 20)
+      .first()
+      .should('contain', 'Physical measurements (#24)')
+      .find('time')
+      .should('have.attr', 'datetime', observationDate);
+    cy.contains('Pollution (#5)').should('exist');
+  });
+
+  it('shows the empty Science tab for a point without observations', () => {
+    cy.loginAs({ groups: ['Administrator'] });
+    visit('/points/5');
+    cy.get('[data-testid="page-tab-science"]').click();
+    cy.contains('No observations have been recorded for this point.').should(
+      'be.visible'
+    );
+  });
+
+  it('hides the Science tab and its observations from visitors and moderators', () => {
+    cy.intercept('GET', '**/api/v1/points/6', {
+      body: {
+        ...surfacePoint,
+        observationCount: 1,
+        observations: [{ id: 8, observationTypeCode: 'pollution' }]
+      }
+    });
+
+    const checkScienceIsHidden = () => {
+      cy.get('[data-testid="page-tab-information"]').should(
+        'have.attr',
+        'aria-selected',
+        'true'
+      );
+      cy.get('[data-testid="page-tab-science"]').should('not.exist');
+      cy.contains('Pollution (#8)').should('not.exist');
+    };
+
+    visit('/points/6?tab=science');
+    checkScienceIsHidden();
+
+    cy.loginAs({ groups: ['Moderator'] });
+    visit('/points/6?tab=science');
+    checkScienceIsHidden();
   });
 
   it('displays and edits a single optional description through the point', () => {
@@ -1088,6 +1199,7 @@ describe('Point management', () => {
     }).as('delete');
     visit('/points/5');
     cy.get('button[aria-label="Delete"]').click();
+    cy.get('[role="dialog"] input').should('not.exist');
     cy.get('[role="dialog"]')
       .contains('button', /^Delete$/)
       .click();
@@ -1102,56 +1214,30 @@ describe('Point management', () => {
     cy.contains('Permanently delete').should('not.exist');
   });
 
-  it('redirects a soft-deleted point and prefills the destination for a permanent merge', () => {
+  it('keeps a permanent deletion conflict visible without offering a merge', () => {
     cy.loginAs({ groups: ['Administrator'] });
-    let source = undergroundPoint;
-    cy.intercept('GET', '**/api/v1/points/5', req => req.reply(source));
-    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      req.reply({
-        points: [
-          undergroundPoint,
-          surfacePoint,
-          { ...surfacePoint, id: 8, label: 'Deleted station', isDeleted: true }
-        ],
-        total: 3,
-        page: 1,
-        size: 20
-      });
-    }).as('pointDestinations');
-    cy.intercept('DELETE', '**/api/v1/points/5*', req => {
-      expect(req.query.entityId).to.eq('6');
-      if (req.query.isPermanent === '1') {
-        req.alias = 'mergePoint';
-      } else {
-        req.alias = 'redirectPoint';
-        source = { ...source, isDeleted: true, redirectTo: 6 };
+    cy.intercept('GET', '**/api/v1/points/5', {
+      body: { ...undergroundPoint, isDeleted: true }
+    });
+    cy.intercept('DELETE', '**/api/v1/points/5*', {
+      statusCode: 409,
+      body: {
+        code: 'E_POINT_HAS_DEPENDENCIES',
+        metadata: { observations: [8], riggings: [], histories: [] }
       }
-      req.reply(source);
-    });
-
+    }).as('conflict');
     visit('/points/5');
-    cy.get('button[aria-label="Delete"]').click();
-    cy.get('[role="dialog"] input[role="combobox"]').type('Station');
-    cy.wait('@pointDestinations')
-      .its('request.query.query')
-      .should('eq', 'Station');
-    cy.contains('[role="option"]', 'Underground station').should('not.exist');
-    cy.contains('[role="option"]', 'Deleted station').should('not.exist');
-    cy.contains('[role="option"]', 'Surface station').click();
-    cy.get('[role="dialog"]')
-      .contains('button', /^Delete$/)
-      .click();
-    cy.wait('@redirectPoint');
-    cy.get('a[href="/ui/points/6"]').should('be.visible');
-
-    cy.contains('button', /^Permanently delete$/).click();
+    cy.contains('button', 'Permanently delete').click();
     cy.get('[role="dialog"]').within(() => {
-      cy.contains('Surface station (#6)').should('be.visible');
-      cy.contains('button', 'Merge and permanently delete').click();
+      cy.get('input').should('not.exist');
+      cy.contains('button', 'Permanently delete').click();
     });
-    cy.wait('@mergePoint');
-    cy.location('pathname').should('eq', '/ui/points/6');
-    cy.get('h1').should('have.text', surfacePoint.label);
+    cy.wait('@conflict');
+    cy.get('[role="dialog"]').should(
+      'contain',
+      'This point is still linked to observations'
+    );
+    cy.location('pathname').should('eq', '/ui/points/5');
   });
 
   it('keeps the entity layout on a missing point and retries from the active tab', () => {

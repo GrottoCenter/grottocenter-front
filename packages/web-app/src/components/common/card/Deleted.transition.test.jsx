@@ -12,7 +12,6 @@ import { DeleteConfirmationDialog, DELETED_ENTITIES } from './Deleted';
 vi.mock('@/hooks', () => ({
   useOnlineStatus: () => true,
   useDebounce: value => value,
-  usePoints: () => ({ data: { points: [] } }),
   useQuickSearch: () => ({
     data: { results: [] },
     error: null,
