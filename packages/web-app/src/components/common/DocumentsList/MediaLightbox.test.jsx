@@ -63,9 +63,17 @@ describe('Mixed media lightbox', () => {
         </StrictMode>
       </IntlProvider>
     );
+    // ModelPreview assigns src and attaches its load listener in an effect
+    // after the custom element has mounted.
+    const waitForModel = async model => {
+      const expected = new URL(model.completePath, window.location.href).href;
+      await waitFor(() =>
+        expect(screen.getByTestId('model-viewer').src).toBe(expected)
+      );
+      return screen.getByTestId('model-viewer');
+    };
     const { rerender } = render(gallery(true, 0));
-    const first = await screen.findByTestId('model-viewer');
-    expect(first.src).toMatch(/first\.glb$/);
+    const first = await waitForModel(models[0]);
     fireEvent.load(first);
     fireEvent.keyDown(first, { key: 'ArrowRight' });
     expect(screen.getByTestId('model-viewer')).toBe(first);
@@ -75,17 +83,15 @@ describe('Mixed media lightbox', () => {
     expect(screen.queryByTestId('model-viewer')).toBeNull();
     expect(screen.getByRole('button', { name: 'View in 3D' })).toBeVisible();
     next();
-    expect((await screen.findByTestId('model-viewer')).src).toBe(first.src);
+    await waitForModel(models[0]);
     next();
     fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
-    fireEvent.load(await screen.findByTestId('model-viewer'));
+    fireEvent.load(await waitForModel(models[1]));
     next();
     expect(screen.getByRole('button', { name: 'View in 3D' })).toBeVisible();
     rerender(gallery(false, 0));
     rerender(gallery(true, 1));
-    await waitFor(() =>
-      expect(screen.getByTestId('model-viewer').src).toMatch(/second\.GLB$/)
-    );
+    await waitForModel(models[1]);
   });
 
   it('restores the video source after StrictMode replays its cleanup', () => {

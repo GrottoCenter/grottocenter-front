@@ -14,7 +14,7 @@ import {
 } from '@/utils/mediaUtils';
 import MediaThumbnail, { ThumbnailsGrid } from './MediaThumbnail';
 import MediaLightbox from './MediaLightbox';
-import { decodeFileName } from './utils/imageUtils';
+import { decodeFileName, isSvgFile } from './utils/imageUtils';
 import { getFileMarker } from './utils/fileIcons';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
 
@@ -228,6 +228,7 @@ const Files = ({
                 src={src}
                 srcSet={srcSet}
                 alt={decodeFileName(file.fileName)}
+                isSvg={isSvgFile(file.fileName)}
                 isVideo={isVideo}
                 isPanorama={file.isPanorama === true}
                 isModel={isModelFile(file.fileName)}

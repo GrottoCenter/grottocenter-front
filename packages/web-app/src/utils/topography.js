@@ -1,7 +1,10 @@
 import {
   getFileExtension,
-  isImageFile
+  getThumbnailSources,
+  isPreviewableImageFile,
+  isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
+import { DOCUMENT_SORT_ORDERS, sortDocuments } from './documentSort';
 import { isPdfUrl } from './pdfUrl';
 
 export const getDocumentFiles = document =>
@@ -20,8 +23,14 @@ export const getDocumentWebUrl = document => {
 };
 
 export const isTopographyImage = file =>
-  file.isPanorama !== true &&
-  (isImageFile(file.fileName) || getFileExtension(file.fileName) === '.svg');
+  file.isPanorama !== true && isPreviewableImageFile(file.fileName);
+
+// SVGs can be displayed directly as images. Keep full-size raster scans
+// out of the preview grid until the user opens the viewer.
+export const getTopographyPreview = file =>
+  getThumbnailSources(
+    isSvgFile(file.fileName) ? file : { thumbnails: file.thumbnails }
+  );
 
 export const isTopographyPdf = file =>
   getFileExtension(file.fileName) === '.pdf' || isPdfUrl(file.completePath);
@@ -31,11 +40,9 @@ export const getDrawingBounds = (width, height) => [
   [0, width]
 ];
 
-// Only shorten literal filenames. The API does not separate plans and profiles.
-export const getDrawingLabel = (name, title) => {
-  const stem = name.replace(/\.[^.]+$/, '') || name;
-  const prefix = title && `${title.trim()} - `;
-  return prefix && stem.startsWith(prefix)
-    ? stem.slice(prefix.length) || stem
-    : stem;
-};
+// The entity tab and the featured image share the same order and visible files.
+// Document details supply their own files, including those pending moderation.
+export const prepareEntityTopographies = (documents, locale) =>
+  sortDocuments(documents, DOCUMENT_SORT_ORDERS.PUBLICATION_DESC, locale).map(
+    document => ({ ...document, files: getDocumentFiles(document) })
+  );

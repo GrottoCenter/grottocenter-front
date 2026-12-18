@@ -1,6 +1,7 @@
+import { REFERENCE_TYPES } from './documentReference';
 import { DocumentTypes } from './documentTypeHelpers';
-import { getDocumentMedia, isGalleryFile, isModelFile } from './mediaUtils';
-import { getDocumentFiles } from './topography';
+import { getDocumentMedia, isModelFile } from './mediaUtils';
+import { getDocumentFiles, prepareEntityTopographies } from './topography';
 
 const MEDIA_TYPES = new Set([
   DocumentTypes.IMAGE,
@@ -8,27 +9,43 @@ const MEDIA_TYPES = new Set([
   DocumentTypes.MOVING_IMAGE
 ]);
 
-export const isMediaDocumentType = type => MEDIA_TYPES.has(type);
+// Classify whole documents before collecting media. A gallery document's
+// remaining attachments stay on its detail page, never in a second section.
+export const getEntityDocumentSections = (documents, locale) => {
+  const drawings = [];
+  const publications = [];
+  const gallery = [];
+  const otherDocuments = [];
 
-const MODEL_TYPES = new Set([
-  DocumentTypes.INTERACTIVE_RESOURCE,
-  DocumentTypes.PHYSICAL_OBJECT,
-  DocumentTypes.TOPOGRAPHIC_DATA,
-  DocumentTypes.DATASET
-]);
+  documents.forEach(document => {
+    if (document.type === DocumentTypes.TOPOGRAPHIC_DRAWING) {
+      drawings.push(document);
+      return;
+    }
+    if (REFERENCE_TYPES.has(document.type)) {
+      publications.push(document);
+      return;
+    }
 
-const isEntityGalleryFile = (type, file) =>
-  isMediaDocumentType(type)
-    ? isGalleryFile(file.fileName)
-    : MODEL_TYPES.has(type) && isModelFile(file.fileName);
+    const files = getDocumentFiles(document);
+    const visibleDocument = { ...document, files };
+    if (
+      MEDIA_TYPES.has(document.type) ||
+      files.some(file => isModelFile(file.fileName))
+    ) {
+      const media = getDocumentMedia([visibleDocument]);
+      if (media.length) {
+        gallery.push(...media);
+        return;
+      }
+    }
+    otherDocuments.push(visibleDocument);
+  });
 
-// A photo attached to an article belongs to that article's viewer only.
-export const getEntityGallery = documents =>
-  getDocumentMedia(
-    documents.map(document => ({
-      ...document,
-      files: getDocumentFiles(document).filter(file =>
-        isEntityGalleryFile(document.type, file)
-      )
-    }))
-  );
+  return {
+    topographies: prepareEntityTopographies(drawings, locale),
+    gallery,
+    publications,
+    otherDocuments
+  };
+};

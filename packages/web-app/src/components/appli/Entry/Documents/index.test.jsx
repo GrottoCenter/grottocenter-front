@@ -14,6 +14,7 @@ vi.mock('@/hooks', () => ({
   useUnlinkDocumentToEntrance: () => ({ mutate: vi.fn() })
 }));
 vi.mock('@/components/common/Layouts/Fixed/ScrollableContent', () => ({
+  CountBadge: ({ count }) => <span>{count}</span>,
   default: ({ icon, content }) => (
     <div>
       {icon !== undefined && <div data-testid="action-slot">{icon}</div>}
@@ -109,36 +110,63 @@ describe('entrance document previews', () => {
         documentId: 2,
         documentType: 'Image'
       });
-      const expand = screen.queryByRole('button', { name: 'Show more' });
+      const expand = screen.queryByRole('button', { name: /^Show more/ });
       if (count > 10) {
+        expect(expand).toHaveTextContent(`Show more (+${count - 10})`);
         fireEvent.click(expand);
+        expect(expand).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'Photo-10.jpg' }));
         expect(onMediaClick).toHaveBeenLastCalledWith(gallery, 10);
       } else expect(expand).not.toBeInTheDocument();
     }
   );
 
-  it('shortens the caption without changing the original drawing or inferring its content', () => {
+  it('opens the selected drawing with all topographies in display order', () => {
     const onExplore = vi.fn();
     const files = [file(1, 'Survey - 1997.png'), file(2, 'scan.jpg')];
+    const survey = {
+      id: 2,
+      title: 'Survey',
+      type: 'Topographic Drawing',
+      files,
+      datePublication: '1997',
+      description: '  SURVEY '
+    };
+    const recent = {
+      ...survey,
+      id: 3,
+      title: 'Recent survey',
+      description: 'Lower level',
+      datePublication: '2021',
+      files: [file(3, 'latest.jpg')]
+    };
+    const older = {
+      ...survey,
+      id: 4,
+      title: 'Historic survey',
+      description: 'Historic survey',
+      datePublication: '1970',
+      files: [file(4, 'archive.jpg')]
+    };
     render(
       <IntlProvider locale="en" messages={{}} onError={() => {}}>
         <MemoryRouter>
           <Documents
-            documents={[
-              { id: 2, title: 'Survey', type: 'Topographic Drawing', files }
-            ]}
+            documents={[older, survey, recent]}
             entranceId={42}
             onExplore={onExplore}
           />
         </MemoryRouter>
       </IntlProvider>
     );
-    expect(screen.getByText('scan')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('1997'));
-    expect(onExplore).toHaveBeenCalledWith('Survey', files, files[0]);
+    expect(screen.queryByText('scan')).not.toBeInTheDocument();
+    expect(screen.queryByText('1997')).not.toBeInTheDocument();
+    expect(screen.queryByText('SURVEY')).not.toBeInTheDocument();
+    expect(screen.getByText('Lower level')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: 'Survey - 1997.png' })
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'archive.jpg' })
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Survey - 1997.png' }));
+    expect(onExplore).toHaveBeenCalledWith([recent, survey, older], files[0]);
   });
 });

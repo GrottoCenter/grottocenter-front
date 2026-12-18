@@ -220,6 +220,11 @@ it('does not invent bibliography for media documents and exports only their inli
         id: 14,
         fileName: 'invalid.png',
         completePath: 'data:image/png;base64,AA=='
+      },
+      {
+        id: 15,
+        fileName: 'drawing.SVG',
+        completePath: 'https://example.org/drawing.svg'
       }
     ]
   };

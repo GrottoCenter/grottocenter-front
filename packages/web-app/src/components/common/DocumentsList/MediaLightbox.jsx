@@ -1,21 +1,17 @@
 import { useState, useEffect, useCallback, useId } from 'react';
 import PropTypes from 'prop-types';
-import {
-  Box,
-  Chip,
-  Dialog,
-  IconButton,
-  Tooltip,
-  Typography
-} from '@mui/material';
+import { Box, Chip, Dialog, Tooltip, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import Close from '@mui/icons-material/Close';
-import Download from '@mui/icons-material/Download';
 import Info from '@mui/icons-material/Info';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
 import { useIntl } from 'react-intl';
+import {
+  OverlayButton,
+  overlaySurface,
+  PreviewActions
+} from '@/components/common/MediaPreviewControls';
 import VideoPreview from '@/components/common/VideoPreview';
 import ModelPreview from '@/components/common/ModelPreview';
 import PanoramaPreview from '@/components/common/PanoramaPreview';
@@ -35,19 +31,6 @@ const LightboxDialog = styled(Dialog)`
     width: 100%;
     height: 100%;
     border-radius: 0;
-  }
-`;
-
-const OverlayButton = styled(IconButton)`
-  color: white;
-  background-color: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(4px);
-  width: ${({ theme }) => theme.spacing(6)};
-  height: ${({ theme }) => theme.spacing(6)};
-
-  &:hover,
-  &:focus-visible {
-    background-color: rgba(0, 0, 0, 0.65);
   }
 `;
 
@@ -148,11 +131,8 @@ const MediaCounter = styled(Chip)(({ theme }) => ({
   left: '50%',
   transform: 'translateX(-50%)',
   zIndex: 2,
-  color: 'rgba(255,255,255,0.85)',
-  backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  backdropFilter: 'blur(4px)',
-  pointerEvents: 'none',
-  textShadow: '0 1px 3px rgba(0, 0, 0, 0.9)'
+  ...overlaySurface(theme),
+  pointerEvents: 'none'
 }));
 
 const MediaLightbox = ({
@@ -426,18 +406,12 @@ const MediaLightbox = ({
               {isCaptionVisible ? <Info /> : <InfoOutlined />}
             </OverlayButton>
           </Tooltip>
-          <OverlayButton
-            onClick={() =>
+          <PreviewActions
+            onDownload={() =>
               downloadFile(currentMedia.completePath, decodedFileName)
             }
-            aria-label={formatMessage({ id: 'Download' })}>
-            <Download />
-          </OverlayButton>
-          <OverlayButton
-            onClick={onClose}
-            aria-label={formatMessage({ id: 'Close' })}>
-            <Close />
-          </OverlayButton>
+            onClose={onClose}
+          />
         </TopBar>
 
         {hasMultipleMedia && (

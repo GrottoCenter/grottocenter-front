@@ -7,7 +7,8 @@ import { withBase } from '@/utils/publicUrl';
 import { parseContributionMarkdown } from '@/utils/contributionMarkdown';
 import {
   decodeFileName,
-  isImageFile
+  isRasterImageFile,
+  isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 export const active = items => (items ?? []).filter(item => !item.isDeleted);
@@ -62,7 +63,8 @@ export const getPdfAttachments = documents => {
         }
         if (!['https:', 'http:'].includes(parsed.protocol)) return [];
         const isPdf = isPdfUrl(url) || /\.pdf$/i.test(file.fileName ?? '');
-        if (!isPdf && !isImageFile(file.fileName ?? parsed.pathname)) return [];
+        if (!isPdf && !isRasterImageFile(file.fileName ?? parsed.pathname))
+          return [];
         seen.add(url);
         return [
           {
@@ -120,7 +122,9 @@ export const getPdfInlineDocuments = (documents, intl, origin) =>
   sortDocuments(active(documents), DOCUMENT_SORT_ORDERS.TYPE).flatMap(
     document => {
       const files = (document.files ?? [])
-        .filter(file => isGalleryFile(file.fileName))
+        .filter(
+          file => isGalleryFile(file.fileName) && !isSvgFile(file.fileName)
+        )
         .flatMap(file => {
           const { src } = getMediaThumbnailSources(file);
           try {

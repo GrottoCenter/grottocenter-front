@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
-import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import DownloadIcon from '@mui/icons-material/Download';
 import { FilePropTypes } from '@/types/document.type';
@@ -10,15 +9,15 @@ import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
 import {
   decodeFileName,
   downloadFile,
-  getThumbnailSources
+  isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 import {
-  getDrawingLabel,
+  getTopographyPreview,
   isTopographyImage,
   isTopographyPdf
 } from '@/utils/topography';
 
-const TopographyFiles = ({ title, files, onExplore }) => {
+const TopographyFiles = ({ files, onExplore }) => {
   const { formatMessage } = useIntl();
   return (
     <Box
@@ -35,18 +34,45 @@ const TopographyFiles = ({ title, files, onExplore }) => {
         const name =
           decodeFileName(file.fileName) ||
           formatMessage({ id: 'topography.fileNumber' }, { number: index + 1 });
-        const canExplore = isTopographyImage(file);
-        const thumbnail = file.thumbnails
-          ? getThumbnailSources({ ...file, completePath: undefined })
-          : null;
-        const label = canExplore ? getDrawingLabel(name, title) : name;
+        const key = JSON.stringify([file.id, file.completePath]);
+        if (isTopographyImage(file)) {
+          const thumbnail = getTopographyPreview(file);
+          if (!thumbnail.src) {
+            return (
+              <Button
+                key={key}
+                variant="outlined"
+                onClick={() => onExplore(file)}
+                sx={{
+                  textTransform: 'none',
+                  minHeight: 44,
+                  overflowWrap: 'anywhere'
+                }}>
+                {formatMessage({ id: 'topography.open' })} · {name}
+              </Button>
+            );
+          }
+          return (
+            <MediaThumbnail
+              key={key}
+              src={thumbnail.src}
+              srcSet={thumbnail.srcSet}
+              sizes="(max-width: 600px) 90vw, 42vw"
+              objectFit="contain"
+              isSvg={isSvgFile(file.fileName)}
+              alt={name}
+              onClick={() => onExplore(file)}
+              maxHeight={300}
+            />
+          );
+        }
         const downloadLabel = formatMessage(
           { id: 'topography.downloadFile' },
           { name }
         );
         return (
           <Box
-            key={JSON.stringify([file.id, file.completePath])}
+            key={key}
             sx={{
               minWidth: 0,
               border: 1,
@@ -55,17 +81,6 @@ const TopographyFiles = ({ title, files, onExplore }) => {
               overflow: 'hidden',
               containerType: 'inline-size'
             }}>
-            {canExplore && thumbnail?.src && (
-              <MediaThumbnail
-                src={thumbnail.src}
-                srcSet={thumbnail.srcSet}
-                sizes="(max-width: 600px) 90vw, 42vw"
-                objectFit="contain"
-                alt={name}
-                onClick={() => onExplore(file)}
-                maxHeight={300}
-              />
-            )}
             <Box
               sx={{
                 display: 'flex',
@@ -75,55 +90,20 @@ const TopographyFiles = ({ title, files, onExplore }) => {
                 px: 0.5,
                 gap: 0.5
               }}>
-              {canExplore ? (
-                <Button
-                  variant="text"
-                  aria-label={`${formatMessage({ id: 'topography.explore' })} · ${name}`}
-                  title={name}
-                  startIcon={<ZoomInIcon />}
-                  onClick={() => onExplore(file)}
-                  sx={{
-                    textTransform: 'none',
-                    minHeight: 44,
-                    minWidth: 0,
-                    justifyContent: 'start',
-                    '@container (max-width: 170px)': {
-                      px: 0.5,
-                      '& .MuiButton-startIcon': { display: 'none' }
-                    }
-                  }}>
-                  <Typography
-                    component="span"
-                    variant="inherit"
-                    sx={{
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      textAlign: 'start',
-                      overflowWrap: 'anywhere'
-                    }}>
-                    {label}
-                  </Typography>
-                </Button>
-              ) : (
-                <AppLink
-                  href={file.completePath}
-                  target="_blank"
-                  title={name}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    p: 1,
-                    overflowWrap: 'anywhere'
-                  }}>
-                  {isTopographyPdf(file) && (
-                    <PictureAsPdfIcon fontSize="small" />
-                  )}
-                  {label}
-                </AppLink>
-              )}
+              <AppLink
+                href={file.completePath}
+                target="_blank"
+                title={name}
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 1,
+                  p: 1,
+                  overflowWrap: 'anywhere'
+                }}>
+                {isTopographyPdf(file) && <PictureAsPdfIcon fontSize="small" />}
+                {name}
+              </AppLink>
               <Tooltip title={downloadLabel}>
                 <IconButton
                   aria-label={downloadLabel}
@@ -157,7 +137,6 @@ const TopographyFiles = ({ title, files, onExplore }) => {
 };
 
 TopographyFiles.propTypes = {
-  title: PropTypes.string,
   files: PropTypes.arrayOf(FilePropTypes).isRequired,
   onExplore: PropTypes.func.isRequired
 };
