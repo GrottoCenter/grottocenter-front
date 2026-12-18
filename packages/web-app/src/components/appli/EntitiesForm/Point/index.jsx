@@ -54,7 +54,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
       body.latitude = Number(String(data.latitude).replace(',', '.'));
       body.longitude = Number(String(data.longitude).replace(',', '.'));
     }
-    if (!isNew && dirtyFields.description) {
+    if (dirtyFields.description) {
       body.description = data.description.trim() || null;
     }
     // Hidden underground coordinates are never requested or sent. In PATCH,
@@ -149,16 +149,15 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
               />
             )}
           />
-          {!isNew && (
-            <InputText
-              control={control}
-              formKey="description"
-              labelName="Description"
-              testId="point-description-input"
-              minRows={4}
-              isError={Boolean(errors.description)}
-            />
-          )}
+          <InputText
+            control={control}
+            formKey="description"
+            labelName="Description"
+            testId="point-description-input"
+            minRows={4}
+            maxLength={TEXT_LENGTH_LIMITS.POINT_DESCRIPTION}
+            isError={Boolean(errors.description)}
+          />
         </FormSection>
         {underground === false && (
           <FormSection title="Location">

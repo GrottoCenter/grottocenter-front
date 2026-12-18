@@ -36,7 +36,6 @@ vi.mock('@/hooks/useDeletedEntityRedirectTarget', () => ({
 vi.mock('@/hooks', () => ({
   useOnlineStatus: () => networkState.isOnline,
   useDebounce: value => value,
-  usePoints: () => ({ data: { points: [] } }),
   useQuickSearch: () => ({
     data: { results: searchState.results },
     error: searchState.error,

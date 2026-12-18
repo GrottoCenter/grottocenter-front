@@ -12,7 +12,7 @@ import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { useAssociatedPoints, useOnlineStatus } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
-import Alert from '../../common/Alert';
+import ScienceIntegrationNotice from './ScienceIntegrationNotice';
 
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
@@ -40,6 +40,26 @@ const ScienceSection = ({
 
   return (
     <>
+      <ScrollableContent
+        dense
+        anchorId="science"
+        defaultExpanded
+        title={formatMessage({ id: 'Science' })}
+        icon={
+          <SectionCreateButton
+            to={`/ui/observations/import?caveId=${caveId}&locked=true`}
+            label={formatMessage({ id: 'New' })}
+            tooltip={formatMessage({ id: 'Import observations' })}
+            icon={<EntityIcon iconType="scientific_observation" size={20} />}
+          />
+        }
+        content={
+          <>
+            <Divider aria-hidden sx={{ mb: 1 }} />
+            <ScienceIntegrationNotice />
+          </>
+        }
+      />
       <Box data-testid="science-points">
         <ScrollableContent
           dense
@@ -83,31 +103,6 @@ const ScienceSection = ({
           }
         />
       </Box>
-      <ScrollableContent
-        dense
-        anchorId="science"
-        defaultExpanded
-        title={formatMessage({ id: 'Science' })}
-        icon={
-          <SectionCreateButton
-            to={`/ui/observations/import?caveId=${caveId}&locked=true`}
-            label={formatMessage({ id: 'New' })}
-            tooltip={formatMessage({ id: 'Import observations' })}
-            icon={<EntityIcon iconType="scientific_observation" size={20} />}
-          />
-        }
-        content={
-          <>
-            <Divider aria-hidden sx={{ mb: 1 }} />
-            <Alert
-              severity="info"
-              content={formatMessage({
-                id: 'Science data integration in progress.'
-              })}
-            />
-          </>
-        }
-      />
     </>
   );
 };

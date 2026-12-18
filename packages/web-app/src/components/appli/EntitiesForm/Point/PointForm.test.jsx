@@ -78,7 +78,6 @@ const caveInput = () => screen.getByLabelText('Entrance or network');
 describe('underground point cave validation', () => {
   it('blocks creation after classification and accepts a selected cave', async () => {
     const onSubmit = renderForm();
-    expect(screen.queryByRole('textbox', { name: 'Description' })).toBeNull();
     fireEvent.change(screen.getByTestId('point-label').querySelector('input'), {
       target: { value: 'New station' }
     });
@@ -166,6 +165,28 @@ describe('point description', () => {
     caveId: 11,
     description: 'Existing description'
   };
+
+  it('limits and trims the optional description on creation', async () => {
+    const onSubmit = renderForm();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'New station' }
+    });
+    selectUnderground();
+    fireEvent.click(screen.getByRole('button', { name: 'Select cave' }));
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    expect(description).toHaveAttribute('maxlength', '10000');
+    fireEvent.change(description, { target: { value: 'x'.repeat(10001) } });
+    submit();
+    await waitFor(() => expect(description).toHaveFocus());
+    expect(onSubmit).not.toHaveBeenCalled();
+    fireEvent.change(description, { target: { value: '  Near the lake  ' } });
+    submit();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Near the lake' })
+      )
+    );
+  });
 
   it('prefills the description and omits it from an unrelated update', async () => {
     const onSubmit = renderForm(point);

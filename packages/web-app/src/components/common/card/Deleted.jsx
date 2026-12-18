@@ -24,12 +24,7 @@ import {
 import { DELETED_ENTITIES } from '@/utils/deletedEntityTypes';
 import { useDeletedEntityRedirectTarget } from '@/hooks/useDeletedEntityRedirectTarget';
 import { useNotification } from '@/hooks/useNotification';
-import {
-  useOnlineStatus,
-  useDebounce,
-  usePoints,
-  useQuickSearch
-} from '../../../hooks';
+import { useOnlineStatus, useDebounce, useQuickSearch } from '../../../hooks';
 
 import StandardDialog from '../StandardDialog';
 import ActionButton from '../ActionButton';
@@ -66,8 +61,6 @@ const RedirectTargetLoader = ({
   useEffect(() => {
     if (!query?.isPaused && (query?.isPending || query?.isFetching)) return;
     const target = query?.data;
-    const titleField =
-      { Document: 'title', Point: 'label' }[entityType.str] ?? 'name';
     const isValid =
       !query?.error &&
       !query?.isPaused &&
@@ -76,7 +69,7 @@ const RedirectTargetLoader = ({
       !isCurrentEntity(target, entityId) &&
       !target.isDeleted &&
       !target.redirectTo &&
-      Boolean(target[titleField]);
+      Boolean(entityType.str === 'Document' ? target.title : target.name);
     onResolved(
       isValid
         ? nomelizeSearchEntity({
@@ -262,7 +255,6 @@ const DeleteConfirmationDialogContent = ({
   const { onSuccess } = useNotification();
   const isConfirming = useRef(false);
   const canSelectRedirect = Boolean(entityType.searchType);
-  const isPoint = entityType.str === DELETED_ENTITY_REDIRECT_KINDS.POINT;
   const [inputValue, setInputValue] = useState('');
   const [selectedEntity, setSelectedEntity] = useState(null);
   const [hasEditedSelection, setHasEditedSelection] = useState(false);
@@ -307,30 +299,20 @@ const DeleteConfirmationDialogContent = ({
   };
 
   const debouncedInput = useDebounce(inputValue);
-  const quickSearch = useQuickSearch({
+  const {
+    data,
+    error: quickSearchError,
+    isFetching: isQuickSearchLoading
+  } = useQuickSearch({
     query: debouncedInput,
-    entities: canSelectRedirect && !isPoint ? [entityType.searchType] : [],
-    enabled: canSelectRedirect && !isPoint && isOpen,
+    entities: canSelectRedirect ? [entityType.searchType] : [],
+    enabled: canSelectRedirect && isOpen,
     // Preserve the legacy `debouncedInput.length > 2` threshold — the hook
     // defaults to AUTOCOMPLETE_MIN_CHARACTERS (2), which would fire one
     // character earlier than the pre-migration behavior of this dialog.
     minChars: 3
   });
-  const pointSearch = usePoints({
-    query: debouncedInput,
-    enabled: isPoint && isOpen && Boolean(debouncedInput.trim())
-  });
-  const {
-    data,
-    error: searchError,
-    isFetching: isSearchLoading
-  } = isPoint ? pointSearch : quickSearch;
-  const results = isPoint
-    ? (data?.points ?? [])
-        .filter(point => !point.isDeleted && !point.redirectTo)
-        .map(point => ({ ...point, _type: entityType.searchType }))
-    : (data?.results ?? []);
-  const suggestions = results.filter(
+  const suggestions = (data?.results ?? []).filter(
     suggestion => !isCurrentEntity(suggestion, entityId)
   );
 
@@ -561,11 +543,8 @@ const DeleteConfirmationDialogContent = ({
                     setInputValue(value);
                   }}
                   onSelection={handleSelection}
-                  hasError={!!searchError}
-                  isLoading={isSearchLoading}
-                  noOptionsText={
-                    isPoint ? formatMessage({ id: 'No results' }) : null
-                  }
+                  hasError={!!quickSearchError}
+                  isLoading={isQuickSearchLoading}
                   label={formatMessage(
                     {
                       id: `Search for a {entityFmt}`,
@@ -576,7 +555,7 @@ const DeleteConfirmationDialogContent = ({
                   inputValue={inputValue}
                   suggestions={suggestions}
                 />
-                {!!searchError && (
+                {!!quickSearchError && (
                   <FormHelperText error role="alert">
                     {formatMessage({
                       id: 'Unable to search for a replacement. Please try again.'
@@ -616,7 +595,6 @@ const DeleteConfirmationDialogContent = ({
                 </IconButton>
                 <Typography variant="subtitle1">
                   {selectedEntity.title}
-                  {isPoint && ` (#${selectedEntity.id})`}
                 </Typography>
                 <Typography variant="body2">
                   {selectedEntity.subtitle}

@@ -28,8 +28,7 @@ export const usePoints = ({
   county,
   city,
   page = 1,
-  size = 20,
-  enabled = true
+  size = 20
 } = {}) => {
   const criteria = {
     query: query?.trim() || undefined,
@@ -44,7 +43,6 @@ export const usePoints = ({
   return useQuery({
     queryKey: pointKeys.list(criteria),
     queryFn: () => apiGet(makePointsSearchUrl(criteria)),
-    enabled,
     staleTime: STALE.VOLATILE,
     meta: { errorPresentation: 'inline' }
   });

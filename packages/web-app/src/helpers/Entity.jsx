@@ -16,12 +16,7 @@ import {
   DOCUMENT_TYPE_ICONS,
   DOCUMENT_TYPE_FALLBACK_ICON
 } from '@/utils/documentTypeHelpers';
-import {
-  entranceIcon,
-  networkIcon,
-  massifIcon,
-  pointIcon
-} from '../assets/icons';
+import { entranceIcon, networkIcon, massifIcon } from '../assets/icons';
 
 export const EntityIcon = styled('img')`
   height: 30px;
@@ -108,18 +103,6 @@ export const nomelizeSearchEntity = option => {
 
     case 'massifs':
       iconSrc = massifIcon;
-      break;
-
-    case 'points':
-      title = option.label;
-      subtitle = [
-        option.city,
-        option.region,
-        option.countryName ?? option.country
-      ]
-        .filter(Boolean)
-        .join(', ');
-      iconSrc = pointIcon;
       break;
 
     default:

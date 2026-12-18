@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import PropTypes from 'prop-types';
 
 import { apiPut, apiDelete, apiPatch, apiPost } from '@/api/client';
@@ -104,31 +104,13 @@ it('soft-deletes and refreshes Point lists and map tiles', async () => {
   expect(invalidateAll).toHaveBeenCalledWith('points', { discardData: true });
 });
 
-it('sends the soft-delete target and caches the redirect returned by the API', async () => {
-  const source = { id: 5, label: 'Station', isDeleted: false };
-  queryClient.setQueryData(pointKeys.detail(5), source);
-  apiDelete.mockResolvedValue({ ...source, isDeleted: true, redirectTo: 6 });
-  const { result } = renderHook(() => useDeletePoint(), { wrapper: Wrapper });
-  await act(async () => {
-    await result.current.mutateAsync({ id: 5, entityId: 6 });
-  });
-  expect(apiDelete).toHaveBeenCalledWith(`${pointUrl(5)}?entityId=6`);
-  expect(queryClient.getQueryData(pointKeys.detail(5))).toMatchObject({
-    isDeleted: true,
-    redirectTo: 6
-  });
-});
-
-it('sends the merge destination with the permanent flag and refreshes it', async () => {
+it('permanently deletes with the explicit API flag', async () => {
   apiDelete.mockResolvedValue({ id: 5, isDeleted: true });
   const { result } = renderHook(() => useDeletePoint(), { wrapper: Wrapper });
   await act(async () => {
-    await result.current.mutateAsync({ id: 5, entityId: 6, isPermanent: true });
+    await result.current.mutateAsync({ id: 5, isPermanent: true });
   });
-  expect(apiDelete).toHaveBeenCalledWith(
-    `${pointUrl(5)}?isPermanent=1&entityId=6`
-  );
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.detail(6) });
+  expect(apiDelete).toHaveBeenCalledWith(`${pointUrl(5)}?isPermanent=1`);
 });
 
 it('preserves the permanent-delete dependency conflict for inline display', async () => {
@@ -148,7 +130,7 @@ it('preserves the permanent-delete dependency conflict for inline display', asyn
     ).rejects.toBe(conflict);
   });
 
-  expect(result.current.error).toBe(conflict);
+  await waitFor(() => expect(result.current.error).toBe(conflict));
   expect(invalidateAll).not.toHaveBeenCalled();
 });
 
