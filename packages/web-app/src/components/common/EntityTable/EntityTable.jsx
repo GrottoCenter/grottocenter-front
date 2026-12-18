@@ -33,7 +33,7 @@ const initColumns = (
   if (compact) {
     columns = entityConfig.columns.map(col => ({
       ...col,
-      visible: col.field === 'name'
+      visible: col.field === 'name' || !!col.isEntityId
     }));
   } else {
     const orderedColumns = applyColumnOrder(

@@ -216,6 +216,7 @@ export const Network = ({
     <PageContainer>
       <div>
         <PageHeader
+          entityId={cave?.id}
           title={cave?.name ?? (isLoading ? undefined : '')}
           icon={<CustomIcon type="network" />}
           subheader={breadcrumb}

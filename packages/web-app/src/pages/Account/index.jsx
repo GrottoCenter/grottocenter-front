@@ -30,10 +30,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
-import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
-import PersonAddIcon from '@mui/icons-material/PersonAdd';
-import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import TuneIcon from '@mui/icons-material/Tune';
 import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined';
@@ -42,7 +39,7 @@ import NoAccountsOutlinedIcon from '@mui/icons-material/NoAccountsOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { styled } from '@mui/material/styles';
 
-import { useQueryClient } from '@tanstack/react-query';
+import EntityId from '@/components/common/EntityId';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import AvatarEditor from '@/components/common/AvatarEditor/AvatarEditor';
 import ProfileAvatar from '@/components/common/ProfileAvatar';
@@ -58,13 +55,10 @@ import {
   useUserProperties,
   usePermissions,
   useNotification,
-  useJoinOrganization,
-  useLeaveOrganization,
   useSubscriptions,
   useUpdateAccount,
   useMfaReset
 } from '../../hooks';
-import { personKeys } from '../../api/queryKeys';
 import Alert from '../../components/common/Alert';
 import BoolIcon from '../../components/common/BoolIcon';
 
@@ -72,23 +66,19 @@ import DocumentReferences, {
   DocumentReferencesSubheader
 } from '../../components/common/DocumentsList/OrganizationDocumentReferences';
 import SubscriptionsList from '../../components/common/Subscriptions/SubscriptionsList';
-import EntitiesList from '../../components/common/entitiesList/EntitiesList';
 import PageContainer from '../../components/common/Layouts/PageContainer';
 import PageHeader from '../../components/common/Layouts/PageHeader';
 import PageTabs from '../../components/common/Layouts/PageTabs';
 import SectionStack from '../../components/common/Layouts/SectionStack';
 import ScrollableContent from '../../components/common/Layouts/Fixed/ScrollableContent';
-import RelatedCaves from '../../components/common/RelatedCaves/RelatedCaves';
 import StandardDialog from '../../components/common/StandardDialog';
 import InputText from '../../components/appli/EntitiesForm/utils/InputText';
 import InputPassword from '../../components/appli/EntitiesForm/utils/InputPassword';
 import { FormRow } from '../../components/appli/EntitiesForm/utils/FormContainers';
 import PasswordRules from '../../components/common/Form/PasswordRules';
-import SearchOrganizationForm from '../../components/appli/Form/SearchOrganizationForm';
 import Translate from '../../components/common/Translate';
 import AppLink from '../../components/common/AppLink';
 import OfflineDisabled from '../../components/common/OfflineDisabled';
-import SectionCreateButton from '../../components/common/SectionCreateButton';
 import { AVAILABLE_LANGUAGES, isPasswordValid } from '../../conf/config';
 import { contactLinks } from '../../conf/externalLinks';
 import {
@@ -344,7 +334,12 @@ export const PublicProfileSection = ({ account, onSaved }) => {
         <InfoLabel variant="body2">
           {formatMessage({ id: 'Nickname' })}
         </InfoLabel>
-        <Typography variant="body1">{account?.nickname || '—'}</Typography>
+        <Typography variant="body1">
+          {account?.nickname || '—'}{' '}
+          <span data-testid="account-profile-id">
+            <EntityId id={account.id} label={account.nickname} />
+          </span>
+        </Typography>
       </InfoRow>
       <InfoRow>
         <InfoLabel variant="body2">
@@ -374,12 +369,6 @@ export const PublicProfileSection = ({ account, onSaved }) => {
             formatMessage({ id: 'profile.emptyMessage' })}
         </Typography>
       </Box>
-      <Typography
-        variant="caption"
-        data-testid="account-profile-id"
-        sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-        {formatMessage({ id: 'profile.id' }, { id: account.id })}
-      </Typography>
     </>
   );
 
@@ -1411,13 +1400,6 @@ const AccountPage = () => {
     error: accountError
   } = useAccount();
   const { data: person, isFetching: isPersonFetching } = usePerson(userId);
-  const queryClient = useQueryClient();
-  const invalidatePerson = useCallback(
-    () =>
-      userId &&
-      queryClient.invalidateQueries({ queryKey: personKeys.detail(userId) }),
-    [queryClient, userId]
-  );
   // useSubscriptions internally reads the current user's id and fires the
   // query — no dispatch needed here.
   const {
@@ -1426,65 +1408,7 @@ const AccountPage = () => {
     isError: isSubscriptionsError
   } = useSubscriptions();
 
-  const [isOrgSearchVisible, setIsOrgSearchVisible] = useState(false);
-  const [isCaveSearchVisible, setIsCaveSearchVisible] = useState(false);
-  const [pendingLeaveOrg, setPendingLeaveOrg] = useState(null);
-  const joinOrganizationMutation = useJoinOrganization();
-  const leaveOrganizationMutation = useLeaveOrganization();
-
   const handleSaved = useCallback(() => {}, []);
-
-  const handleRefreshPerson = invalidatePerson;
-
-  const handleJoinOrganization = useCallback(
-    async organizations => {
-      if (!userId || organizations.length === 0) return;
-      try {
-        await Promise.all(
-          organizations.map(org =>
-            joinOrganizationMutation.mutateAsync({
-              caverId: userId,
-              organizationId: org.id
-            })
-          )
-        );
-        setIsOrgSearchVisible(false);
-      } catch {
-        // join failed — leave the search form open so the user can retry
-      }
-    },
-    [userId, joinOrganizationMutation]
-  );
-
-  const requestLeaveOrganization = useCallback(
-    organizationId => {
-      const org = (person?.organizations ?? []).find(
-        o => o.id === organizationId
-      );
-      setPendingLeaveOrg({ id: organizationId, label: org?.name });
-    },
-    [person?.organizations]
-  );
-
-  const handleConfirmLeaveOrg = useCallback(async () => {
-    if (!pendingLeaveOrg || !userId) return;
-    const { id } = pendingLeaveOrg;
-    try {
-      await leaveOrganizationMutation.mutateAsync({
-        caverId: userId,
-        organizationId: id
-      });
-    } catch {
-      // Toast is emitted globally by mutationCache.onError — the button
-      // handler is fire-and-forget so an escaping rejection would surface
-      // as an unhandled promise rejection.
-    } finally {
-      setPendingLeaveOrg(null);
-    }
-  }, [userId, pendingLeaveOrg, leaveOrganizationMutation]);
-
-  const nbOrganizations = (person?.organizations ?? []).length;
-  const nbEntrances = (person?.exploredEntrances ?? []).length;
   const nbDocuments = person?.authoredCount ?? 0;
   const nbSubscriptions =
     (subscriptions?.countries?.length ?? 0) +
@@ -1496,12 +1420,6 @@ const AccountPage = () => {
       id: 'account',
       label: formatMessage({ id: 'Profile' }),
       icon: <AccountCircleOutlinedIcon fontSize="small" />
-    },
-    {
-      id: 'activities',
-      label: formatMessage({ id: 'Caving practice' }),
-      icon: <TravelExploreOutlinedIcon fontSize="small" />,
-      count: nbOrganizations + nbEntrances
     },
     ...(isLeader
       ? [
@@ -1585,97 +1503,6 @@ const AccountPage = () => {
         {/* Tab Account */}
         <div>{settingsContent}</div>
 
-        {/* Tab Caving practice */}
-        <div>
-          {isPersonFetching ? (
-            <SectionStack>
-              <Skeleton
-                variant="rectangular"
-                height={100}
-                sx={{ borderRadius: 1 }}
-              />
-              <Skeleton
-                variant="rectangular"
-                height={100}
-                sx={{ borderRadius: 1 }}
-              />
-            </SectionStack>
-          ) : (
-            <SectionStack>
-              <ScrollableContent
-                anchorId="organizations"
-                title={formatMessage({ id: 'Organizations' })}
-                defaultExpanded={nbOrganizations > 0}
-                count={nbOrganizations}
-                icon={
-                  <SectionCreateButton
-                    isOpen={isOrgSearchVisible}
-                    onToggle={() => setIsOrgSearchVisible(v => !v)}
-                    label={formatMessage({ id: 'Join' })}
-                    tooltip={formatMessage({ id: 'Join' })}
-                    openTooltip={formatMessage({ id: 'Cancel this search' })}
-                    icon={<PersonAddIcon />}
-                  />
-                }
-                content={
-                  <>
-                    {isOrgSearchVisible && (
-                      <SearchOrganizationForm
-                        onSubmit={handleJoinOrganization}
-                      />
-                    )}
-                    <EntitiesList
-                      type="organization"
-                      entities={person?.organizations}
-                      onItemRemove={requestLeaveOrganization}
-                      toolTipTitle={formatMessage({ id: 'Leave organization' })}
-                      removeIcon={<PersonRemoveIcon />}
-                      emptyMessage={
-                        !isOrgSearchVisible && (
-                          <Alert
-                            severity="info"
-                            content={formatMessage({
-                              id: 'This person is not a member of any organization yet.'
-                            })}
-                          />
-                        )
-                      }
-                    />
-                  </>
-                }
-              />
-              <ScrollableContent
-                anchorId="related-caves"
-                title={formatMessage({ id: 'Explored entrances' })}
-                defaultExpanded={nbEntrances > 0}
-                count={nbEntrances}
-                icon={
-                  <SectionCreateButton
-                    isOpen={isCaveSearchVisible}
-                    onToggle={() => setIsCaveSearchVisible(v => !v)}
-                    label={formatMessage({ id: 'Add' })}
-                    tooltip={formatMessage({ id: 'Add an entrance' })}
-                    openTooltip={formatMessage({ id: 'Cancel this search' })}
-                    icon={<CheckCircleOutlinedIcon />}
-                  />
-                }
-                content={
-                  <RelatedCaves
-                    exploredEntrances={person?.exploredEntrances}
-                    entityId={person?.id}
-                    isOrganization={false}
-                    canManageCaves
-                    onRefresh={handleRefreshPerson}
-                    isCaveSearchVisible={isCaveSearchVisible}
-                    onToggleCaveSearch={setIsCaveSearchVisible}
-                    userId={userId}
-                  />
-                }
-              />
-            </SectionStack>
-          )}
-        </div>
-
         {/* Tab Subscriptions — visible uniquement si isLeader */}
         {isLeader && (
           <div>
@@ -1732,28 +1559,6 @@ const AccountPage = () => {
           )}
         </div>
       </PageTabs>
-      <ConfirmationDialog
-        open={!!pendingLeaveOrg}
-        onClose={() => setPendingLeaveOrg(null)}
-        title={formatMessage({ id: 'Leave organization' })}
-        onConfirm={handleConfirmLeaveOrg}
-        confirmLabel={formatMessage({ id: 'Leave' })}
-        color="error">
-        {formatMessage(
-          { id: 'Are you sure you want to leave {name}?' },
-          {
-            name: (
-              <Typography
-                component="span"
-                sx={{
-                  fontWeight: 700
-                }}>
-                {pendingLeaveOrg?.label ?? '?'}
-              </Typography>
-            )
-          }
-        )}
-      </ConfirmationDialog>
     </PageContainer>
   );
 };

@@ -18,6 +18,7 @@ import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { pathOr } from 'ramda';
 
+import { HelmetIcon } from '@/components/appli/CavingPractice/PracticeIcons';
 import AppLink from '@/components/common/AppLink';
 import UserAvatar from '@/components/common/UserAvatar';
 import {
@@ -202,6 +203,17 @@ const UserMenu = ({
             <AccountBoxIcon />
           </ListItemIcon>
           <Translate>My Account</Translate>
+        </MenuItem>
+        <MenuItem
+          component={AppLink}
+          nativeButton={false}
+          to="/ui/caving-practice"
+          disabled={!userId}
+          onClick={handleClose}>
+          <ListItemIcon>
+            <HelmetIcon />
+          </ListItemIcon>
+          <Translate>My caving practice</Translate>
         </MenuItem>
         <MenuItem
           component={AppLink}

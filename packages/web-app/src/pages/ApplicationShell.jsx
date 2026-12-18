@@ -10,6 +10,7 @@ import { Box, CircularProgress, useMediaQuery } from '@mui/material';
 
 import MapRateLimitNotifier from '@/components/common/Maps/MapRateLimitNotifier';
 import { observeMapRateLimit } from '@/api/mapClient';
+import { observePracticeChanges } from '@/api/practiceSync';
 import store from '../store';
 import queryClient from '../conf/queryClient';
 import {
@@ -184,6 +185,7 @@ const ApplicationShell = () => {
   const theme = useTheme();
   const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   useEffect(observeMapRateLimit, []);
+  useEffect(() => observePracticeChanges(queryClient), []);
 
   return (
     <div>

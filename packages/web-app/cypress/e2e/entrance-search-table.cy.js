@@ -190,6 +190,18 @@ describe('Entrance search table', () => {
     );
   });
 
+  it('sorts by numeric ID and lets users hide the ID row on cards', () => {
+    const result = '[data-result-id="172851"]';
+    cy.get('button[aria-label="Vue en cartes"]').click();
+    cy.get(result).contains(/^Id$/).parent().should('contain.text', '#172851');
+    cy.contains('button', 'Trier par').click();
+    cy.contains('[role="menuitem"]', /^Id$/).click();
+    cy.wait('@search').its('request.body.sort').should('eq', 'numericId:asc');
+    cy.contains('button', 'Données').click();
+    cy.get('[data-testid="column-option-id"] input').uncheck();
+    cy.get(result).should('not.contain.text', '#172851');
+  });
+
   it('opens table rows and cards in the same tab and restores the search on Back', () => {
     const detailPath = '/ui/entrances/172851';
     const result = '[data-result-id="172851"]';

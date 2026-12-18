@@ -38,6 +38,7 @@ const SectionCreateButton = ({
   onToggle,
   to,
   label,
+  'aria-label': ariaLabel,
   tooltip,
   openTooltip,
   icon = <AddCircleIcon />,
@@ -58,6 +59,7 @@ const SectionCreateButton = ({
 
   const cancelLabel = formatMessage({ id: 'Cancel' });
   const currentLabel = isOpen ? cancelLabel : label;
+  const customLabel = isOpen ? undefined : ariaLabel;
   const currentIcon = isOpen ? <CancelIcon /> : icon;
   const currentColor = isOpen ? 'error' : color;
   // A section that has nothing verbose to say falls back to the visible label —
@@ -85,7 +87,7 @@ const SectionCreateButton = ({
           }}
           data-testid={testId}
           startIcon={showLabel ? currentIcon : undefined}
-          aria-label={showLabel ? undefined : currentLabel}
+          aria-label={showLabel ? customLabel : currentLabel}
           sx={[
             !showLabel && size === 'small' && MOBILE_SECTION_ACTION_BUTTON_SX,
             TOUCH_SECTION_ACTION_BUTTON_SX,
@@ -106,6 +108,7 @@ SectionCreateButton.propTypes = {
   // Join), while the closed state's label is always 'Cancel' and is handled
   // here.
   label: PropTypes.node.isRequired,
+  'aria-label': PropTypes.string,
   // Falls back to `label` when the section has nothing more verbose to say.
   tooltip: PropTypes.string,
   // Falls back to `tooltip` when a section has nothing better to say once open.

@@ -283,6 +283,7 @@ const Organization = ({
   return (
     <PageContainer>
       <PageHeader
+        entityId={organization?.id}
         title={organization?.name ?? (isLoading ? undefined : '')}
         icon={<CustomIcon type="organization" />}
         subheader={subheader}
@@ -529,7 +530,6 @@ const Organization = ({
                     exploredEntrances={organization.exploredEntrances}
                     exploredNetworks={organization.exploredNetworks}
                     entityId={organization.id}
-                    isOrganization
                     canManageCaves={canManageCaves}
                     onRefresh={handleRefresh}
                     isCaveSearchVisible={isCaveSearchVisible}

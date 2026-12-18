@@ -15,6 +15,7 @@ import PermMediaIcon from '@mui/icons-material/PermMedia';
 import EditIcon from '@mui/icons-material/Edit';
 import DoNotDisturbIcon from '@mui/icons-material/DoNotDisturb';
 
+import EntityId from '@/components/common/EntityId';
 import AppLink from '@/components/common/AppLink';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import PageContainer from '@/components/common/Layouts/PageContainer';
@@ -311,11 +312,9 @@ const DocumentManagement = () => {
                       openInNewTabDesktop>
                       {document.title || `#${document.id}`}
                     </AppLink>{' '}
-                    <Box
-                      component="span"
-                      sx={{ fontWeight: 400, color: 'text.secondary' }}>
-                      #{document.id}
-                    </Box>
+                    {document.title && (
+                      <EntityId id={document.id} label={document.title} />
+                    )}
                   </Typography>
                 </Box>
                 <Box

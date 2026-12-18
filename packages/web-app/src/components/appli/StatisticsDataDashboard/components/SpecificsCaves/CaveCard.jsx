@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { alpha, styled } from '@mui/material/styles';
 import { Typography, Box } from '@mui/material';
 import { useSelector } from 'react-redux';
+import EntityId from '@/components/common/EntityId';
 import AppLink from '../../../../common/AppLink';
 
 const StyledBox = styled(AppLink)`
@@ -44,14 +45,18 @@ const CaveCard = ({ idCave, nameCave, numberData, text, backgroundColor }) => {
           {numberData.toLocaleString(locale)} m
         </Typography>
       </Box>
-      <Typography
-        variant="body2"
-        noWrap
-        sx={{
-          fontWeight: 600
-        }}>
-        {nameCave}
-      </Typography>
+      <Box>
+        <Typography
+          variant="body2"
+          noWrap
+          sx={{
+            fontWeight: 600,
+            lineHeight: 1.2
+          }}>
+          {nameCave}
+        </Typography>
+        <EntityId id={idCave} label={nameCave} stacked />
+      </Box>
       <Typography variant="caption" sx={{ opacity: 0.85 }}>
         {text}
       </Typography>

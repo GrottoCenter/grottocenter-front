@@ -22,10 +22,10 @@ export const RetryableWarning = {
   args: {
     variant: 'warning',
     message: (
-      <FormattedMessage id="Comment published, but the entrance could not be added to your explored entrances." />
+      <FormattedMessage id="Comment published, but the entrance could not be marked as visited." />
     ),
     action: createRetryAction({
-      labelId: 'Retry adding',
+      labelId: 'Retry status change',
       onRetry: () =>
         new Promise(resolve => {
           setTimeout(resolve, 1500);
@@ -39,7 +39,7 @@ export const DismissibleWarning = {
   args: {
     variant: 'warning',
     message: (
-      <FormattedMessage id="Comment published, but the entrance could not be added to your explored entrances." />
+      <FormattedMessage id="Comment published, but the entrance could not be marked as visited." />
     ),
     action: createCloseAction(action('close notification'))
   }

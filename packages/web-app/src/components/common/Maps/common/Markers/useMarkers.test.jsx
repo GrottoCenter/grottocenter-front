@@ -105,3 +105,31 @@ it('retains an unchanged organization marker and its open popup', () => {
   expect(markers[0].getPopup()).toBe(popup);
   expect(markers[0].isPopupOpen()).toBe(true);
 });
+
+it('exposes an accessible marker name and activates the link from the keyboard', () => {
+  const onMarkerClick = vi.fn();
+  const { result } = renderHook(() =>
+    useMarkers({
+      icon: L.divIcon({ className: 'practice-pin' }),
+      markerOptions: marker => ({ alt: marker.name, keyboard: true }),
+      tooltipContent: marker => marker.name,
+      onMarkerClick
+    })
+  );
+  act(() => result.current([record]));
+  const pin = element.querySelector('.practice-pin');
+  expect(pin).toHaveAttribute('aria-label', record.name);
+  expect(pin).not.toHaveAttribute('title');
+  act(() => pin.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+  expect(element.querySelectorAll('.leaflet-tooltip')).toHaveLength(1);
+  expect(element.querySelector('.leaflet-tooltip')).toHaveTextContent(
+    record.name
+  );
+  expect(pin).toHaveAttribute('tabindex', '0');
+  act(() =>
+    pin.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })
+    )
+  );
+  expect(onMarkerClick).toHaveBeenCalledExactlyOnceWith(record);
+});

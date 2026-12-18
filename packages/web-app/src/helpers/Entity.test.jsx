@@ -24,7 +24,7 @@ it.each(['Book', { name: 'Book' }])(
     );
     expect(
       screen.getByRole('option', {
-        name: 'Livre Cave guide 42 A guide to caves · Livre'
+        name: 'Livre Cave guide #42 A guide to caves · Livre'
       })
     ).toBeVisible();
     expect(screen.getByRole('img', { name: 'Livre' })).toBeVisible();
@@ -41,6 +41,6 @@ it.each([undefined, -1])('renders an untitled document (type: %j)', type => {
     </ul>
   );
   expect(
-    screen.getByRole('option', { name: '42 Untitled document' })
+    screen.getByRole('option', { name: '#42 Untitled document' })
   ).toBeVisible();
 });

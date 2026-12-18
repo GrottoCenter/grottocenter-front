@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
 import { Box, Chip, Paper, Typography } from '@mui/material';
+import EntityId from '@/components/common/EntityId';
 import OrganizationIcon from '@/components/common/OrganizationIcon';
 import { OrganizationSimplePropTypes } from '@/types/organization.type';
 import { depthIcon, lengthIcon } from '../../../assets/icons';
@@ -27,23 +28,46 @@ StatBadge.propTypes = {
   value: PropTypes.string.isRequired
 };
 
-const CardLabel = ({ children }) => (
-  <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
+export const CardLabel = ({ id, children, secondary, isDeleted = false }) => (
+  <Box
+    sx={{
+      flex: 1,
+      minWidth: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'center'
+    }}>
     <Typography
       variant="body1"
+      noWrap
       sx={{
         fontWeight: 600,
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        whiteSpace: 'nowrap'
+        lineHeight: 1.2,
+        ...(isDeleted && {
+          color: 'text.disabled',
+          textDecoration: 'line-through'
+        })
       }}>
       {children}
     </Typography>
+    <Box
+      sx={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        flexWrap: 'wrap',
+        columnGap: 1
+      }}>
+      <EntityId id={id} label={children} />
+      {secondary}
+    </Box>
   </Box>
 );
 
 CardLabel.propTypes = {
-  children: PropTypes.node.isRequired
+  id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
+  children: PropTypes.node,
+  secondary: PropTypes.node,
+  isDeleted: PropTypes.bool
 };
 
 // "item-action" coordinates the card hover state with its optional action.
@@ -57,6 +81,8 @@ const cardPaperSx = {
     '&:hover .item-action': { opacity: 1 }
   },
   '& .item-action': { opacity: 0, transition: 'opacity 0.15s' },
+  // A menu is the only way to discover the available actions on a card.
+  '& .item-action:has([aria-haspopup="menu"])': { opacity: 1 },
   '&:focus-within .item-action': { opacity: 1 },
   '@media (hover: none)': { '& .item-action': { opacity: 1 } }
 };
@@ -65,7 +91,8 @@ const cardLinkSx = {
   display: 'flex',
   alignItems: 'stretch',
   gap: '12px',
-  p: 2,
+  px: 2,
+  py: 1.5,
   flex: 1,
   minWidth: 0,
   textDecoration: 'none',
@@ -129,44 +156,28 @@ export const CaveCard = ({ cave, itemActionButton }) => {
       to={`/ui/caves/${cave.id}`}
       icon={<CustomIcon type="network" size={32} />}
       itemActionButton={itemActionButton}>
-      <Box
-        sx={{
-          minWidth: 0,
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center'
-        }}>
-        <Typography
-          variant="body1"
-          sx={{
-            fontWeight: 600,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            lineHeight: 1.3
-          }}>
-          {cave.name}
-        </Typography>
-        {(cave.depth || cave.length) && (
-          <Box sx={{ display: 'flex', gap: 1, mt: 0.5 }}>
-            {cave.depth && (
+      <CardLabel
+        id={cave.id}
+        secondary={
+          <>
+            {!!cave.depth && (
               <StatBadge
                 src={depthIcon}
                 alt="depth"
                 value={`${cave.depth.toLocaleString(locale)} m`}
               />
             )}
-            {cave.length && (
+            {!!cave.length && (
               <StatBadge
                 src={lengthIcon}
                 alt="length"
                 value={`${cave.length.toLocaleString(locale)} m`}
               />
             )}
-          </Box>
-        )}
-      </Box>
+          </>
+        }>
+        {cave.name}
+      </CardLabel>
     </EntityCard>
   );
 };
@@ -181,17 +192,17 @@ CaveCard.propTypes = {
   itemActionButton: PropTypes.node
 };
 
-export const EntranceCard = ({ link, label, itemActionButton }) => (
+export const EntranceCard = ({ id, label, itemActionButton }) => (
   <EntityCard
-    to={link}
+    to={`/ui/entrances/${id}`}
     icon={<CustomIcon type="entrance" size={32} />}
     itemActionButton={itemActionButton}>
-    <CardLabel>{label}</CardLabel>
+    <CardLabel id={id}>{label}</CardLabel>
   </EntityCard>
 );
 
 EntranceCard.propTypes = {
-  link: PropTypes.string.isRequired,
+  id: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
   label: PropTypes.node.isRequired,
   itemActionButton: PropTypes.node
 };
@@ -201,7 +212,7 @@ export const PersonCard = ({ person, itemActionButton }) => (
     to={`/ui/persons/${person.id}`}
     icon={<CustomIcon type="person" size={32} alt="" />}
     itemActionButton={itemActionButton}>
-    <CardLabel>{person.nickname}</CardLabel>
+    <CardLabel id={person.id}>{person.nickname}</CardLabel>
   </EntityCard>
 );
 
@@ -216,56 +227,30 @@ PersonCard.propTypes = {
 export const OrganizationCard = ({ organization, itemActionButton }) => {
   const { formatMessage } = useIntl();
 
-  if (organization.isDeleted) {
-    // A deleted organization links to its successor when one exists, otherwise
-    // it stays on its own (tombstone) page.
-    const to = organization.redirectTo
-      ? `/ui/organizations/${organization.redirectTo}`
-      : `/ui/organizations/${organization.id}`;
-    return (
-      <EntityCard
-        to={to}
-        icon={
-          <OrganizationIcon organizationType={organization.type} size={32} />
-        }
-        itemActionButton={itemActionButton}>
-        <Box
-          sx={{
-            flex: 1,
-            minWidth: 0,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 0.5,
-            flexWrap: 'wrap'
-          }}>
-          <Typography
-            variant="body1"
-            sx={{
-              fontWeight: 600,
-              color: 'text.disabled',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              textDecoration: 'line-through'
-            }}>
-            {organization.name}
-          </Typography>
-          <Chip
-            size="small"
-            color="warning"
-            label={formatMessage({ id: 'Deleted' })}
-          />
-        </Box>
-      </EntityCard>
-    );
-  }
-
+  // A deleted organization can link to its successor, but keeps its own ID.
+  const targetId =
+    organization.isDeleted && organization.redirectTo
+      ? organization.redirectTo
+      : organization.id;
   return (
     <EntityCard
-      to={`/ui/organizations/${organization.id}`}
+      to={`/ui/organizations/${targetId}`}
       icon={<OrganizationIcon organizationType={organization.type} size={32} />}
       itemActionButton={itemActionButton}>
-      <CardLabel>{organization.name}</CardLabel>
+      <CardLabel
+        id={organization.id}
+        isDeleted={organization.isDeleted}
+        secondary={
+          organization.isDeleted && (
+            <Chip
+              size="small"
+              color="warning"
+              label={formatMessage({ id: 'Deleted' })}
+            />
+          )
+        }>
+        {organization.name}
+      </CardLabel>
     </EntityCard>
   );
 };

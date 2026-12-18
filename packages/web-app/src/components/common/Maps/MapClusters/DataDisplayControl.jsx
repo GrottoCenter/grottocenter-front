@@ -4,14 +4,21 @@ import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useIntl } from 'react-intl';
 import { useFullScreen } from 'react-browser-hooks';
 
-import CustomControl, { customControlProps } from '../common/CustomControl';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
+import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
+import { PersonPropTypes } from '@/types/person.type';
+import { hasPracticeCoordinates } from '@/utils/entrancePractice';
+import {
+  GOAL_MARKER_COLOR,
+  VISITED_MARKER_COLOR
+} from '../common/mapMarkerColors';
 import {
   entranceIcon,
   networkIcon,
   organizationIcon,
   massifIcon
 } from '../../../../assets/icons';
-import { EXPLORED_PIN_PATH } from './ExploredOverlay';
+import CustomControl, { customControlProps } from '../common/CustomControl';
 import {
   ControlToggleButton,
   ControlSectionTitle,
@@ -34,31 +41,6 @@ export const LAYER_TYPES_LIST = [
   layerTypes.MASSIFS,
   layerTypes.ORGANIZATIONS
 ];
-
-const ExploredBadgeIcon = () => (
-  <svg
-    width="14"
-    height="20"
-    viewBox="0 0 20 28"
-    style={{ flexShrink: 0, marginRight: 4 }}>
-    <path
-      d={EXPLORED_PIN_PATH}
-      fill="#2e7d32"
-      stroke="#fff"
-      strokeWidth="1.5"
-    />
-    <text
-      x="10"
-      y="11.5"
-      textAnchor="middle"
-      fill="#fff"
-      fontSize="9"
-      fontWeight="bold"
-      fontFamily="sans-serif">
-      ✓
-    </text>
-  </svg>
-);
 
 const MARKER_ICON = {
   [layerTypes.ENTRANCES]: entranceIcon,
@@ -90,12 +72,19 @@ const DataDisplayControl = ({
   selectedLayers,
   toggleLayer,
   isAuth,
-  showExplored,
-  setShowExplored,
-  hasExploredData,
+  isPracticeMap = false,
+  showVisited,
+  setShowVisited,
+  showGoals,
+  setShowGoals,
+  practice,
   ...props
 }) => {
   const { fullScreen } = useFullScreen();
+  const isDisabled = fullScreen && !isPracticeMap;
+  const layerTypesToDisplay = isPracticeMap
+    ? [layerTypes.ORGANIZATIONS]
+    : LAYER_TYPES_LIST;
   const { formatMessage } = useIntl();
   const wrapperRef = useRef(null);
 
@@ -114,9 +103,18 @@ const DataDisplayControl = ({
         toggleExpanded(false);
       }
     };
+    const handleEscape = event => {
+      if (event.key !== 'Escape' || !wrapperRef.current?.contains(event.target))
+        return;
+      toggleExpanded(false);
+      wrapperRef.current.querySelector('button')?.focus();
+    };
+    document.addEventListener('keydown', handleEscape);
     document.addEventListener('pointerdown', handleClickOutside);
-    return () =>
+    return () => {
+      document.removeEventListener('keydown', handleEscape);
       document.removeEventListener('pointerdown', handleClickOutside);
+    };
   }, [toggleExpanded]);
 
   return (
@@ -125,16 +123,20 @@ const DataDisplayControl = ({
       containerClassName="leaflet-control-layers leaflet-control">
       <div
         ref={wrapperRef}
-        onMouseEnter={() => !fullScreen && toggleExpanded(true)}
+        onMouseEnter={() => !isDisabled && toggleExpanded(true)}
         onMouseLeave={() => toggleExpanded(false)}>
         <ControlToggleButton
           type="button"
           className="leaflet-control-layers-toggle"
           title={formatMessage({ id: 'data-control' })}
           aria-label={formatMessage({ id: 'data-control' })}
-          disabled={fullScreen}
+          disabled={isDisabled}
           data-tour="data-control-toggle"
-          onClick={() => toggleExpanded(true)}>
+          onClick={event => {
+            toggleExpanded(true);
+            if (event.detail === 0)
+              wrapperRef.current?.querySelector('input')?.focus();
+          }}>
           <VisibilityIcon
             sx={{ color: theme => theme.palette.mapControlIcon }}
           />
@@ -145,8 +147,8 @@ const DataDisplayControl = ({
             <ControlSectionTitle>
               {formatMessage({ id: 'Data display' }).toUpperCase()}
             </ControlSectionTitle>
-            {LAYER_TYPES_LIST.map(type => (
-              <ControlOptionLabel key={type}>
+            {layerTypesToDisplay.map(type => (
+              <ControlOptionLabel key={type} sx={{ whiteSpace: 'normal' }}>
                 <input
                   type="checkbox"
                   name={type}
@@ -160,35 +162,65 @@ const DataDisplayControl = ({
               </ControlOptionLabel>
             ))}
 
-            {isAuth && (
-              <div
-                style={
-                  hasExploredData === false ? { opacity: 0.5 } : undefined
-                }>
-                <ControlOptionLabel>
-                  <input
-                    type="checkbox"
-                    name="exploredCaves"
-                    disabled={hasExploredData === false}
-                    checked={showExplored && hasExploredData !== false}
-                    onChange={() => setShowExplored(prev => !prev)}
-                  />
-                  <ExploredBadgeIcon />
-                  <span>{formatMessage({ id: 'My explored entrances' })}</span>
-                </ControlOptionLabel>
-                {hasExploredData === false && (
-                  <div
-                    style={{
-                      fontSize: 11,
-                      fontStyle: 'italic',
-                      color: '#666',
-                      padding: '2px 0 4px'
-                    }}>
-                    {formatMessage({ id: 'No explored entrances yet' })}
+            {(isPracticeMap || isAuth) &&
+              [
+                {
+                  name: 'goals',
+                  checked: showGoals,
+                  toggle: setShowGoals,
+                  entrances: practice?.goalEntrances,
+                  label: isPracticeMap ? 'practice.goals' : 'practice.myGoals',
+                  empty: 'practice.emptyGoals',
+                  icon: (
+                    <GoalIcon
+                      sx={{ color: GOAL_MARKER_COLOR }}
+                      fontSize="small"
+                    />
+                  )
+                },
+                {
+                  name: 'visitedEntrances',
+                  checked: showVisited,
+                  toggle: setShowVisited,
+                  entrances: practice?.exploredEntrances,
+                  label: isPracticeMap
+                    ? 'Visited entrances'
+                    : 'My visited entrances',
+                  empty: 'No visited entrances yet',
+                  icon: (
+                    <CheckCircleIcon
+                      sx={{ color: VISITED_MARKER_COLOR }}
+                      fontSize="small"
+                    />
+                  )
+                }
+              ].map(
+                ({ name, checked, toggle, entrances, label, empty, icon }) => (
+                  <div key={name}>
+                    <ControlOptionLabel sx={{ whiteSpace: 'normal' }}>
+                      <input
+                        type="checkbox"
+                        name={name}
+                        checked={checked}
+                        onChange={() => toggle(prev => !prev)}
+                      />
+                      {icon}
+                      <span>{formatMessage({ id: label })}</span>
+                    </ControlOptionLabel>
+                    {checked &&
+                      entrances &&
+                      !entrances.some(hasPracticeCoordinates) && (
+                        <small role="status">
+                          {formatMessage({
+                            id: entrances.length
+                              ? 'practice.noCoordinates'
+                              : empty
+                          })}
+                        </small>
+                      )}
                   </div>
-                )}
-              </div>
-            )}
+                )
+              )}
           </div>
         </section>
       </div>
@@ -202,9 +234,12 @@ DataDisplayControl.propTypes = {
   selectedLayers: PropTypes.objectOf(PropTypes.bool).isRequired,
   toggleLayer: PropTypes.func.isRequired,
   isAuth: PropTypes.bool,
-  showExplored: PropTypes.bool,
-  setShowExplored: PropTypes.func,
-  hasExploredData: PropTypes.oneOf([true, false, null]),
+  isPracticeMap: PropTypes.bool,
+  showVisited: PropTypes.bool,
+  setShowVisited: PropTypes.func,
+  showGoals: PropTypes.bool,
+  setShowGoals: PropTypes.func,
+  practice: PersonPropTypes,
   ...customControlProps
 };
 

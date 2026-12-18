@@ -16,6 +16,7 @@ const EntitiesList = ({
   type,
   entities = [],
   onItemRemove,
+  renderAction,
   emptyMessage = null,
   toolTipTitle = 'Remove',
   removeIcon = <RemoveCircleIcon />
@@ -34,7 +35,7 @@ const EntitiesList = ({
 
   if (!emptyMessage && entities.length === 0) return null;
 
-  const itemAction = onItemRemove
+  const removeAction = onItemRemove
     ? e => (
         <Tooltip title={toolTipTitle} disableTouchListener>
           <IconButton
@@ -47,6 +48,7 @@ const EntitiesList = ({
       )
     : () => null;
 
+  const itemAction = renderAction ?? removeAction;
   const cardConfig = {
     cave: {
       Component: CaveCard,
@@ -59,7 +61,7 @@ const EntitiesList = ({
     entrance: {
       Component: EntranceCard,
       props: e => ({
-        link: `/ui/entrances/${e.id}`,
+        id: e.id,
         label: e.name ?? <i>{formatMessage({ id: 'no name' })}</i>,
         itemActionButton: itemAction(e)
       })
@@ -89,6 +91,7 @@ EntitiesList.propTypes = {
   emptyMessage: PropTypes.node,
   toolTipTitle: PropTypes.string,
   onItemRemove: PropTypes.func,
+  renderAction: PropTypes.func,
   removeIcon: PropTypes.node
 };
 

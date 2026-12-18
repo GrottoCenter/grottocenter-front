@@ -15,6 +15,7 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import { styled } from '@mui/material/styles';
 import { isNil } from 'ramda';
 import { FormattedMessage, useIntl } from 'react-intl';
+import EntityId from '@/components/common/EntityId';
 import {
   durationStringToMinutes,
   formatDurationMinutes
@@ -140,6 +141,7 @@ const RandomEntryCard = ({ entry, isFetching, fetch, onRefresh }) => {
         <Typography variant="h4" component="h3" sx={{ color: 'white' }}>
           {entry.name}
         </Typography>
+        <EntityId id={entry.id} label={entry.name} stacked onDark />
         {locationParts.length > 0 && (
           <Typography
             variant="caption"

@@ -16,6 +16,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { useState, useLayoutEffect, useRef } from 'react';
 import Linkify from 'linkify-react';
+import EntityId from '@/components/common/EntityId';
 import { isGalleryFile } from '@/utils/mediaUtils';
 import { DocumentValidationStatusPropType } from '@/types/document.type';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
@@ -71,17 +72,20 @@ const Document = ({
           <Box
             sx={{
               display: 'flex',
-              alignItems: 'center',
+              alignItems: 'flex-start',
               flexWrap: 'wrap',
               gap: 0.5,
               flex: 1,
               minWidth: 0
             }}>
-            <Typography variant="h4" component="span">
-              <AppLink to={`/ui/documents/${document.id}`}>
-                {document.title}
-              </AppLink>
-            </Typography>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography variant="h4" component="div">
+                <AppLink to={`/ui/documents/${document.id}`}>
+                  {document.title}
+                </AppLink>
+              </Typography>
+              <EntityId id={document.id} label={document.title} stacked />
+            </Box>
             <DocumentTypeChip type={document.type} />
             <DocumentValidationBadge
               validationStatus={document.validationStatus}

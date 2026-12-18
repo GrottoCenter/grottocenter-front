@@ -12,6 +12,7 @@ const PageHeader = props => (
 );
 
 PageHeader.propTypes = {
+  entityId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
   icon: PropTypes.node,
   titleAdornment: PropTypes.node,

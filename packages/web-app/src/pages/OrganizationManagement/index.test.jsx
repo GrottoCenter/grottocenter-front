@@ -546,7 +546,7 @@ it('requires an explicit direction and confirms a soft delete with redirect only
   );
   const success = await screen.findByTestId('duplicate-success-42');
   expect(success).toHaveTextContent(
-    'Old club (#42) was soft-deleted and now redirects to Old publisher (#43).'
+    'Old club #42 was soft-deleted and now redirects to Old publisher #43.'
   );
   expect(
     within(success).queryByRole('button', {
@@ -554,8 +554,8 @@ it('requires an explicit direction and confirms a soft delete with redirect only
     })
   ).toBeNull();
   for (const [name, id] of [
-    ['Old club (#42)', 42],
-    ['Old publisher (#43)', 43]
+    ['Old club #42', 42],
+    ['Old publisher #43', 43]
   ]) {
     const link = within(success).getByRole('link', { name });
     expect(link).toHaveAttribute('href', `/ui/organizations/${id}`);
@@ -629,7 +629,7 @@ it('offers one delete action per other organization in a larger group', async ()
   await waitFor(() => expect(removeThird).toBeEnabled());
   fireEvent.click(removeThird);
   expect(screen.getByRole('dialog')).toHaveTextContent(
-    'Delete Another club (#44) and redirect visitors to Old publisher (#43)?'
+    'Delete Another club #44 and redirect visitors to Old publisher #43?'
   );
   fireEvent.click(
     within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' })

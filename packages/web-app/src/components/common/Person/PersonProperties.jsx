@@ -2,11 +2,12 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Chip, Typography } from '@mui/material';
 
+import EntityId from '@/components/common/EntityId';
 import { getPublicRoleNames } from '@/utils/getPublicRoleNames';
 import RoleChip from '../RoleChip';
 import PersonType from './PersonType';
 
-const PersonProperties = ({ person }) => {
+const PersonProperties = ({ person, showId = true }) => {
   const { formatMessage } = useIntl();
 
   const roles = getPublicRoleNames(person.groups);
@@ -33,6 +34,12 @@ const PersonProperties = ({ person }) => {
           color="primary"
           sx={{ fontWeight: 700, lineHeight: 1.2 }}>
           {person.nickname}
+          {showId && (
+            <>
+              {' '}
+              <EntityId id={person.id} label={person.nickname} />
+            </>
+          )}
         </Typography>
       )
     },
@@ -63,12 +70,7 @@ const PersonProperties = ({ person }) => {
       person.mail && {
         label: formatMessage({ id: 'Mail' }),
         value: person.mail
-      },
-    {
-      label: formatMessage({ id: 'Id' }),
-      value: `${person.id}`,
-      isSecondary: true
-    }
+      }
   ].filter(Boolean);
 
   return (
@@ -84,41 +86,40 @@ const PersonProperties = ({ person }) => {
         />
       )}
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.75 }}>
-        {detailRows.map(
-          ({ label, value, alignItems = 'center', isSecondary = false }) => (
-            <Box
-              key={label}
-              sx={{ display: 'flex', alignItems, gap: 1.5, minWidth: 0 }}>
-              <Typography
-                variant="body2"
-                sx={{
-                  color: 'text.secondary',
-                  width: { xs: 100, sm: 120 },
-                  overflowWrap: 'anywhere',
-                  flexShrink: 0
-                }}>
-                {label}
-              </Typography>
-              <Typography
-                component="div"
-                variant={isSecondary ? 'body2' : 'body1'}
-                sx={{
-                  fontWeight: isSecondary ? 400 : 500,
-                  color: isSecondary ? 'text.secondary' : 'text.primary',
-                  minWidth: 0,
-                  overflowWrap: 'anywhere'
-                }}>
-                {value}
-              </Typography>
-            </Box>
-          )
-        )}
+        {detailRows.map(({ label, value, alignItems = 'center' }) => (
+          <Box
+            key={label}
+            sx={{ display: 'flex', alignItems, gap: 1.5, minWidth: 0 }}>
+            <Typography
+              variant="body2"
+              sx={{
+                color: 'text.secondary',
+                width: { xs: 100, sm: 120 },
+                overflowWrap: 'anywhere',
+                flexShrink: 0
+              }}>
+              {label}
+            </Typography>
+            <Typography
+              component="div"
+              variant="body1"
+              sx={{
+                fontWeight: 500,
+                color: 'text.primary',
+                minWidth: 0,
+                overflowWrap: 'anywhere'
+              }}>
+              {value}
+            </Typography>
+          </Box>
+        ))}
       </Box>
     </Box>
   );
 };
 
 PersonProperties.propTypes = {
+  showId: PropTypes.bool,
   person: PropTypes.shape({
     id: PropTypes.number.isRequired,
     name: PropTypes.string,

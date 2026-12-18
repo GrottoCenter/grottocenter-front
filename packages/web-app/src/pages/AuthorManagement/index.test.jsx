@@ -345,7 +345,7 @@ it('places the destination link inside the translated Japanese success sentence'
   const link = within(receipt).getByRole('link');
   expect(link).toHaveAttribute('href', '/ui/persons/102');
   expect(link.parentElement).toHaveTextContent(
-    '著者 Marie Dupont (#101) は削除され、参照は Marie D. (#102) に移されました。'
+    '著者 Marie Dupont #101 は削除され、参照は Marie D. #102 に移されました。'
   );
 });
 
@@ -602,8 +602,8 @@ it('keeps the merge receipt in place among homonyms until acknowledged and refre
     })
   );
   const receipt = await screen.findByTestId('author-merge-success-37330');
-  expect(receipt).toHaveTextContent('Unknown (#37330)');
-  expect(within(receipt).getByRole('link')).toHaveTextContent('Unknown (#33)');
+  expect(receipt).toHaveTextContent('Unknown #37330');
+  expect(within(receipt).getByRole('link')).toHaveTextContent('Unknown #33');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByTestId('author-pair-33:37330')).toBeNull();
   expect(screen.queryByTestId('author-pair-37330:37331')).toBeNull();
