@@ -5,6 +5,7 @@ import {
   waitForElementToBeRemoved
 } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
+import { MemoryRouter } from 'react-router-dom';
 import MediaLightbox from './MediaLightbox';
 
 const messages = {
@@ -222,6 +223,32 @@ describe('MediaLightbox image backing', () => {
 });
 
 describe('MediaLightbox image captions', () => {
+  it('links each document title to its source, independently of the filename', () => {
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <MemoryRouter>
+          <MediaLightbox
+            open
+            onClose={vi.fn()}
+            media={images.map((image, index) => ({
+              ...image,
+              documentId: index + 1,
+              documentType: 'Image'
+            }))}
+          />
+        </MemoryRouter>
+      </IntlProvider>
+    );
+    const link = screen.getByRole('link', { name: images[0].documentTitle });
+    expect(link).toHaveAttribute('href', '/ui/documents/1');
+    expect(link.querySelector('svg')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    expect(
+      screen.getByRole('link', { name: images[1].documentTitle })
+    ).toHaveAttribute('href', '/ui/documents/2');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide image caption' }));
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
   it('hides the caption while keeping the image counter available', () => {
     renderLightbox();
 

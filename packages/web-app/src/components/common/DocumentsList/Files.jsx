@@ -25,6 +25,8 @@ const Files = ({
   files = [],
   description,
   documentTitle,
+  documentId,
+  documentType,
   documentUrl,
   onMediaClick,
   mediaIndexOffset = 0
@@ -97,7 +99,11 @@ const Files = ({
         <MediaLightbox
           open={lightboxOpen}
           onClose={() => setLightboxOpen(false)}
-          media={mediaFiles}
+          media={
+            documentId
+              ? mediaFiles.map(file => ({ ...file, documentId, documentType }))
+              : mediaFiles
+          }
           initialIndex={lightboxIndex}
           description={description}
           documentTitle={documentTitle}
@@ -118,6 +124,8 @@ Files.propTypes = {
   ),
   description: PropTypes.string,
   documentTitle: PropTypes.string,
+  documentId: PropTypes.number,
+  documentType: PropTypes.string,
   documentUrl: PropTypes.string,
   onMediaClick: PropTypes.func,
   mediaIndexOffset: PropTypes.number

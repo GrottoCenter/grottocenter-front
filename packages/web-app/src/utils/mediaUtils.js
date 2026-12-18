@@ -18,6 +18,8 @@ export const getDocumentMedia = documents =>
       .filter(file => isGalleryFile(file.fileName))
       .map(file => ({
         ...file,
+        documentId: document.id,
+        documentType: document.type,
         documentTitle: document.title,
         description: document.description
       }))

@@ -9,6 +9,7 @@ import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ShareIcon from '@mui/icons-material/Share';
 import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
+import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import PageBreadcrumbs, {
@@ -39,6 +40,7 @@ import { NetworkForm } from '../EntitiesForm';
 import StandardDialog from '../../common/StandardDialog';
 import ContributionMetadata from '../../common/Contribution/ContributionMetadata';
 import FetchErrorState from '../../common/FetchErrorState';
+import Documents from './Documents';
 import EntrancesList from './EntrancesList';
 import Descriptions from '../Descriptions';
 import { CavePropTypes } from '../../../types/cave.type';
@@ -198,6 +200,13 @@ export const Network = ({
       id: 'information',
       label: formatMessage({ id: 'Information' }),
       icon: <ExploreOutlinedIcon fontSize="small" />
+    },
+    {
+      id: 'documents',
+      label: formatMessage({ id: 'Documents' }),
+      icon: <PermMediaOutlinedIcon fontSize="small" />,
+      count: cave?.documents?.length,
+      disabled: !!cave && !isAuth && !cave.documents?.length
     },
     // FIXME: 'science' tab is admin-only until the Science API is available.
     // Remove the isAdmin filter once the API is integrated.
@@ -364,6 +373,19 @@ export const Network = ({
               </SectionStack>
             )}
           </div>
+          {!isPreview && (
+            <SectionStack>
+              {isLoading && <Skeleton height={160} />}
+              {(error || isPaused) && (
+                <FetchErrorState
+                  error={error}
+                  isPaused={isPaused}
+                  onRetry={onRetry}
+                />
+              )}
+              {cave && <Documents cave={cave} />}
+            </SectionStack>
+          )}
           {/* FIXME: Science panel is admin-only until the Science API is available. */}
           {/* WARNING: this must stay in sync with the 'science' entry in the tabs array above.
             PageTabs matches children to tabs by position. React.Children.toArray strips `false`,

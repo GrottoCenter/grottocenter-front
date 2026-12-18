@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { associateDocumentToMassifUrl } from '../../conf/apiRoutes';
 import { apiPut, apiDelete } from '../../api/client';
 import { documentKeys, massifKeys } from '../../api/queryKeys';
+import { associateAll } from './associateAll';
 
 const invalidateMassifDocuments = (queryClient, massifId, documentIds) =>
   Promise.all([
@@ -15,23 +16,6 @@ const invalidateMassifDocuments = (queryClient, massifId, documentIds) =>
       })
     )
   ]);
-
-const linkDocuments = async (massifId, documents) => {
-  const results = await Promise.allSettled(
-    documents.map(document =>
-      apiPut(associateDocumentToMassifUrl(massifId, document.id))
-    )
-  );
-  const rejections = results
-    .filter(result => result.status === 'rejected')
-    .map(result => result.reason);
-  if (rejections.length > 0) {
-    const error = rejections[0];
-    error.rejections = rejections;
-    throw error;
-  }
-  return results.map(result => result.value);
-};
 
 /** Associate an existing document with a massif. */
 export const useLinkDocumentToMassif = () => {
@@ -48,7 +32,10 @@ export const useLinkDocumentToMassif = () => {
 export const useLinkDocumentsToMassif = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ massifId, documents }) => linkDocuments(massifId, documents),
+    mutationFn: ({ massifId, documents }) =>
+      associateAll(documents, document =>
+        associateDocumentToMassifUrl(massifId, document.id)
+      ),
     onSettled: (_data, _error, { massifId, documents }) =>
       invalidateMassifDocuments(
         queryClient,

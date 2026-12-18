@@ -36,11 +36,11 @@ import {
 } from '@/utils/documentReference';
 import { DOCUMENT_SORT_ORDERS, sortDocuments } from '@/utils/documentSort';
 import {
-  getDocumentMedia,
   getMediaThumbnailSources,
   isGalleryFile,
   isVideoFile
 } from '@/utils/mediaUtils';
+import { getEntityGallery, isMediaDocumentType } from '@/utils/entityGallery';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
 import {
   getDocumentFiles,
@@ -50,11 +50,8 @@ import {
 import linkifyOptions from '@/helpers/linkifyOptions';
 import PublicationAccess from './PublicationAccess';
 
-const MEDIA_TYPES = new Set([
-  DocumentTypes.IMAGE,
-  DocumentTypes.STILL_IMAGE,
-  DocumentTypes.MOVING_IMAGE
-]);
+const GALLERY_LIMIT = 10;
+
 const PUBLICATION_TYPES = new Set([
   DocumentTypes.ARTICLE,
   DocumentTypes.REPORT,
@@ -67,7 +64,7 @@ const documentUrl = id => `/ui/documents/${id}`;
 
 const classify = type => {
   if (type === DocumentTypes.TOPOGRAPHIC_DRAWING) return 'topographies';
-  if (MEDIA_TYPES.has(type)) return 'media';
+  if (isMediaDocumentType(type)) return 'media';
   if (PUBLICATION_TYPES.has(type)) return 'publications';
   return 'other';
 };
@@ -181,7 +178,7 @@ const Section = ({ icon, title, items, limit, renderItems, control }) => {
   if (!items.length) return null;
   const hasMore = items.length > limit;
   return (
-    <Box component="section" sx={{ minWidth: 0 }}>
+    <Box component="section" sx={{ minWidth: 0, containerType: 'inline-size' }}>
       <Stack
         direction="row"
         sx={{
@@ -283,6 +280,13 @@ Summary.propTypes = {
   description: PropTypes.string
 };
 
+// Balance the rows within the available panel width. For example, ten
+// thumbnails on a desktop form two rows of five instead of seven and three.
+const galleryColumns = (count, capacity) => {
+  const rows = Math.ceil(count / capacity);
+  return `repeat(${Math.ceil(count / rows)}, minmax(0, 1fr))`;
+};
+
 const publicationYear = document =>
   document.datePublication?.match(/\b\d{4}\b/)?.[0];
 
@@ -309,17 +313,8 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     sortOrder,
     locale
   );
-  const mediaDocuments = groups.media.map(document => ({
-    ...document,
-    files: getDocumentFiles(document)
-  }));
-  const gallery = mediaDocuments.flatMap(document =>
-    getDocumentMedia([document]).map(file => ({
-      ...file,
-      documentId: document.id
-    }))
-  );
-  const galleryDocumentIds = new Set(gallery.map(file => file.documentId));
+  // Keep the gallery in API order, independently of the bibliography sort.
+  const gallery = getEntityGallery(documents);
   const labels = {
     formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
@@ -350,11 +345,10 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
   };
 
   const otherDocuments = [
-    ...mediaDocuments.filter(
-      document =>
-        !galleryDocumentIds.has(document.id) ||
-        document.files.some(file => !isGalleryFile(file.fileName))
-    ),
+    ...groups.media.filter(document => {
+      const files = getDocumentFiles(document);
+      return !files.length || files.some(file => !isGalleryFile(file.fileName));
+    }),
     ...groups.other
   ];
 
@@ -418,63 +412,52 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       icon={<CollectionsOutlined fontSize="small" color="primary" />}
       title={formatMessage({ id: 'documents.imagesAndVideos' })}
       items={gallery}
-      limit={6}
+      limit={GALLERY_LIMIT}
       renderItems={items => (
         <Box
+          data-testid="document-gallery"
           sx={{
-            display: 'grid',
-            containerType: 'inline-size',
-            gridTemplateColumns:
-              'repeat(auto-fill, minmax(min(100%, 420px), 1fr))',
-            gap: 2
+            display: items.length === 2 ? 'flex' : 'grid',
+            gap: 1,
+            gridTemplateColumns: galleryColumns(items.length, 2),
+            '@container (min-width: 27rem)': {
+              gridTemplateColumns: galleryColumns(items.length, 3)
+            },
+            '@container (min-width: 40rem)': {
+              gridTemplateColumns: galleryColumns(items.length, 4)
+            },
+            '@container (min-width: 54rem)': {
+              gridTemplateColumns: galleryColumns(items.length, 5)
+            },
+            '@container (min-width: 68rem)': {
+              gridTemplateColumns: galleryColumns(items.length, 6)
+            },
+            '@container (min-width: 90rem)': {
+              gridTemplateColumns: galleryColumns(items.length, 8)
+            }
           }}>
-          {mediaDocuments.map(document => {
-            const files = items.filter(file => file.documentId === document.id);
-            if (!files.length) return null;
-            const isCompact = gallery.length > 2 && files.length <= 2;
+          {items.map((file, index) => {
+            const { src, srcSet } = getMediaThumbnailSources(file);
             return (
-              <Box
-                key={document.id}
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr)',
-                  ...(isCompact && {
-                    '@container (min-width: 410px)': {
-                      gridTemplateColumns: 'minmax(0, 11fr) minmax(0, 9fr)'
-                    }
-                  }),
-                  alignItems: 'center',
-                  gap: 1.5
-                }}>
-                <Box
-                  sx={{
-                    display: files.length > 2 ? 'grid' : 'flex',
-                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                    gap: 1
-                  }}>
-                  {files.map(file => {
-                    const { src, srcSet } = getMediaThumbnailSources(file);
-                    return (
-                      <MediaThumbnail
-                        key={JSON.stringify([file.id, file.completePath])}
-                        src={src}
-                        srcSet={srcSet}
-                        useNaturalRatio={files.length === 2}
-                        maxHeight={isCompact ? 144 : 320}
-                        alt={
-                          decodeFileName(file.fileName) || document.title || ''
-                        }
-                        isPanorama={file.isPanorama === true}
-                        isVideo={isVideoFile(file.fileName)}
-                        onClick={() =>
-                          onMediaClick?.(gallery, gallery.indexOf(file))
-                        }
-                      />
-                    );
-                  })}
-                </Box>
-                <DocumentTitle document={document} onUnlink={onUnlink} />
-              </Box>
+              <MediaThumbnail
+                key={JSON.stringify([
+                  file.documentId,
+                  file.id,
+                  file.completePath
+                ])}
+                src={src}
+                srcSet={srcSet}
+                useNaturalRatio={items.length === 2}
+                maxHeight={items.length > 6 ? 220 : 340}
+                alt={
+                  decodeFileName(file.fileName) ||
+                  file.documentTitle ||
+                  formatMessage({ id: 'Image' })
+                }
+                isPanorama={file.isPanorama === true}
+                isVideo={isVideoFile(file.fileName)}
+                onClick={() => onMediaClick(gallery, index)}
+              />
             );
           })}
         </Box>
@@ -592,6 +575,9 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
               </Box>
               <Files
                 files={files.filter(file => file.completePath !== directPdf)}
+                documentId={document.id}
+                documentType={document.type}
+                description={document.description}
                 documentTitle={document.title}
               />
             </Box>
@@ -650,7 +636,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 document={document}
                 onUnlink={onUnlink}
                 metadata={
-                  MEDIA_TYPES.has(document.type)
+                  isMediaDocumentType(document.type)
                     ? undefined
                     : formatMessage({ id: document.type || 'Document' })
                 }
@@ -659,9 +645,12 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
               <Files
                 files={getDocumentFiles(document).filter(
                   file =>
-                    !galleryDocumentIds.has(document.id) ||
+                    !isMediaDocumentType(document.type) ||
                     !isGalleryFile(file.fileName)
                 )}
+                documentId={document.id}
+                documentType={document.type}
+                description={document.description}
                 documentTitle={document.title}
                 documentUrl={documentUrl(document.id)}
               />
@@ -681,7 +670,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
 DocumentSections.propTypes = {
   documents: PropTypes.arrayOf(DocumentChildPropTypes).isRequired,
   onUnlink: PropTypes.func,
-  onMediaClick: PropTypes.func,
+  onMediaClick: PropTypes.func.isRequired,
   onExplore: PropTypes.func.isRequired
 };
 

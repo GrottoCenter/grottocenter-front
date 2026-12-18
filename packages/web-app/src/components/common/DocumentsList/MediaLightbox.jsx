@@ -19,8 +19,8 @@ import { useIntl } from 'react-intl';
 import VideoPreview from '@/components/common/VideoPreview';
 import PanoramaPreview from '@/components/common/PanoramaPreview';
 import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
-import ExploreIcon from '@mui/icons-material/ExploreOutlined';
-import { isTopographyImage } from '@/utils/topography';
+import AppLink from '@/components/common/AppLink';
+import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
 import FlatImagePreview from './FlatImagePreview';
 import { decodeFileName, downloadFile } from './utils/imageUtils';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
@@ -89,7 +89,9 @@ const BottomBar = styled(Box, {
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  gap: theme.spacing(0.25),
+  gap: theme.spacing(0.5),
+  overflowWrap: 'anywhere',
+  textAlign: 'center',
   zIndex: 2,
   opacity: $isCaptionVisible ? 1 : 0,
   ...($isPanorama && !$isCaptionVisible && { display: 'none' }),
@@ -158,8 +160,7 @@ const MediaLightbox = ({
   media,
   initialIndex = 0,
   description = null,
-  documentTitle = null,
-  onExplore
+  documentTitle = null
 }) => {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isCaptionVisible, setIsCaptionVisible] = useState(true);
@@ -192,13 +193,7 @@ const MediaLightbox = ({
 
   useEffect(() => {
     const handleKeyDown = e => {
-      if (
-        !open ||
-        e.target.closest?.(
-          '[data-testid=topography-map], [data-topography-viewer]'
-        )
-      )
-        return;
+      if (!open) return;
       // Arrow keys rotate the panorama only while focus is inside its viewer.
       if (
         isPanorama &&
@@ -223,7 +218,12 @@ const MediaLightbox = ({
 
   const decodedFileName = decodeFileName(currentMedia.fileName);
   const captionTitle =
-    currentMedia.documentTitle || documentTitle || decodedFileName;
+    currentMedia.documentTitle?.trim() ||
+    documentTitle?.trim() ||
+    (currentMedia.documentId
+      ? formatMessage({ id: 'Document' })
+      : decodedFileName);
+  const DocumentIcon = getDocumentTypeIcon(currentMedia.documentType);
   const captionDescription = currentMedia.description || description;
 
   let captionLabelId;
@@ -255,17 +255,43 @@ const MediaLightbox = ({
         role={isPanorama ? 'group' : undefined}
         aria-labelledby={isPanorama ? captionTitleId : undefined}
         tabIndex={isPanorama && isCaptionVisible ? 0 : undefined}
-        aria-hidden={!isCaptionVisible}>
+        aria-hidden={!isCaptionVisible}
+        inert={!isCaptionVisible}>
         <Typography
           id={captionTitleId}
-          variant="caption"
-          sx={{ color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>
-          {captionTitle}
+          variant="body2"
+          sx={{ color: 'common.white', maxWidth: '100%' }}>
+          {currentMedia.documentId ? (
+            <AppLink
+              to={`/ui/documents/${currentMedia.documentId}`}
+              color="inherit"
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.75,
+                maxWidth: '100%',
+                pointerEvents: 'auto',
+                textUnderlineOffset: '0.2em',
+                py: 0.5,
+                '&:focus-visible': { outline: '2px solid currentColor' }
+              }}>
+              <DocumentIcon fontSize="small" />
+              <Box component="span">{captionTitle}</Box>
+            </AppLink>
+          ) : (
+            captionTitle
+          )}
         </Typography>
         {captionDescription && (
           <Typography
-            variant="body2"
-            sx={{ color: 'white', textAlign: 'center' }}>
+            variant="caption"
+            sx={{
+              color: 'rgba(255,255,255,0.85)',
+              maxWidth: '85ch',
+              overflowY: 'auto',
+              maxHeight: '20dvh',
+              pointerEvents: 'auto'
+            }}>
             {captionDescription}
           </Typography>
         )}
@@ -360,15 +386,6 @@ const MediaLightbox = ({
         )}
 
         <TopBar>
-          {onExplore && !isVideo && isTopographyImage(currentMedia) && (
-            <Tooltip title={formatMessage({ id: 'topography.explore' })}>
-              <OverlayButton
-                aria-label={formatMessage({ id: 'topography.explore' })}
-                onClick={() => onExplore(currentMedia)}>
-                <ExploreIcon />
-              </OverlayButton>
-            </Tooltip>
-          )}
           <Tooltip title={captionToggleLabel}>
             <OverlayButton
               onClick={() => setIsCaptionVisible(visible => !visible)}
@@ -432,13 +449,14 @@ MediaLightbox.propTypes = {
       isPanorama: PropTypes.bool,
       thumbnails: ThumbnailsPropTypes,
       description: PropTypes.string,
+      documentId: PropTypes.number,
+      documentType: PropTypes.string,
       documentTitle: PropTypes.string
     })
   ).isRequired,
   initialIndex: PropTypes.number,
   description: PropTypes.string,
-  documentTitle: PropTypes.string,
-  onExplore: PropTypes.func
+  documentTitle: PropTypes.string
 };
 
 export default MediaLightbox;
