@@ -21,17 +21,17 @@ const extractYear = date => {
 
 const getAuthorNames = (document, labels) =>
   [
-    ...document.authors.map(author =>
+    ...(document.authors ?? []).map(author =>
       getDocumentAuthorName(author, labels.formatMessage)
     ),
-    ...document.authorsOrganization.map(author => author.name)
+    ...(document.authorsOrganization ?? []).map(author => author.name)
   ].filter(Boolean);
 
 const isPublisherSoleCorporateAuthor = document => {
-  const personAuthors = document.authors.filter(author =>
+  const personAuthors = (document.authors ?? []).filter(author =>
     getDocumentAuthorName(author)
   );
-  const organizationAuthors = document.authorsOrganization.filter(
+  const organizationAuthors = (document.authorsOrganization ?? []).filter(
     author => author.name
   );
 
@@ -72,7 +72,7 @@ const formatPages = pages =>
 const formatIssue = issue =>
   formatPrefixedValue(issue, 'no. ', /^(?:n[°ºo]|no\.?)\s*/i);
 
-const getArticleMetadata = document => ({
+export const getArticleMetadata = document => ({
   publicationTitle:
     document.parent?.parent?.title ??
     document.oldBBS?.publicationOther ??

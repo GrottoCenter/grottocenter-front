@@ -1,3 +1,4 @@
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { useEffect, useId, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
@@ -55,8 +56,11 @@ const PdfExport = ({
   const [format, setFormat] = useState('a4');
   const { generate, cancel, isGenerating, error, progress } = usePdfExport();
   const listedDocuments = useMemo(
-    () => (entity.documents ?? []).filter(document => !document.isDeleted),
-    [entity.documents]
+    () =>
+      entityType === 'entrance'
+        ? getEntranceDocuments(entity)
+        : (entity.documents ?? []).filter(document => !document.isDeleted),
+    [entity, entityType]
   );
   const {
     documents,

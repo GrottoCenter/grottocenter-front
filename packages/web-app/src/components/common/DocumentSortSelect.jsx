@@ -16,7 +16,7 @@ import { DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
  * the criterion and the direction are separate ideas and are already translated
  * in every language as such.
  */
-const DocumentSortSelect = ({ value, onChange }) => {
+const DocumentSortSelect = ({ value, onChange, excludeType = false }) => {
   const { formatMessage } = useIntl();
   const isDesktop = useIsDesktopLayout();
   const descriptionId = useId();
@@ -101,11 +101,15 @@ const DocumentSortSelect = ({ value, onChange }) => {
               paddingInline: isDesktop ? undefined : theme.spacing(1)
             }
           })}>
-          {Object.entries(labels).map(([order, label]) => (
-            <MenuItem key={order} value={order}>
-              {label}
-            </MenuItem>
-          ))}
+          {Object.entries(labels)
+            .filter(
+              ([order]) => !excludeType || order !== DOCUMENT_SORT_ORDERS.TYPE
+            )
+            .map(([order, label]) => (
+              <MenuItem key={order} value={order}>
+                {label}
+              </MenuItem>
+            ))}
         </Select>
       </Tooltip>
     </Box>
@@ -114,7 +118,8 @@ const DocumentSortSelect = ({ value, onChange }) => {
 
 DocumentSortSelect.propTypes = {
   value: PropTypes.oneOf(Object.values(DOCUMENT_SORT_ORDERS)).isRequired,
-  onChange: PropTypes.func.isRequired
+  onChange: PropTypes.func.isRequired,
+  excludeType: PropTypes.bool
 };
 
 export default DocumentSortSelect;

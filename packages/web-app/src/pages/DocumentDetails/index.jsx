@@ -27,12 +27,15 @@ import {
 } from '@/utils/documentSort';
 import { getIssuesYearRange } from '@/utils/documentChildrenLabel';
 import { formatDocumentReference } from '@/utils/documentReference';
-import { findDocumentPdfUrl, withPdfPage } from '@/utils/pdfUrl';
+import {
+  findDocumentPdfUrl,
+  getIssuePdfFile,
+  withPdfPage
+} from '@/utils/pdfUrl';
 import {
   getDocumentPageRanges,
   isDocumentPageCount
 } from '@/utils/documentPages';
-import { getFileExtension } from '@/components/common/DocumentsList/utils/imageUtils';
 import LinkedEntityCards from '@/components/common/entitiesList/LinkedEntityCards';
 import SearchEntranceForm from '@/components/appli/SearchEntranceForm';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
@@ -322,9 +325,7 @@ const Document = ({
 
   const pageFiles = useMemo(() => {
     if (!documentData?.parent?.files?.length) return [];
-    const file = documentData.parent.files.find(
-      parentFile => getFileExtension(parentFile.fileName) === '.pdf'
-    );
+    const file = getIssuePdfFile(documentData);
     if (!file) return [];
     // Without usable article pages, still prefer a hosted parent PDF.
     if (pageRanges.length === 0) return [file];
@@ -599,7 +600,15 @@ const Document = ({
   // collection lists its issues, an event shows its date, anything else
   // shows the attached files.
   let bodySection = (
-    <FilesSection files={allFiles} externalPdfUrl={externalPdfUrl} />
+    <FilesSection
+      files={allFiles}
+      externalPdfUrl={externalPdfUrl}
+      topographyTitle={
+        documentTypeHelpers.isTopographicDrawing(docType)
+          ? (documentData.title ?? '')
+          : undefined
+      }
+    />
   );
   if (isCollection(docType)) {
     bodySection = (

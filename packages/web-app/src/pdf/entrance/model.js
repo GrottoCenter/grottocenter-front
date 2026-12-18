@@ -1,3 +1,4 @@
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { sortByRelevance } from '@/helpers/sortByRelevance';
 import { OBSTACLE_LEGEND, ANCHOR_LEGEND } from '@/utils/riggingLegends';
 import { getEntranceInterest } from '@/utils/entranceInterest';
@@ -53,7 +54,7 @@ export const getPdfSectionAvailability = (entrance, isAdmin) => ({
   descriptions: active(entrance.descriptions).length > 0,
   riggings: active(entrance.riggings).length > 0,
   histories: active(entrance.histories).length > 0,
-  documents: active(entrance.documents).length > 0
+  documents: getEntranceDocuments(entrance).length > 0
 });
 
 export const getDefaultPdfSections = (entrance, isAdmin) =>

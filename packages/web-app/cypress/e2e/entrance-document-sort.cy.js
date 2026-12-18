@@ -2,6 +2,7 @@ const documents = [
   {
     id: 7,
     title: 'Alpha article',
+    datePublication: '1997',
     type: 'Article',
     files: [],
     authors: [],
@@ -10,6 +11,7 @@ const documents = [
   {
     id: 8,
     title: 'Zeta issue',
+    datePublication: '2017',
     type: 'Issue',
     files: [],
     authors: [],
@@ -17,7 +19,7 @@ const documents = [
   }
 ];
 
-describe('Sorting entrance documents from the section header', () => {
+describe('Sorting the entrance bibliography', () => {
   beforeEach(() => {
     cy.disableServiceWorker();
     cy.mockApiCatchAll();
@@ -50,7 +52,7 @@ describe('Sorting entrance documents from the section header', () => {
   });
 
   [320, 390, 1280].forEach(width => {
-    it(`shares one accessible sort control with the section actions at ${width}px`, () => {
+    it(`sorts the bibliography independently at ${width}px`, () => {
       cy.viewport(width, 900);
       cy.visit('/entrances/42?tab=documents', {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
@@ -59,28 +61,12 @@ describe('Sorting entrance documents from the section header', () => {
       cy.get('#documents [role="combobox"][aria-label="Sort by"]')
         .should('have.length', 1)
         .and('be.visible');
-      cy.get('[data-testid="entrance-document-actions"]').then($actions => {
-        const section = $actions[0].closest('#documents');
-        const sortControl = section.querySelector('[role="combobox"]');
-        const description = sortControl.ownerDocument.getElementById(
-          sortControl.getAttribute('aria-describedby')
-        );
-        expect(description.textContent).to.eq('Document type');
-        const sort = sortControl.getBoundingClientRect();
-        const actions = $actions[0].getBoundingClientRect();
-        expect(sort.top).to.be.lessThan(actions.bottom);
-        expect(sort.bottom).to.be.greaterThan(actions.top);
-        expect(sort.right).to.be.at.most(actions.left);
-        expect(actions.right).to.be.at.most(width);
-        expect(sortControl.textContent.trim()).to.eq(
-          width < 900 ? '' : 'Document type'
-        );
-      });
+      cy.get('#documents article a').first().should('have.text', 'Zeta issue');
       cy.get('#documents [role="combobox"][aria-label="Sort by"]').click();
       cy.get('[role="tooltip"]').should('not.exist');
       cy.get('[role="option"][aria-selected="true"]').should(
         'have.text',
-        'Document type'
+        'Publication - Newest first'
       );
       cy.contains('[role="option"]', 'Title').click();
       cy.get('#documents [role="combobox"]').should($control => {

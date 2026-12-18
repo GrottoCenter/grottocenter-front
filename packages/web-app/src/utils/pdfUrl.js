@@ -1,4 +1,5 @@
 import { normalizeIdentifierType } from './documentIdentifier';
+import { getDocumentPageRanges } from './documentPages';
 
 export const isPdfUrl = url => {
   try {
@@ -51,4 +52,23 @@ export const withPdfPage = (url, page, offset = null) => {
   const options = new URLSearchParams(fragment);
   options.set('page', target);
   return `${base}#${options}`;
+};
+
+export const getIssuePdfFile = document =>
+  document?.parent?.files?.find(
+    file =>
+      file.isValidated !== false &&
+      file.completePath &&
+      (isPdfUrl(file.completePath) || /\.pdf$/i.test(file.fileName ?? ''))
+  );
+
+export const findIssuePdfUrl = document => {
+  const file = getIssuePdfFile(document);
+  const start = getDocumentPageRanges(document?.pages).find(Boolean)?.start;
+  if (file) return withPdfPage(file.completePath, start, file.pdfPageOffset);
+  return withPdfPage(
+    findDocumentPdfUrl(document?.parent),
+    start,
+    document?.parent?.identifierPdfPageOffset
+  );
 };
