@@ -1,20 +1,17 @@
-import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Divider } from '@mui/material';
 import { useSearchParams } from 'react-router-dom';
 
 import AppLink from '@/components/common/AppLink';
-import EntityTable from '@/components/common/EntityTable';
-import { getStoredRowsPerPage } from '@/components/common/EntityTable/tableUtils';
-import FetchErrorState from '@/components/common/FetchErrorState';
+import PointsTable, {
+  usePointsPagination
+} from '@/components/appli/Point/PointsTable';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
-import { useAssociatedPoints, useOnlineStatus } from '@/hooks';
+import { useAssociatedPoints } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
 import ScienceIntegrationNotice from './ScienceIntegrationNotice';
-
-const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 const ScienceSection = ({
   caveId,
@@ -25,14 +22,12 @@ const ScienceSection = ({
 }) => {
   const { formatMessage } = useIntl();
   const [searchParams] = useSearchParams();
-  const isOnline = useOnlineStatus();
-  const [pagination, setPagination] = useState(() => ({
-    page: 1,
-    size: getStoredRowsPerPage(PAGE_SIZE_OPTIONS)
-  }));
-  const { data, error, isFetching, isPaused, refetch } = useAssociatedPoints({
+  const { pagination, onPageChange } = usePointsPagination();
+  const pointsQuery = useAssociatedPoints({
     entranceId,
     networkId,
+    // #1696 / grottocenter-api#1978: remove this line at cutover. Keep
+    // entranceId/networkId above and caveId for the observation import URL.
     legacyCaveId: caveId,
     ...pagination,
     enabled: searchParams.get('tab') === 'science'
@@ -68,7 +63,7 @@ const ScienceSection = ({
           title={formatMessage({
             id: isNetworkEntrance ? 'points.networkPoints' : 'Points'
           })}
-          count={data?.total}
+          count={pointsQuery.data?.total}
           subheader={
             isNetworkEntrance ? (
               <AppLink to={`/ui/caves/${networkId}`}>
@@ -77,29 +72,12 @@ const ScienceSection = ({
             ) : undefined
           }
           content={
-            <>
-              {(error || isPaused) && (
-                <FetchErrorState
-                  error={error}
-                  isPaused={isPaused}
-                  messageId="points.fetchError"
-                  onRetry={refetch}
-                />
-              )}
-              {(!error && !isPaused) || data ? (
-                <EntityTable
-                  entityType="associatedPoints"
-                  pageRows={data?.points ?? []}
-                  nbTotalRows={data?.total}
-                  isLoading={isFetching}
-                  isOffline={!isOnline}
-                  pageSizeOptions={PAGE_SIZE_OPTIONS}
-                  onPageChange={(page, size) =>
-                    setPagination({ page: page + 1, size })
-                  }
-                />
-              ) : null}
-            </>
+            <PointsTable
+              isAssociated
+              query={pointsQuery}
+              pagination={pagination}
+              onPageChange={onPageChange}
+            />
           }
         />
       </Box>

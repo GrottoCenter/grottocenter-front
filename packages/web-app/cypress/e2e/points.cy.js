@@ -1,3 +1,8 @@
+// #1696 / grottocenter-api#1978: remove caveId from point fixtures and
+// request assertions. Use network: { id: 11, ... } for this network, entrance:
+// { id: 101, ... } for solo entrances and two nulls for unassociated points.
+// Keep the cave mock for network coordinates. Assert only entranceId or
+// networkId on writes and neither on unrelated edits.
 const undergroundPoint = {
   id: 5,
   label: 'Underground station',
@@ -960,7 +965,9 @@ describe('Point management', () => {
       { body: undergroundPoint }
     );
     visit('/points/5/edit');
-    cy.get('[data-testid="point-form"] input[role="combobox"]').focus();
+    cy.get('[data-testid="point-form"] input[role="combobox"]')
+      .should('have.value', 'Test cave')
+      .focus();
     cy.get('[data-testid="point-form"] button[aria-label="Clear"]').click();
     cy.get('[data-testid="point-submit"]').click();
     cy.get('[data-testid="point-form"] input[role="combobox"]').should(
@@ -1107,7 +1114,7 @@ describe('Point management', () => {
     cy.get('a[href="/ui/points/5"]').should('not.exist');
   });
 
-  it('keeps the selected document page while loading it', () => {
+  it('prints embedded documents before first visit and preserves the selected page', () => {
     const documents = Array.from({ length: 21 }, (_, index) => ({
       ...document,
       id: index + 20,
@@ -1129,13 +1136,30 @@ describe('Point management', () => {
       });
     }).as('pointDocuments');
 
-    visit('/points/5?tab=documents');
+    visit('/points/5');
+    cy.get('[data-testid="point-overview"]').should('be.visible');
+    cy.get('#documents').should('not.exist');
+    cy.window().then(win => {
+      win.dispatchEvent(new win.Event('beforeprint'));
+    });
+    cy.get('#documents').should('contain.text', 'Report 1');
+    cy.window().then(win => {
+      win.dispatchEvent(new win.Event('afterprint'));
+    });
+    cy.get('#documents').should('not.exist');
+    cy.get('@pointDocuments.all').should('have.length', 0);
+    cy.get('[data-testid="page-tab-documents"]').click();
     cy.wait('@pointDocuments').its('request.query.page').should('eq', '1');
     cy.contains('a', /^Report 1$/).should('be.visible');
+    cy.get('#documents [aria-label="Sort by"]').should('not.exist');
     cy.get('button[aria-label="Go to page 2"]').click();
     cy.wait('@pointDocuments').its('request.query.page').should('eq', '2');
     cy.contains('a', 'Report 21').should('be.visible');
     cy.contains('a', /^Report 1$/).should('not.exist');
+    cy.get('[data-testid="page-tab-information"]').click();
+    cy.get('[data-testid="page-tab-documents"]').click();
+    cy.contains('a', 'Report 21').should('be.visible');
+    cy.get('@pointDocuments.all').should('have.length', 2);
   });
 
   it('associates documents and refreshes the point, then unlinks as moderator', () => {

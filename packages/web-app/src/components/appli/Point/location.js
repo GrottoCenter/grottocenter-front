@@ -1,15 +1,11 @@
-const hasCoordinates = entrance =>
-  Number.isFinite(entrance.latitude) &&
-  Math.abs(entrance.latitude) <= 90 &&
-  Number.isFinite(entrance.longitude) &&
-  Math.abs(entrance.longitude) <= 180;
+import { hasGeographicCoordinates } from '@/utils/points';
 
 export const getLocatedEntrances = (entrances = [], canViewSensitive = false) =>
   entrances.filter(
     entrance =>
       !entrance.isDeleted &&
       (canViewSensitive || !entrance.isSensitive) &&
-      hasCoordinates(entrance)
+      hasGeographicCoordinates(entrance.longitude, entrance.latitude)
   );
 
 // A network's provisional position is the centre of its public entrances.

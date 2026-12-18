@@ -53,6 +53,7 @@ export const usePoint = id =>
     queryKey: pointKeys.detail(id),
     queryFn: () => apiGet(pointUrl(id)),
     enabled: id != null && id !== '',
+    meta: { errorPresentation: 'inline' },
     staleTime: STALE.STANDARD
   });
 
@@ -66,20 +67,15 @@ const fetchAssociatedPoints = async ({
   const filter = networkId != null ? 'networkId' : 'entranceId';
   const id = networkId ?? entranceId;
   const pagination = `page=${page}&size=${size}`;
-  const result = await apiGet(
-    `${pointsUrl}?${filter}=${encodeURIComponent(id)}&${pagination}`
-  );
-
-  // TEMPORARY https://github.com/GrottoCenter/grottocenter-api/issues/1978:
-  // DELETE this entire legacy block and the legacyCaveId argument/query-key
-  // field/caller when the coordinated backend deployment is complete.
-  // The old API silently ignores entranceId/networkId and returns the GLOBAL
-  // catalogue with caveId fields. Never display that unfiltered response.
-  // Detect its legacy representation, then request the cave-filtered page.
-  // Do not fall back on HTTP errors: a future API may reject an invalid target.
-  if (result.points.some(point => 'caveId' in point)) {
-    if (legacyCaveId == null)
-      throw new Error('Missing legacy cave association');
+  // Until grottocenter-api#1978 ships, entranceId/networkId are silently
+  // ignored. Use the known cave directly to avoid downloading a global page.
+  // #1696 / grottocenter-api#1978: delete the entire legacyCaveId block,
+  // both argument declarations and the criteria field in useAssociatedPoints.
+  // Remove the matching key field in queryKeys.js and argument in Science.
+  // Keep the public filter and response check below. Never retry a rejected
+  // entranceId/networkId with caveId. Migrate science-points.cy.js to assert
+  // entranceId for solo entrances and networkId for networks and members.
+  if (legacyCaveId != null) {
     const legacy = await apiGet(
       `${pointsUrl}?caveId=${encodeURIComponent(legacyCaveId)}&${pagination}`
     );
@@ -91,6 +87,9 @@ const fetchAssociatedPoints = async ({
     return legacy;
   }
 
+  const result = await apiGet(
+    `${pointsUrl}?${filter}=${encodeURIComponent(id)}&${pagination}`
+  );
   const association = networkId != null ? 'network' : 'entrance';
   if (
     result.points.some(point => String(point[association]?.id) !== String(id))

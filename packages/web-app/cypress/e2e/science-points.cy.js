@@ -52,6 +52,10 @@ const replyPage = (req, points) => {
   });
 };
 
+// #1696 / grottocenter-api#1978: replace caveId assertions and fixtures
+// with entranceId=101 and entrance.id=101 for a standalone entrance, or
+// networkId=11 and network.id=11 for the network and either of its entrances.
+// Keep the unrelated-point test with a mismatched public association.
 describe('Associated points in Science', () => {
   beforeEach(() => {
     cy.viewport(1280, 900);
@@ -64,21 +68,16 @@ describe('Associated points in Science', () => {
     });
   });
 
-  [
-    { path: '/entrances/101', filter: 'entranceId', id: 101 },
-    { path: '/caves/11', filter: 'networkId', id: 11 }
-  ].forEach(({ path, filter, id }) => {
-    it(`loads ${filter} points only when Science is opened and paginates them`, () => {
-      const association = filter === 'entranceId' ? 'entrance' : 'network';
+  ['/entrances/101', '/caves/11'].forEach(path => {
+    it(`loads points on ${path} only when Science is opened and paginates them`, () => {
       const points = Array.from({ length: 21 }, (_, index) => ({
         id: index + 1,
         label: `Station ${index + 1}`,
         underground: [true, false, null][index % 3],
-        [association]: { id }
+        caveId: 11
       }));
       cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-        expect(req.query[filter]).to.eq(String(id));
-        expect(req.query).not.to.have.property('caveId');
+        expect(req.query.caveId).to.eq('11');
         replyPage(req, points);
       }).as('associatedPoints');
       visit(path);
@@ -114,6 +113,7 @@ describe('Associated points in Science', () => {
         cy.get('button[aria-label="Next page"]').click();
       });
       cy.wait('@associatedPoints').its('request.query.page').should('eq', '2');
+      cy.get('@associatedPoints.all').should('have.length', 2);
       cy.get('[data-testid="science-points"]').within(() => {
         cy.contains('td', 'Station 21').should('be.visible');
         cy.contains('td', /^Station 1$/).should('not.exist');
@@ -126,13 +126,13 @@ describe('Associated points in Science', () => {
       body: makeEntrance(true)
     });
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      expect(req.query.networkId).to.eq('11');
+      expect(req.query.caveId).to.eq('11');
       expect(req.query).not.to.have.property('entranceId');
       replyPage(req, [
         {
           id: 7,
           label: 'Network station',
-          network: { id: 11 },
+          caveId: 11,
           underground: true
         }
       ]);
@@ -146,32 +146,18 @@ describe('Associated points in Science', () => {
     });
   });
 
-  it('falls back from an ignored modern filter to the cave without displaying unrelated points', () => {
+  it('rejects unrelated points if the server ignores the cave filter', () => {
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      if (req.query.caveId) {
-        expect(req.query.caveId).to.eq('11');
-        replyPage(req, [
-          { id: 7, label: 'Legacy station', caveId: 11, underground: null }
-        ]);
-      } else {
-        expect(req.query.entranceId).to.eq('101');
-        replyPage(req, [
-          {
-            id: 999,
-            label: 'Unrelated station',
-            caveId: 99,
-            underground: false
-          }
-        ]);
-      }
-    }).as('legacyPoints');
+      expect(req.query.caveId).to.eq('11');
+      replyPage(req, [
+        { id: 999, label: 'Unrelated station', caveId: 99, underground: false }
+      ]);
+    });
     visit('/entrances/101?tab=science');
     cy.get('[data-testid="science-points"]').within(() => {
-      cy.contains('td', 'Legacy station').should('be.visible');
-      cy.contains('1 result').should('be.visible');
+      cy.contains('Unable to load the points.').should('be.visible');
       cy.contains('Unrelated station').should('not.exist');
     });
-    cy.get('@legacyPoints.all').should('have.length', 2);
   });
 
   it('shows an inline error once, retries, and then displays an empty collection', () => {
@@ -200,21 +186,58 @@ describe('Associated points in Science', () => {
     });
   });
 
-  it('loads additional network points as cards on mobile', () => {
+  it('continues to page three after retrying page two', () => {
+    const points = Array.from({ length: 41 }, (_, index) => ({
+      id: index + 1,
+      label: `Station ${index + 1}`,
+      caveId: 11,
+      underground: true
+    }));
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
+      replyPage(req, points)
+    ).as('points');
+    visit('/caves/11?tab=science');
+    cy.wait('@points');
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/points', times: 1 },
+      {
+        statusCode: 404,
+        body: { message: 'Not found' }
+      }
+    );
+    cy.get('[data-testid="science-points"]').within(() => {
+      cy.get('button[aria-label="Next page"]').click();
+      cy.contains('button', 'Retry').click();
+      cy.contains('td', 'Station 21').should('be.visible');
+      cy.get('button[aria-label="Next page"]').click();
+      cy.contains('td', 'Station 41').should('be.visible');
+    });
+  });
+
+  it('retains previous network cards when retrying Load more on mobile', () => {
     cy.viewport(390, 844);
     const points = Array.from({ length: 21 }, (_, index) => ({
       id: index + 1,
       label: `Mobile station ${index + 1}`,
-      network: { id: 11 },
+      caveId: 11,
       underground: true
     }));
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
       replyPage(req, points)
     ).as('points');
     visit('/caves/11?tab=science', { isMobile: true });
+    cy.wait('@points');
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/points', times: 1 },
+      {
+        statusCode: 404,
+        body: { message: 'Not found' }
+      }
+    );
     cy.get('[data-testid="science-points"]').within(() => {
       cy.get('a[href="/ui/points/1"]').should('be.visible');
       cy.contains('button', 'Load more').click();
+      cy.contains('button', 'Retry').click();
       cy.get('a[href="/ui/points/21"]').should('be.visible');
       cy.get('a[href="/ui/points/1"]').should('exist');
       cy.contains('button', 'Load more').should('not.exist');

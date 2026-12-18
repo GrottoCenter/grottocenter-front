@@ -77,17 +77,15 @@ export const useRestorePoint = () => {
 const invalidateDocuments = (queryClient, pointId, documentIds) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: pointKeys.detail(pointId) }),
-    queryClient.invalidateQueries({
-      queryKey: [...pointKeys.detail(pointId), 'documents']
-    }),
     ...documentIds.map(id =>
       queryClient.invalidateQueries({ queryKey: documentKeys.detail(id) })
     )
   ]);
 
-export const useLinkDocumentsToPoint = () => {
+export const useLinkDocumentsToPoint = ({ errorPresentation } = {}) => {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: { errorPresentation },
     mutationFn: ({ pointId, documents }) =>
       associateAll(documents, document =>
         pointDocumentUrl(pointId, document.id)

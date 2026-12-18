@@ -75,6 +75,10 @@ const selectUnderground = () => {
 const submit = () => fireEvent.click(screen.getByTestId('point-submit'));
 const caveInput = () => screen.getByLabelText('Entrance or network');
 
+// #1696 / grottocenter-api#1978: replace the cave picker mock and caveId
+// fixtures with typed entrance/network selections. Assert mutually exclusive
+// IDs on create, no IDs on an unchanged PATCH and one null on surface detach.
+// Keep validation blocking underground points without an association.
 describe('underground point cave validation', () => {
   it('blocks creation after classification and accepts a selected cave', async () => {
     const onSubmit = renderForm();

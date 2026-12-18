@@ -28,7 +28,7 @@ const CaveAutoCompleteSearch = ({
 }) => {
   const { formatMessage } = useIntl();
   const { inputValue, setInputValue, results, isLoading, hasError } =
-    useEntitySearch(CAVE_ENTITIES);
+    useEntitySearch(CAVE_ENTITIES, { skipQuery: getCaveLabel(value) });
 
   // Keep the current value matchable so MUI doesn't warn when it isn't part of
   // the latest results (e.g. right after selection, when results are empty).
@@ -45,9 +45,7 @@ const CaveAutoCompleteSearch = ({
       options={options}
       loading={isLoading}
       inputValue={inputValue}
-      onInputChange={(_event, newInput, reason) =>
-        setInputValue(reason === 'reset' || reason === 'clear' ? '' : newInput)
-      }
+      onInputChange={(_event, newInput) => setInputValue(newInput)}
       onChange={(_event, newValue) => onSelection(newValue)}
       getOptionLabel={getCaveLabel}
       getOptionKey={option => String(option.id)}
