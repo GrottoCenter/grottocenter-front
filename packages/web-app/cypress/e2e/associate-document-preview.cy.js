@@ -84,12 +84,24 @@ describe('Previewing a document before association', () => {
     );
   });
 
+  it('opens the creation form for the current entrance from the mobile header', () => {
+    cy.viewport(390, 844);
+    cy.loginAs();
+    cy.visit('/entrances/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('[data-testid="entrance-document-actions"]')
+      .find('button[aria-label="Create a new document"]')
+      .click();
+    cy.location('pathname').should('eq', '/ui/entity/add/document');
+    cy.location('search').should('eq', '?entranceId=42');
+  });
+
   it('keeps preview and selection separate in table and card views', () => {
     cy.loginAs();
     cy.visit('/entrances/42?tab=documents', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
-    cy.get('[data-testid="add-entrance-document"]', { timeout: 30000 }).click();
     cy.get('[data-testid="associate-documents-button"]', {
       timeout: 30000
     }).click();
@@ -208,7 +220,6 @@ describe('Previewing a document before association', () => {
     cy.visit('/entrances/42?tab=documents', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
-    cy.get('[data-testid="add-entrance-document"]', { timeout: 30000 }).click();
     cy.get('[data-testid="associate-documents-button"]', {
       timeout: 30000
     }).click();

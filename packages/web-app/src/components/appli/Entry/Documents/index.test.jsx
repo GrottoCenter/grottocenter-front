@@ -45,7 +45,6 @@ describe('entrance document association permissions', () => {
     'removes the open search and the action slot for a %s',
     reason => {
       const { rerender } = render(renderDocuments(true));
-      fireEvent.click(screen.getByRole('button', { name: 'Add a document' }));
       fireEvent.click(screen.getByTestId('associate-documents-button'));
       expect(screen.getByTestId('association-form')).toBeInTheDocument();
 

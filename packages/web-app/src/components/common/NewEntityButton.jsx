@@ -9,7 +9,10 @@ import {
   useIsDesktopLayout
 } from '../../hooks';
 import OfflineDisabled from './OfflineDisabled';
-import { MOBILE_SECTION_ACTION_BUTTON_SX } from './sectionActionButtonStyles';
+import {
+  MOBILE_SECTION_ACTION_BUTTON_SX,
+  TOUCH_SECTION_ACTION_BUTTON_SX
+} from './sectionActionButtonStyles';
 
 /**
  * The one-shot counterpart to SectionCreateButton: it navigates to a creation
@@ -69,6 +72,7 @@ const NewEntityButton = ({
       size={size}
       startIcon={icon}
       disabled={!isOnline}
+      sx={size === 'small' ? TOUCH_SECTION_ACTION_BUTTON_SX : undefined}
       onClick={handleClick}>
       {label}
     </Button>
@@ -80,7 +84,10 @@ const NewEntityButton = ({
       disabled={!isOnline}
       onClick={handleClick}
       aria-label={tooltipText}
-      sx={size === 'small' ? MOBILE_SECTION_ACTION_BUTTON_SX : undefined}>
+      sx={[
+        size === 'small' && MOBILE_SECTION_ACTION_BUTTON_SX,
+        size === 'small' && TOUCH_SECTION_ACTION_BUTTON_SX
+      ]}>
       {mobileIcon}
     </Button>
   );
