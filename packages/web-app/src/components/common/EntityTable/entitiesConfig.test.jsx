@@ -38,6 +38,25 @@ it.each([
   }
 );
 
+it.each([
+  [2, 'Example cave'],
+  [1, '-'],
+  [0, '-'],
+  [undefined, '-']
+])(
+  'renders the network name for a cave with %s entrances',
+  (nbEntrances, expected) => {
+    const column = entitiesConfig.entrances.columns.find(
+      item => item.field === 'cave.name'
+    );
+    const entrance = {
+      name: 'Example cave',
+      cave: { name: 'Example cave', nbEntrances }
+    };
+    expect(renderCell(entrance, column.field, column.render)).toBe(expected);
+  }
+);
+
 it('offers entrance coordinates as optional columns', () => {
   ['latitude', 'longitude', 'altitude'].forEach(field => {
     expect(

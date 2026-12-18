@@ -22,9 +22,15 @@ describe('Entrance search table', () => {
           cave: {
             name: 'Réseau des grottes et des résurgences du versant nord de la vallée',
             depth: 10,
+            nbEntrances: 2,
             length: 12
           },
           dataQuality: 0
+        },
+        {
+          id: 172852,
+          name: 'Grotte isolée',
+          cave: { name: 'Grotte isolée', nbEntrances: 1 }
         }
       ],
       totalResults: 156554
@@ -43,6 +49,16 @@ describe('Entrance search table', () => {
     cy.get('[data-result-id="172851"]').should('be.visible');
   });
 
+  it('shows a network name only for caves with multiple entrances', () => {
+    const networkColumn = columns.indexOf('cave.name');
+    cy.get('[data-result-id="172851"] td')
+      .eq(networkColumn)
+      .should('contain.text', 'Réseau des grottes');
+    cy.get('[data-result-id="172852"] td')
+      .eq(networkColumn)
+      .should('have.text', '-');
+  });
+
   it('keeps French headings readable and aligned with their columns', () => {
     cy.get('[data-results-scroll] thead').should(([head]) => {
       expect(head.getBoundingClientRect().height).to.equal(0);
@@ -55,7 +71,7 @@ describe('Entrance search table', () => {
         'Id',
         'Nom',
         'Code ISO',
-        'Nom du réseau',
+        'Réseau',
         'Profondeur',
         'Longueur',
         'Intérêt de la visite',
