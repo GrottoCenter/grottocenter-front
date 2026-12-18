@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -44,5 +44,15 @@ describe('MenuLinks', () => {
       'href',
       '/ui/entrances'
     );
+  });
+
+  it('lists Points alongside the other entities in Browse', () => {
+    renderMenu();
+
+    const browse = screen.getByText('Browse').closest('nav');
+    expect(
+      within(browse).getByRole('link', { name: 'Points' })
+    ).toHaveAttribute('href', '/ui/points');
+    expect(screen.queryByText('Analyze')).not.toBeInTheDocument();
   });
 });

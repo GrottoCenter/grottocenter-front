@@ -12,7 +12,9 @@ import { apiGet, apiPost, apiPostForm, apiPut } from '@/api/client';
 import {
   associateDocumentToEntranceUrl,
   getDocumentDetailsUrl,
-  getEntranceUrl
+  getEntranceUrl,
+  pointUrl,
+  pointDocumentUrl
 } from '@/conf/apiRoutes';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import {
@@ -246,55 +248,103 @@ it('protects the draft on navigation and reload', async () => {
   expect(title).toHaveValue('My draft');
 });
 
-it('retries a failed entrance association without creating another document', async () => {
+it.each([
+  ['entrance', `${getEntranceUrl}30`, associateDocumentToEntranceUrl(30, 42)],
+  ['point', pointUrl(30), pointDocumentUrl(30, 42)],
+  ['point', pointUrl(30), pointDocumentUrl(30, 42), true]
+])(
+  'retries only the failed %s association without recreating the document (case %#)',
+  async (type, targetUrl, linkUrl, withEntrance = false) => {
+    const originalGet = apiGet.getMockImplementation();
+    apiGet.mockImplementation(url =>
+      url === targetUrl || (withEntrance && url === `${getEntranceUrl}30`)
+        ? Promise.resolve({
+            id: 30,
+            name: 'Test entrance',
+            label: 'Test point'
+          })
+        : originalGet(url)
+    );
+    apiPostForm.mockResolvedValueOnce({ document: { id: 42 } });
+    let shouldFail = true;
+    apiPut.mockImplementation(async url => {
+      if (url === linkUrl && shouldFail) {
+        shouldFail = false;
+        throw Object.assign(new Error('Unavailable'), { status: 503 });
+      }
+      return {};
+    });
+
+    const extra = withEntrance ? '&entranceId=30' : '';
+    renderPage(`/ui/entity/add/document?${type}Id=30${extra}`);
+    const user = userEvent.setup();
+    await screen.findByText(
+      new RegExp(`This document will be linked to ${type}`)
+    );
+    await user.click(screen.getByTestId('document-other-types-toggle'));
+    await user.click(screen.getByTestId('document-type-1'));
+    fireEvent.change(
+      screen.getByTestId('document-title').querySelector('input'),
+      {
+        target: { value: 'Collection for test entrance' }
+      }
+    );
+    await user.click(screen.getByTestId('document-submit'));
+    expect(
+      await screen.findByText(
+        `The document was submitted, but it could not be linked to the ${type}.`
+      )
+    ).toBeVisible();
+    const retry = screen.getByRole('button', { name: 'Retry' });
+    expect(retry).toHaveClass('MuiButton-contained');
+    expect(
+      screen.getByRole('link', { name: 'Open submitted document' })
+    ).toHaveClass('MuiButton-outlined');
+    expect(screen.getByRole('button', { name: 'Finish' })).toHaveClass(
+      'MuiButton-outlined'
+    );
+    await user.click(retry);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Finish' })).toHaveClass(
+        'MuiButton-contained'
+      )
+    );
+    expect(apiPostForm).toHaveBeenCalledOnce();
+    const urls = apiPut.mock.calls.map(([url]) => url);
+    expect(urls.filter(url => url === linkUrl)).toHaveLength(2);
+    expect(urls.filter(url => url !== linkUrl)).toEqual(
+      withEntrance ? [associateDocumentToEntranceUrl(30, 42)] : []
+    );
+  }
+);
+
+it('blocks submission for an unavailable point until the user explicitly skips linking', async () => {
   const originalGet = apiGet.getMockImplementation();
   apiGet.mockImplementation(url =>
-    url === `${getEntranceUrl}30`
-      ? Promise.resolve({ id: 30, name: 'Test entrance' })
+    url === pointUrl(30)
+      ? Promise.reject(Object.assign(new Error('Missing'), { status: 404 }))
       : originalGet(url)
   );
   apiPostForm.mockResolvedValueOnce({ document: { id: 42 } });
-  apiPut.mockRejectedValueOnce(
-    Object.assign(new Error('Unavailable'), { status: 503 })
-  );
-  apiPut.mockResolvedValueOnce({});
-
-  renderPage('/ui/entity/add/document?entranceId=30');
+  renderPage('/ui/entity/add/document?pointId=30');
   const user = userEvent.setup();
-  await screen.findByText(/This document will be linked to entrance/);
+  await screen.findByText(messages['documentForm.pointUnavailable']);
   await user.click(screen.getByTestId('document-other-types-toggle'));
   await user.click(screen.getByTestId('document-type-1'));
   fireEvent.change(
     screen.getByTestId('document-title').querySelector('input'),
     {
-      target: { value: 'Collection for test entrance' }
+      target: { value: 'New collection' }
     }
   );
+  expect(screen.getByTestId('document-submit')).toBeDisabled();
+  await user.click(
+    screen.getByRole('button', { name: 'Continue without linking' })
+  );
   await user.click(screen.getByTestId('document-submit'));
-  expect(
-    await screen.findByText(
-      'The document was submitted, but it could not be linked to the entrance.'
-    )
-  ).toBeVisible();
-  const retry = screen.getByRole('button', { name: 'Retry' });
-  expect(retry).toHaveClass('MuiButton-contained');
-  expect(
-    screen.getByRole('link', { name: 'Open submitted document' })
-  ).toHaveClass('MuiButton-outlined');
-  expect(screen.getByRole('button', { name: 'Finish' })).toHaveClass(
-    'MuiButton-outlined'
-  );
-  await user.click(retry);
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Finish' })).toHaveClass(
-      'MuiButton-contained'
-    )
-  );
+  await screen.findByRole('button', { name: 'Finish' });
   expect(apiPostForm).toHaveBeenCalledOnce();
-  expect(apiPut.mock.calls.map(([url]) => url)).toEqual([
-    associateDocumentToEntranceUrl(30, 42),
-    associateDocumentToEntranceUrl(30, 42)
-  ]);
+  expect(apiPut).not.toHaveBeenCalled();
 });
 
 it.each([

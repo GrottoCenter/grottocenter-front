@@ -21,6 +21,7 @@ import {
   DELETED_ENTITY_REDIRECT_KINDS,
   getDeletedEntityRedirectUrl
 } from '@/utils/deletedEntityRedirect';
+import { DELETED_ENTITIES } from '@/utils/deletedEntityTypes';
 import { useDeletedEntityRedirectTarget } from '@/hooks/useDeletedEntityRedirectTarget';
 import { useNotification } from '@/hooks/useNotification';
 import { useOnlineStatus, useDebounce, useQuickSearch } from '../../../hooks';
@@ -39,7 +40,7 @@ import { Property } from '../Properties';
 import { nomelizeSearchEntity, EntityIcon } from '../../../helpers/Entity';
 import AutoCompleteSearch from '../AutoCompleteSearch';
 
-export { DELETED_ENTITIES } from '@/utils/deletedEntityTypes';
+export { DELETED_ENTITIES };
 
 const isCurrentEntity = (candidate, entityId) =>
   candidate?.id != null &&
@@ -106,6 +107,7 @@ export const DeletedCard = ({
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const entityI18n = formatMessage({ id: entityType.str });
+  const entityValues = { entityFmt: entityI18n, entityKind: entityType.str };
   const redirectToUrl = getDeletedEntityRedirectUrl(
     entityType,
     entity.redirectTo
@@ -128,7 +130,7 @@ export const DeletedCard = ({
             id: 'deleted-card-intro-message',
             defaultMessage: 'This {entityFmt} has been deleted'
           },
-          { entityFmt: entityI18n }
+          entityValues
         )}
         content={
           <>
@@ -183,7 +185,7 @@ export const DeletedCard = ({
                   id: 'deleted-card-go-to-related-btn',
                   defaultMessage: 'Go to the linked {entityFmt}'
                 },
-                { entityFmt: entityI18n }
+                entityValues
               )}
             </Button>
           )}
@@ -223,7 +225,7 @@ export const DeletedCard = ({
 
 export const Deleted = ({ entityType, entity }) => (
   <Layout
-    title={entity.name}
+    title={entity.name ?? entity.label}
     content={
       <DeletedCard entityType={entityType} entity={entity} standalone={false} />
     }
@@ -463,6 +465,13 @@ const DeleteConfirmationDialogContent = ({
           )}
         </Typography>
         {consequences}
+        {isPermanent &&
+          (entityType.str === DELETED_ENTITIES.entrance.str ||
+            entityType.str === DELETED_ENTITIES.network.str) && (
+            <Typography variant="body2" color="text.secondary">
+              {formatMessage({ id: 'scientificData.permanentDelete' })}
+            </Typography>
+          )}
         {canSelectRedirect && (
           <Stack
             component="fieldset"
@@ -610,6 +619,7 @@ DeletedCard.propTypes = {
   entity: PropTypes.shape({
     redirectTo: PropTypes.number,
     name: PropTypes.string,
+    label: PropTypes.string,
     author: PropTypes.shape({
       id: PropTypes.number,
       nickname: PropTypes.string

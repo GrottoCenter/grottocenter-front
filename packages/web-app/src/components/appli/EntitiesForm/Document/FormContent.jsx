@@ -69,7 +69,8 @@ const FormContent = ({
   isSubmitting = false,
   isSubmissionBlocked = false,
   linkedEntrance,
-  entranceNotice,
+  linkedPointName = null,
+  linkNotice,
   submissionNotice,
   fileError
 }) => {
@@ -204,12 +205,20 @@ const FormContent = ({
             paddingInlineEnd: { xs: 12.5 }
           }
       }}>
-      {entranceNotice}
+      {linkNotice}
       {linkedEntrance && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {formatMessage(
             { id: 'This document will be linked to entrance: {name}' },
             { name: <strong>{linkedEntrance.name}</strong> }
+          )}
+        </Alert>
+      )}
+      {linkedPointName && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {formatMessage(
+            { id: 'This document will be linked to point: {name}' },
+            { name: <strong>{linkedPointName}</strong> }
           )}
         </Alert>
       )}
@@ -389,7 +398,8 @@ FormContent.propTypes = {
   isSubmissionBlocked: PropTypes.bool,
   submissionNotice: PropTypes.node,
   linkedEntrance: PropTypes.shape({ name: PropTypes.string }),
-  entranceNotice: PropTypes.node,
+  linkedPointName: PropTypes.string,
+  linkNotice: PropTypes.node,
   onCancel: PropTypes.func,
   isSubmitting: PropTypes.bool
 };

@@ -1,33 +1,51 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useMap } from 'react-leaflet';
 import { isMobile } from 'react-device-detect';
 import CustomMapContainer from '../common/MapContainer';
 import useMarkers from '../common/Markers/useMarkers';
-import { EntranceMarker } from '../common/Markers/Components';
+import { EntrancePinMarker } from '../common/Markers/Components/LocalEntranceMarker';
 import MeasureControl from '../common/MeasureControl';
 import WaypointControl from '../common/Waypoint/WaypointControl';
 
 export const filterValidPositions = positions =>
   (positions ?? []).filter(
-    e => typeof e.latitude === 'number' && typeof e.longitude === 'number'
+    e => Number.isFinite(e.latitude) && Number.isFinite(e.longitude)
   );
 
-const MultipleMarkers = ({ validPositions }) => {
+const MultipleMarkers = ({ validPositions, markerIcon, tooltipContent }) => {
   const map = useMap();
-  const updateEntranceMarkers = useMarkers({
-    icon: EntranceMarker,
-    tooltipContent: entrance => entrance.name,
-    shouldFitMapBound: true
+  const previousCoordinates = useRef(null);
+  const shouldReplaceMarker = useCallback(
+    (previous, next) =>
+      previous.latitude !== next.latitude ||
+      previous.longitude !== next.longitude ||
+      tooltipContent(previous) !== tooltipContent(next) ||
+      (typeof markerIcon === 'function' &&
+        markerIcon(previous) !== markerIcon(next)),
+    [markerIcon, tooltipContent]
+  );
+  const updateMarkers = useMarkers({
+    icon: markerIcon,
+    tooltipContent,
+    shouldReplaceMarker
   });
 
   useEffect(() => {
     if (validPositions.length === 0) return undefined;
-    updateEntranceMarkers(validPositions);
+    updateMarkers(validPositions);
 
     const latLngs = validPositions.map(p => [p.latitude, p.longitude]);
     const fitBounds = () =>
       map.fitBounds(latLngs, { padding: [40, 40], maxZoom: 16 });
+    const coordinates = JSON.stringify(latLngs);
+    // Associated entrances can arrive after the initial point has been drawn.
+    if (previousCoordinates.current !== coordinates) {
+      previousCoordinates.current = coordinates;
+      // The new data can also resize the map before its resize observer runs.
+      map.invalidateSize({ animate: false, pan: false });
+      fitBounds();
+    }
 
     const container = map.getContainer();
     let wasHidden = container.clientWidth === 0 || container.clientHeight === 0;
@@ -44,17 +62,32 @@ const MultipleMarkers = ({ validPositions }) => {
 
     map.on('resize', onResize);
     return () => map.off('resize', onResize);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [validPositions]);
+  }, [map, validPositions, updateMarkers]);
 
   return null;
 };
 
+const markerIconType = PropTypes.oneOfType([
+  PropTypes.shape({}),
+  PropTypes.func
+]);
+
 MultipleMarkers.propTypes = {
-  validPositions: PropTypes.arrayOf(PropTypes.shape({})).isRequired
+  validPositions: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  markerIcon: markerIconType.isRequired,
+  tooltipContent: PropTypes.func.isRequired
 };
 
-const MapMultipleMarkers = ({ style, sx, zoom, positions }) => {
+const entranceTooltip = entrance => entrance.name;
+
+const MapMultipleMarkers = ({
+  style,
+  sx,
+  zoom,
+  positions,
+  markerIcon = EntrancePinMarker,
+  tooltipContent = entranceTooltip
+}) => {
   const validPositions = useMemo(
     () => filterValidPositions(positions),
     [positions]
@@ -73,7 +106,11 @@ const MapMultipleMarkers = ({ style, sx, zoom, positions }) => {
       // Field-navigation helpers, only in fullscreen. The compass part of the
       // control self-degrades on non-touch devices.
       isLocationControlInFullscreen>
-      <MultipleMarkers validPositions={validPositions} />
+      <MultipleMarkers
+        validPositions={validPositions}
+        markerIcon={markerIcon}
+        tooltipContent={tooltipContent}
+      />
       <MeasureControl />
       <WaypointControl />
     </CustomMapContainer>
@@ -84,7 +121,9 @@ MapMultipleMarkers.propTypes = {
   positions: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   style: PropTypes.shape({}),
   sx: PropTypes.shape({}),
-  zoom: PropTypes.number
+  zoom: PropTypes.number,
+  markerIcon: markerIconType,
+  tooltipContent: PropTypes.func
 };
 
 export default MapMultipleMarkers;

@@ -522,7 +522,7 @@ CoordinateFormSection.propTypes = {
   onZoomChange: PropTypes.func,
   onLocationAccuracyChange: PropTypes.func,
   accuracyField: PropTypes.node,
-  markerIcon: PropTypes.string,
+  markerIcon: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
   mapHeight: PropTypes.string
 };
 
