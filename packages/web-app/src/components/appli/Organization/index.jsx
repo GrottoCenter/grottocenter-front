@@ -529,7 +529,6 @@ const Organization = ({
                     exploredEntrances={organization.exploredEntrances}
                     exploredNetworks={organization.exploredNetworks}
                     entityId={organization.id}
-                    isOrganization
                     canManageCaves={canManageCaves}
                     onRefresh={handleRefresh}
                     isCaveSearchVisible={isCaveSearchVisible}

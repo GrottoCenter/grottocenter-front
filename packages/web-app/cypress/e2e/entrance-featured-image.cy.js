@@ -739,10 +739,10 @@ describe('Entrance featured image', () => {
     });
   });
 
-  it('shows and updates my explored status beside the photo action', () => {
+  it('shows and updates my practice status beside the photo action', () => {
     cy.viewport(1280, 720);
     cy.loginAs({ groups: ['User'] });
-    let isExplored = false;
+    let status = 'none';
     let releaseProfile;
     const profileReady = new Cypress.Promise(resolve => {
       releaseProfile = resolve;
@@ -752,46 +752,47 @@ describe('Entrance featured image', () => {
         request.reply({
           body: {
             id: 1,
-            exploredEntrances: isExplored ? [{ id: 1 }] : []
+            goalEntrances: status === 'goal' ? [{ id: 1 }] : [],
+            exploredEntrances: status === 'explored' ? [{ id: 1 }] : []
           }
         })
       )
     );
-    const endpoint = '/api/v1/entrances/1/cavers/1';
+    const endpoint = '/api/v1/entrances/1/cavers/1/practice';
     cy.intercept({ method: 'PUT', pathname: endpoint }, request => {
-      isExplored = true;
+      status = request.body.status;
       request.reply({ statusCode: 204 });
-    }).as('markExplored');
+    }).as('setPractice');
     cy.intercept({ method: 'DELETE', pathname: endpoint }, request => {
-      isExplored = false;
+      status = 'none';
       request.reply({ statusCode: 204 });
-    }).as('removeExplored');
+    }).as('removePractice');
 
     visit('/entrances/1', { language: 'fr' });
     const visitPanel = '[data-testid="entrance-visit"]';
-    const explored = '[data-testid="entrance-explored"]';
+    const practiceButton = '[data-testid="entrance-practice"]';
     const photo = '[data-testid="entrance-upload-photo"]';
     const checkActionLayout = ({ allowWrap = false } = {}) => {
       cy.get(visitPanel).should(([panel]) => {
         const photoBounds = panel.querySelector(photo).getBoundingClientRect();
-        const exploredBounds = panel
-          .querySelector(explored)
+        const practiceBounds = panel
+          .querySelector(practiceButton)
           .getBoundingClientRect();
-        expect(exploredBounds.height).to.equal(photoBounds.height);
+        expect(practiceBounds.height).to.equal(photoBounds.height);
         expect(panel.scrollWidth).to.be.at.most(panel.clientWidth);
-        if (allowWrap && exploredBounds.top < photoBounds.top) {
-          expect(exploredBounds.bottom).to.be.at.most(photoBounds.top);
+        if (allowWrap && practiceBounds.top < photoBounds.top) {
+          expect(practiceBounds.bottom).to.be.at.most(photoBounds.top);
         } else {
-          expect(exploredBounds.top).to.equal(photoBounds.top);
-          expect(exploredBounds.right).to.be.at.most(photoBounds.left);
+          expect(practiceBounds.top).to.equal(photoBounds.top);
+          expect(practiceBounds.right).to.be.at.most(photoBounds.left);
         }
       });
     };
 
-    cy.get(explored, { timeout: 20000 }).should('be.disabled');
-    cy.get(explored).find('[role="progressbar"]').should('be.visible');
+    cy.get(practiceButton, { timeout: 20000 }).should('be.disabled');
+    cy.get(practiceButton).find('[role="progressbar"]').should('be.visible');
     cy.then(() => releaseProfile());
-    cy.get(explored).should('have.text', 'Marquer comme explorée');
+    cy.get(practiceButton).should('have.text', 'Marquer comme');
     checkActionLayout();
     cy.get('[data-testid="entrance-location"]')
       .contains('a', 'Ouvrir la carte')
@@ -805,24 +806,57 @@ describe('Entrance featured image', () => {
       });
 
     cy.viewport(320, 900);
-    cy.get(explored).should('have.text', 'Marquer comme explorée');
+    cy.get(practiceButton).should('have.text', 'Marquer comme');
     checkActionLayout({ allowWrap: true });
-    cy.get(explored).click();
-    cy.wait('@markExplored');
-    cy.get(explored)
-      .should('have.text', 'Explorée')
+    cy.get(practiceButton).focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    const hasActionColor = color => row => {
+      expect(row.css('color')).to.equal(color);
+      expect(row.find('svg').css('color')).to.equal(color);
+    };
+    cy.contains('[role="menuitem"]', 'Marquer comme objectif')
+      .should('have.focus')
+      .and(hasActionColor('rgb(21, 101, 192)'));
+    cy.contains('[role="menuitem"]', 'Marquer comme visitée').should(
+      hasActionColor('rgb(46, 125, 50)')
+    );
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.wait('@setPractice')
+      .its('request.body')
+      .should('deep.equal', { status: 'goal' });
+    cy.get(practiceButton).should('have.text', 'Objectif').and('have.focus');
+    cy.get(practiceButton).click();
+    cy.contains('[role="menuitem"]', 'Marquer comme visitée').click();
+    cy.wait('@setPractice')
+      .its('request.body')
+      .should('deep.equal', { status: 'explored' });
+    cy.get(practiceButton)
+      .should('have.text', 'Visitée')
       .and('have.class', 'MuiButton-contained')
       .and('have.class', 'MuiButton-colorSuccess');
     checkActionLayout();
-    cy.get(explored)
-      .find('[data-testid="entrance-explored-check-icon"]')
+    cy.get(practiceButton)
+      .find('[data-testid="entrance-visited-check-icon"]')
       .should('be.visible');
-    cy.get(explored).click();
-    cy.wait('@removeExplored');
-    cy.get(explored).should('have.text', 'Marquer comme explorée');
-    cy.contains('button', 'Annuler').click();
-    cy.wait('@markExplored');
-    cy.get(explored).should('have.text', 'Explorée');
+    cy.get(practiceButton).click();
+    cy.contains('[role="menuitem"]', 'Repasser en objectif').should(
+      hasActionColor('rgb(21, 101, 192)')
+    );
+    cy.contains('[role="menuitem"]', 'Retirer des entrées visitées')
+      .should(row => {
+        const color = row.css('color');
+        const [red, green, blue] = color.match(/\d+/g).map(Number);
+        expect(red).to.be.greaterThan(Math.max(green, blue));
+        expect(row.find('svg').css('color')).to.equal(color);
+      })
+      .click();
+    cy.wait('@removePractice');
+    cy.get(practiceButton).should('have.text', 'Marquer comme');
+    cy.contains('[data-testid="app-snackbar"]', 'retirée')
+      .contains('button', 'Annuler')
+      .click();
+    cy.wait('@setPractice');
+    cy.get(practiceButton).should('have.text', 'Visitée');
   });
 
   it('opens the image form and links a captured photo from the visit overview', () => {

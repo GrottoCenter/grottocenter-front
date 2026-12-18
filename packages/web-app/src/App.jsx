@@ -3,6 +3,7 @@ import { ThemeProvider, StyledEngineProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 import {
   Navigate,
+  useLocation,
   Route,
   createBrowserRouter,
   createRoutesFromElements,
@@ -43,7 +44,14 @@ const LatestBlogNewsSection = lazy(
 const ChangePassword = lazy(() => import('./components/appli/ChangePassword'));
 const SignUp = lazy(() => import('./components/appli/SignUp'));
 const ForgotPassword = lazy(() => import('./components/appli/ForgotPassword'));
+const CavingPracticePage = lazy(() => import('./pages/CavingPractice'));
 const AccountPage = lazy(() => import('./pages/Account'));
+const AccountRoute = () => {
+  const { search, hash } = useLocation();
+  if (new URLSearchParams(search).get('tab') === 'activities')
+    return <Navigate replace to={{ pathname: '/ui/caving-practice', hash }} />;
+  return <AccountPage />;
+};
 const ContributionsPage = lazy(() => import('./pages/Contributions'));
 const RecentChangesPage = lazy(() => import('./pages/RecentChanges'));
 const DocumentValidation = lazy(() => import('./pages/DocumentValidation'));
@@ -173,7 +181,8 @@ const router = createBrowserRouter(
 
       {/* Routes requiring authentication */}
       <Route element={<PrivateRoute />}>
-        <Route path="/ui/account" element={<AccountPage />} />
+        <Route path="/ui/account" element={<AccountRoute />} />
+        <Route path="/ui/caving-practice" element={<CavingPracticePage />} />
         <Route
           path="/ui/observations/import"
           element={<ImportObservationsPage />}

@@ -8,6 +8,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import { Controller, useForm } from 'react-hook-form';
 
+import { GOAL, NONE, VISITED } from '@/utils/entrancePractice';
 import { INTEREST_LEVELS, EASE_LEVELS } from '@/utils/visitRatingLevels';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
 import { FormContainer, FormActionRow, FormRow } from '../utils/FormContainers';
@@ -100,7 +101,7 @@ const CreateCommentForm = ({
   values,
   isNewComment,
   error = null,
-  explorationStatus = null
+  practiceStatus = null
 }) => {
   const { locale, AVAILABLE_LANGUAGES } = useSelector(state => state.intl);
   const { formatMessage } = useIntl();
@@ -116,7 +117,7 @@ const CreateCommentForm = ({
     reValidateMode: 'onChange',
     defaultValues: {
       ...getDefaultValues(values, AVAILABLE_LANGUAGES[locale].id),
-      shouldMarkExplored: false
+      shouldMarkVisited: false
     }
   });
 
@@ -211,9 +212,9 @@ const CreateCommentForm = ({
             />
           </Box>
 
-          {isNewComment && explorationStatus === 'unexplored' && (
+          {isNewComment && [GOAL, NONE].includes(practiceStatus) && (
             <Controller
-              name="shouldMarkExplored"
+              name="shouldMarkVisited"
               control={control}
               render={({ field: { value, onChange, onBlur, name, ref } }) => (
                 <FormControlLabel
@@ -226,7 +227,7 @@ const CreateCommentForm = ({
                       onChange={onChange}
                       onBlur={onBlur}
                       slotProps={{
-                        input: { ref, 'data-testid': 'comment-mark-explored' }
+                        input: { ref, 'data-testid': 'comment-mark-visited' }
                       }}
                       disabled={isSubmitting}
                       icon={<CheckCircleOutlinedIcon />}
@@ -234,18 +235,21 @@ const CreateCommentForm = ({
                     />
                   }
                   label={formatMessage({
-                    id: 'Also add this entrance to my explored entrances'
+                    id:
+                      practiceStatus === GOAL
+                        ? 'practice.commentGoal'
+                        : 'Also mark this entrance as visited'
                   })}
                 />
               )}
             />
           )}
-          {isNewComment && explorationStatus === 'explored' && (
+          {isNewComment && practiceStatus === VISITED && (
             <Typography
               variant="body2"
               sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1 }}>
               <CheckCircleIcon color="success" fontSize="small" />
-              {formatMessage({ id: 'Already in my explored entrances' })}
+              {formatMessage({ id: 'Already marked as visited' })}
             </Typography>
           )}
         </Box>
@@ -269,7 +273,7 @@ CreateCommentForm.propTypes = {
   isNewComment: PropTypes.bool.isRequired,
   onSubmit: PropTypes.func.isRequired,
   error: FormSubmissionError.propTypes.error,
-  explorationStatus: PropTypes.oneOf(['explored', 'unexplored']),
+  practiceStatus: PropTypes.oneOf([VISITED, GOAL, NONE]),
   values: CommentPropTypes
 };
 

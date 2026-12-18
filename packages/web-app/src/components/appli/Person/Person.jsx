@@ -1,9 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Card, Chip, Skeleton } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import MailIcon from '@mui/icons-material/Mail';
 import CreateIcon from '@mui/icons-material/Create';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -15,7 +14,6 @@ import {
   usePermissions,
   useSharePage
 } from '@/hooks';
-import { personKeys } from '@/api/queryKeys';
 import { PersonPropTypes } from '@/types/person.type';
 import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
@@ -41,7 +39,6 @@ const Person = ({
   isPaused = false,
   onRetry = null
 }) => {
-  const queryClient = useQueryClient();
   const deleteMutation = useDeletePerson();
   const navigate = useNavigate();
   const { formatMessage } = useIntl();
@@ -62,11 +59,6 @@ const Person = ({
   if (canEdit) editPropertiesTarget = '/ui/account';
   else if (canAdminEdit)
     editPropertiesTarget = `/ui/persons/${person?.id}/edit`;
-
-  const handleRefresh = useCallback(() => {
-    if (person?.id)
-      queryClient.invalidateQueries({ queryKey: personKeys.detail(person.id) });
-  }, [queryClient, person?.id]);
 
   let onDelete = null;
   if (
@@ -211,7 +203,7 @@ const Person = ({
           {isAuthor ? (
             <AuthorBody person={person} />
           ) : (
-            <CaverBody person={person} onRefresh={handleRefresh} />
+            <CaverBody person={person} isOwner={canEdit} />
           )}
         </>
       )}

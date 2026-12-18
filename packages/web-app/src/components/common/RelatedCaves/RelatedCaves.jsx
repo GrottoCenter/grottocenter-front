@@ -13,12 +13,9 @@ import { EntranceSimplePropTypes } from '../../../types/entrance.type';
 import SearchCaveForm from '../../appli/Form/SearchCaveForm';
 import {
   useLinkCaveToOrganization,
-  useUnlinkCaveFromOrganization,
-  useLinkExploredEntrance,
-  useUnlinkExploredEntrance
+  useUnlinkCaveFromOrganization
 } from '../../../hooks';
 import { getEntranceUrl } from '../../../conf/apiRoutes';
-import ExploredEntrancesMap from '../Maps/MapClusters/ExploredEntrancesMap';
 
 const noop = () => {};
 
@@ -26,18 +23,14 @@ const RelatedCaves = ({
   exploredEntrances,
   exploredNetworks,
   entityId,
-  isOrganization,
   canManageCaves,
   onRefresh,
   isCaveSearchVisible = false,
-  onToggleCaveSearch = noop,
-  userId = null
+  onToggleCaveSearch = noop
 }) => {
   const { formatMessage } = useIntl();
   const linkCaveMutation = useLinkCaveToOrganization();
   const unlinkCaveMutation = useUnlinkCaveFromOrganization();
-  const linkExploredMutation = useLinkExploredEntrance();
-  const unlinkExploredMutation = useUnlinkExploredEntrance();
   const [isAdding, setIsAdding] = useState(false);
   const [pendingRemove, setPendingRemove] = useState(null);
 
@@ -77,21 +70,6 @@ const RelatedCaves = ({
     [fetchCaveIdFromEntrance, handleUnlinkCave]
   );
 
-  const handleUnlinkExploredEntrance = useCallback(
-    async entranceId => {
-      try {
-        await unlinkExploredMutation.mutateAsync({
-          entranceId,
-          caverId: entityId
-        });
-        onRefresh();
-      } catch (error) {
-        console.error('Error unlinking entrance:', error);
-      }
-    },
-    [unlinkExploredMutation, entityId, onRefresh]
-  );
-
   const requestUnlink = useCallback(
     (id, type) => {
       const list =
@@ -108,18 +86,10 @@ const RelatedCaves = ({
     setPendingRemove(null);
     if (type === 'cave') {
       await handleUnlinkCave(id);
-    } else if (isOrganization) {
-      await handleUnlinkOrganizationEntrance(id);
     } else {
-      await handleUnlinkExploredEntrance(id);
+      await handleUnlinkOrganizationEntrance(id);
     }
-  }, [
-    pendingRemove,
-    isOrganization,
-    handleUnlinkCave,
-    handleUnlinkOrganizationEntrance,
-    handleUnlinkExploredEntrance
-  ]);
+  }, [pendingRemove, handleUnlinkCave, handleUnlinkOrganizationEntrance]);
 
   const handleCancelRemove = useCallback(() => {
     setPendingRemove(null);
@@ -138,19 +108,12 @@ const RelatedCaves = ({
         for (const entrance of selectedEntrances) {
           const entranceId = entrance.id || entrance['@id'];
           try {
-            if (isOrganization) {
-              const caveId = await fetchCaveIdFromEntrance(entranceId);
-              if (caveId)
-                await linkCaveMutation.mutateAsync({
-                  caveId,
-                  organizationId: entityId
-                });
-            } else {
-              await linkExploredMutation.mutateAsync({
-                entranceId,
-                caverId: entityId
+            const caveId = await fetchCaveIdFromEntrance(entranceId);
+            if (caveId)
+              await linkCaveMutation.mutateAsync({
+                caveId,
+                organizationId: entityId
               });
-            }
           } catch (error) {
             if (error.body?.message?.includes('already')) {
               console.warn(
@@ -170,10 +133,8 @@ const RelatedCaves = ({
       }
     },
     [
-      linkExploredMutation,
       linkCaveMutation,
       entityId,
-      isOrganization,
       fetchCaveIdFromEntrance,
       onRefresh,
       onToggleCaveSearch
@@ -181,27 +142,20 @@ const RelatedCaves = ({
   );
 
   const toolTipTitle = formatMessage({
-    id: isOrganization
-      ? 'Remove from organization'
-      : 'Remove from my explored entrances'
+    id: 'Remove from organization'
   });
 
-  const isEmpty = isOrganization
-    ? (exploredNetworks ?? []).length === 0 &&
-      (exploredEntrances ?? []).length === 0
-    : (exploredEntrances ?? []).length === 0;
+  const isEmpty = !exploredNetworks?.length && !exploredEntrances?.length;
 
   let listContent = (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      {isOrganization && (
-        <EntitiesList
-          type="cave"
-          entities={exploredNetworks}
-          onItemRemove={canManageCaves ? id => requestUnlink(id, 'cave') : null}
-          toolTipTitle={toolTipTitle}
-          removeIcon={<LinkOffIcon data-testid="unlink-network-icon" />}
-        />
-      )}
+      <EntitiesList
+        type="cave"
+        entities={exploredNetworks}
+        onItemRemove={canManageCaves ? id => requestUnlink(id, 'cave') : null}
+        toolTipTitle={toolTipTitle}
+        removeIcon={<LinkOffIcon data-testid="unlink-network-icon" />}
+      />
       <EntitiesList
         type="entrance"
         entities={exploredEntrances}
@@ -223,9 +177,7 @@ const RelatedCaves = ({
       <Alert
         severity="info"
         content={formatMessage({
-          id: isOrganization
-            ? 'No explored caves found.'
-            : 'No explored entrances found.'
+          id: 'No explored caves found.'
         })}
       />
     );
@@ -239,7 +191,6 @@ const RelatedCaves = ({
           submitLabel={formatMessage({ id: 'Mark as explored' })}
         />
       )}
-      {!isOrganization && userId && <ExploredEntrancesMap userId={userId} />}
       {listContent}
       <ConfirmationDialog
         open={!!pendingRemove}
@@ -271,12 +222,10 @@ RelatedCaves.propTypes = {
   exploredEntrances: PropTypes.arrayOf(EntranceSimplePropTypes),
   exploredNetworks: PropTypes.arrayOf(NetworkPropTypes),
   entityId: PropTypes.number.isRequired,
-  isOrganization: PropTypes.bool.isRequired,
   canManageCaves: PropTypes.bool.isRequired,
   onRefresh: PropTypes.func.isRequired,
   isCaveSearchVisible: PropTypes.bool,
-  onToggleCaveSearch: PropTypes.func,
-  userId: PropTypes.number
+  onToggleCaveSearch: PropTypes.func
 };
 
 export default RelatedCaves;

@@ -57,6 +57,8 @@ const cardPaperSx = {
     '&:hover .item-action': { opacity: 1 }
   },
   '& .item-action': { opacity: 0, transition: 'opacity 0.15s' },
+  // A menu is the only way to discover the available actions on a card.
+  '& .item-action:has([aria-haspopup="menu"])': { opacity: 1 },
   '&:focus-within .item-action': { opacity: 1 },
   '@media (hover: none)': { '& .item-action': { opacity: 1 } }
 };

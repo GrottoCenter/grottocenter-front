@@ -105,3 +105,24 @@ it('retains an unchanged organization marker and its open popup', () => {
   expect(markers[0].getPopup()).toBe(popup);
   expect(markers[0].isPopupOpen()).toBe(true);
 });
+
+it('exposes an accessible marker name and activates the link from the keyboard', () => {
+  const onMarkerClick = vi.fn();
+  const { result } = renderHook(() =>
+    useMarkers({
+      icon: L.divIcon({ className: 'practice-pin' }),
+      markerOptions: marker => ({ title: marker.name, keyboard: true }),
+      onMarkerClick
+    })
+  );
+  act(() => result.current([record]));
+  const pin = element.querySelector('.practice-pin');
+  expect(pin).toHaveAttribute('title', record.name);
+  expect(pin).toHaveAttribute('tabindex', '0');
+  act(() =>
+    pin.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' })
+    )
+  );
+  expect(onMarkerClick).toHaveBeenCalledExactlyOnceWith(record);
+});

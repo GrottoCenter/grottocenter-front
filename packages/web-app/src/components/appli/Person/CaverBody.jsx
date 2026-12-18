@@ -2,27 +2,28 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Divider, Typography } from '@mui/material';
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined';
-import TravelExploreOutlinedIcon from '@mui/icons-material/TravelExploreOutlined';
 import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
 
 import { PersonPropTypes } from '@/types/person.type';
 import PageTabs from '@/components/common/Layouts/PageTabs';
 import SectionStack from '@/components/common/Layouts/SectionStack';
 import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableContent';
-import Alert from '@/components/common/Alert';
 import DocumentReferences, {
   DocumentReferencesSubheader
 } from '@/components/common/DocumentsList/OrganizationDocumentReferences';
-import EntitiesList from '@/components/common/entitiesList/EntitiesList';
-import RelatedCaves from '@/components/common/RelatedCaves/RelatedCaves';
+import { HelmetIcon } from '@/components/appli/CavingPractice/PracticeIcons';
+import CavingPracticeContent from '@/components/appli/CavingPractice';
 import PersonProperties from '@/components/common/Person/PersonProperties';
 import ProfileAvatar from '@/components/common/ProfileAvatar';
 import InfoSection from '@/components/common/InfoSection';
 
-const CaverBody = ({ person, onRefresh }) => {
+const CaverBody = ({ person, isOwner }) => {
   const { formatMessage } = useIntl();
   const nbOrganizations = (person.organizations ?? []).length;
-  const nbEntrances = (person.exploredEntrances ?? []).length;
+  const totalActivities =
+    nbOrganizations +
+    (person.exploredEntrances?.length ?? 0) +
+    (person.goalEntrances?.length ?? 0);
   const nbDocuments = person.authoredCount ?? 0;
 
   const tabs = [
@@ -34,9 +35,10 @@ const CaverBody = ({ person, onRefresh }) => {
     {
       id: 'activities',
       label: formatMessage({ id: 'Caving practice' }),
-      icon: <TravelExploreOutlinedIcon fontSize="small" />,
-      count: nbOrganizations + nbEntrances,
-      disabled: nbOrganizations + nbEntrances === 0
+      icon: <HelmetIcon fontSize="small" />,
+      lazy: true,
+      count: totalActivities,
+      disabled: !isOwner && totalActivities === 0
     },
     {
       id: 'documents',
@@ -95,46 +97,8 @@ const CaverBody = ({ person, onRefresh }) => {
         </SectionStack>
       </div>
 
-      {/* Tab Caving practice */}
       <div>
-        <SectionStack>
-          <ScrollableContent
-            anchorId="organizations"
-            title={formatMessage({ id: 'Organizations' })}
-            defaultExpanded={nbOrganizations > 0}
-            count={nbOrganizations}
-            content={
-              <EntitiesList
-                type="organization"
-                entities={person.organizations}
-                emptyMessage={
-                  <Alert
-                    severity="info"
-                    content={formatMessage({
-                      id: 'This person is not a member of any organization yet.'
-                    })}
-                  />
-                }
-              />
-            }
-          />
-          <ScrollableContent
-            anchorId="related-caves"
-            title={formatMessage({ id: 'Explored entrances' })}
-            defaultExpanded={nbEntrances > 0}
-            count={nbEntrances}
-            content={
-              <RelatedCaves
-                exploredEntrances={person.exploredEntrances}
-                entityId={person.id}
-                isOrganization={false}
-                canManageCaves={false}
-                onRefresh={onRefresh}
-                userId={person.id}
-              />
-            }
-          />
-        </SectionStack>
+        <CavingPracticeContent person={person} isOwner={isOwner} />
       </div>
 
       {/* Tab Documents */}
@@ -169,7 +133,7 @@ const CaverBody = ({ person, onRefresh }) => {
 
 CaverBody.propTypes = {
   person: PersonPropTypes.isRequired,
-  onRefresh: PropTypes.func.isRequired
+  isOwner: PropTypes.bool.isRequired
 };
 
 export default CaverBody;

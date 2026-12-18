@@ -92,7 +92,7 @@ const Properties = ({
   onComment,
   canAddImage = false,
   canViewLocation = !entrance.isSensitive,
-  exploredAction = null,
+  practiceAction = null,
   featuredImage = null,
   map = null
 }) => {
@@ -115,7 +115,7 @@ const Properties = ({
     : null;
   const hasLocationDetails = Boolean(cityValue || entrance.altitude);
   const hasVisit = !entrance.isDeleted || Boolean(featuredImage);
-  const hasVisitActions = canAddImage || Boolean(exploredAction);
+  const hasVisitActions = canAddImage || Boolean(practiceAction);
   const hasHazards = Boolean(
     entrance.hasBat ||
     entrance.dangerFlooding ||
@@ -252,7 +252,7 @@ const Properties = ({
                     marginInlineStart: 'auto',
                     '& .MuiButton-root': SECTION_TITLE_ACTION_BUTTON_SX
                   }}>
-                  {exploredAction}
+                  {practiceAction}
                   {canAddImage && (
                     <EntrancePhotoButton entranceId={entrance.id} />
                   )}
@@ -591,7 +591,7 @@ Properties.propTypes = {
   onComment: PropTypes.func,
   canAddImage: PropTypes.bool,
   canViewLocation: PropTypes.bool,
-  exploredAction: PropTypes.node,
+  practiceAction: PropTypes.node,
   featuredImage: PropTypes.node,
   map: PropTypes.node
 };

@@ -40,7 +40,9 @@ const useMarkers = ({
       } else {
         markerEl = L.marker([latitude, longitude], {
           icon: typeof icon === 'function' ? icon(marker) : icon,
-          ...markerOptions
+          ...(typeof markerOptions === 'function'
+            ? markerOptions(marker)
+            : markerOptions)
         });
       }
 
@@ -65,11 +67,19 @@ const useMarkers = ({
         markerEl.bindTooltip(`${tooltipContent(marker)}`, { opacity: 1 });
       }
 
-      // Registered on its own rather than alongside the tooltip: ExploredOverlay
+      // Registered on its own rather than alongside the tooltip: PracticeOverlay
       // drives its navigation through this callback, so tying it to the tooltip
       // would silently disable it on the very devices we are fixing here.
       if (onMarkerClick) {
         markerEl.on('click', () => onMarkerClick(marker));
+        if (markerEl.options.keyboard && !popupContent) {
+          markerEl.on('keydown', ({ originalEvent }) => {
+            if (['Enter', ' '].includes(originalEvent.key)) {
+              L.DomEvent.stop(originalEvent);
+              onMarkerClick(marker);
+            }
+          });
+        }
       }
 
       // Callbacks must stay stable: retained markers keep their event closures.

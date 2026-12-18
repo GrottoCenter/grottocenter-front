@@ -203,10 +203,7 @@ export {
   useCreateSubstance
 } from './queries/useSubstances';
 export { usePreviewSensitiveMassif } from './queries/usePreviewSensitiveMassif';
-export {
-  useLinkExploredEntrance,
-  useUnlinkExploredEntrance
-} from './mutations/useExploredEntrance';
+export { useUpdateEntrancePractice } from './mutations/useUpdateEntrancePractice';
 export { useDbExport } from './queries/useDbExport';
 export { useProcessDocuments } from './mutations/useProcessDocuments';
 export { useAnalyzeDocument } from './mutations/useAnalyzeDocument';
@@ -260,7 +257,7 @@ export { useUserProperties } from './useUserProperties';
 export { useMoveRelevanceWithUndo } from './useMoveRelevanceWithUndo';
 export { useAnchorScroll } from './useAnchorScroll';
 export { useScrollToHashOnLoad } from './useScrollToHashOnLoad';
-export { useExplored } from './useExplored';
+export { useEntrancePractice } from './useEntrancePractice';
 export { default as useSharePage } from './useSharePage';
 export { default as useOpenLink } from './useOpenLink';
 export { useOpenBi } from './useOpenBi';

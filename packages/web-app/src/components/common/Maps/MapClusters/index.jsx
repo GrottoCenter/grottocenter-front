@@ -37,6 +37,8 @@ import useProjections from '@/hooks/queries/useProjections';
 import usePersonalMarkers from '@/hooks/usePersonalMarkers';
 import { captureMapExportSelection } from '@/utils/mapEntranceExport';
 import { USER_PLACED_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
+import { usePerson } from '@/hooks/queries/usePerson';
+import { GOAL, VISITED } from '@/utils/entrancePractice';
 import PersonalMarkersLayer from '../common/PersonalMarkers/PersonalMarkersLayer';
 import GeocodingControl from '../common/GeocodingControl';
 import MapTour from './MapTour';
@@ -64,11 +66,10 @@ import MeasureControl from '../common/MeasureControl';
 import ClusterLayer, { ClusterGlobalCss } from './ClusterLayer';
 import Markers from './Markers';
 import MassifPolygons, { massifPolygonType } from './MassifPolygons';
-import ExploredOverlay from './ExploredOverlay';
+import PracticeOverlay from './PracticeOverlay';
 import OfflineDetailNotice, {
   shouldShowOfflineDetailNotice
 } from './OfflineDetailNotice';
-import useExploredEntrances from './useExploredEntrances';
 import PopupTargetHandler from './PopupTargetHandler';
 import WaypointNavigation from '../common/Waypoint/WaypointNavigation';
 import { WAYPOINT_COLOR } from '../common/Waypoint/waypointIcon';
@@ -134,16 +135,21 @@ const HydratedMap = ({
   // fullscreen entrance map through a single storage key — see useWaypoint.
   const [waypoint, setWaypoint] = useWaypoint();
 
-  const [showExplored, setShowExplored] = useLocalStorage(
+  // Preserve the layer preference saved before personal visits were renamed.
+  const [showVisited, setShowVisited] = useLocalStorage(
     'grottocenter_showExploredCaves',
     false,
     { serialize: v => String(v), deserialize: v => v === 'true' }
   );
 
-  const { points: exploredPoints, hasExploredData } = useExploredEntrances({
-    userId,
-    enabled: showExplored && isAuth
-  });
+  const [showGoals, setShowGoals] = useLocalStorage(
+    'grottocenter_showGoals',
+    false,
+    { serialize: v => String(v), deserialize: v => v === 'true' }
+  );
+  const { data: practice } = usePerson(
+    isAuth && (showGoals || showVisited) ? userId : undefined
+  );
 
   const [zoom, setZoom] = useState(() => map.getZoom());
   const isMarkersMode = zoom >= MARKERS_LIMIT;
@@ -476,9 +482,11 @@ const HydratedMap = ({
         selectedLayers={selectedLayers}
         toggleLayer={toggleLayer}
         isAuth={isAuth}
-        showExplored={showExplored}
-        setShowExplored={setShowExplored}
-        hasExploredData={hasExploredData}
+        showVisited={showVisited}
+        setShowVisited={setShowVisited}
+        showGoals={showGoals}
+        setShowGoals={setShowGoals}
+        practice={practice}
         useLeafletControl
       />
       <FiltersControl
@@ -491,7 +499,12 @@ const HydratedMap = ({
         resetFilters={resetFilters}
         useLeafletControl
       />
-      <ExploredOverlay points={showExplored && isAuth ? exploredPoints : []} />
+      {isAuth && showVisited && (
+        <PracticeOverlay layer={VISITED} items={practice?.exploredEntrances} />
+      )}
+      {isAuth && showGoals && (
+        <PracticeOverlay layer={GOAL} items={practice?.goalEntrances} />
+      )}
       <OfflineDetailNotice show={showOfflineDetailNotice} />
       {clusterConfigs.map(({ type, layer, data, off }) => (
         <ClusterLayer

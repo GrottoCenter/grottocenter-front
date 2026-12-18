@@ -92,7 +92,7 @@ const ResponsiveActions = ({ items, loading = false, loadingLabel, size }) => {
   // items array, and a rule that has to be repeated six times is a rule that
   // gets forgotten. `startsGroup` on an item is the general-purpose escape
   // hatch for the same idea when the split isn't destructive — e.g. a
-  // user-scoped action ("Add to my explored entrances") sitting above the
+  // user-scoped action ("Mark as visited") sitting above the
   // page-level routine actions.
   const startsNewGroup = (item, previous) =>
     Boolean(previous) &&
