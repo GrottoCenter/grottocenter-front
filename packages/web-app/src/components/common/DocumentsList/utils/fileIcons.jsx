@@ -1,3 +1,4 @@
+import { Typography } from '@mui/material';
 import {
   PictureAsPdf,
   Image,
@@ -22,7 +23,30 @@ const FILE_ICONS = {
   '.xlsx': <TableChart fontSize="small" sx={{ color: '#388e3c' }} />
 };
 
+const genericIcon = <InsertDriveFile fontSize="small" color="action" />;
+
+// Compact availability indicators have space for an icon only.
 export const getFileIcon = fileName =>
-  FILE_ICONS[getFileExtension(fileName)] ?? (
-    <InsertDriveFile fontSize="small" color="action" />
+  FILE_ICONS[getFileExtension(fileName)] ?? genericIcon;
+
+// In a file row the filename already includes the extension for screen readers.
+export const getFileMarker = fileName => {
+  const extension = getFileExtension(fileName);
+  if (FILE_ICONS[extension]) return FILE_ICONS[extension];
+  if (!/^\.[a-z0-9]{1,8}$/.test(extension)) return genericIcon;
+  return (
+    <Typography
+      component="span"
+      variant="caption"
+      aria-hidden="true"
+      sx={{
+        bgcolor: 'action.hover',
+        flexShrink: 0,
+        borderRadius: 0.75,
+        px: 0.75,
+        fontWeight: 600
+      }}>
+      {extension.slice(1).toUpperCase()}
+    </Typography>
   );
+};

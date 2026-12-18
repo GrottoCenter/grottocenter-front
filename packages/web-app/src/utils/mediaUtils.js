@@ -5,12 +5,26 @@ import {
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
+const AUDIO_EXTENSIONS = new Set([
+  '.mp3',
+  '.ogg',
+  '.wav',
+  '.m4a',
+  '.flac',
+  '.aac',
+  '.opus'
+]);
+
+export const isAudioFile = fileName =>
+  AUDIO_EXTENSIONS.has(getFileExtension(fileName));
 
 export const isVideoFile = fileName =>
   VIDEO_EXTENSIONS.has(getFileExtension(fileName));
 
+export const isModelFile = fileName => getFileExtension(fileName) === '.glb';
+
 export const isGalleryFile = fileName =>
-  isImageFile(fileName) || isVideoFile(fileName);
+  isImageFile(fileName) || isVideoFile(fileName) || isModelFile(fileName);
 
 export const getDocumentMedia = documents =>
   (documents ?? []).flatMap(document =>
@@ -46,5 +60,7 @@ export const getVideoPoster = file =>
 
 export const getMediaThumbnailSources = file =>
   getThumbnailSources(
-    isVideoFile(file.fileName) ? { ...file, completePath: undefined } : file
+    isVideoFile(file.fileName) || isModelFile(file.fileName)
+      ? { ...file, completePath: undefined }
+      : file
   );

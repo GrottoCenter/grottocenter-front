@@ -1,5 +1,27 @@
 import { getEntityGallery } from './entityGallery';
 
+it.each([
+  'Interactive Resource',
+  'Physical Object',
+  'Topographic Data',
+  'Dataset'
+])('includes only validated GLBs from %s in the entity gallery', type => {
+  const files = [
+    { fileName: 'scan.GLB', completePath: '/scan.glb' },
+    { fileName: 'notes.pdf', completePath: '/notes.pdf' },
+    { fileName: 'cover.jpg', completePath: '/cover.jpg' },
+    {
+      fileName: 'pending.glb',
+      completePath: '/pending.glb',
+      isValidated: false
+    },
+    { fileName: 'another.glb', completePath: '/another.glb' }
+  ];
+  expect(
+    getEntityGallery([{ id: 42, type, files }]).map(file => file.fileName)
+  ).toEqual(['scan.GLB', 'another.glb']);
+});
+
 it('selects by document type before checking the file format', () => {
   const attachment = (id, type, fileName) => ({
     id,

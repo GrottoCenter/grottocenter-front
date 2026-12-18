@@ -1,8 +1,38 @@
 import {
   formatDocumentReference,
-  formatDocumentReferenceParts
+  formatDocumentReferenceParts,
+  getReferenceMetadata
 } from './documentReference';
 import { DocumentTypes } from './documentTypeHelpers';
+
+describe('getReferenceMetadata', () => {
+  const formatMessage = () => 'Numéro';
+
+  it('keeps existing issue labels and dates and formats page ranges', () => {
+    const article = {
+      type: DocumentTypes.ARTICLE,
+      parent: { issue: 'Numéro 150, 2018-06', parent: { title: 'Spelunca' } },
+      pages: '2-5, 9-11'
+    };
+    expect(getReferenceMetadata(article, formatMessage)).toMatchObject({
+      source: 'Spelunca',
+      numbering: 'Numéro 150, 2018-06, p. 2–5, 9–11'
+    });
+    expect(formatDocumentReference(article)).toBe(
+      'Spelunca. Numéro 150, 2018-06, p. 2-5, 9-11.'
+    );
+  });
+
+  it('localizes a bare issue number in a legacy reference', () => {
+    const article = {
+      type: DocumentTypes.ARTICLE,
+      oldBBS: { publicationFascicule: '7', pages: 'p. 10' }
+    };
+    expect(getReferenceMetadata(article, formatMessage).numbering).toBe(
+      'Numéro 7, p. 10'
+    );
+  });
+});
 
 describe('formatDocumentReference', () => {
   it('translates only the shared attributions present in a reference', () => {

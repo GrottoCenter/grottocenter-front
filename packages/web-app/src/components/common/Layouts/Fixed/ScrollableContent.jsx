@@ -73,6 +73,7 @@ const ScrollableContent = ({
   count,
   icon,
   headerControls,
+  compactHeader = false,
   content,
   children,
   anchorId,
@@ -100,9 +101,10 @@ const ScrollableContent = ({
             isOpen || !hideSubheaderWhenCollapsed ? subheader : undefined
           }
           onClick={collapsible ? () => setIsExpanded(v => !v) : undefined}
-          sx={
-            collapsible ? { cursor: 'pointer', userSelect: 'none' } : undefined
-          }
+          sx={{
+            ...(compactHeader && { pb: { md: 1 } }),
+            ...(collapsible && { cursor: 'pointer', userSelect: 'none' })
+          }}
           title={
             <Title>
               <Typography
@@ -192,6 +194,7 @@ ScrollableContent.propTypes = {
   count: PropTypes.number,
   icon: PropTypes.node,
   headerControls: PropTypes.node,
+  compactHeader: PropTypes.bool,
   content: (props, propName, componentName) => {
     if (!props.content && !props.children) {
       return new Error(

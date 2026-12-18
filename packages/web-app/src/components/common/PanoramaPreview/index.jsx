@@ -156,11 +156,7 @@ const PanoramaPreviewSession = ({ src, title, previewSrc, footer }) => {
               mb: 2,
               maxWidth: theme => `calc(100% - ${theme.spacing(2)})`,
               flexWrap: 'wrap',
-              justifyContent: 'center',
-              bgcolor: 'rgba(0, 0, 0, 0.4)',
-              color: 'common.white',
-              backdropFilter: 'blur(4px)',
-              '& .MuiIconButton-root': { color: 'inherit' }
+              justifyContent: 'center'
             }}>
             <PreviewControlButton
               label={formatMessage({ id: 'Zoom in' })}

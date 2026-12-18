@@ -7,8 +7,7 @@ import { withBase } from '@/utils/publicUrl';
 import { parseContributionMarkdown } from '@/utils/contributionMarkdown';
 import {
   decodeFileName,
-  isImageFile,
-  isModelPreview
+  isImageFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 export const active = items => (items ?? []).filter(item => !item.isDeleted);
@@ -121,7 +120,7 @@ export const getPdfInlineDocuments = (documents, intl, origin) =>
   sortDocuments(active(documents), DOCUMENT_SORT_ORDERS.TYPE).flatMap(
     document => {
       const files = (document.files ?? [])
-        .filter(file => isGalleryFile(file.fileName) || isModelPreview(file))
+        .filter(file => isGalleryFile(file.fileName))
         .flatMap(file => {
           const { src } = getMediaThumbnailSources(file);
           try {

@@ -12,10 +12,11 @@ export const PreviewControls = styled('div')(({ theme }) => ({
   gap: theme.spacing(0.5),
   padding: theme.spacing(0.5),
   borderRadius: theme.spacing(4),
-  background: theme.palette.background.paper,
-  color: theme.palette.text.primary,
+  backgroundColor: 'rgba(0, 0, 0, 0.4)',
+  color: theme.palette.common.white,
+  backdropFilter: 'blur(4px)',
   boxShadow: theme.shadows[4],
-  '& .MuiIconButton-root': { width: 44, height: 44 }
+  '& .MuiIconButton-root': { width: 44, height: 44, color: 'inherit' }
 }));
 
 export const PreviewControlButton = ({ label, onClick, testId, children }) => (

@@ -1,10 +1,20 @@
 import { StrictMode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router-dom';
 import messages from '@/../public/lang/en.json';
 import MediaLightbox from './MediaLightbox';
 import * as imageUtils from './utils/imageUtils';
+
+vi.mock('@/components/common/ModelPreview/modelViewer', () => ({
+  ModelViewerElement: { modelCacheSize: 5 }
+}));
 
 const media = [
   { fileName: 'plan.png', completePath: '/plan.png' },
@@ -36,6 +46,48 @@ afterEach(() => {
 });
 
 describe('Mixed media lightbox', () => {
+  it('starts on a direct click, defers adjacent scans and reuses only successful cached models', async () => {
+    const models = [
+      { fileName: 'first.glb', completePath: '/first.glb' },
+      { fileName: 'second.GLB', completePath: '/second.GLB' }
+    ];
+    const gallery = (open, initialIndex) => (
+      <IntlProvider locale="en" messages={messages}>
+        <StrictMode>
+          <MediaLightbox
+            media={models}
+            open={open}
+            initialIndex={initialIndex}
+            onClose={() => {}}
+          />
+        </StrictMode>
+      </IntlProvider>
+    );
+    const { rerender } = render(gallery(true, 0));
+    const first = await screen.findByTestId('model-viewer');
+    expect(first.src).toMatch(/first\.glb$/);
+    fireEvent.load(first);
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(screen.getByTestId('model-viewer')).toBe(first);
+    const next = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
+    next();
+    expect(screen.queryByTestId('model-viewer')).toBeNull();
+    expect(screen.getByRole('button', { name: 'View in 3D' })).toBeVisible();
+    next();
+    expect((await screen.findByTestId('model-viewer')).src).toBe(first.src);
+    next();
+    fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
+    fireEvent.load(await screen.findByTestId('model-viewer'));
+    next();
+    expect(screen.getByRole('button', { name: 'View in 3D' })).toBeVisible();
+    rerender(gallery(false, 0));
+    rerender(gallery(true, 1));
+    await waitFor(() =>
+      expect(screen.getByTestId('model-viewer').src).toMatch(/second\.GLB$/)
+    );
+  });
+
   it('restores the video source after StrictMode replays its cleanup', () => {
     const { rerender } = render(<StrictMode>{viewer()}</StrictMode>);
     fireEvent.click(screen.getByRole('button', { name: 'Next media' }));

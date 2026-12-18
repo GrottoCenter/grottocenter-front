@@ -33,6 +33,7 @@ const EntityDocuments = ({
   return (
     <ScrollableContent
       dense
+      compactHeader
       collapsible={false}
       anchorId="documents"
       title={formatMessage({ id: 'Documents' })}

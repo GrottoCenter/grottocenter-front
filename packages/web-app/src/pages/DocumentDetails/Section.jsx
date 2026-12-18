@@ -14,11 +14,12 @@ import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import InfoSection from '@/components/common/InfoSection';
-import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
+import { getVideoPoster, isAudioFile, isVideoFile } from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import MediaThumbnail, {
   ThumbnailsGrid
 } from '@/components/common/DocumentsList/MediaThumbnail';
+import { getFileMarker } from '@/components/common/DocumentsList/utils/fileIcons';
 import AppLink from '../../components/common/AppLink';
 import linkifyOptions from '../../helpers/linkifyOptions';
 import Property from '../../components/common/Properties/Property';
@@ -28,7 +29,6 @@ import {
   getThumbnailSources,
   isImageFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
-import { getFileIcon } from '../../components/common/DocumentsList/utils/fileIcons';
 import { ThumbnailsPropTypes } from '../../types/document.type';
 
 // Takes the raw text and linkifies it itself. Callers used to pass
@@ -144,22 +144,10 @@ const AudioPreview = styled('audio')`
   display: block;
 `;
 
-const AUDIO_EXTENSIONS = new Set([
-  '.mp3',
-  '.ogg',
-  '.wav',
-  '.m4a',
-  '.flac',
-  '.aac',
-  '.opus'
-]);
-
-const isAudioFile = fileName =>
-  AUDIO_EXTENSIONS.has(getFileExtension(fileName));
-
 const FileRow = styled(Box)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
+  gap: theme.spacing(0.75),
   padding: theme.spacing(0.5),
   border: `1px solid ${theme.palette.divider}`,
   borderRadius: theme.spacing(0.5)
@@ -316,7 +304,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
               gap: 0.5,
               mb: 0.5
             }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink href={file.completePath}>
               {decodeFileName(file.fileName)}
             </AppLink>
@@ -333,7 +321,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
               gap: 0.5,
               mb: 0.5
             }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink href={file.completePath}>
               {decodeFileName(file.fileName)}
             </AppLink>
@@ -355,7 +343,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
               gap: 0.5,
               mb: 0.5
             }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink href={file.completePath}>
               {decodeFileName(file.fileName)}
             </AppLink>
@@ -367,7 +355,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
         <Stack spacing={0.5}>
           {others.map(file => (
             <FileRow key={file.completePath}>
-              {getFileIcon(file.fileName)}
+              {getFileMarker(file.fileName)}
               <Box sx={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
                 <AppLink href={file.completePath}>
                   {decodeFileName(file.fileName)}
@@ -380,7 +368,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
       {models.map(file => (
         <Box key={file.completePath}>
           <FileRow sx={{ mb: 0.5 }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink
               href={file.completePath}
               sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>

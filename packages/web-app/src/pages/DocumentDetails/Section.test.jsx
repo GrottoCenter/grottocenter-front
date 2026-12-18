@@ -25,6 +25,31 @@ vi.mock('@mui/icons-material', () => {
   };
 });
 
+it('shows extension badges beside filenames without a dedicated icon', () => {
+  const names = ['readings.CsV', 'sensor.profile.json', 'data.xlsx', 'README'];
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          files={names.map(fileName => ({
+            fileName,
+            completePath: `/${fileName}`
+          }))}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  expect(screen.getByText('CSV')).toBeVisible();
+  expect(screen.getByText('JSON')).toBeVisible();
+  expect(screen.queryByText('XLSX')).not.toBeInTheDocument();
+  names.forEach(name => {
+    expect(screen.getByRole('link', { name })).toHaveAttribute(
+      'href',
+      `/${name}`
+    );
+  });
+});
+
 describe('GLB attachment thumbnails', () => {
   const source = 'https://models.example.org/scan.glb';
   const large = 'https://models.example.org/large.webp';

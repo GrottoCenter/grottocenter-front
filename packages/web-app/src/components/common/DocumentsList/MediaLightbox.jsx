@@ -17,8 +17,9 @@ import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
 import { useIntl } from 'react-intl';
 import VideoPreview from '@/components/common/VideoPreview';
+import ModelPreview from '@/components/common/ModelPreview';
 import PanoramaPreview from '@/components/common/PanoramaPreview';
-import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
+import { getVideoPoster, isVideoFile, isModelFile } from '@/utils/mediaUtils';
 import AppLink from '@/components/common/AppLink';
 import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
 import FlatImagePreview from './FlatImagePreview';
@@ -85,7 +86,7 @@ const TopBar = styled(Box)`
 
 const BottomBar = styled(Box, {
   shouldForwardProp: prop => prop[0] !== '$'
-})(({ theme, $isVideo, $isPanorama, $isCaptionVisible }) => ({
+})(({ theme, $isStacked, $isPanorama, $isCaptionVisible }) => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
@@ -101,7 +102,7 @@ const BottomBar = styled(Box, {
   '@media (prefers-reduced-motion: reduce)': {
     transition: 'none'
   },
-  ...($isVideo
+  ...($isStacked
     ? {
         position: 'static',
         flexShrink: 0,
@@ -162,7 +163,20 @@ const MediaLightbox = ({
   description = null,
   documentTitle = null
 }) => {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [navigation, setNavigation] = useState({
+    open,
+    initialIndex,
+    index: null
+  });
+  // Reset before mounting a viewer so reopening never starts the previous GLB.
+  if (navigation.open !== open || navigation.initialIndex !== initialIndex) {
+    setNavigation({
+      open,
+      initialIndex,
+      index: open ? null : navigation.index
+    });
+  }
+  const currentIndex = navigation.index ?? initialIndex;
   const [isCaptionVisible, setIsCaptionVisible] = useState(true);
   const captionId = useId();
   const captionTitleId = useId();
@@ -170,30 +184,35 @@ const MediaLightbox = ({
   const { formatMessage } = useIntl();
 
   useEffect(() => {
-    if (open) setCurrentIndex(initialIndex);
-  }, [open, initialIndex]);
-
-  useEffect(() => {
     if (open) setIsCaptionVisible(true);
   }, [open]);
 
   const currentMedia = media[currentIndex];
   const isVideo = isVideoFile(currentMedia?.fileName);
-  const isPanorama = !isVideo && currentMedia?.isPanorama === true;
-  const hasVideos = media.some(file => isVideoFile(file.fileName));
+  const isModel = isModelFile(currentMedia?.fileName);
+  const isStacked = isVideo || isModel;
+  const isPanorama = !isStacked && currentMedia?.isPanorama === true;
+  const hasNonImages = media.some(
+    file => isVideoFile(file.fileName) || isModelFile(file.fileName)
+  );
   const hasMultipleMedia = media.length > 1;
 
-  const handlePrevious = useCallback(() => {
-    setCurrentIndex(prev => (prev > 0 ? prev - 1 : media.length - 1));
-  }, [media.length]);
-
-  const handleNext = useCallback(() => {
-    setCurrentIndex(prev => (prev < media.length - 1 ? prev + 1 : 0));
-  }, [media.length]);
+  const navigate = useCallback(
+    step => {
+      setNavigation(prev => ({
+        ...prev,
+        index:
+          ((prev.index ?? prev.initialIndex) + step + media.length) %
+          media.length
+      }));
+    },
+    [media.length]
+  );
 
   useEffect(() => {
     const handleKeyDown = e => {
-      if (!open) return;
+      if (!open || !hasMultipleMedia) return;
+      if (e.target.closest?.('model-viewer')) return;
       // Arrow keys rotate the panorama only while focus is inside its viewer.
       if (
         isPanorama &&
@@ -204,15 +223,15 @@ const MediaLightbox = ({
       if (e.target instanceof HTMLVideoElement) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        handlePrevious();
+        navigate(-1);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        handleNext();
+        navigate(1);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, isPanorama, handlePrevious, handleNext]);
+  }, [open, hasMultipleMedia, isPanorama, navigate]);
 
   if (!currentMedia) return null;
 
@@ -227,7 +246,7 @@ const MediaLightbox = ({
   const captionDescription = currentMedia.description || description;
 
   let captionLabelId;
-  if (hasVideos) {
+  if (hasNonImages) {
     captionLabelId = isCaptionVisible
       ? 'media.hideCaption'
       : 'media.showCaption';
@@ -239,7 +258,7 @@ const MediaLightbox = ({
   const captionToggleLabel = formatMessage({ id: captionLabelId });
   const mediaCounterLabel = hasMultipleMedia
     ? formatMessage(
-        { id: hasVideos ? 'media.counter' : 'Image {current} of {total}' },
+        { id: hasNonImages ? 'media.counter' : 'Image {current} of {total}' },
         { current: currentIndex + 1, total: media.length }
       )
     : null;
@@ -247,7 +266,7 @@ const MediaLightbox = ({
   const footer = (
     <>
       <BottomBar
-        $isVideo={isVideo}
+        $isStacked={isStacked}
         $isPanorama={isPanorama}
         $isCaptionVisible={isCaptionVisible}
         data-testid="lightbox-caption"
@@ -308,7 +327,7 @@ const MediaLightbox = ({
           size="small"
           label={mediaCounterLabel}
           sx={
-            isVideo || isPanorama
+            isStacked || isPanorama
               ? {
                   position: 'static',
                   transform: 'none',
@@ -334,11 +353,22 @@ const MediaLightbox = ({
           width: '100%',
           height: '100%',
           display: 'flex',
-          flexDirection: isVideo ? 'column' : 'row',
+          flexDirection: isStacked ? 'column' : 'row',
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden'
         }}>
+        {isModel && open && (
+          <Box sx={{ width: '100%', flex: '1 1 0', minHeight: 0, pt: 9 }}>
+            <ModelPreview
+              src={currentMedia.completePath}
+              title={decodedFileName}
+              poster={getVideoPoster(currentMedia)}
+              isLightbox
+              autoStart={navigation.index === null}
+            />
+          </Box>
+        )}
         {isVideo ? (
           <Box
             data-testid="lightbox-video-stage"
@@ -376,7 +406,7 @@ const MediaLightbox = ({
           )
         )}
 
-        {!isVideo && !isPanorama && (
+        {!isStacked && !isPanorama && (
           <FlatImagePreview
             key={`${currentIndex}:${currentMedia.completePath}`}
             src={currentMedia.completePath}
@@ -414,18 +444,18 @@ const MediaLightbox = ({
           <>
             <NavButton
               className="previous"
-              onClick={handlePrevious}
+              onClick={() => navigate(-1)}
               aria-label={formatMessage({
-                id: hasVideos ? 'media.previous' : 'Previous image'
+                id: hasNonImages ? 'media.previous' : 'Previous image'
               })}
               size="large">
               <NavigateBefore fontSize="large" />
             </NavButton>
             <NavButton
               className="next"
-              onClick={handleNext}
+              onClick={() => navigate(1)}
               aria-label={formatMessage({
-                id: hasVideos ? 'media.next' : 'Next image'
+                id: hasNonImages ? 'media.next' : 'Next image'
               })}
               size="large">
               <NavigateNext fontSize="large" />
