@@ -1,4 +1,4 @@
-const hasGeographicCoordinates = (longitude, latitude) =>
+export const hasGeographicCoordinates = (longitude, latitude) =>
   Number.isFinite(longitude) &&
   Math.abs(longitude) <= 180 &&
   Number.isFinite(latitude) &&

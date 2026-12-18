@@ -71,6 +71,20 @@ it('uses the entrance icons and labels with the entity counts and permissions', 
   expect(documentsTab).toBeDisabled();
 });
 
+it('mounts a lazy panel on first visit and preserves it when hidden', async () => {
+  const user = userEvent.setup();
+  renderTabs({
+    tabs: [{ id: 'information' }, { id: 'documents', lazy: true }]
+  });
+  expect(screen.queryByText('Linked documents')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('tab', { name: 'Documents' }));
+  const panel = screen.getByText('Linked documents');
+  expect(panel).toBeVisible();
+  await user.click(screen.getByRole('tab', { name: 'Information' }));
+  expect(screen.getByText('Linked documents')).toBe(panel);
+  expect(panel).not.toBeVisible();
+});
+
 it('keeps Comments in its own panel when Science content is absent', async () => {
   const user = userEvent.setup();
   renderTabs({}, '/?tab=comments');

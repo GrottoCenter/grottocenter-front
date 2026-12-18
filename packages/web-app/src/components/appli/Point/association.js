@@ -18,9 +18,10 @@ const getLegacyAssociation = cave => {
 export const getPointAssociation = (point, cave) => {
   if (point?.entrance) return { ...point.entrance, type: 'entrance' };
   if (point?.network) return { ...point.network, type: 'network' };
-  // Explicit nulls belong to the new contract: do not resurrect an association.
+  // #1696 / grottocenter-api#1978: remove getLegacyAssociation, the cave
+  // argument and both returns below. End with "return null" after the two
+  // object checks. Until then, explicit nulls must suppress legacy inference.
   if (!point || 'entrance' in point || 'network' in point) return null;
 
-  // DELETE this legacy branch with getLegacyAssociation after #1978.
   return point.caveId ? getLegacyAssociation(cave) : null;
 };

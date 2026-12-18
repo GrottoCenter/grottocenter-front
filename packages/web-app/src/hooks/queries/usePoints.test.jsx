@@ -205,7 +205,7 @@ describe('associated points', () => {
       };
       apiGet.mockResolvedValue(response);
       const { result } = renderHook(
-        () => useAssociatedPoints({ [filter]: id, legacyCaveId: 11, page: 2 }),
+        () => useAssociatedPoints({ [filter]: id, page: 2 }),
         { wrapper: Wrapper }
       );
       await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -233,21 +233,16 @@ describe('associated points', () => {
     expect(apiGet).not.toHaveBeenCalled();
   });
 
-  it('discards a legacy unfiltered response and requests the cave-filtered page', async () => {
+  // #1696 / grottocenter-api#1978: remove the cave-filtered success,
+  // legacy failure and ignored cave filter tests. Keep public filter tests.
+  it('requests only the cave-filtered page while using legacy associations', async () => {
     const page = {
       points: [{ id: 7, caveId: 11, underground: null }],
       total: 21,
       page: 2,
       size: 20
     };
-    apiGet
-      .mockResolvedValueOnce({
-        points: [{ id: 999, caveId: 99 }],
-        total: 1000,
-        page: 2,
-        size: 20
-      })
-      .mockResolvedValueOnce(page);
+    apiGet.mockResolvedValueOnce(page);
     const { result } = renderHook(
       () => useAssociatedPoints({ entranceId: 101, legacyCaveId: 11, page: 2 }),
       { wrapper: Wrapper }
@@ -255,15 +250,12 @@ describe('associated points', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual(page);
     expect(apiGet.mock.calls).toEqual([
-      [`${pointsUrl}?entranceId=101&page=2&size=20`],
       [`${pointsUrl}?caveId=11&page=2&size=20`]
     ]);
   });
 
   it('reports a failed legacy request without displaying the global catalogue', async () => {
-    apiGet
-      .mockResolvedValueOnce({ points: [{ id: 999, caveId: 99 }], total: 1 })
-      .mockRejectedValueOnce(new Error('Legacy request failed'));
+    apiGet.mockRejectedValueOnce(new Error('Legacy request failed'));
     const { result } = renderHook(
       () => useAssociatedPoints({ networkId: 11, legacyCaveId: 11 }),
       { wrapper: Wrapper }
@@ -279,7 +271,7 @@ describe('associated points', () => {
         Object.assign(new Error('Rejected'), { status })
       );
       const { result } = renderHook(
-        () => useAssociatedPoints({ entranceId: 101, legacyCaveId: 11 }),
+        () => useAssociatedPoints({ entranceId: 101 }),
         { wrapper: Wrapper }
       );
       await waitFor(() => expect(result.current.isError).toBe(true));
@@ -296,7 +288,7 @@ describe('associated points', () => {
     async point => {
       apiGet.mockResolvedValue({ points: [point], total: 1 });
       const { result } = renderHook(
-        () => useAssociatedPoints({ entranceId: 101, legacyCaveId: 11 }),
+        () => useAssociatedPoints({ entranceId: 101 }),
         { wrapper: Wrapper }
       );
       await waitFor(() => expect(result.current.isError).toBe(true));

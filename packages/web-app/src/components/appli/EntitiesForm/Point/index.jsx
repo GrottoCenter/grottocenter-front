@@ -20,6 +20,11 @@ import {
 
 const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
   const { formatMessage } = useIntl();
+  // #1696 / grottocenter-api#1978 (switch reads and writes together):
+  // Remove this useCave lookup, the caveId default below and the cave ID
+  // resolution in the Controller. Seed a typed selection from values.entrance
+  // or values.network. Replace CaveAutoCompleteSearch here with an eligible
+  // entrance/network picker. A network member selects the network.
   const { data: cave } = useCave(values?.caveId);
   const {
     control,
@@ -42,9 +47,10 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
   const underground = useWatch({ control, name: 'underground' });
 
   const handleValidSubmit = async data => {
-    // TEMPORARY GrottoCenter/grottocenter-api#1978: replace caveId defaults,
-    // search selection and serialization together with entranceId/networkId.
-    // Remove the legacy field, not a fallback: the new API will reject caveId.
+    // #1696 / grottocenter-api#1978: delete body.caveId. Send only the
+    // selected entranceId or networkId. On PATCH omit both when unchanged,
+    // send one explicit null to detach. Keep coordinate handling separate.
+    // Update PointForm.test.jsx and points.cy.js payloads, including clears.
     const body = {
       label: data.label.trim(),
       underground: data.underground,
@@ -137,7 +143,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
               <CaveAutoCompleteSearch
                 value={
                   cave && String(field.value?.id) === String(cave.id)
-                    ? { ...field.value, name: cave.name }
+                    ? cave
                     : field.value
                 }
                 onSelection={field.onChange}

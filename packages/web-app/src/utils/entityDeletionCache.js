@@ -10,6 +10,7 @@ import {
   massifKeys,
   organizationKeys,
   personKeys,
+  pointKeys,
   quicksearchKeys,
   regionKeys,
   snapshotKeys,
@@ -32,6 +33,8 @@ const relatedEntityKeys = [
   statsKeys.all
 ];
 
+const documentRelatedKeys = [...relatedEntityKeys, pointKeys.details];
+
 const updateDeletedState = (
   queryClient,
   sourceKey,
@@ -41,24 +44,31 @@ const updateDeletedState = (
   redirectTo
 ) => {
   const imageKey = entranceKeys.featuredImage(id);
-  queryClient.getQueriesData({ queryKey: sourceKey }).forEach(([queryKey]) => {
-    const isPartial = equals(queryKey, imageKey);
-    queryClient.setQueryData(queryKey, current => {
-      if (!current || typeof current !== 'object' || Array.isArray(current))
-        return current;
-      const updatedData =
-        data?.isDeleted === isDeleted && String(data.id) === String(id)
-          ? data
-          : {};
-      // Only popup entries filter response fields; full details keep new fields.
-      return {
-        ...current,
-        ...(isPartial ? pick(Object.keys(current), updatedData) : updatedData),
-        isDeleted,
-        redirectTo
-      };
+  // Point subqueries hold paginated documents and positions. Invalidate those
+  // by prefix, but only merge the response into the point itself.
+  const exact = sourceKey[0] === pointKeys.all[0];
+  queryClient
+    .getQueriesData({ queryKey: sourceKey, exact })
+    .forEach(([queryKey]) => {
+      const isPartial = equals(queryKey, imageKey);
+      queryClient.setQueryData(queryKey, current => {
+        if (!current || typeof current !== 'object' || Array.isArray(current))
+          return current;
+        const updatedData =
+          data?.isDeleted === isDeleted && String(data.id) === String(id)
+            ? data
+            : {};
+        // Only popup entries filter response fields; full details keep new fields.
+        return {
+          ...current,
+          ...(isPartial
+            ? pick(Object.keys(current), updatedData)
+            : updatedData),
+          isDeleted,
+          redirectTo
+        };
+      });
     });
-  });
 };
 
 const invalidateRelated = (queryClient, sourceKey, relatedKeys) => {
@@ -92,7 +102,9 @@ export const completeEntityDeletion = async (
   entityKeys,
   data,
   { id, entityId, isPermanent },
-  relatedKeys = relatedEntityKeys
+  relatedKeys = entityKeys === documentKeys
+    ? documentRelatedKeys
+    : relatedEntityKeys
 ) => {
   const sourceKey = entityKeys.detail(id);
   await queryClient.cancelQueries({ queryKey: sourceKey });
@@ -121,7 +133,9 @@ export const completeEntityRestoration = async (
   entityKeys,
   data,
   { id },
-  relatedKeys = relatedEntityKeys
+  relatedKeys = entityKeys === documentKeys
+    ? documentRelatedKeys
+    : relatedEntityKeys
 ) => {
   const sourceKey = entityKeys.detail(id);
   await queryClient.cancelQueries({ queryKey: sourceKey });

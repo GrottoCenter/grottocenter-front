@@ -8,7 +8,8 @@ import {
   entranceKeys,
   massifKeys,
   organizationKeys,
-  personKeys
+  personKeys,
+  pointKeys
 } from '../../api/queryKeys';
 
 // Moderator batch validate/reject on the pending-documents queue. Refreshes
@@ -42,6 +43,7 @@ export const useProcessDocuments = ({ onSuccess, onError } = {}) => {
       queryClient.invalidateQueries({ queryKey: massifKeys.all });
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
       queryClient.invalidateQueries({ queryKey: personKeys.all });
+      queryClient.invalidateQueries({ queryKey: pointKeys.details });
       onSuccess?.(results, variables);
     }
   });

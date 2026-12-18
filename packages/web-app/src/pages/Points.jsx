@@ -15,10 +15,9 @@ import {
   countActiveFilters
 } from '@/components/appli/AdvancedSearch/SearchElements';
 import CustomIcon from '@/components/common/CustomIcon';
-import EntityTable, {
-  getStoredRowsPerPage
-} from '@/components/common/EntityTable';
-import FetchErrorState from '@/components/common/FetchErrorState';
+import PointsTable, {
+  usePointsPagination
+} from '@/components/appli/Point/PointsTable';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
 import NewEntityButton from '@/components/common/NewEntityButton';
 import SearchInput from '@/components/common/SearchInput';
@@ -27,7 +26,6 @@ import { useOnlineStatus, usePoints } from '@/hooks';
 import useSearchFilter from '@/hooks/useSearchFilter';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 
-const PAGE_SIZE_OPTIONS = [20, 50, 100];
 const COUNTRY_CODES = countryList().getData();
 const LOCATION_LABELS = { region: 'Region', county: 'County', city: 'City' };
 const FILTER_LABELS = {
@@ -65,22 +63,15 @@ const Points = () => {
     underground: undefined,
     query: ''
   });
-  const [pagination, setPagination] = useState(() => ({
-    page: 1,
-    size: getStoredRowsPerPage(PAGE_SIZE_OPTIONS)
-  }));
+  const { pagination, onPageChange, resetPage } = usePointsPagination();
   const [isNewQuery, setIsNewQuery] = useState(false);
-  const { data, error, isFetching, isPaused, refetch } = usePoints({
-    ...criteria,
-    ...pagination
-  });
-  const points = data?.points ?? [];
+  const pointsQuery = usePoints({ ...criteria, ...pagination });
   const filterCount = countActiveFilters(filterState);
   const hasActiveFilters = filterCount > 0 || search.trim() !== '';
 
   useEffect(() => {
-    if (isNewQuery && !isFetching) setIsNewQuery(false);
-  }, [isFetching, isNewQuery]);
+    if (isNewQuery && !pointsQuery.isFetching) setIsNewQuery(false);
+  }, [pointsQuery.isFetching, isNewQuery]);
 
   const applySearch = (query, filters) => {
     setCriteria({
@@ -88,7 +79,7 @@ const Points = () => {
       underground: filters.underground ?? undefined,
       query: query.trim()
     });
-    setPagination(previous => ({ ...previous, page: 1 }));
+    resetPage();
     setIsNewQuery(true);
   };
 
@@ -173,27 +164,12 @@ const Points = () => {
             <SearchActionButtons />
           </SearchForm>
           <Divider sx={{ my: 1 }} />
-          {error || isPaused ? (
-            <FetchErrorState
-              error={error}
-              isPaused={isPaused}
-              messageId="points.fetchError"
-              onRetry={refetch}
-            />
-          ) : (
-            <EntityTable
-              entityType="points"
-              pageRows={points}
-              nbTotalRows={data?.total ?? 0}
-              isOffline={!isOnline}
-              isLoading={isFetching}
-              isNewQuery={isNewQuery}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              onPageChange={(page, size) =>
-                setPagination({ page: page + 1, size })
-              }
-            />
-          )}
+          <PointsTable
+            query={pointsQuery}
+            pagination={pagination}
+            onPageChange={onPageChange}
+            isNewQuery={isNewQuery}
+          />
         </>
       }
     />

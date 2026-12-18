@@ -63,11 +63,12 @@ const EntityPageTabs = ({
     );
   }
 
-  const resolvedTabs = tabs.map(({ id, count, disabled }) => ({
+  const resolvedTabs = tabs.map(({ id, count, disabled, lazy }) => ({
     id,
     label: formatMessage({ id: TAB_DEFINITIONS[id].labelId }),
     icon: TAB_DEFINITIONS[id].icon,
     count,
+    lazy,
     disabled
   }));
   const stateCard = state && (
@@ -99,6 +100,7 @@ EntityPageTabs.propTypes = {
     PropTypes.shape({
       id: PropTypes.oneOf(Object.keys(TAB_DEFINITIONS)).isRequired,
       count: PropTypes.number,
+      lazy: PropTypes.bool,
       disabled: PropTypes.bool
     })
   ).isRequired,

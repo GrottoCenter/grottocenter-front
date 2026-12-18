@@ -21,17 +21,27 @@ import { DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 
 const PAGE_SIZE = 20;
 
-const PointDocuments = ({ pointId, documents, isDeleted }) => {
+const PointDocuments = ({
+  pointId,
+  documents,
+  isDeleted,
+  isPrinting = false
+}) => {
   const { formatMessage } = useIntl();
   const permissions = usePermissions();
   const linkMutation = useLinkDocumentsToPoint();
   const unlinkMutation = useUnlinkDocumentFromPoint();
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const documentsQuery = usePointDocuments(pointId, { page });
-  const pageDocuments = documentsQuery.data?.documents ?? documents;
+  const documentsQuery = usePointDocuments(pointId, {
+    page,
+    enabled: !isPrinting
+  });
+  const pageDocuments = isPrinting
+    ? documents
+    : (documentsQuery.data?.documents ?? documents);
   const total = documentsQuery.data?.total ?? documents.length;
-  const canAssociate = permissions.isAuth && !isDeleted;
+  const canAssociate = permissions.isAuth && !isDeleted && !isPrinting;
 
   useEffect(() => {
     const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -89,7 +99,7 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
               <Divider sx={{ my: 1 }} />
             </>
           )}
-          {(documentsQuery.error || documentsQuery.isPaused) && (
+          {!isPrinting && (documentsQuery.error || documentsQuery.isPaused) && (
             <FetchErrorState
               error={documentsQuery.error}
               isPaused={documentsQuery.isPaused}
@@ -99,8 +109,9 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
           )}
           <DocumentsList
             documents={pageDocuments}
-            isLoading={documentsQuery.isPending}
+            isLoading={!isPrinting && documentsQuery.isPending}
             itemsPerPage={PAGE_SIZE}
+            showSort={total <= PAGE_SIZE}
             defaultSortOrder={DOCUMENT_SORT_ORDERS.TYPE}
             showBibliographicReferences
             emptyMessageComponent={
@@ -109,13 +120,15 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
               </Alert>
             }
             onUnlink={
-              permissions.isModerator && !isDeleted && !unlinkMutation.isPending
+              permissions.isModerator &&
+              canAssociate &&
+              !unlinkMutation.isPending
                 ? document =>
                     unlinkMutation.mutate({ pointId, documentId: document.id })
                 : null
             }
           />
-          {documentsQuery.data && total > PAGE_SIZE && (
+          {!isPrinting && documentsQuery.data && total > PAGE_SIZE && (
             <Pagination
               page={page}
               count={Math.ceil(total / PAGE_SIZE)}
@@ -132,6 +145,7 @@ const PointDocuments = ({ pointId, documents, isDeleted }) => {
 PointDocuments.propTypes = {
   pointId: PropTypes.number.isRequired,
   documents: DocumentsList.propTypes.documents,
+  isPrinting: PropTypes.bool,
   isDeleted: PropTypes.bool.isRequired
 };
 

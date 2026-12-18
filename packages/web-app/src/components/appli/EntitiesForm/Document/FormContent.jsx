@@ -70,7 +70,7 @@ const FormContent = ({
   isSubmissionBlocked = false,
   linkedEntrance,
   linkedPointName = null,
-  entranceNotice,
+  linkNotice,
   submissionNotice,
   fileError
 }) => {
@@ -205,7 +205,7 @@ const FormContent = ({
             paddingInlineEnd: { xs: 12.5 }
           }
       }}>
-      {entranceNotice}
+      {linkNotice}
       {linkedEntrance && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {formatMessage(
@@ -399,7 +399,7 @@ FormContent.propTypes = {
   submissionNotice: PropTypes.node,
   linkedEntrance: PropTypes.shape({ name: PropTypes.string }),
   linkedPointName: PropTypes.string,
-  entranceNotice: PropTypes.node,
+  linkNotice: PropTypes.node,
   onCancel: PropTypes.func,
   isSubmitting: PropTypes.bool
 };

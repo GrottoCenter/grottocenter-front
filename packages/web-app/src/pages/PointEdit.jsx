@@ -31,28 +31,30 @@ const PointEdit = ({ isNew = false }) => {
     return <Navigate to={target} replace />;
   }
 
-  let content = <CircularProgress />;
-  if (!isNew && (query.error || query.isPaused)) {
-    content = (
-      <FetchErrorState
-        error={query.error}
-        isPaused={query.isPaused}
-        messageId="points.fetchError"
-        onRetry={query.refetch}
-      />
-    );
-  } else if (isNew || query.data) {
-    content = (
-      <PointForm
-        key={isNew ? 'new' : pointId}
-        isNew={isNew}
-        values={isNew ? undefined : query.data}
-        error={mutation.error}
-        onSubmit={handleSubmit}
-        onCancel={() => navigate(target)}
-      />
-    );
-  }
+  const hasFetchError = !isNew && (query.error || query.isPaused);
+  const content = (
+    <>
+      {hasFetchError && (
+        <FetchErrorState
+          error={query.error}
+          isPaused={query.isPaused}
+          messageId="points.fetchError"
+          onRetry={query.refetch}
+        />
+      )}
+      {(isNew || query.data) && (
+        <PointForm
+          key={isNew ? 'new' : pointId}
+          isNew={isNew}
+          values={isNew ? undefined : query.data}
+          error={mutation.error}
+          onSubmit={handleSubmit}
+          onCancel={() => navigate(target)}
+        />
+      )}
+      {!isNew && !query.data && !hasFetchError && <CircularProgress />}
+    </>
+  );
 
   return (
     <Layout
