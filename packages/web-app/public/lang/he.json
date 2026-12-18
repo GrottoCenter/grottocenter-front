@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "הסר מהכניסות שביקרתי בהן",
   "practice.saved": "מספר הכניסות שעודכנו: {count}.",
   "practice.search": "חיפוש לפי שם או מזהה",
+  "practice.undoPartial": "הסטטוס הקודם שוחזר עבור {restored} מתוך {total} כניסות.",
   "practice.undoStatusChange": "בטל את שינוי הסטטוס",
   "practice.undoUnavailable": "לא ניתן היה לשחזר את הסטטוס הקודם. הסטטוס הנוכחי שלך לא השתנה.",
   "Precise": "מדויק",

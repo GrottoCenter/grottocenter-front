@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Uit bezochte ingangen verwijderen",
   "practice.saved": "{count} ingangen bijgewerkt.",
   "practice.search": "Zoeken op naam of ID",
+  "practice.undoPartial": "De vorige status is hersteld voor {restored} van de {total} ingangen.",
   "practice.undoStatusChange": "Statuswijziging ongedaan maken",
   "practice.undoUnavailable": "De vorige status kon niet worden hersteld. Je huidige status is ongewijzigd.",
   "Precise": "Nauwkeurig",

@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Aus besuchten Eingängen entfernen",
   "practice.saved": "{count} Eingänge aktualisiert.",
   "practice.search": "Nach Namen oder ID suchen",
+  "practice.undoPartial": "Der vorherige Status wurde für {restored} von {total} Eingängen wiederhergestellt.",
   "practice.undoStatusChange": "Statusänderung rückgängig machen",
   "practice.undoUnavailable": "Der vorherige Status konnte nicht wiederhergestellt werden. Ihr aktueller Status bleibt unverändert.",
   "Precise": "Präzise",

@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Treu de les entrades visitades",
   "practice.saved": "S’han actualitzat {count} entrades.",
   "practice.search": "Cerca per nom o identificador",
+  "practice.undoPartial": "S’ha restaurat l’estat anterior de {restored} de les {total} entrades.",
   "practice.undoStatusChange": "Desfés el canvi d’estat",
   "practice.undoUnavailable": "No s’ha pogut restaurar l’estat anterior. L’estat actual no ha canviat.",
   "Precise": "Precís",

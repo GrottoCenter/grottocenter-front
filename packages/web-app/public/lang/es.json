@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Quitar de las entradas visitadas",
   "practice.saved": "Se han actualizado {count} entradas.",
   "practice.search": "Buscar por nombre o identificador",
+  "practice.undoPartial": "Se ha restaurado el estado anterior en {restored} de {total} entradas.",
   "practice.undoStatusChange": "Deshacer el cambio de estado",
   "practice.undoUnavailable": "No se ha podido restaurar el estado anterior. Tu estado actual no ha cambiado.",
   "Precise": "Preciso",

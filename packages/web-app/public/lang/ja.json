@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "訪問済みの入口から削除",
   "practice.saved": "{count}件の入口を更新しました。",
   "practice.search": "名前またはIDで検索",
+  "practice.undoPartial": "{total} 件の入口のうち {restored} 件を以前のステータスに戻しました。",
   "practice.undoStatusChange": "ステータスの変更を元に戻す",
   "practice.undoUnavailable": "以前のステータスに戻せませんでした。現在のステータスは変わっていません。",
   "Precise": "精密",

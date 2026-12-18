@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Elimină din lista de intrări vizitate",
   "practice.saved": "Intrări actualizate: {count}.",
   "practice.search": "Caută după nume sau ID",
+  "practice.undoPartial": "Starea anterioară a fost restabilită pentru {restored} din {total} intrări.",
   "practice.undoStatusChange": "Anulează schimbarea stării",
   "practice.undoUnavailable": "Starea anterioară nu a putut fi restabilită. Starea actuală a rămas neschimbată.",
   "Precise": "Precis",

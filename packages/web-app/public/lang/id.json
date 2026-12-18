@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Hapus dari daftar pintu masuk yang sudah dikunjungi",
   "practice.saved": "{count} pintu masuk diperbarui.",
   "practice.search": "Cari berdasarkan nama atau ID",
+  "practice.undoPartial": "Status sebelumnya berhasil dipulihkan untuk {restored} dari {total} pintu masuk.",
   "practice.undoStatusChange": "Urungkan perubahan status",
   "practice.undoUnavailable": "Status sebelumnya tidak dapat dipulihkan. Status Anda saat ini tidak berubah.",
   "Precise": "Presisi",

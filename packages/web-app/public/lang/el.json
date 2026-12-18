@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Αφαίρεση από τις εισόδους που έχω επισκεφθεί",
   "practice.saved": "Ενημερωμένες είσοδοι: {count}.",
   "practice.search": "Αναζήτηση με όνομα ή αναγνωριστικό",
+  "practice.undoPartial": "Η προηγούμενη κατάσταση επανήλθε σε {restored} από τα {total} στόμια.",
   "practice.undoStatusChange": "Αναίρεση αλλαγής κατάστασης",
   "practice.undoUnavailable": "Δεν ήταν δυνατή η επαναφορά της προηγούμενης κατάστασης. Η τρέχουσα κατάστασή σας παραμένει ίδια.",
   "Precise": "Ακριβής",

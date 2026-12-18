@@ -213,8 +213,16 @@ export const useUpdateEntrancePractice = (
               })),
               true
             );
-            if (restored.length === 0)
+            if (restored.length === 0) {
               onWarning(formatMessage({ id: 'practice.undoUnavailable' }));
+            } else if (restored.length < saved.length) {
+              onWarning(
+                formatMessage(
+                  { id: 'practice.undoPartial' },
+                  { restored: restored.length, total: saved.length }
+                )
+              );
+            }
           }
         })
       }

@@ -280,6 +280,52 @@ it('undoes only confirmed items after a partially successful selection', async (
   expect(client.getQueryData(key).exploredEntrances).toEqual([entrance]);
 });
 
+it('reports a partial undo and preserves the status changed elsewhere', async () => {
+  vi.clearAllMocks();
+  apiPut.mockResolvedValue(null);
+  apiDelete.mockResolvedValue(null);
+  const client = createTestQueryClient();
+  const key = personKeys.detail(2);
+  client.setQueryData(key, {
+    id: 2,
+    goalEntrances: [],
+    exploredEntrances: []
+  });
+  renderWithProviders(
+    <SnackbarProvider>
+      <BulkButton />
+    </SnackbarProvider>,
+    { queryClient: client, messages }
+  );
+  fireEvent.click(screen.getByText('Add'));
+  const undo = await screen.findByRole('button', { name: 'Undo' });
+  const [first, changedElsewhere, last] = bulkSelection;
+  const updatedProfile = {
+    id: 2,
+    goalEntrances: [first, last],
+    exploredEntrances: [changedElsewhere]
+  };
+  apiGet.mockResolvedValue(updatedProfile);
+  act(() => client.setQueryData(key, updatedProfile));
+
+  fireEvent.click(undo);
+
+  expect(
+    await screen.findByText(
+      'Restored the previous status for 2 of 3 entrances.'
+    )
+  ).toBeVisible();
+  expect(apiDelete.mock.calls).toEqual([
+    [url],
+    [expect.stringContaining('/entrances/11/cavers/2/practice')]
+  ]);
+  expect(client.getQueryData(key)).toEqual({
+    id: 2,
+    goalEntrances: [],
+    exploredEntrances: [changedElsewhere]
+  });
+});
+
 it('restores a removed profile marker when both refreshes fail', async () => {
   const client = setup('goal');
   await screen.findByRole('button', { name: 'Goal' });

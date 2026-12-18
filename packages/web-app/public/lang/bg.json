@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Премахнете от посетените входове",
   "practice.saved": "Обновени входове: {count}.",
   "practice.search": "Търсене по име или идентификатор",
+  "practice.undoPartial": "Предишният статус е възстановен за {restored} от {total} входа.",
   "practice.undoStatusChange": "Отменете промяната на статуса",
   "practice.undoUnavailable": "Предишният статус не можа да бъде възстановен. Текущият ви статус остава непроменен.",
   "Precise": "Точен",

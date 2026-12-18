@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Retirer des entrées visitées",
   "practice.saved": "{count} entrées mises à jour.",
   "practice.search": "Rechercher par nom ou identifiant",
+  "practice.undoPartial": "Le statut précédent a été rétabli pour {restored} entrées sur {total}.",
   "practice.undoStatusChange": "Annuler le changement de statut",
   "practice.undoUnavailable": "Impossible de rétablir le statut précédent. Votre statut actuel est conservé.",
   "Precise": "Précis",

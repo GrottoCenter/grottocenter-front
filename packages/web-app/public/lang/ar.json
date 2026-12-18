@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "إزالة من قائمة المداخل التي تمت زيارتها",
   "practice.saved": "عدد المداخل المحدّثة: {count}.",
   "practice.search": "البحث بالاسم أو المعرّف",
+  "practice.undoPartial": "تمت استعادة الحالة السابقة لـ {restored} من أصل {total} من المداخل.",
   "practice.undoStatusChange": "التراجع عن تغيير الحالة",
   "practice.undoUnavailable": "تعذّرت استعادة الحالة السابقة. لم تتغيّر حالتك الحالية.",
   "Precise": "دقيق",

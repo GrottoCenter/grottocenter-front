@@ -2573,6 +2573,7 @@
   "practice.removeVisited": "Remove from visited entrances",
   "practice.saved": "{count} entrances updated.",
   "practice.search": "Search by name or ID",
+  "practice.undoPartial": "Restored the previous status for {restored} of {total} entrances.",
   "practice.undoStatusChange": "Undo status change",
   "practice.undoUnavailable": "The previous status could not be restored. Your current status is unchanged.",
   "Precise": "Precise",

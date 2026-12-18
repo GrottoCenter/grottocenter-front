@@ -4,7 +4,8 @@ import { useOnlineStatus, usePerson } from '@/hooks';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import CavingPracticePage from './index';
 
-vi.mock('@/hooks', () => ({
+vi.mock('@/hooks', async importOriginal => ({
+  ...(await importOriginal()),
   useOnlineStatus: vi.fn(),
   usePerson: vi.fn(),
   useRefetchOnReconnect: vi.fn(),
