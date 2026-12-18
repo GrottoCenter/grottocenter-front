@@ -131,6 +131,7 @@ export default [
             '_bearing',
             '_setPos',
             '_measureDblclick',
+            '_tileCoordsToBounds',
             // LatLngBounds internals (getBounds() result)
             '_southWest',
             '_northEast',
