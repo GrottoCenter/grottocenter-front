@@ -121,11 +121,7 @@ describe('Author duplicate management', () => {
             .should('have.text', 'Marie Dupont')
             .and('have.css', 'font-weight', '600');
           cy.get('img').should('have.attr', 'alt', 'Author');
-          cy.contains('span', /^#101$/).should(
-            'have.css',
-            'font-weight',
-            '400'
-          );
+          cy.contains(/^#101$/).should('have.css', 'font-weight', '400');
         });
         cy.get('[data-testid="comparison-field-type"]').should('not.exist');
         // MUI's icon test IDs are omitted from production builds. Assert the
@@ -325,7 +321,7 @@ describe('Author duplicate management', () => {
       cy.get('[role="alert"]')
         .should('contain.text', 'server error')
         .and('not.contain.text', 'Internal details');
-      cy.contains('Marie D. (#102)').should('exist');
+      cy.contains('Marie D. #102').should('exist');
     });
   });
 
@@ -375,8 +371,8 @@ describe('Author duplicate management', () => {
     cy.wait('@mergeUnknown');
     cy.get('[data-testid="author-merge-success-37330"]')
       .should('be.visible')
-      .and('contain.text', 'Unknown (#37330)')
-      .and('contain.text', 'Unknown (#33)')
+      .and('contain.text', 'Unknown #37330')
+      .and('contain.text', 'Unknown #33')
       .next()
       .should('have.attr', 'data-testid', 'author-pair-33:37331');
     cy.get('[data-testid="author-pair-33:37330"]').should('not.exist');

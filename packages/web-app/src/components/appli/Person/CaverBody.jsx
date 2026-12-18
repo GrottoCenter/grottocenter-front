@@ -72,7 +72,7 @@ const CaverBody = ({ person, isOwner }) => {
                     name={person.nickname}
                     size={96}
                   />
-                  <PersonProperties person={person} />
+                  <PersonProperties person={person} showId={false} />
                 </Box>
                 {person.customMessage && (
                   <>

@@ -55,7 +55,7 @@ const tooltipContent = marker =>
   makeIconTooltip(marker.iconSource, marker.label);
 const markerOptions = marker => ({
   zIndexOffset: 1000,
-  title: marker.label,
+  alt: marker.label,
   keyboard: true
 });
 

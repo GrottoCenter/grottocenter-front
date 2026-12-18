@@ -21,7 +21,7 @@ const entities = [
     type: 'massif',
     iconType: 'massif',
     label: 'Vercors',
-    secondary: 'Massif',
+    typeLabel: 'Massif',
     url: '/ui/massifs/7'
   },
   {
@@ -29,7 +29,7 @@ const entities = [
     type: 'entrance',
     iconType: 'entrance',
     label: 'Grotte exemple',
-    secondary: 'Entrance',
+    typeLabel: 'Entrance',
     url: '/ui/entrances/42'
   }
 ];
@@ -50,7 +50,12 @@ it('renders linked entities as cards without actions by default', () => {
     'href',
     '/ui/massifs/7'
   );
-  expect(screen.getByText('Massif')).toBeVisible();
+  expect(screen.queryByText('Massif')).toBeNull();
+  expect(screen.queryByText('Entrance')).toBeNull();
+  expect(screen.getByRole('img', { name: 'Massif' })).toBeVisible();
+  expect(screen.getByRole('img', { name: 'Entrance' })).toBeVisible();
+  expect(screen.getByText('#7')).toBeVisible();
+  expect(screen.getByText('#42')).toBeVisible();
   expect(screen.queryByRole('button', { name: /unlink/ })).toBeNull();
 });
 
@@ -76,7 +81,7 @@ it('hides the unlink button on entities that opt out', async () => {
         type: 'massif',
         iconType: 'massif',
         label: 'Vercors',
-        secondary: 'Massif',
+        typeLabel: 'Massif',
         url: '/ui/massifs/7',
         canUnlink: false
       },
@@ -85,7 +90,7 @@ it('hides the unlink button on entities that opt out', async () => {
         type: 'cave',
         iconType: 'network',
         label: 'Reseau',
-        secondary: 'Cave',
+        typeLabel: 'Cave',
         url: '/ui/caves/11',
         canUnlink: false
       },
@@ -94,7 +99,7 @@ it('hides the unlink button on entities that opt out', async () => {
         type: 'entrance',
         iconType: 'entrance',
         label: 'Grotte exemple',
-        secondary: 'Entrance',
+        typeLabel: 'Entrance',
         url: '/ui/entrances/42',
         canUnlink: true
       }

@@ -771,6 +771,21 @@ describe('Entrance featured image', () => {
     visit('/entrances/1', { language: 'fr' });
     const visitPanel = '[data-testid="entrance-visit"]';
     const practiceButton = '[data-testid="entrance-practice"]';
+    const checkTitleStatus = label => {
+      cy.get('h1')
+        .should('have.text', entrance.name)
+        .parent()
+        .contains('#1')
+        .should($id => {
+          const icon = $id[0].nextElementSibling;
+          expect(icon.querySelector('title').textContent).to.equal(label);
+          const idBounds = $id[0].getBoundingClientRect();
+          const iconBounds = icon.getBoundingClientRect();
+          expect(iconBounds.left).to.be.greaterThan(idBounds.right);
+          expect(iconBounds.top).to.be.lessThan(idBounds.bottom);
+          expect(iconBounds.bottom).to.be.greaterThan(idBounds.top);
+        });
+    };
     const photo = '[data-testid="entrance-upload-photo"]';
     const checkActionLayout = ({ allowWrap = false } = {}) => {
       cy.get(visitPanel).should(([panel]) => {
@@ -816,7 +831,7 @@ describe('Entrance featured image', () => {
     };
     cy.contains('[role="menuitem"]', 'Marquer comme objectif')
       .should('have.focus')
-      .and(hasActionColor('rgb(21, 101, 192)'));
+      .and(hasActionColor('rgb(239, 108, 0)'));
     cy.contains('[role="menuitem"]', 'Marquer comme visitée').should(
       hasActionColor('rgb(46, 125, 50)')
     );
@@ -824,7 +839,11 @@ describe('Entrance featured image', () => {
     cy.wait('@setPractice')
       .its('request.body')
       .should('deep.equal', { status: 'goal' });
-    cy.get(practiceButton).should('have.text', 'Objectif').and('have.focus');
+    cy.get(practiceButton)
+      .should('have.text', 'Objectif')
+      .and('have.focus')
+      .and('have.css', 'background-color', 'rgb(239, 108, 0)');
+    checkTitleStatus('Objectif');
     cy.get(practiceButton).click();
     cy.contains('[role="menuitem"]', 'Marquer comme visitée').click();
     cy.wait('@setPractice')
@@ -834,13 +853,14 @@ describe('Entrance featured image', () => {
       .should('have.text', 'Visitée')
       .and('have.class', 'MuiButton-contained')
       .and('have.class', 'MuiButton-colorSuccess');
+    checkTitleStatus('Visitée');
     checkActionLayout();
     cy.get(practiceButton)
       .find('[data-testid="entrance-visited-check-icon"]')
       .should('be.visible');
     cy.get(practiceButton).click();
     cy.contains('[role="menuitem"]', 'Repasser en objectif').should(
-      hasActionColor('rgb(21, 101, 192)')
+      hasActionColor('rgb(239, 108, 0)')
     );
     cy.contains('[role="menuitem"]', 'Retirer des entrées visitées')
       .should(row => {

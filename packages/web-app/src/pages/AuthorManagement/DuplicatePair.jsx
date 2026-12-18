@@ -7,6 +7,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import DoNotDisturbIcon from '@mui/icons-material/DoNotDisturb';
 import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { EntityNameWithId } from '@/components/common/EntityId';
 import { apiGet } from '@/api/client';
 import { personKeys } from '@/api/queryKeys';
 import { getCaverUrl } from '@/conf/apiRoutes';
@@ -229,8 +230,18 @@ const DuplicatePair = ({ pair, isLocked, onLock, onIgnore, onMerged }) => {
               {formatMessage(
                 { id: 'authorDuplicates.confirm' },
                 {
-                  source: `${getPersonName(source)} (#${source.id})`,
-                  target: `${getPersonName(target)} (#${target.id})`
+                  source: (
+                    <EntityNameWithId
+                      name={getPersonName(source)}
+                      id={source.id}
+                    />
+                  ),
+                  target: (
+                    <EntityNameWithId
+                      name={getPersonName(target)}
+                      id={target.id}
+                    />
+                  )
                 }
               )}
             </Typography>

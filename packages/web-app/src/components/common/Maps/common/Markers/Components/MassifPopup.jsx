@@ -21,6 +21,7 @@ export const MassifPopup = ({ massif }) => {
     <>
       <Information
         isTitle
+        entityId={massif.id}
         value={massif.name}
         url={`/ui/massifs/${massif.id}`}
       />

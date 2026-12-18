@@ -134,8 +134,25 @@ describe('Caving practice', () => {
     visit('/caving-practice');
     cy.wait('@profile');
     markers('goal').should('have.length', 1);
+    markers('goal')
+      .find('path')
+      .first()
+      .should('have.css', 'fill', 'rgb(239, 108, 0)');
     markers('visited').should('have.length', 1);
     cy.screenshot('caving-practice-desktop', { capture: 'fullPage' });
+    cy.contains('#goals a', 'Gouffre Étoilé')
+      .contains('#21')
+      .should('be.visible')
+      .and('have.css', 'font-size', '11px')
+      .and('have.css', 'line-height', '13.2px');
+    cy.contains('#related-caves a', 'Cascade')
+      .contains('#23')
+      .should('be.visible');
+    cy.get('#goals input').type('#2');
+    cy.contains('#goals h2', '0 of 2').should('exist');
+    cy.get('#goals input').type('1');
+    cy.contains('#goals a', 'Gouffre Étoilé').should('be.visible');
+    cy.get('#goals input').clear();
     cy.get('#goals input').type('ETOILE');
     cy.contains('#goals h2', '1 of 2').should('exist');
     markers('goal')
@@ -250,7 +267,7 @@ describe('Caving practice', () => {
       'deleted'
     );
     visit('/caving-practice');
-    const pin = '.leaflet-marker-icon[title*="Speleo Club"]';
+    const pin = '.leaflet-marker-icon[aria-label*="Speleo Club"]';
     cy.get(pin).should('be.visible');
     cy.get('.leaflet-marker-icon').should('have.length', 1);
     cy.window().then(win => cy.stub(win, 'open').as('openClub'));
@@ -315,6 +332,11 @@ describe('Caving practice', () => {
     markers('goal').should('have.length', 1);
     cy.get('input[name="goals"]').uncheck();
     markers('goal').should('not.exist');
-    markers('visited').should('have.length', 1);
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    markers('visited').should('have.length', 1).and('not.have.attr', 'title');
+    markers('visited').trigger('mouseover');
+    cy.get('.leaflet-tooltip')
+      .should('have.length', 1)
+      .and('contain', visited.name);
   });
 });

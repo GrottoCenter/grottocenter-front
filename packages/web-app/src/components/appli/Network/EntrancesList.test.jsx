@@ -33,12 +33,13 @@ it('retains sorting, map selection and in-app navigation in the inline panel', (
     screen.getByRole('heading', { level: 2, name: 'Entrances' })
   ).toBeVisible();
   const links = screen.getAllByRole('link');
-  expect(links.map(link => link.textContent)).toEqual(['Alpha', 'Zeta']);
+  expect(links[0]).toHaveAccessibleName(/Alpha #1$/);
+  expect(links[1]).toHaveAccessibleName(/Zeta #2$/);
   expect(links[0]).toHaveAttribute('href', '/ui/entrances/1');
   expect(links[0]).not.toHaveAttribute('target');
   fireEvent.click(screen.getAllByRole('button', { name: 'Hide from map' })[0]);
   expect(onToggleSelection).toHaveBeenCalledWith(1);
-  expect(screen.getByRole('link', { name: /Alpha$/ })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Alpha #1$/ })).toBeVisible();
   fireEvent.click(links[0]);
   expect(screen.getByText('Entrance route')).toBeVisible();
 });

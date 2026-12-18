@@ -9,6 +9,7 @@ import {
   Stack,
   Typography
 } from '@mui/material';
+import EntityId from '@/components/common/EntityId';
 import { apiGet } from '@/api/client';
 import { DeleteConfirmationDialog } from '@/components/common/card/Deleted';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
@@ -209,8 +210,8 @@ const EntityActionDialog = ({
         </>
       }>
       <Typography sx={{ overflowWrap: 'anywhere' }}>
-        {formatMessage({ id: config.entityType.str })} — {name}
-        {name !== `#${id}` && ` (#${id})`}
+        {formatMessage({ id: config.entityType.str })} — {name}{' '}
+        <EntityId id={id} label={name} />
       </Typography>
       {(sourceQuery.isFetching || isLoading) && <CircularProgress size={24} />}
       <FormSubmissionError error={error} />

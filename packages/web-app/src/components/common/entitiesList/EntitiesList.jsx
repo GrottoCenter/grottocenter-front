@@ -61,7 +61,7 @@ const EntitiesList = ({
     entrance: {
       Component: EntranceCard,
       props: e => ({
-        link: `/ui/entrances/${e.id}`,
+        id: e.id,
         label: e.name ?? <i>{formatMessage({ id: 'no name' })}</i>,
         itemActionButton: itemAction(e)
       })

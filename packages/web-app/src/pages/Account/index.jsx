@@ -39,6 +39,7 @@ import NoAccountsOutlinedIcon from '@mui/icons-material/NoAccountsOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { styled } from '@mui/material/styles';
 
+import EntityId from '@/components/common/EntityId';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import AvatarEditor from '@/components/common/AvatarEditor/AvatarEditor';
 import ProfileAvatar from '@/components/common/ProfileAvatar';
@@ -333,7 +334,12 @@ export const PublicProfileSection = ({ account, onSaved }) => {
         <InfoLabel variant="body2">
           {formatMessage({ id: 'Nickname' })}
         </InfoLabel>
-        <Typography variant="body1">{account?.nickname || '—'}</Typography>
+        <Typography variant="body1">
+          {account?.nickname || '—'}{' '}
+          <span data-testid="account-profile-id">
+            <EntityId id={account.id} label={account.nickname} />
+          </span>
+        </Typography>
       </InfoRow>
       <InfoRow>
         <InfoLabel variant="body2">
@@ -363,12 +369,6 @@ export const PublicProfileSection = ({ account, onSaved }) => {
             formatMessage({ id: 'profile.emptyMessage' })}
         </Typography>
       </Box>
-      <Typography
-        variant="caption"
-        data-testid="account-profile-id"
-        sx={{ color: 'text.secondary', display: 'block', mt: 2 }}>
-        {formatMessage({ id: 'profile.id' }, { id: account.id })}
-      </Typography>
     </>
   );
 

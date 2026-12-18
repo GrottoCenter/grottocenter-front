@@ -1,12 +1,19 @@
 import { Typography } from '@mui/material';
 import PropTypes from 'prop-types';
+import EntityId from '@/components/common/EntityId';
 import AppLink from '../../../../AppLink';
 import { formatWGS84 } from '../../../../../../helpers/coordinateConvert';
 
 export const makeCoordinatesValue = (latitude, longitude) =>
   formatWGS84(latitude, longitude, 4);
 
-export const Information = ({ icon, value, url, isTitle = false }) => (
+export const Information = ({
+  icon,
+  value,
+  url,
+  entityId,
+  isTitle = false
+}) => (
   <div className="map-popup-property">
     {icon}
     {/*
@@ -20,11 +27,18 @@ export const Information = ({ icon, value, url, isTitle = false }) => (
       className={isTitle ? 'map-popup-title' : undefined}>
       {!url && value}
       {url && <AppLink to={url}>{value}</AppLink>}
+      {isTitle && (
+        <>
+          {' '}
+          <EntityId id={entityId} label={value} />
+        </>
+      )}
     </Typography>
   </div>
 );
 
 Information.propTypes = {
+  entityId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   icon: PropTypes.node,
   value: PropTypes.string,
   url: PropTypes.string,

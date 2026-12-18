@@ -189,6 +189,11 @@ export const overridings = {
     caption: {
       fontSize: '0.75rem',
       fontWeight: 400
+    },
+    entityId: {
+      fontSize: '0.6875rem', // 11
+      fontWeight: 400,
+      lineHeight: 1.2
     }
   },
   components: {

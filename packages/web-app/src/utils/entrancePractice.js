@@ -21,6 +21,8 @@ export const getPracticeStatus = (person, id) => {
 };
 
 export const filterPractice = (entrances, search) => {
+  const exactId = typeof search === 'string' && search.trim().match(/^#(\d+)$/);
+  if (exactId) return entrances.filter(({ id }) => String(id) === exactId[1]);
   const query = normalizeName(search);
   if (!query) return entrances;
   return entrances.filter(

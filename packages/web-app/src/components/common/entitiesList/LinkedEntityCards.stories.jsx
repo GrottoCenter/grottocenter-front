@@ -8,7 +8,7 @@ const entities = [
     type: 'country',
     iconType: 'country',
     label: 'France',
-    secondary: 'Country',
+    typeLabel: 'Country',
     url: '/ui/countries/FR'
   },
   {
@@ -16,7 +16,7 @@ const entities = [
     type: 'massif',
     iconType: 'massif',
     label: 'Vercors',
-    secondary: 'Massif',
+    typeLabel: 'Massif',
     url: '/ui/massifs/7'
   },
   {
@@ -24,7 +24,7 @@ const entities = [
     type: 'entrance',
     iconType: 'entrance',
     label: 'Grotte exemple',
-    secondary: 'Entrance',
+    typeLabel: 'Entrance',
     url: '/ui/entrances/42'
   }
 ];

@@ -50,6 +50,9 @@ it('keeps only server-authorized coordinates, including zero', () => {
 it('matches normalized names and IDs without mutating the list', () => {
   const items = [entrance, hidden];
   expect(filterPractice(items, ' eTOi ')).toEqual([entrance]);
+  const similar = { id: 221, name: 'Cave 22' };
+  expect(filterPractice([...items, similar], ' #22 ')).toEqual([hidden]);
+  expect(filterPractice([...items, similar], '22')).toEqual([hidden, similar]);
   expect(filterPractice(items, '22')).toEqual([hidden]);
   expect(filterPractice(items, 'cave')).toEqual([]);
   expect(filterPractice(items, ' ')).toBe(items);

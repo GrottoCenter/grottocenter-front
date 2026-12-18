@@ -23,6 +23,7 @@ const renderPopup = aestheticism =>
 
 it('shows a named rating for a valid interest average', () => {
   renderPopup(4.9);
+  expect(screen.getByText('#1')).toBeVisible();
   expect(screen.getByRole('img', { name: '2.5 out of 5 stars' })).toBeTruthy();
   expect(screen.getByText('Limited interest – Interesting')).toBeTruthy();
 });

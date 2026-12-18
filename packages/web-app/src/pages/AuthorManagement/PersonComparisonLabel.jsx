@@ -1,5 +1,6 @@
 import { Box, Chip } from '@mui/material';
 import { useIntl } from 'react-intl';
+import EntityId from '@/components/common/EntityId';
 import CustomIcon from '@/components/common/CustomIcon';
 import IconLabel from '@/components/common/IconLabel';
 import { getPersonName } from '@/utils/personDuplicates';
@@ -33,9 +34,7 @@ const PersonComparisonLabel = ({ person }) => {
         <Box component="strong" sx={{ fontWeight: 600 }}>
           {getPersonName(person)}
         </Box>{' '}
-        <Box component="span" sx={{ fontWeight: 400, color: 'text.secondary' }}>
-          #{person.id}
-        </Box>
+        <EntityId id={person.id} label={getPersonName(person)} />
       </IconLabel>
       {specialLabelId && (
         <Chip

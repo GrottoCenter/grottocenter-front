@@ -52,7 +52,7 @@ const GuidelineScope = ({ guideline, onUnlink, isUnlinking }) => {
       scopeKey: 'countries',
       iconType: 'country',
       label: getName(country),
-      secondary: formatMessage({ id: 'Country' }),
+      typeLabel: formatMessage({ id: 'Country' }),
       url: `/ui/countries/${getId(country)}`
     })),
     ...regions.map(region => {
@@ -65,7 +65,7 @@ const GuidelineScope = ({ guideline, onUnlink, isUnlinking }) => {
         scopeKey: 'regions',
         iconType: 'country',
         label: getName(region),
-        secondary: formatMessage({ id: 'Region' }),
+        typeLabel: formatMessage({ id: 'Region' }),
         url: `/ui/countries/${countryId}/regions/${regionId}`
       };
     }),
@@ -76,7 +76,7 @@ const GuidelineScope = ({ guideline, onUnlink, isUnlinking }) => {
       scopeKey: 'massifs',
       iconType: 'massif',
       label: getName(massif),
-      secondary: formatMessage({ id: 'Massif' }),
+      typeLabel: formatMessage({ id: 'Massif' }),
       url: `/ui/massifs/${getId(massif)}`
     }))
   ];
@@ -199,6 +199,7 @@ const GuidelinePage = ({ id: previewId = null, isPreview = false }) => {
   return (
     <PageContainer>
       <PageHeader
+        entityId={data?.id}
         title={data?.title ?? <Skeleton width={240} />}
         icon={<CustomIcon type="guidelines" />}
         actions={isPreview ? null : actions}

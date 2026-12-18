@@ -8,6 +8,7 @@ import DoNotDisturbIcon from '@mui/icons-material/DoNotDisturb';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
 
+import { EntityNameWithId } from '@/components/common/EntityId';
 import { apiGet, apiPost } from '@/api/client';
 import { organizationKeys } from '@/api/queryKeys';
 import { advancedSearchUrl, getOrganizationUrl } from '@/conf/apiRoutes';
@@ -102,7 +103,7 @@ const Comparison = ({
   return (
     <DuplicateComparisonPanel
       testId={`duplicate-comparison-${organization.id}`}
-      title={`${organization.name} (#${organization.id})`}
+      title={<EntityNameWithId name={organization.name} id={organization.id} />}
       headerActions={
         <OrganizationActionButtons
           organization={organization}
@@ -316,8 +317,16 @@ const DuplicateComparison = ({
           {formatMessage(
             { id: 'duplicates.confirmSoftDelete' },
             {
-              source: source ? `${source.name} (#${source.id})` : '',
-              target: target ? `${target.name} (#${target.id})` : '',
+              source: source ? (
+                <EntityNameWithId name={source.name} id={source.id} />
+              ) : (
+                ''
+              ),
+              target: target ? (
+                <EntityNameWithId name={target.name} id={target.id} />
+              ) : (
+                ''
+              ),
               ...CONFIRMATION_FORMATTERS
             }
           )}
@@ -355,7 +364,7 @@ const DuplicateResult = ({ source, target, onAcknowledge }) => {
               to={`/ui/organizations/${source.id}`}
               target="_blank"
               rel="noopener noreferrer">
-              {source.name} (#{source.id})
+              <EntityNameWithId name={source.name} id={source.id} />
             </AppLink>
           ),
           target: (
@@ -363,7 +372,7 @@ const DuplicateResult = ({ source, target, onAcknowledge }) => {
               to={`/ui/organizations/${target.id}`}
               target="_blank"
               rel="noopener noreferrer">
-              {target.name} (#{target.id})
+              <EntityNameWithId name={target.name} id={target.id} />
             </AppLink>
           ),
           ...RESULT_FORMATTERS
@@ -451,12 +460,7 @@ const DuplicateGroup = ({
                   }}>
                   <Typography
                     sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-                    {org.name}{' '}
-                    <Box
-                      component="span"
-                      sx={{ fontWeight: 400, color: 'text.secondary' }}>
-                      #{org.id}
-                    </Box>
+                    <EntityNameWithId name={org.name} id={org.id} />
                   </Typography>
                   {org.nbCavers != null && (
                     <Typography

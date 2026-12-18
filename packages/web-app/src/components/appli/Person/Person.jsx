@@ -142,6 +142,7 @@ const Person = ({
           nothing to show: an error with no person in the store. */}
       {(isLoading || person) && (
         <PageHeader
+          entityId={person?.id}
           title={isLoading ? undefined : title}
           icon={<CustomIcon type="person" />}
           subheader={

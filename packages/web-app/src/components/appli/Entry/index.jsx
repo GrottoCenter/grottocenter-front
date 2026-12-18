@@ -315,38 +315,26 @@ export const Entry = ({
   const entranceTitle = entrance?.name ?? (isLoading ? undefined : '');
   const isGoal = practice.status === GOAL;
   const StatusIcon = isGoal ? GoalIcon : CheckIcon;
-  const titleEnd =
-    (isGoal || practice.status === VISITED) && entranceTitle?.match(/\S+\s*$/);
 
   return (
     <PageContainer>
       <div>
         <PageHeader
-          title={
-            titleEnd ? (
-              <>
-                {entranceTitle.slice(0, titleEnd.index)}
-                <Box
-                  component="span"
-                  sx={{ display: 'inline-block', maxWidth: '100%' }}>
-                  {titleEnd[0]}
-                  <StatusIcon
-                    titleAccess={formatMessage({
-                      id: isGoal ? 'practice.goal' : 'entrance.visited'
-                    })}
-                    sx={{
-                      marginInlineStart: 0.5,
-                      verticalAlign: 'middle',
-                      bgcolor: isGoal ? GOAL_MARKER_COLOR : 'success.main',
-                      color: isGoal ? 'common.white' : 'success.contrastText',
-                      borderRadius: '50%',
-                      fontSize: '0.875rem'
-                    }}
-                  />
-                </Box>
-              </>
-            ) : (
-              entranceTitle
+          entityId={entrance?.id}
+          title={entranceTitle}
+          titleAdornment={
+            (isGoal || practice.status === VISITED) && (
+              <StatusIcon
+                titleAccess={formatMessage({
+                  id: isGoal ? 'practice.goal' : 'entrance.visited'
+                })}
+                sx={{
+                  bgcolor: isGoal ? GOAL_MARKER_COLOR : 'success.main',
+                  color: isGoal ? 'common.white' : 'success.contrastText',
+                  borderRadius: '50%',
+                  fontSize: '0.875rem'
+                }}
+              />
             )
           }
           icon={<CustomIcon type="entrance" />}

@@ -24,6 +24,7 @@ export const EntrancePopup = ({ entrance }) => {
       <div className="map-popup-details">
         <Information
           isTitle
+          entityId={entrance.id}
           value={entrance.name}
           url={`/ui/entrances/${entrance.id}`}
         />

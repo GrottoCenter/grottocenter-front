@@ -108,5 +108,5 @@ it.each([undefined, null])('omits unavailable counts (%s)', count => {
     { messages }
   );
   expect(screen.getByRole('link', { name: 'Test massif' })).toBeVisible();
-  expect(container.textContent).toBe('Test massif');
+  expect(container.textContent).toBe('Test massif #7');
 });

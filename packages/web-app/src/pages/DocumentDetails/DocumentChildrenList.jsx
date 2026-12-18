@@ -5,6 +5,7 @@ import { Box, Chip, List, ListItem, Tooltip, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import Linkify from 'linkify-react';
 
+import EntityId from '@/components/common/EntityId';
 import AppLink from '@/components/common/AppLink';
 import DocumentSortSelect from '@/components/common/DocumentSortSelect';
 import { getFileIcon } from '@/components/common/DocumentsList/utils/fileIcons';
@@ -200,7 +201,6 @@ const Tile = styled(AppLink)(({ theme }) => ({
   flexDirection: 'column',
   alignItems: 'center',
   justifyContent: 'center',
-  gap: theme.spacing(0.25),
   // Reserve the top strip for the type and availability markers.
   padding: theme.spacing(4, 1.5, 1.5),
   border: `1px solid ${theme.palette.divider}`,
@@ -250,6 +250,7 @@ const TileLabel = styled(Typography, {
 // Kept a clear step below the designation and in a muted tone: the date is the
 // chronological anchor, not the identity of the issue.
 const TileDate = styled(Typography)(({ theme }) => ({
+  marginTop: theme.spacing(0.25),
   color: theme.palette.text.secondary
 }));
 
@@ -311,6 +312,7 @@ const DocumentTile = React.memo(({ doc, display, labelTier }) => {
           $lineClamp={labelTier.lineClamp}>
           {display.primary}
         </TileLabel>
+        <EntityId id={doc.id} label={display.primary} />
         {display.secondary && (
           <TileDate variant="body2" component="span">
             {display.secondary}
@@ -407,10 +409,9 @@ const RowTypeIcon = styled('span')(({ theme }) => ({
 
 // The title uses the app's item-heading token so it stays below the section
 // heading while remaining distinct from the abstract underneath.
-const ChildTitle = styled(Typography)(({ theme }) => ({
-  marginBottom: theme.spacing(0.25),
+const ChildTitle = styled(Typography)({
   overflowWrap: 'anywhere'
-}));
+});
 
 // Two lines: on an article the description is the abstract, so it is the reason
 // to click. The full text stays on the title attribute.
@@ -446,12 +447,14 @@ const DocumentChildRow = React.memo(({ doc }) => {
             sx={{ ml: 0.5, verticalAlign: 'text-bottom' }}
           />
         </ChildTitle>
+        <EntityId id={doc.id} label={doc.title} stacked />
         {hasOwnDescription(doc) && (
           <Description
             variant="body2"
             component="div"
             title={doc.description}
             sx={{
+              mt: 0.25,
               color: 'text.secondary'
             }}>
             <Linkify options={linkifyOptions}>{doc.description}</Linkify>

@@ -17,6 +17,7 @@ import DeleteIcon from '@mui/icons-material/DeleteRounded';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForeverRounded';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
+import EntityId from '@/components/common/EntityId';
 import {
   DELETED_ENTITY_REDIRECT_KINDS,
   getDeletedEntityRedirectUrl
@@ -419,8 +420,9 @@ const DeleteConfirmationDialogContent = ({
       }>
       <Stack spacing={2}>
         <FormSubmissionError error={error} />
-        {entityName && (
+        {(entityName || entityId != null) && (
           <Stack
+            data-testid="deletion-source"
             direction="row"
             spacing={1}
             sx={{
@@ -438,15 +440,12 @@ const DeleteConfirmationDialogContent = ({
                 )}
               </Box>
             )}
-            <Typography
-              variant="h5"
-              component="p"
-              sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-              {entityName}
-              {entityId != null &&
-                entityName !== `#${entityId}` &&
-                ` (#${entityId})`}
-            </Typography>
+            <Box sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+              <Typography variant="h5" component="p">
+                {entityName}
+              </Typography>
+              <EntityId id={entityId} label={entityName} stacked />
+            </Box>
           </Stack>
         )}
         <Typography>
@@ -584,9 +583,14 @@ const DeleteConfirmationDialogContent = ({
                   }}>
                   <CloseRoundedIcon />
                 </IconButton>
-                <Typography variant="subtitle1">
+                <Typography variant="subtitle1" sx={{ lineHeight: 1.2 }}>
                   {selectedEntity.title}
                 </Typography>
+                <EntityId
+                  id={selectedEntity.id}
+                  label={selectedEntity.title}
+                  stacked
+                />
                 <Typography variant="body2">
                   {selectedEntity.subtitle}
                 </Typography>

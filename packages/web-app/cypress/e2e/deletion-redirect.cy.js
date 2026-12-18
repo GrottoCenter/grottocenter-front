@@ -1,7 +1,7 @@
 const expectOrganizationIcon = name => {
   cy.get('@sourceIcon').then(iconSrc => {
-    cy.contains('p', name)
-      .parent()
+    cy.get('[data-testid="deletion-source"]')
+      .should('contain.text', name)
       .find('img')
       .should('have.attr', 'src', iconSrc);
   });
@@ -29,7 +29,7 @@ const scenarios = [
       authorsOrganization: []
     },
     target: {
-      title: 'Destination document',
+      title: 'Destination document '.repeat(12).trim(),
       type: 'Article',
       isValidated: true,
       authors: [],
@@ -89,6 +89,12 @@ describe('Deletion with an existing redirect', () => {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
       cy.wait('@source');
+      cy.get('h1')
+        .should('not.contain', '#42')
+        .parent()
+        .contains('#42')
+        .should('be.visible')
+        .and('have.css', 'font-size', '14px');
 
       if (path === 'organizations') {
         cy.get('[data-testid="organization-type"] img')
@@ -105,11 +111,31 @@ describe('Deletion with an existing redirect', () => {
         if (path === 'organizations') {
           expectOrganizationIcon(source.name);
         }
+        cy.contains(
+          '[data-testid="deletion-source"] p',
+          source.title ?? source.name
+        ).then($title => {
+          cy.contains('#42')
+            .should('be.visible')
+            .and('have.css', 'font-size', '11px')
+            .and($id => {
+              const title = $title[0].getBoundingClientRect();
+              const id = $id[0].getBoundingClientRect();
+              expect(id.top).to.be.closeTo(title.bottom, 1);
+            });
+        });
         cy.get('[role="combobox"]').type('Destination');
       });
       cy.wait('@search');
-      cy.contains('[role="option"]', target.title ?? target.name).click();
+      cy.get('[role="option"]')
+        .contains('#43')
+        .should('be.visible')
+        .and('have.css', 'font-size', '11px');
+      cy.contains('[role="option"]', target.title ?? target.name)
+        .should('contain.text', '#43')
+        .click();
       cy.get('[role="dialog"]').within(() => {
+        cy.contains('#43').should('be.visible');
         cy.contains('button', /^Delete$/).click();
       });
       cy.wait('@delete').then(({ request }) => {
