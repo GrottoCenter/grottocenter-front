@@ -1,18 +1,16 @@
-import { observationPointQuery } from '@/api/observationPoints';
 import {
   observationsImportUrl,
   devicesUrl,
   devicesSearchUrl,
   getDeviceUrl,
   deviceConfigurationsUrl,
-  getCaveUrl,
   getCaverUrl
 } from '../../conf/apiRoutes';
 import { makeUrl } from '../utils';
 import { postLogout } from '../Login';
 import queryClient, { STALE } from '../../conf/queryClient';
 import { apiGet, apiPost, apiPostForm } from '../../api/client';
-import { caveKeys, personKeys, pointKeys } from '../../api/queryKeys';
+import { personKeys, pointKeys } from '../../api/queryKeys';
 import { detectEncoding } from '../../components/appli/ImportObservationsWizard/utils/encodingDetector';
 import { parseFile } from '../../components/appli/ImportObservationsWizard/utils/csvParser';
 import {
@@ -221,8 +219,7 @@ export const createSensorConfig = configData => async dispatch => {
 };
 
 export const submitObservationsImport =
-  (file, { pointId, ...profileJson }) =>
-  async dispatch => {
+  (file, profileJson) => async dispatch => {
     dispatch({ type: SUBMIT_OBSERVATIONS_IMPORT });
 
     // apiPostForm intentionally does NOT set Content-Type — the browser sets
@@ -232,34 +229,18 @@ export const submitObservationsImport =
     formData.append('profile', JSON.stringify(profileJson));
 
     try {
-      // pointId belongs to the saved wizard profile only. The API resolves
-      // pointLabel + caveId and would create a point if the label disappeared.
-      if (pointId != null) {
-        const matches = await queryClient.fetchQuery({
-          ...observationPointQuery({
-            query: profileJson.pointLabel,
-            caveId: profileJson.caveId,
-            exact: true
-          }),
-          staleTime: 0
-        });
-        if (matches.length !== 1 || matches[0].id !== pointId) {
-          dispatch({
-            type: SUBMIT_OBSERVATIONS_IMPORT_FAILURE,
-            error: { code: 'ImportObservationsWizard.pointMismatch' }
-          });
-          return undefined;
-        }
-      }
       const data = await apiPostForm(observationsImportUrl, formData);
       if (data.pointId != null) {
         queryClient.invalidateQueries({
-          queryKey: pointKeys.detail(data.pointId)
+          queryKey: profileJson.newPoint
+            ? pointKeys.all
+            : pointKeys.detail(data.pointId)
         });
       }
       dispatch({
         type: SUBMIT_OBSERVATIONS_IMPORT_SUCCESS,
-        documentId: data.documentId
+        documentId: data.documentId,
+        pointId: data.pointId
       });
       return data;
     } catch (error) {
@@ -277,30 +258,6 @@ export const submitObservationsImport =
       return undefined;
     }
   };
-
-// Both lookups piggy-back on the shared RQ cache (caveKeys.detail /
-// personKeys.detail) so a cave already loaded by useCave / a caver by usePerson
-// is reused here without an extra request. The thunk signature is preserved
-// (`dispatch(fetchCaveById(id))`) so wizard callers do not change.
-//
-// The optional `signal` argument is dropped: RQ handles in-flight
-// deduplication and cache reuse; the wizard's cancelled/AbortController flags
-// still gate the state updates on the caller side.
-export const fetchCaveById = caveId => async () => {
-  try {
-    return await queryClient.fetchQuery({
-      queryKey: caveKeys.detail(caveId),
-      queryFn: () => apiGet(`${getCaveUrl}${caveId}`),
-      staleTime: STALE.STANDARD
-    });
-  } catch (error) {
-    // 401s are dispatched to postLogout by the QueryClient's global onError,
-    // so this catch only sees non-auth errors — same graceful degradation as
-    // the legacy thunk (log and return undefined).
-    console.error(`Failed to fetch cave ${caveId}:`, error.message);
-    return undefined;
-  }
-};
 
 export const fetchCaverById = caverId => async () => {
   try {

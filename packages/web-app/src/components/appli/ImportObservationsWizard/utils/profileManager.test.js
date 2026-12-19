@@ -4,14 +4,18 @@ import {
   deriveProfileFileName
 } from './profileManager';
 
+it('leaves the language unset for a legacy profile and preserves explicit choices', () => {
+  expect(importProfile({ caveId: 1 }).state.documentLanguage).toBeNull();
+  expect(
+    importProfile({ caveId: 1, documentLanguage: 'spa' }).state.documentLanguage
+  ).toBe('spa');
+});
+
 describe('exportProfile', () => {
   it('restores a selected point by id from the saved profile', () => {
     const context = {
-      locationMode: 'pointOnly',
-      caveId: null,
-      isExistingPoint: true,
-      pointId: 9,
-      pointLabel: 'Station'
+      locationMode: 'existingPoint',
+      pointId: 9
     };
     const profile = exportProfile({ context });
     expect(profile.pointId).toBe(9);
@@ -45,11 +49,15 @@ describe('exportProfile', () => {
         { columnIndex: 2, role: 'excluded' }
       ],
       context: {
-        caveId: 42,
-        locationMode: 'pointAndCave',
-        pointLabel: 'Salle du Chaos',
-        latitude: '43.123',
-        longitude: '2.987',
+        locationMode: 'newPoint',
+        newPoint: {
+          label: ' Salle du Chaos ',
+          caveId: 42,
+          underground: false,
+          latitude: '43,123',
+          longitude: '2.987',
+          description: ' **Station**\n\nTest  '
+        },
         authorIds: [7],
         licenseId: 1,
         documentTitle: 'Temp Jan 2024',
@@ -68,11 +76,23 @@ describe('exportProfile', () => {
     expect(profile.samplingIntervalSeconds).toBe(900);
     expect(profile.timezone).toBe('Europe/Paris');
     expect(profile.dateFormat).toBe('DD/MM/YYYY HH:mm:ss');
-    expect(profile.caveId).toBe(42);
-    expect(profile.locationMode).toBe('pointAndCave');
-    expect(profile.pointLabel).toBe('Salle du Chaos');
-    expect(profile.latitude).toBe(43.123);
-    expect(profile.longitude).toBe(2.987);
+    expect(profile.newPoint).toEqual({
+      label: 'Salle du Chaos',
+      caveId: 42,
+      underground: false,
+      latitude: 43.123,
+      longitude: 2.987,
+      description: '**Station**\n\nTest'
+    });
+    for (const key of [
+      'caveId',
+      'pointLabel',
+      'pointId',
+      'latitude',
+      'longitude',
+      'locationMode'
+    ])
+      expect(profile).not.toHaveProperty(key);
     expect(profile.authorIds).toEqual([7]);
     expect(profile.licenseId).toBe(1);
     expect(profile.documentTitle).toBe('Temp Jan 2024');
@@ -164,14 +184,18 @@ describe('importProfile', () => {
       { columnIndex: 0, role: 'timestamp', timestampType: 'datetime' }
     ]);
     expect(result.state.deviceId).toBe('d1');
-    expect(result.state.context).toEqual({
-      locationMode: 'pointAndCave',
-      caveId: 10,
-      isExistingPoint: false,
+    expect(result.state.context).toMatchObject({
+      locationMode: 'existingPoint',
       pointId: null,
-      pointLabel: 'Point A',
-      latitude: '45.0',
-      longitude: '3.0',
+      pointCaveId: 10,
+      legacyLabel: 'Point A',
+      newPoint: {
+        label: 'Point A',
+        underground: null,
+        latitude: '45.0',
+        longitude: '3.0',
+        caveId: 10
+      },
       authorIds: [5],
       licenseId: 2,
       documentTitle: 'My Doc',

@@ -252,7 +252,7 @@ export {
 export { useNotification } from './useNotification';
 export {
   usePoints,
-  useObservationPoints,
+  usePointSuggestions,
   useAssociatedPoints,
   usePoint,
   usePointDocuments,

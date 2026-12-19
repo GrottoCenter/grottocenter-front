@@ -61,36 +61,6 @@ const isStep2NextDisabled = columnMappings => {
 const isStep3NextDisabled = validationResult =>
   validationResult === null || validationResult.blockingErrors.length > 0;
 
-const isStep4NextDisabled = context => {
-  const {
-    locationMode,
-    pointLabel,
-    caveId,
-    licenseId,
-    latitude,
-    longitude,
-    authorIds
-  } = context;
-  if (!licenseId) return true;
-  if (!authorIds || authorIds.length === 0) return true;
-  const hasPoint = Boolean(
-    pointLabel && (!context.isExistingPoint || context.pointId)
-  );
-  switch (locationMode) {
-    case 'pointAndCave':
-      return !hasPoint || !caveId;
-    case 'pointOnly':
-      return (
-        !hasPoint ||
-        (!context.isExistingPoint && (latitude == null || longitude == null))
-      );
-    case 'caveOnly':
-      return !caveId;
-    default:
-      return true;
-  }
-};
-
 // Step 5 (Submit) — Next is always disabled (last step)
 const isStep5NextDisabled = () => true;
 
@@ -101,8 +71,7 @@ const getNextDisabled = (currentStep, wizardState) => {
     sensorConfigs,
     sensorConfigsLoading,
     columnMappings,
-    validationResult,
-    context
+    validationResult
   } = wizardState;
   switch (currentStep) {
     case 0:
@@ -117,8 +86,6 @@ const getNextDisabled = (currentStep, wizardState) => {
       return isStep2NextDisabled(columnMappings);
     case 3:
       return isStep3NextDisabled(validationResult);
-    case 4:
-      return isStep4NextDisabled(context);
     case 5:
       return isStep5NextDisabled();
     default:
@@ -130,7 +97,7 @@ const getNextDisabled = (currentStep, wizardState) => {
 
 const STEP_COUNT = 6;
 
-const renderStep = (step, initialCaveId, caveIdLocked) => {
+const renderStep = (step, initialCaveId, caveIdLocked, onNext) => {
   switch (step) {
     case 0:
       return <UploadStep />;
@@ -143,6 +110,7 @@ const renderStep = (step, initialCaveId, caveIdLocked) => {
     case 4:
       return (
         <ContextStep
+          onNext={onNext}
           initialCaveId={initialCaveId}
           caveIdLocked={caveIdLocked}
         />
@@ -209,8 +177,13 @@ const ImportObservationsWizard = ({ initialCaveId, caveIdLocked }) => {
     dispatch({ type: RESET_WIZARD });
   };
 
-  const isBackDisabled = currentStep === 0;
+  const submitting = wizardState.submission?.status === 'LOADING';
+  const isBackDisabled =
+    currentStep === 0 ||
+    submitting ||
+    wizardState.submission?.status === 'SUCCEEDED';
   const isNextDisabled = getNextDisabled(currentStep, wizardState);
+  const isContext = currentStep === 4;
 
   return (
     <FixedContent
@@ -224,37 +197,60 @@ const ImportObservationsWizard = ({ initialCaveId, caveIdLocked }) => {
             sx={{ mb: 3 }}
           />
 
-          <Box sx={{ mb: 3 }}>
-            {renderStep(currentStep, initialCaveId, caveIdLocked)}
-          </Box>
+          <Box
+            sx={
+              isContext
+                ? { maxWidth: 1240, mx: 'auto', containerType: 'inline-size' }
+                : undefined
+            }>
+            <Box sx={{ mb: 3 }}>
+              {renderStep(currentStep, initialCaveId, caveIdLocked, handleNext)}
+            </Box>
 
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-            <Button
-              data-testid="back-button"
-              disabled={isBackDisabled}
-              onClick={handleBack}
-              variant="outlined">
-              {formatMessage({ id: 'ImportObservationsWizard.back' })}
-            </Button>
-
-            <Button
-              color="secondary"
-              data-testid="start-over-button"
-              onClick={handleStartOver}
-              variant="outlined">
-              {formatMessage({ id: 'ImportObservationsWizard.startOver' })}
-            </Button>
-
-            {currentStep < STEP_COUNT - 1 && (
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 1,
+                ...(isContext && {
+                  pt: 2,
+                  borderTop: 1,
+                  borderColor: 'divider'
+                })
+              }}>
               <Button
-                data-testid="next-button"
-                disabled={isNextDisabled}
-                onClick={handleNext}
-                variant="contained"
-                sx={{ ml: 'auto' }}>
-                {formatMessage({ id: 'ImportObservationsWizard.next' })}
+                data-testid="back-button"
+                disabled={isBackDisabled}
+                onClick={handleBack}
+                variant="outlined">
+                {formatMessage({ id: 'ImportObservationsWizard.back' })}
               </Button>
-            )}
+
+              <Button
+                color="secondary"
+                data-testid="start-over-button"
+                disabled={submitting}
+                onClick={handleStartOver}
+                variant="outlined">
+                {formatMessage({ id: 'ImportObservationsWizard.startOver' })}
+              </Button>
+
+              {currentStep < STEP_COUNT - 1 && (
+                // A navigation click must not submit the form it just revealed.
+                <Button
+                  key={isContext ? 'context-submit' : 'next'}
+                  data-testid="next-button"
+                  disabled={isNextDisabled}
+                  type={isContext ? 'submit' : 'button'}
+                  form={isContext ? 'observation-context' : undefined}
+                  onClick={isContext ? undefined : handleNext}
+                  variant="contained"
+                  sx={{ marginInlineStart: 'auto' }}>
+                  {formatMessage({ id: 'ImportObservationsWizard.next' })}
+                </Button>
+              )}
+            </Box>
           </Box>
         </>
       }

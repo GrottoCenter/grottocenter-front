@@ -1,4 +1,4 @@
-import { DEFAULT_DOCUMENT_LANGUAGE } from '../constants/defaults';
+import { exportLocation, importLocation } from './location';
 
 // Profiles written before multi-author support carry a single `authorId`.
 const normalizeAuthorIds = json => {
@@ -73,24 +73,7 @@ export const exportProfile = state => {
     timeOnlyFormat,
     columnMappings: profileColumnMappings,
     deviceId: state.confirmedDevice ? state.confirmedDevice.id : null,
-    caveId: context.caveId != null ? Number(context.caveId) : null,
-    locationMode: context.locationMode || 'pointAndCave',
-    ...(context.isExistingPoint && { pointId: context.pointId }),
-    pointLabel: context.pointLabel,
-    latitude:
-      !context.isExistingPoint &&
-      context.latitude != null &&
-      context.latitude !== '' &&
-      !Number.isNaN(Number(context.latitude))
-        ? Number(context.latitude)
-        : null,
-    longitude:
-      !context.isExistingPoint &&
-      context.longitude != null &&
-      context.longitude !== '' &&
-      !Number.isNaN(Number(context.longitude))
-        ? Number(context.longitude)
-        : null,
+    ...exportLocation(context),
     authorIds: Array.isArray(context.authorIds)
       ? context.authorIds.map(Number)
       : [],
@@ -149,40 +132,21 @@ export const importProfile = json => {
       return entry;
     });
 
-    const isExistingPoint =
-      json.pointId != null && json.locationMode !== 'caveOnly';
-    if (
-      isExistingPoint &&
-      (!Number.isSafeInteger(json.pointId) ||
-        json.pointId <= 0 ||
-        typeof json.pointLabel !== 'string' ||
-        !json.pointLabel.trim())
-    ) {
-      return { ok: false, error: 'Invalid JSON' };
-    }
+    const location = importLocation(json);
     const state = {
       encoding: json.encoding,
       headerRow: json.headerRow != null ? json.headerRow - 1 : -1, // Convert 1-based to 0-based; null = no header (-1)
       skipFirstRows: json.skipFirstRows,
       skipLastRows: json.skipLastRows,
       numberLocale: json.numberLocale,
-      documentLanguage: json.documentLanguage || DEFAULT_DOCUMENT_LANGUAGE,
+      documentLanguage: json.documentLanguage || null,
       columnMappings,
       deviceId:
         json.deviceId != null
           ? json.deviceId
           : (json.confirmedDevice && json.confirmedDevice.id) || null,
       context: {
-        locationMode: json.locationMode || 'pointAndCave',
-        caveId:
-          isExistingPoint && json.locationMode === 'pointOnly'
-            ? null
-            : json.caveId,
-        isExistingPoint,
-        pointId: isExistingPoint ? json.pointId : null,
-        pointLabel: json.pointLabel,
-        latitude: json.latitude,
-        longitude: json.longitude,
+        ...location,
         authorIds: normalizeAuthorIds(json),
         licenseId: json.licenseId,
         documentTitle: json.documentTitle,

@@ -39,17 +39,22 @@ describe('ImportWizardReducer', () => {
       validationResult: null,
       samplingIntervalSeconds: null,
       context: {
-        locationMode: 'pointAndCave',
-        unknownCoordinates: true,
-        caveId: null,
-        caveIdLocked: false,
-        isExistingPoint: false,
+        locationMode: 'existingPoint',
         pointId: null,
-        pointLabel: '',
+        pointCaveId: null,
+        selectedPoint: null,
+        legacyLabel: '',
+        caveId: null,
+        newPoint: {
+          label: '',
+          description: '',
+          underground: null,
+          latitude: '',
+          longitude: '',
+          caveId: null
+        },
         authorIds: [],
         licenseId: null,
-        latitude: null,
-        longitude: null,
         observationName: null,
         documentTitle: null,
         dataQuality: 'raw'
@@ -360,12 +365,14 @@ describe('ImportWizardReducer', () => {
     };
     const state = reducer(loadingState, {
       type: SUBMIT_OBSERVATIONS_IMPORT_SUCCESS,
-      documentId: 42
+      documentId: 42,
+      pointId: 8
     });
     expect(state.submission).toEqual({
       status: 'SUCCEEDED',
       error: null,
-      documentId: 42
+      documentId: 42,
+      pointId: 8
     });
   });
 

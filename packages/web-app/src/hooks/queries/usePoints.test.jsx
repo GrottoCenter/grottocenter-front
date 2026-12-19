@@ -17,6 +17,7 @@ import {
   usePointDocuments,
   usePointPositions,
   usePoints,
+  usePointSuggestions,
   useSurfacePointCoordinates
 } from './usePoints';
 
@@ -34,6 +35,47 @@ beforeEach(() => {
 });
 
 afterEach(() => queryClient.clear());
+
+it('fetches further suggestions on demand and isolates a different cave filter', async () => {
+  apiGet
+    .mockResolvedValueOnce({ points: [{ id: 1, label: 'Station' }], total: 2 })
+    .mockResolvedValueOnce({ points: [{ id: 2, label: 'Station' }], total: 2 })
+    .mockResolvedValueOnce({ points: [], total: 0 });
+  const { result, rerender } = renderHook(
+    caveId => usePointSuggestions({ query: 'Station', caveId, enabled: true }),
+    { wrapper: Wrapper, initialProps: 42 }
+  );
+  await waitFor(() => expect(result.current.hasNextPage).toBe(true));
+  await result.current.fetchNextPage();
+  await waitFor(() => expect(result.current.data.pages).toHaveLength(2));
+  expect(result.current.hasNextPage).toBe(false);
+  expect(apiGet.mock.calls[1][0]).toContain('page=2');
+  rerender(43);
+  await waitFor(() => expect(result.current.data?.pages[0].total).toBe(0));
+  expect(apiGet.mock.calls[2][0]).toContain('caveId=43');
+});
+
+it('scopes a point search to a cave only when explicitly filtered', async () => {
+  apiGet.mockResolvedValue({ points: [], total: 0 });
+  const { rerender } = renderHook(options => usePoints(options), {
+    wrapper: Wrapper,
+    initialProps: { enabled: false }
+  });
+  expect(apiGet).not.toHaveBeenCalled();
+  rerender({ query: 'Station', page: 2, size: 5, caveId: 42 });
+  await waitFor(() => expect(apiGet).toHaveBeenCalledOnce());
+  const params = new URL(apiGet.mock.calls[0][0], 'https://example.org')
+    .searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({
+    query: 'Station',
+    page: '2',
+    size: '5',
+    caveId: '42'
+  });
+  rerender({ query: 'Station', page: 2, size: 5, caveId: null });
+  await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2));
+  expect(apiGet.mock.calls[1][0]).not.toContain('caveId');
+});
 
 it('loads surface coordinates only after enabling the layer and excludes unclassified or invalid locations', async () => {
   apiGet.mockResolvedValue([

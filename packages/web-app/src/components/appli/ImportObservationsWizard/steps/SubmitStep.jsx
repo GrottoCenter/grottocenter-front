@@ -36,19 +36,26 @@ const SubmitStep = () => {
   const submission = useSelector(state => state.importWizard.submission);
   const importWizardState = useSelector(state => state.importWizard);
 
+  const creating = context.locationMode === 'newPoint';
+  const existing = context.locationMode === 'existingPoint';
+  const point = creating ? context.newPoint : context.selectedPoint;
+  const caveId = creating || existing ? point?.caveId : context.caveId;
+  const created = creating && submission.status === 'SUCCEEDED';
+
   // Track whether a submission was initiated during this mount
   const submittedRef = useRef(false);
 
   // Redirect on success — only if the submission happened during this mount
   useEffect(() => {
     if (
+      !creating &&
       submittedRef.current &&
       submission.status === 'SUCCEEDED' &&
       submission.documentId
     ) {
       navigate(`/ui/documents/${submission.documentId}`, { replace: true });
     }
-  }, [submission.status, submission.documentId, navigate]);
+  }, [creating, submission.status, submission.documentId, navigate]);
 
   // ===== Handlers =====
 
@@ -60,7 +67,11 @@ const SubmitStep = () => {
 
   const handleExportProfile = () => {
     const profileJson = exportProfile(importWizardState);
-    const fileName = deriveProfileFileName(context.pointLabel || '');
+    if (created) {
+      delete profileJson.newPoint;
+      profileJson.pointId = submission.pointId;
+    }
+    const fileName = deriveProfileFileName(point?.label || '');
     const blob = new Blob([JSON.stringify(profileJson, null, 2)], {
       type: 'application/json'
     });
@@ -146,8 +157,8 @@ const SubmitStep = () => {
               })}
             </Typography>
             <Typography variant="body2" data-testid="summary-cave-id">
-              {context.caveId !== null && context.caveId !== undefined
-                ? context.caveId
+              {caveId != null
+                ? caveId
                 : formatMessage({
                     id: 'ImportObservationsWizard.SubmitStep.notSet'
                   })}
@@ -166,15 +177,30 @@ const SubmitStep = () => {
                 id: 'ImportObservationsWizard.SubmitStep.summary.pointLabel'
               })}
             </Typography>
-            <Typography variant="body2" data-testid="summary-point-label">
-              {context.pointId && `#${context.pointId} · `}
-              {context.pointLabel ||
+            <Typography
+              variant="body2"
+              sx={{ overflowWrap: 'anywhere' }}
+              data-testid="summary-point-label">
+              {existing && `#${context.pointId} · `}
+              {created &&
+                submission.pointId != null &&
+                `#${submission.pointId} · `}
+              {point?.label ||
                 formatMessage({
                   id: 'ImportObservationsWizard.SubmitStep.notSet'
                 })}
             </Typography>
           </Box>
 
+          {creating && (
+            <Typography variant="body2">
+              {formatMessage({
+                id: point.underground ? 'points.underground' : 'points.surface'
+              })}
+              {(!point.underground || point.includeUndergroundCoordinates) &&
+                ` · ${point.latitude}, ${point.longitude}`}
+            </Typography>
+          )}
           {/* Sensor configs count */}
           <Box sx={{ display: 'flex', gap: 0.5 }}>
             <Typography
@@ -296,42 +322,74 @@ const SubmitStep = () => {
           )}
         </Alert>
       )}
-      {/* Action buttons */}
-      <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-        <Button
-          variant="contained"
-          color="primary"
-          disabled={isLoading}
-          onClick={handleSubmit}
-          startIcon={
-            isLoading ? (
-              <CircularProgress
-                size={18}
-                color="inherit"
-                data-testid="submit-spinner"
-              />
-            ) : (
-              <SendIcon />
-            )
-          }
-          data-testid="submit-button">
-          {isLoading
-            ? formatMessage({
-                id: 'ImportObservationsWizard.SubmitStep.submitting'
-              })
-            : formatMessage({
-                id: 'ImportObservationsWizard.SubmitStep.submit'
-              })}
-        </Button>
-        <Button
-          variant="outlined"
-          startIcon={<DownloadIcon />}
-          onClick={handleExportProfile}
-          data-testid="export-profile-button">
+      {creating && (
+        <Alert severity={created ? 'success' : 'warning'}>
           {formatMessage({
-            id: 'ImportObservationsWizard.SubmitStep.exportProfile'
+            id: created
+              ? 'ImportObservationsWizard.SubmitStep.created'
+              : 'ImportObservationsWizard.SubmitStep.createWarning'
           })}
-        </Button>
+        </Alert>
+      )}
+      {/* Action buttons */}
+      <Box
+        sx={{
+          display: 'flex',
+          gap: 1,
+          flexWrap: 'wrap',
+          alignItems: 'center'
+        }}>
+        {created ? (
+          <Button
+            variant="contained"
+            data-testid="open-document"
+            onClick={() =>
+              navigate(`/ui/documents/${submission.documentId}`, {
+                replace: true
+              })
+            }>
+            {formatMessage({
+              id: 'ImportObservationsWizard.SubmitStep.openDocument'
+            })}
+          </Button>
+        ) : (
+          <Button
+            variant="contained"
+            color="primary"
+            disabled={isLoading}
+            onClick={handleSubmit}
+            startIcon={
+              isLoading ? (
+                <CircularProgress
+                  size={18}
+                  color="inherit"
+                  data-testid="submit-spinner"
+                />
+              ) : (
+                <SendIcon />
+              )
+            }
+            data-testid="submit-button">
+            {isLoading
+              ? formatMessage({
+                  id: 'ImportObservationsWizard.SubmitStep.submitting'
+                })
+              : formatMessage({
+                  id: 'ImportObservationsWizard.SubmitStep.submit'
+                })}
+          </Button>
+        )}
+        {(!creating || (created && submission.pointId != null)) && (
+          <Button
+            variant="outlined"
+            startIcon={<DownloadIcon />}
+            onClick={handleExportProfile}
+            data-testid="export-profile-button">
+            {formatMessage({
+              id: 'ImportObservationsWizard.SubmitStep.exportProfile'
+            })}
+          </Button>
+        )}
       </Box>
     </Box>
   );

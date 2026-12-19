@@ -1,3 +1,4 @@
+import { initialLocation } from '@/components/appli/ImportObservationsWizard/utils/location';
 import {
   SET_WIZARD_STEP,
   RESET_WIZARD,
@@ -28,7 +29,6 @@ import {
   SUBMIT_OBSERVATIONS_IMPORT_SUCCESS,
   SUBMIT_OBSERVATIONS_IMPORT_FAILURE
 } from '../actions/Observations/importWizardTypes';
-import { DEFAULT_DOCUMENT_LANGUAGE } from '../components/appli/ImportObservationsWizard/constants/defaults';
 
 export const initialState = {
   currentStep: 0,
@@ -40,7 +40,7 @@ export const initialState = {
   skipFirstRows: 0,
   skipLastRows: 0,
   numberLocale: 'en',
-  documentLanguage: DEFAULT_DOCUMENT_LANGUAGE,
+  documentLanguage: null,
   confirmedDevice: null,
   deviceSearchResults: [],
   sensorConfigs: [],
@@ -50,17 +50,9 @@ export const initialState = {
   validationResult: null,
   samplingIntervalSeconds: null,
   context: {
-    locationMode: 'pointAndCave',
-    unknownCoordinates: true,
-    caveId: null,
-    caveIdLocked: false,
-    isExistingPoint: false,
-    pointId: null,
-    pointLabel: '',
+    ...initialLocation,
     authorIds: [],
     licenseId: null,
-    latitude: null,
-    longitude: null,
     observationName: null,
     documentTitle: null,
     dataQuality: 'raw'
@@ -211,7 +203,8 @@ const reducer = (state = initialState, action) => {
         submission: {
           status: 'SUCCEEDED',
           error: null,
-          documentId: action.documentId
+          documentId: action.documentId,
+          pointId: action.pointId ?? null
         }
       };
 

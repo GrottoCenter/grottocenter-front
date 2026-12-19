@@ -17,7 +17,13 @@ vi.mock('./steps/ValidateStep', () => ({
   default: () => <div data-testid="validate-step" />
 }));
 vi.mock('./steps/ContextStep', () => ({
-  default: () => <div data-testid="context-step" />
+  default: () => (
+    <form
+      id="observation-context"
+      data-testid="context-step"
+      onSubmit={event => event.preventDefault()}
+    />
+  )
 }));
 vi.mock('./steps/SubmitStep', () => ({
   default: () => <div data-testid="submit-step" />
@@ -134,27 +140,20 @@ describe('ImportObservationsWizard — Navigation', () => {
   });
 });
 
-it.each([
-  [null, true],
-  [8, false]
-])(
-  'requires a selected point but no new coordinates for existing point %s',
-  (pointId, disabled) => {
-    renderComponent({
-      currentStep: 4,
-      context: {
-        ...defaultWizardState.context,
-        locationMode: 'pointOnly',
-        isExistingPoint: true,
-        pointId,
-        pointLabel: 'Station',
-        authorIds: [1],
-        licenseId: 1
-      }
-    });
-    expect(screen.getByTestId('next-button').disabled).toBe(disabled);
-  }
-);
+it('submits the context form without advancing past invalid fields', () => {
+  renderComponent({ currentStep: 4 });
+  const button = screen.getByTestId('next-button');
+  const form = screen.getByTestId('context-step');
+  const submit = vi.fn();
+  form.addEventListener('submit', submit);
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  expect(submit).toHaveBeenCalledOnce();
+  expect(mockDispatch).not.toHaveBeenCalledWith({
+    type: 'SET_WIZARD_STEP',
+    step: 5
+  });
+});
 
 describe('ImportObservationsWizard — Step 1 Next button gate', () => {
   // Requirement 7.1: Next disabled when no device confirmed

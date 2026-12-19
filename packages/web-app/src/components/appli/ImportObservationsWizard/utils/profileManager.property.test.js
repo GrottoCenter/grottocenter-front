@@ -1,4 +1,5 @@
 import * as fc from 'fast-check';
+import { exportLocation } from './location';
 import { exportProfile, importProfile } from './profileManager';
 
 /**
@@ -78,13 +79,19 @@ const wizardStateArbitrary = fc.record({
     nil: null
   }),
   context: fc.record({
-    locationMode: fc.constantFrom('pointAndCave', 'pointOnly', 'caveOnly'),
-    caveId: fc.option(fc.nat(), { nil: null }),
-    pointLabel: fc.string(),
+    locationMode: fc.constantFrom('newPoint', 'existingPoint', 'caveOnly'),
+    pointId: fc.integer({ min: 1 }),
+    caveId: fc.integer({ min: 1 }),
+    newPoint: fc.record({
+      label: fc.constant('Station'),
+      underground: fc.boolean(),
+      caveId: fc.integer({ min: 1 }),
+      description: fc.string(),
+      latitude: fc.integer({ min: -90, max: 90 }),
+      longitude: fc.integer({ min: -180, max: 180 })
+    }),
     authorIds: fc.array(fc.nat(), { minLength: 0, maxLength: 5 }),
     licenseId: fc.option(fc.nat(), { nil: null }),
-    latitude: fc.option(fc.string(), { nil: null }),
-    longitude: fc.option(fc.string(), { nil: null }),
     observationName: fc.option(fc.string(), { nil: null }),
     documentTitle: fc.option(fc.string(), { nil: null }),
     dataQuality: fc.constantFrom('raw', 'validated')
@@ -141,23 +148,11 @@ describe('Property 9: Profile export/import round-trip', () => {
         expect(restored.context.locationMode).toEqual(
           state.context.locationMode
         );
-        expect(restored.context.caveId).toEqual(state.context.caveId);
-        expect(restored.context.pointLabel).toEqual(state.context.pointLabel);
+        expect(exportProfile(restored)).toMatchObject(
+          exportLocation(state.context)
+        );
         expect(restored.context.authorIds).toEqual(state.context.authorIds);
         expect(restored.context.licenseId).toEqual(state.context.licenseId);
-
-        // lat/lng are coerced to numbers in export (empty/non-numeric string → null)
-        const coerceCoord = v => {
-          if (v == null || v === '') return null;
-          const n = Number(v);
-          return Number.isNaN(n) ? null : n;
-        };
-        expect(restored.context.latitude).toEqual(
-          coerceCoord(state.context.latitude)
-        );
-        expect(restored.context.longitude).toEqual(
-          coerceCoord(state.context.longitude)
-        );
 
         expect(restored.context.observationName).toEqual(
           state.context.observationName

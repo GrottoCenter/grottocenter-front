@@ -1,7 +1,10 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery
+} from '@tanstack/react-query';
 
 import { apiGet } from '@/api/client';
-import { observationPointQuery } from '@/api/observationPoints';
 import { pointKeys } from '@/api/queryKeys';
 import {
   pointsUrl,
@@ -23,6 +26,8 @@ const makePointsSearchUrl = criteria => {
 
 export const usePoints = ({
   query,
+  caveId,
+  enabled = true,
   underground,
   country,
   region,
@@ -32,6 +37,7 @@ export const usePoints = ({
   size = 20
 } = {}) => {
   const criteria = {
+    caveId: caveId ?? undefined,
     query: query?.trim() || undefined,
     underground,
     country: country?.trim() || undefined,
@@ -42,6 +48,7 @@ export const usePoints = ({
     size
   };
   return useQuery({
+    enabled,
     queryKey: pointKeys.list(criteria),
     queryFn: () => apiGet(makePointsSearchUrl(criteria)),
     staleTime: STALE.VOLATILE,
@@ -49,12 +56,28 @@ export const usePoints = ({
   });
 };
 
-export const useObservationPoints = ({ query, caveId, enabled }) =>
-  useQuery({
-    ...observationPointQuery({ query: query.trim(), caveId }),
+// Keep keyboard and scroll navigation in one list, even for many homonyms.
+export const usePointSuggestions = ({ query, caveId, enabled }) => {
+  const criteria = {
+    query: query.trim() || undefined,
+    caveId: caveId ?? undefined,
+    size: 20
+  };
+  return useInfiniteQuery({
+    queryKey: pointKeys.suggestions(criteria),
+    initialPageParam: 1,
+    queryFn: ({ pageParam, signal }) =>
+      apiGet(makePointsSearchUrl({ ...criteria, page: pageParam }), { signal }),
+    getNextPageParam: (last, pages, page) =>
+      last.points.length &&
+      pages.reduce((sum, result) => sum + result.points.length, 0) < last.total
+        ? page + 1
+        : undefined,
     enabled,
-    staleTime: STALE.VOLATILE
+    staleTime: STALE.VOLATILE,
+    meta: { errorPresentation: 'inline' }
   });
+};
 
 export const usePoint = id =>
   useQuery({
