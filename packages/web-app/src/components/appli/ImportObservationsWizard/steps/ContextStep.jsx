@@ -22,6 +22,7 @@ import {
 import ClearIcon from '@mui/icons-material/Clear';
 import HelpOutlineOutlinedIcon from '@mui/icons-material/HelpOutlineOutlined';
 import LicenseTag from '@/components/common/LicenseTag';
+import ObservationPointSelect from '../components/ObservationPointSelect';
 import CoordinateFormSection from '../../EntitiesForm/utils/CoordinateFormSection';
 import { coordinatesMarkerIcon } from '../../../../assets/icons';
 
@@ -45,6 +46,13 @@ const ALLOWED_LICENSE_NAMES = ['ODbL', 'ODC-BY', 'Licence Ouverte'];
 const DATA_QUALITY_OPTIONS = ['raw', 'validated'];
 
 const TEXT_FIELD_MAX_LENGTH = 200;
+
+const EMPTY_POINT = {
+  pointId: null,
+  pointLabel: '',
+  latitude: null,
+  longitude: null
+};
 
 // ===== ContextStep component =====
 
@@ -153,7 +161,15 @@ const ContextStep = ({ initialCaveId, caveIdLocked }) => {
     ) {
       dispatch({
         type: SET_CONTEXT,
-        context: { caveId: initialCaveId, caveIdLocked: true }
+        context: {
+          ...(context.isExistingPoint && EMPTY_POINT),
+          locationMode:
+            context.locationMode === 'pointOnly'
+              ? 'pointAndCave'
+              : context.locationMode,
+          caveId: initialCaveId,
+          caveIdLocked: true
+        }
       });
     }
     // Excluding dispatch and context.caveId — this runs only when the locked
@@ -287,10 +303,14 @@ const ContextStep = ({ initialCaveId, caveIdLocked }) => {
 
   const handleLocationModeChange = e => {
     const newMode = e.target.value;
-    const updates = { locationMode: newMode };
+    const updates = {
+      ...(context.isExistingPoint && EMPTY_POINT),
+      locationMode: newMode
+    };
 
     // Clear values for hidden sections
     if (newMode === 'caveOnly') {
+      updates.isExistingPoint = false;
       updates.pointLabel = '';
       updates.latitude = null;
       updates.longitude = null;
@@ -349,7 +369,13 @@ const ContextStep = ({ initialCaveId, caveIdLocked }) => {
 
   const handleCaveSelection = cave => {
     setSelectedCave(cave);
-    dispatch({ type: SET_CONTEXT, context: { caveId: cave ? cave.id : null } });
+    dispatch({
+      type: SET_CONTEXT,
+      context: {
+        ...(context.isExistingPoint && EMPTY_POINT),
+        caveId: cave ? cave.id : null
+      }
+    });
 
     if (cave) {
       // Fetch cave details and populate entrances for map display
@@ -382,8 +408,7 @@ const ContextStep = ({ initialCaveId, caveIdLocked }) => {
   };
 
   const handleClearCave = () => {
-    setSelectedCave(null);
-    dispatch({ type: SET_CONTEXT, context: { caveId: null } });
+    handleCaveSelection(null);
   };
 
   const handleAuthorsChange = newAuthors => {
@@ -411,7 +436,9 @@ const ContextStep = ({ initialCaveId, caveIdLocked }) => {
   const showCave = context.locationMode !== 'pointOnly';
   const coordinatesRequired = context.locationMode === 'pointOnly';
   const showCoordinates =
-    showPoint && (coordinatesRequired || !context.unknownCoordinates);
+    showPoint &&
+    !context.isExistingPoint &&
+    (coordinatesRequired || !context.unknownCoordinates);
 
   return (
     <Box
@@ -486,23 +513,67 @@ const ContextStep = ({ initialCaveId, caveIdLocked }) => {
       {/* Point label + location */}
       {showPoint && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <TextField
-            required
-            variant="filled"
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={!!context.isExistingPoint}
+                data-testid="existing-point-toggle"
+                onChange={event =>
+                  dispatch({
+                    type: SET_CONTEXT,
+                    context: {
+                      ...EMPTY_POINT,
+                      isExistingPoint: event.target.checked,
+                      unknownCoordinates: showCave
+                    }
+                  })
+                }
+              />
+            }
             label={formatMessage({
-              id: 'ImportObservationsWizard.ContextStep.pointLabel'
+              id: 'ImportObservationsWizard.ContextStep.existingPoint'
             })}
-            placeholder={formatMessage({
-              id: 'ImportObservationsWizard.ContextStep.pointLabelPlaceholder'
-            })}
-            value={context.pointLabel || ''}
-            onChange={e => handleFieldChange('pointLabel', e.target.value)}
-            size="small"
-            sx={{ minWidth: 200, maxWidth: 280 }}
-            slotProps={{ htmlInput: { maxLength: TEXT_FIELD_MAX_LENGTH } }}
-            data-testid="point-label-field"
           />
-          {!coordinatesRequired && (
+          {context.isExistingPoint ? (
+            <ObservationPointSelect
+              key={context.caveId ?? 'detached'}
+              caveId={
+                showCave && context.caveId ? Number(context.caveId) : null
+              }
+              disabled={showCave && !context.caveId}
+              id={context.pointId}
+              label={context.pointLabel}
+              onChange={point =>
+                dispatch({
+                  type: SET_CONTEXT,
+                  context: {
+                    ...EMPTY_POINT,
+                    pointId: point?.id ?? null,
+                    pointLabel: point?.label ?? ''
+                  }
+                })
+              }
+            />
+          ) : (
+            <TextField
+              required
+              variant="filled"
+              label={formatMessage({
+                id: 'ImportObservationsWizard.ContextStep.pointLabel'
+              })}
+              placeholder={formatMessage({
+                id: 'ImportObservationsWizard.ContextStep.pointLabelPlaceholder'
+              })}
+              value={context.pointLabel || ''}
+              onChange={e => handleFieldChange('pointLabel', e.target.value)}
+              size="small"
+              sx={{ minWidth: 200, maxWidth: 280 }}
+              slotProps={{ htmlInput: { maxLength: TEXT_FIELD_MAX_LENGTH } }}
+              data-testid="point-label-field"
+            />
+          )}
+          {!context.isExistingPoint && !coordinatesRequired && (
             <FormControlLabel
               control={
                 <Checkbox

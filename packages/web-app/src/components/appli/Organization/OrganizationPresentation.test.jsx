@@ -96,7 +96,7 @@ it('retains the untitled summary, contact links and description inside shared pa
           address: 'Example address',
           mail: 'contact@example.org',
           url: 'https://example.org',
-          customMessage: 'Organization description'
+          customMessage: '**Organization description**'
         }}
       />
     </MemoryRouter>,
@@ -119,7 +119,9 @@ it('retains the untitled summary, contact links and description inside shared pa
   expect(
     screen.getByRole('heading', { name: 'Description', level: 2 })
   ).toBeVisible();
-  expect(screen.getByText('Organization description')).toBeVisible();
+  expect(
+    screen.getByText('Organization description', { selector: 'strong' })
+  ).toBeVisible();
 });
 
 it.each(['SPELEOLOGY', 'CAVE_RESCUE', 'RESEARCH', null, undefined, ''])(

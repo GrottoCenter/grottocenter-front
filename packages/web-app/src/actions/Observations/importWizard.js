@@ -1,3 +1,4 @@
+import { observationPointQuery } from '@/api/observationPoints';
 import {
   observationsImportUrl,
   devicesUrl,
@@ -11,7 +12,7 @@ import { makeUrl } from '../utils';
 import { postLogout } from '../Login';
 import queryClient, { STALE } from '../../conf/queryClient';
 import { apiGet, apiPost, apiPostForm } from '../../api/client';
-import { caveKeys, personKeys } from '../../api/queryKeys';
+import { caveKeys, personKeys, pointKeys } from '../../api/queryKeys';
 import { detectEncoding } from '../../components/appli/ImportObservationsWizard/utils/encodingDetector';
 import { parseFile } from '../../components/appli/ImportObservationsWizard/utils/csvParser';
 import {
@@ -220,7 +221,8 @@ export const createSensorConfig = configData => async dispatch => {
 };
 
 export const submitObservationsImport =
-  (file, profileJson) => async dispatch => {
+  (file, { pointId, ...profileJson }) =>
+  async dispatch => {
     dispatch({ type: SUBMIT_OBSERVATIONS_IMPORT });
 
     // apiPostForm intentionally does NOT set Content-Type — the browser sets
@@ -230,7 +232,31 @@ export const submitObservationsImport =
     formData.append('profile', JSON.stringify(profileJson));
 
     try {
+      // pointId belongs to the saved wizard profile only. The API resolves
+      // pointLabel + caveId and would create a point if the label disappeared.
+      if (pointId != null) {
+        const matches = await queryClient.fetchQuery({
+          ...observationPointQuery({
+            query: profileJson.pointLabel,
+            caveId: profileJson.caveId,
+            exact: true
+          }),
+          staleTime: 0
+        });
+        if (matches.length !== 1 || matches[0].id !== pointId) {
+          dispatch({
+            type: SUBMIT_OBSERVATIONS_IMPORT_FAILURE,
+            error: { code: 'ImportObservationsWizard.pointMismatch' }
+          });
+          return undefined;
+        }
+      }
       const data = await apiPostForm(observationsImportUrl, formData);
+      if (data.pointId != null) {
+        queryClient.invalidateQueries({
+          queryKey: pointKeys.detail(data.pointId)
+        });
+      }
       dispatch({
         type: SUBMIT_OBSERVATIONS_IMPORT_SUCCESS,
         documentId: data.documentId

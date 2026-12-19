@@ -359,6 +359,26 @@ describe('Import Observations Wizard', () => {
         .find('input')
         .should('have.value', 'Salle du Chaos - T1');
 
+      const point = {
+        id: 8,
+        label: 'Station A',
+        caveId: 42,
+        underground: true
+      };
+      cy.intercept('GET', '**/api/v1/points?*', req => {
+        expect(req.query.caveId).to.equal('42');
+        req.reply({ points: [point], total: 1 });
+      }).as('searchPoints');
+      cy.intercept('GET', '**/api/v1/points/8', point);
+      cy.get('[data-testid="existing-point-toggle"] input').check();
+      cy.get('[data-testid="next-button"]').should('be.disabled');
+      cy.wait('@searchPoints');
+      cy.get('[data-testid="existing-point-search"]').click();
+      cy.contains('[role="option"]', 'Station A (#8)').click();
+      cy.get('[data-testid="unknown-coordinates-checkbox"]').should(
+        'not.exist'
+      );
+
       // Click Next to go to Submit step
       cy.get('[data-testid="next-button"]').click();
 
@@ -368,11 +388,14 @@ describe('Import Observations Wizard', () => {
       // Verify summary shows restored values
       cy.get('[data-testid="summary-point-label"]').should(
         'contain',
-        'Salle du Chaos - T1'
+        '#8 · Station A'
       );
 
       // Submit the import
       cy.get('[data-testid="submit-button"]').click();
+      cy.wait('@searchPoints')
+        .its('request.query.query')
+        .should('eq', 'Station A');
       cy.wait('@submitImport');
 
       // Requirement 19.1: Redirect to document page

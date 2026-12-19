@@ -918,11 +918,14 @@ describe('Point management', () => {
       '[data-testid="point-description-input"] textarea[name="description"]'
     )
       .should('have.value', '')
-      .type('A fixed station for repeat measurements.');
+      .type('A **fixed station** for repeat measurements.');
+    cy.contains('[role="tab"]', 'Preview').click();
+    cy.get('[role="tabpanel"] strong').should('have.text', 'fixed station');
     cy.get('[data-testid="point-submit"]').click();
     cy.wait('@updateDescription')
       .its('request.body.description')
-      .should('eq', 'A fixed station for repeat measurements.');
+      .should('eq', 'A **fixed station** for repeat measurements.');
+    cy.get('#description strong').should('have.text', 'fixed station');
     cy.get('#description').should(
       'contain',
       'A fixed station for repeat measurements.'

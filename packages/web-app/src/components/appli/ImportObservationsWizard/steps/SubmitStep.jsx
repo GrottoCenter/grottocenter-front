@@ -167,6 +167,7 @@ const SubmitStep = () => {
               })}
             </Typography>
             <Typography variant="body2" data-testid="summary-point-label">
+              {context.pointId && `#${context.pointId} · `}
               {context.pointLabel ||
                 formatMessage({
                   id: 'ImportObservationsWizard.SubmitStep.notSet'

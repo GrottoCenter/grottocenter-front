@@ -112,7 +112,9 @@ describe('Required organization classification', () => {
     ).as('createOrganization');
     visitForm('/entity/add/organization');
     cy.get('[data-testid="organization-name"] input').type('New organization');
-    cy.get('[name="organization.customMessage"]').type('Test description');
+    cy.get('[name="organization.customMessage"]').type('Test **description**');
+    cy.contains('[role="tab"]', 'Preview').click();
+    cy.get('[role="tabpanel"] strong').should('have.text', 'description');
     cy.contains('button', 'Create').click();
     cy.contains('Choose an organization type.').should('be.visible');
     cy.get('[data-testid="organization-type-field"] [role="combobox"]').should(
@@ -128,9 +130,10 @@ describe('Required organization classification', () => {
       'RESEARCH'
     );
     cy.contains('button', 'Create').click();
-    cy.wait('@createOrganization')
-      .its('request.body.type')
-      .should('eq', 'RESEARCH');
+    cy.wait('@createOrganization').its('request.body').should('include', {
+      type: 'RESEARCH',
+      customMessage: 'Test **description**'
+    });
     cy.get('[data-testid="organization-name"] input').should(
       'have.value',
       'New organization'

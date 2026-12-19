@@ -134,6 +134,28 @@ describe('ImportObservationsWizard — Navigation', () => {
   });
 });
 
+it.each([
+  [null, true],
+  [8, false]
+])(
+  'requires a selected point but no new coordinates for existing point %s',
+  (pointId, disabled) => {
+    renderComponent({
+      currentStep: 4,
+      context: {
+        ...defaultWizardState.context,
+        locationMode: 'pointOnly',
+        isExistingPoint: true,
+        pointId,
+        pointLabel: 'Station',
+        authorIds: [1],
+        licenseId: 1
+      }
+    });
+    expect(screen.getByTestId('next-button').disabled).toBe(disabled);
+  }
+);
+
 describe('ImportObservationsWizard — Step 1 Next button gate', () => {
   // Requirement 7.1: Next disabled when no device confirmed
   it('disables Next when confirmedDevice is null', () => {

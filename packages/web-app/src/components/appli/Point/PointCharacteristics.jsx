@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 
 import CustomIcon from '@/components/common/CustomIcon';
 import AppLink from '@/components/common/AppLink';
+import ContributionMarkdown from '@/components/common/Contribution/ContributionMarkdown';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import InfoPanel, {
   INFO_SECTION_DIVIDER_SX,
@@ -139,18 +140,13 @@ const PointCharacteristics = ({ point, association, showMap }) => {
           framed={false}
           title={formatMessage({ id: 'Description' })}
           titleVariant="h4">
-          <Typography
-            variant="body1"
-            sx={{
-              whiteSpace: 'pre-wrap',
-              overflowWrap: 'anywhere'
-            }}>
-            {point.description?.trim()
-              ? point.description
-              : formatMessage({
-                  id: 'descriptions.none.point'
-                })}
-          </Typography>
+          {point.description?.trim() ? (
+            <ContributionMarkdown body={point.description} headingLevel={3} />
+          ) : (
+            <Typography>
+              {formatMessage({ id: 'descriptions.none.point' })}
+            </Typography>
+          )}
         </InfoPanel>
       </Box>
     </Box>

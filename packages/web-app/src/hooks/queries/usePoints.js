@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { apiGet } from '@/api/client';
+import { observationPointQuery } from '@/api/observationPoints';
 import { pointKeys } from '@/api/queryKeys';
 import {
   pointsUrl,
@@ -47,6 +48,13 @@ export const usePoints = ({
     meta: { errorPresentation: 'inline' }
   });
 };
+
+export const useObservationPoints = ({ query, caveId, enabled }) =>
+  useQuery({
+    ...observationPointQuery({ query: query.trim(), caveId }),
+    enabled,
+    staleTime: STALE.VOLATILE
+  });
 
 export const usePoint = id =>
   useQuery({

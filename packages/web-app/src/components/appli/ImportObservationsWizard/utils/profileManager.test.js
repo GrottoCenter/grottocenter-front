@@ -5,6 +5,19 @@ import {
 } from './profileManager';
 
 describe('exportProfile', () => {
+  it('restores a selected point by id from the saved profile', () => {
+    const context = {
+      locationMode: 'pointOnly',
+      caveId: null,
+      isExistingPoint: true,
+      pointId: 9,
+      pointLabel: 'Station'
+    };
+    const profile = exportProfile({ context });
+    expect(profile.pointId).toBe(9);
+    expect(importProfile(profile).state.context).toMatchObject(context);
+  });
+
   it('produces expected JSON shape from a complete state', () => {
     const state = {
       encoding: 'UTF-8',
@@ -154,6 +167,8 @@ describe('importProfile', () => {
     expect(result.state.context).toEqual({
       locationMode: 'pointAndCave',
       caveId: 10,
+      isExistingPoint: false,
+      pointId: null,
       pointLabel: 'Point A',
       latitude: '45.0',
       longitude: '3.0',
@@ -163,6 +178,12 @@ describe('importProfile', () => {
       observationName: 'Obs 1',
       dataQuality: 'validated'
     });
+  });
+
+  it('rejects invalid point identifiers instead of falling back to manual creation', () => {
+    expect(importProfile({ pointId: -1, pointLabel: 'Station' }).ok).toBe(
+      false
+    );
   });
 
   it('returns { ok: false } for null input', () => {

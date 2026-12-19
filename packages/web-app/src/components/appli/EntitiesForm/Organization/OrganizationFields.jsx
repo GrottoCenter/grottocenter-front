@@ -9,6 +9,7 @@ import {
   validateOrganizationEmail
 } from './validation';
 import InputText from '../utils/InputText';
+import MarkdownInput from '../utils/MarkdownInput';
 import InputCountry from '../utils/InputCountry';
 import InputLanguage from '../utils/InputLanguage';
 import CoordinateFormSection from '../utils/CoordinateFormSection';
@@ -16,7 +17,12 @@ import { FormRow, FormSectionLabel } from '../utils/FormContainers';
 
 // The full editor owns its layout; contextual creation shares validation,
 // while keeping its compact five-field composition.
-const OrganizationFields = ({ control, errors, organizationType }) => (
+const OrganizationFields = ({
+  control,
+  setValue,
+  errors,
+  organizationType
+}) => (
   <>
     <FormSectionLabel label="Basic Information" />
     <FormRow>
@@ -40,11 +46,14 @@ const OrganizationFields = ({ control, errors, organizationType }) => (
 
     <OrganizationTypeField control={control} name="organization.type" />
 
-    <InputText
+    <FormSectionLabel label="Description" />
+    <MarkdownInput
       formKey="organization.customMessage"
-      labelName="Custom message"
+      labelName="Description"
       control={control}
-      isError={!!errors?.organization?.customMessage}
+      setValue={setValue}
+      hasTitle={false}
+      isRequired={false}
       minRows={6}
       characterLimit={TEXT_LENGTH_LIMITS.ORGANIZATION_MESSAGE}
     />
@@ -113,6 +122,7 @@ const OrganizationFields = ({ control, errors, organizationType }) => (
 
 OrganizationFields.propTypes = {
   control: PropTypes.shape({}).isRequired,
+  setValue: PropTypes.func.isRequired,
   organizationType: PropTypes.string,
   errors: PropTypes.shape({
     organization: PropTypes.objectOf(

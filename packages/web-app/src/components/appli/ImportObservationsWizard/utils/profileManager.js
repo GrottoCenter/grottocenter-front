@@ -75,14 +75,17 @@ export const exportProfile = state => {
     deviceId: state.confirmedDevice ? state.confirmedDevice.id : null,
     caveId: context.caveId != null ? Number(context.caveId) : null,
     locationMode: context.locationMode || 'pointAndCave',
+    ...(context.isExistingPoint && { pointId: context.pointId }),
     pointLabel: context.pointLabel,
     latitude:
+      !context.isExistingPoint &&
       context.latitude != null &&
       context.latitude !== '' &&
       !Number.isNaN(Number(context.latitude))
         ? Number(context.latitude)
         : null,
     longitude:
+      !context.isExistingPoint &&
       context.longitude != null &&
       context.longitude !== '' &&
       !Number.isNaN(Number(context.longitude))
@@ -146,6 +149,17 @@ export const importProfile = json => {
       return entry;
     });
 
+    const isExistingPoint =
+      json.pointId != null && json.locationMode !== 'caveOnly';
+    if (
+      isExistingPoint &&
+      (!Number.isSafeInteger(json.pointId) ||
+        json.pointId <= 0 ||
+        typeof json.pointLabel !== 'string' ||
+        !json.pointLabel.trim())
+    ) {
+      return { ok: false, error: 'Invalid JSON' };
+    }
     const state = {
       encoding: json.encoding,
       headerRow: json.headerRow != null ? json.headerRow - 1 : -1, // Convert 1-based to 0-based; null = no header (-1)
@@ -160,7 +174,12 @@ export const importProfile = json => {
           : (json.confirmedDevice && json.confirmedDevice.id) || null,
       context: {
         locationMode: json.locationMode || 'pointAndCave',
-        caveId: json.caveId,
+        caveId:
+          isExistingPoint && json.locationMode === 'pointOnly'
+            ? null
+            : json.caveId,
+        isExistingPoint,
+        pointId: isExistingPoint ? json.pointId : null,
         pointLabel: json.pointLabel,
         latitude: json.latitude,
         longitude: json.longitude,

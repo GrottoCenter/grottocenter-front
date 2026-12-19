@@ -43,6 +43,8 @@ describe('ImportWizardReducer', () => {
         unknownCoordinates: true,
         caveId: null,
         caveIdLocked: false,
+        isExistingPoint: false,
+        pointId: null,
         pointLabel: '',
         authorIds: [],
         licenseId: null,

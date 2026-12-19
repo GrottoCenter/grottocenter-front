@@ -73,11 +73,17 @@ const isStep4NextDisabled = context => {
   } = context;
   if (!licenseId) return true;
   if (!authorIds || authorIds.length === 0) return true;
+  const hasPoint = Boolean(
+    pointLabel && (!context.isExistingPoint || context.pointId)
+  );
   switch (locationMode) {
     case 'pointAndCave':
-      return !pointLabel || !caveId;
+      return !hasPoint || !caveId;
     case 'pointOnly':
-      return !pointLabel || latitude == null || longitude == null;
+      return (
+        !hasPoint ||
+        (!context.isExistingPoint && (latitude == null || longitude == null))
+      );
     case 'caveOnly':
       return !caveId;
     default:

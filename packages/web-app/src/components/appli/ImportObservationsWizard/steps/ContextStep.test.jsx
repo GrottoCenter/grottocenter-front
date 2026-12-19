@@ -16,6 +16,7 @@ vi.mock('react-redux', async () => ({
 // Licenses and the language list now come from React Query, not the store —
 // the tests drive the hooks instead of seeding `licenses` / `language` slices.
 let mockLicenses = { data: null, isLoading: false };
+const mockObservationPoints = vi.fn();
 const mockLanguages = {
   data: [
     { id: 'eng', refName: 'English' },
@@ -35,6 +36,8 @@ vi.mock('../../../../hooks', () => ({
   useLicenses: () => mockLicenses,
   useLanguages: () => mockLanguages,
   useDebounce: value => value,
+  useObservationPoints: options => mockObservationPoints(options),
+  usePoint: () => ({}),
   useEntitySearch: () => ({
     inputValue: '',
     setInputValue: vi.fn(),
@@ -98,6 +101,9 @@ vi.mock('../../EntitiesForm/utils/CoordinateFormSection', () => {
 
 // ---- i18n messages used by ContextStep ----
 const messages = {
+  'ImportObservationsWizard.ContextStep.existingPoint':
+    'Select an existing point',
+  'No results': 'No results',
   'ImportObservationsWizard.ContextStep.caveLabel': 'Cave',
   'ImportObservationsWizard.ContextStep.caveId': 'Cave ID',
   'ImportObservationsWizard.ContextStep.caveIdHelper':
@@ -216,6 +222,58 @@ beforeEach(() => {
 });
 
 describe('ContextStep', () => {
+  it('selects a point in the current cave without editing its coordinates', () => {
+    mockObservationPoints.mockReturnValue({
+      data: [{ id: 8, label: 'Station', caveId: 42 }]
+    });
+    renderComponent({}, { context: { caveId: 42, isExistingPoint: true } });
+    expect(screen.queryByTestId('point-label-field')).toBeNull();
+    expect(screen.queryByTestId('coordinate-form-section')).toBeNull();
+    fireEvent.focus(screen.getByTestId('existing-point-search'));
+    fireEvent.change(screen.getByTestId('existing-point-search'), {
+      target: { value: 'Stat' }
+    });
+    expect(mockObservationPoints).toHaveBeenLastCalledWith({
+      query: 'Stat',
+      caveId: 42,
+      enabled: true
+    });
+    fireEvent.click(screen.getByRole('option', { name: 'Station (#8)' }));
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: {
+        pointId: 8,
+        pointLabel: 'Station',
+        latitude: null,
+        longitude: null
+      }
+    });
+  });
+
+  it('clears a selected point when switching to points without a cave', () => {
+    mockObservationPoints.mockReturnValue({ data: [] });
+    renderComponent(
+      {},
+      {
+        context: {
+          caveId: 42,
+          isExistingPoint: true,
+          pointId: 8,
+          pointLabel: 'Station'
+        }
+      }
+    );
+    fireEvent.click(screen.getByLabelText('Point only'));
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: expect.objectContaining({
+        caveId: null,
+        pointId: null,
+        pointLabel: ''
+      })
+    });
+  });
+
   // Requirements: 11.1
   describe('cave selection', () => {
     it('should render the cave autocomplete search', () => {

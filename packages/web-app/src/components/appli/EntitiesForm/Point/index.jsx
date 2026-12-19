@@ -12,9 +12,11 @@ import pointType from '@/types/point.type';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import CoordinateFormSection from '../utils/CoordinateFormSection';
 import InputText from '../utils/InputText';
+import MarkdownInput from '../utils/MarkdownInput';
 import {
   FormContainer,
   FormSection,
+  FormSectionLabel,
   FormActionRow
 } from '../utils/FormContainers';
 
@@ -28,6 +30,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
   const { data: cave } = useCave(values?.caveId);
   const {
     control,
+    setValue,
     handleSubmit,
     formState: { dirtyFields, errors, isSubmitting }
   } = useForm({
@@ -155,14 +158,16 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
               />
             )}
           />
-          <InputText
+          <FormSectionLabel label="Description" />
+          <MarkdownInput
             control={control}
+            setValue={setValue}
             formKey="description"
             labelName="Description"
             testId="point-description-input"
-            minRows={4}
+            hasTitle={false}
+            isRequired={false}
             maxLength={TEXT_LENGTH_LIMITS.POINT_DESCRIPTION}
-            isError={Boolean(errors.description)}
           />
         </FormSection>
         {underground === false && (

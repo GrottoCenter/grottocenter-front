@@ -40,6 +40,7 @@ export const OrganizationForm = ({ organizationValues = null, onCancel }) => {
   const {
     handleSubmit,
     control,
+    setValue,
     watch,
     formState: { errors, isSubmitting }
   } = useForm({
@@ -83,6 +84,7 @@ export const OrganizationForm = ({ organizationValues = null, onCancel }) => {
         <FormSubmissionError error={organizationError} />
         <OrganizationFields
           control={control}
+          setValue={setValue}
           errors={errors}
           organizationType={watch('organization.type')}
         />

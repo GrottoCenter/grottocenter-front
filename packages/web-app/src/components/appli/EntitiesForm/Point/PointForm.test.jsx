@@ -183,11 +183,15 @@ describe('point description', () => {
     submit();
     await waitFor(() => expect(description).toHaveFocus());
     expect(onSubmit).not.toHaveBeenCalled();
-    fireEvent.change(description, { target: { value: '  Near the lake  ' } });
+    fireEvent.change(description, {
+      target: { value: '  Near the **lake**  ' }
+    });
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(screen.getByText('lake').tagName).toBe('STRONG');
     submit();
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
-        expect.objectContaining({ description: 'Near the lake' })
+        expect.objectContaining({ description: 'Near the **lake**' })
       )
     );
   });

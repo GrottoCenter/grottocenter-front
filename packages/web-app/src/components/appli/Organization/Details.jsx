@@ -21,8 +21,8 @@ import {
   canOrganizationExplore,
   getOrganizationTypeLabelId
 } from '@/utils/organizationTypes';
+import ContributionMarkdown from '@/components/common/Contribution/ContributionMarkdown';
 import CustomMapContainer from '../../common/Maps/common/MapContainer';
-import MultilinesTypography from '../../common/MultilinesTypography';
 import OrganizationPopup from '../../common/Maps/common/Markers/Components/OrganizationPopup';
 import { GrottoFullPropTypes } from '../../../types/grotto.type';
 import linkifyOptions from '../../../helpers/linkifyOptions';
@@ -342,11 +342,10 @@ const Details = ({ organization }) => {
                 framed={false}
                 title={formatMessage({ id: 'Description' })}
                 titleVariant="h4">
-                <MultilinesTypography>
-                  <Linkify options={linkifyOptions}>
-                    {organization.customMessage}
-                  </Linkify>
-                </MultilinesTypography>
+                <ContributionMarkdown
+                  body={organization.customMessage}
+                  headingLevel={3}
+                />
               </InfoPanel>
             )}
           </Box>
