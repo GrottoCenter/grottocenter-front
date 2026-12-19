@@ -103,7 +103,7 @@ const PointDocuments = ({
             <FetchErrorState
               error={documentsQuery.error}
               isPaused={documentsQuery.isPaused}
-              messageId="points.fetchError"
+              messageId="points.documentsFetchError"
               onRetry={documentsQuery.refetch}
             />
           )}

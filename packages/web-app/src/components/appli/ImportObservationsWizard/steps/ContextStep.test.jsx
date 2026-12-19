@@ -406,7 +406,12 @@ describe('ContextStep', () => {
   it('uses the live details of an unclassified point and clears them before searching again', () => {
     renderComponent({}, { context: { pointId: 8 } });
     expect(screen.queryByTestId('existing-point-search')).toBeNull();
-    expect(screen.getByRole('link')).toHaveAttribute('href', '/ui/points/8');
+    const openPoint = screen.getByRole('link', { name: 'Open point' });
+    expect(openPoint).toHaveAttribute('href', '/ui/points/8');
+    expect(openPoint).toHaveAttribute('target', '_blank');
+    expect(screen.getByTestId('change-point')).toHaveTextContent(
+      'Change point'
+    );
     expect(screen.getByText('#8')).toHaveAttribute('dir', 'ltr');
     expect(mockDispatch).toHaveBeenCalledWith({
       type: 'SET_CONTEXT',

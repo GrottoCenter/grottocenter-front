@@ -1,3 +1,8 @@
+export const getPointAssociationUrl = association =>
+  association.type === 'entrance'
+    ? `/ui/entrances/${association.id}`
+    : `/ui/caves/${association.id}`;
+
 // DELETE this entire fallback after the coordinated deployment of
 // https://github.com/GrottoCenter/grottocenter-api/issues/1978.
 // Until then, caveId + the cave's displayable entrances reproduce the future

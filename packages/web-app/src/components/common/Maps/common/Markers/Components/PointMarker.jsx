@@ -1,6 +1,7 @@
 import L from 'leaflet';
 import { renderToString } from 'react-dom/server';
 import { MAP_PIN_PATH } from '@/components/common/Maps/common/mapPin';
+import { POINT_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
 import {
   MAP_MARKER_OUTLINE_COLOR,
   MAP_MARKER_OUTLINE_WIDTH
@@ -16,7 +17,7 @@ export const PointMarkerIcon = () => (
     aria-hidden="true">
     <path
       d={MAP_PIN_PATH}
-      fill="#7b1fa2"
+      fill={POINT_MARKER_COLOR}
       stroke={MAP_MARKER_OUTLINE_COLOR}
       strokeWidth={MAP_MARKER_OUTLINE_WIDTH}
       vectorEffect="non-scaling-stroke"

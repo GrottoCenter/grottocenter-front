@@ -225,7 +225,7 @@ describe('Point management', () => {
     });
   });
 
-  it('keeps the surface point visible and fits the public network entrances once they load', () => {
+  it('waits for the cave before showing the surface point and public entrances', () => {
     let releaseCave;
     const caveReady = new Cypress.Promise(resolve => {
       releaseCave = resolve;
@@ -247,7 +247,11 @@ describe('Point management', () => {
       )
     ).as('network');
     visit('/points/6');
-    cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.get('[data-testid="point-location"] [role="progressbar"]').should(
+      'exist'
+    );
+    cy.get('[data-testid="point-map"]').should('not.exist');
+    cy.get('[aria-label="Copy coordinates"]').should('not.exist');
     cy.then(releaseCave);
     cy.wait('@network');
 
@@ -529,6 +533,27 @@ describe('Point management', () => {
     );
     cy.get('[data-testid="point-map"]').should('not.exist');
     cy.get('a[href="/ui/caves/11"]').should('not.exist');
+  });
+
+  it('hides a surface point at a protected entrance unless the viewer is an administrator', () => {
+    cy.intercept('GET', '**/api/v1/points/6', {
+      body: { ...surfacePoint, caveId: 11 }
+    });
+    cy.intercept('GET', '**/api/v1/caves/11', {
+      body: { ...cave, entrances: [{ id: 101, isSensitive: true }] }
+    });
+    visit('/points/6');
+    cy.get('[data-testid="point-location"]').should(
+      'contain',
+      'Sensitive location'
+    );
+    cy.get('[data-testid="point-map"]').should('not.exist');
+    cy.get('[aria-label="Copy coordinates"]').should('not.exist');
+    cy.contains('a', 'Open map').should('not.exist');
+    cy.loginAs({ groups: ['Administrator'] });
+    visit('/points/6');
+    cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
+    cy.get('[aria-label="Copy coordinates"]').should('be.visible');
   });
 
   it('reuses the protected location lock and exposes a map only to administrators', () => {

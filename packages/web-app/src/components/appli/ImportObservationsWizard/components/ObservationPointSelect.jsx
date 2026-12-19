@@ -9,6 +9,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import AddIcon from '@mui/icons-material/Add';
 import { SET_CONTEXT } from '@/actions/Observations/importWizard';
+import AppLink from '@/components/common/AppLink';
 import EntityAutocompleteInput from '@/components/common/AutoCompleteSearch/EntityAutocompleteInput';
 import EntityId, { EntityNameWithId } from '@/components/common/EntityId';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
@@ -151,7 +152,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
           {isValid && describe(point)}
           {!isValid &&
             (detail.isLoading ? (
-              formatMessage({ id: 'Loading...' })
+              formatMessage({ id: 'Loading ...' })
             ) : (
               <Alert
                 severity="error"
@@ -181,18 +182,20 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
               data-testid="change-point"
               onClick={() => select(null)}>
               {formatMessage({
-                id: 'ImportObservationsWizard.DeviceSensorsStep.changeDevice'
+                id: 'ImportObservationsWizard.ContextStep.changePoint'
               })}
             </Button>
             {isValid && (
               <Button
                 size="small"
                 variant="text"
-                href={`/ui/points/${pointId}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                component={AppLink}
+                to={`/ui/points/${pointId}`}
+                openInNewTabDesktop
                 endIcon={<OpenInNewIcon />}>
-                {formatMessage({ id: 'authorDuplicates.openProfile' })}
+                {formatMessage({
+                  id: 'ImportObservationsWizard.ContextStep.openPoint'
+                })}
               </Button>
             )}
           </Box>
@@ -300,7 +303,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
           }
         }}
         loading={loading}
-        loadingText={formatMessage({ id: 'Loading...' })}
+        loadingText={formatMessage({ id: 'Loading ...' })}
         noOptionsText={formatMessage({
           id: results.isError ? 'points.fetchError' : 'No results'
         })}

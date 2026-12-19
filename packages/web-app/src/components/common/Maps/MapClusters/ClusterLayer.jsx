@@ -3,7 +3,10 @@ import PropTypes from 'prop-types';
 import { useMap, useMapEvent } from 'react-leaflet';
 import L from 'leaflet';
 import { GlobalStyles } from '@mui/material';
-import { ORGANIZATION_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
+import {
+  ORGANIZATION_MARKER_COLOR,
+  POINT_MARKER_COLOR
+} from '@/components/common/Maps/common/mapMarkerColors';
 import {
   MAP_MARKER_OUTLINE_COLOR,
   MAP_MARKER_OUTLINE_WIDTH,
@@ -52,7 +55,7 @@ export const ClusterGlobalCss = (
         transition: transform 120ms ease-out, filter 120ms ease-out;
       }
       .cluster-bubble[data-type="point"] {
-        background: #7b1fa2;
+        background: ${POINT_MARKER_COLOR};
         border: ${CSS_MARKER_OUTLINE_WIDTH}px solid ${MAP_MARKER_OUTLINE_COLOR};
         border-radius: 50% 50% 50% 0;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);

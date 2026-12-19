@@ -150,8 +150,6 @@ const Properties = ({
           latitude={latitude}
           longitude={longitude}
           precision={entrance.precision}
-          entityType="entrance"
-          entityId={id}
         />
       )}
       {hasLocationDetails && (

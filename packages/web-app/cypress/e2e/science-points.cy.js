@@ -173,6 +173,20 @@ describe('Associated points in Science', () => {
     cy.get('[data-testid="science-points"]').should('be.visible');
   });
 
+  it('returns to the single entrance when cancelling a bookmarked creation URL', () => {
+    cy.intercept('GET', '**/api/v1/caves/11', {
+      body: makeEntrance(false).cave
+    });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
+      replyPage(req, [])
+    );
+    visit('/entity/add/point?caveId=11');
+    cy.get('[data-testid="point-form"]').contains('button', 'Cancel').click();
+    cy.location('pathname').should('eq', '/ui/entrances/101');
+    cy.location('search').should('eq', '?tab=science');
+    cy.get('[data-testid="science-points"]').should('be.visible');
+  });
+
   it('associates a free point with the whole network from a member entrance', () => {
     const station = {
       id: 8,

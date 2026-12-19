@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -769,6 +770,36 @@ it('lets a signed-in user confirm one point by ID on a pending document', async 
     { pointId: 9, documents: [data] },
     expect.objectContaining({ onSuccess: expect.any(Function) })
   );
+});
+
+it('shows a rejected point link inside the dialog and clears it on dismissal', async () => {
+  const user = userEvent.setup();
+  useDocument.mockReturnValue({
+    data: { ...document, point: null },
+    isPending: false
+  });
+  const useRejectedLink = () => {
+    const [error, setError] = useState(null);
+    return {
+      mutate: () => setError({ status: 409, message: 'Point already linked' }),
+      isPending: false,
+      error,
+      reset: () => setError(null)
+    };
+  };
+  useLinkDocumentsToPoint.mockImplementation(useRejectedLink);
+  renderPage();
+  expect(useLinkDocumentsToPoint).toHaveBeenCalledWith({
+    errorPresentation: 'inline'
+  });
+  await user.click(screen.getByTestId('associate-point-button'));
+  await user.click(screen.getByRole('button', { name: 'Select Station #8' }));
+  await user.click(screen.getByTestId('confirm-point-association'));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('alert')).toHaveTextContent('Point already linked');
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Select Station #9' }));
+  expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
 });
 
 it('discards the selected point when switching searches or cancelling', async () => {

@@ -9,7 +9,10 @@ import {
 } from 'react-router-dom';
 
 import PointForm from '@/components/appli/EntitiesForm/Point';
-import { getPointAssociation } from '@/components/appli/Point/association';
+import {
+  getPointAssociation,
+  getPointAssociationUrl
+} from '@/components/appli/Point/association';
 import CustomIcon from '@/components/common/CustomIcon';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
@@ -46,6 +49,9 @@ const PointEdit = ({ isNew = false }) => {
   // Display the public entrance or network name, but keep the cave ID for POST.
   const cave = caveQuery.data;
   const association = fromScience && getPointAssociation({ caveId }, cave);
+  const cancelTarget = association
+    ? `${getPointAssociationUrl(association)}?tab=science`
+    : target;
   const lockedCave = association
     ? { id: caveId, name: association.name || `#${association.id}` }
     : undefined;
@@ -79,7 +85,7 @@ const PointEdit = ({ isNew = false }) => {
           values={isNew ? undefined : query.data}
           error={mutation.error}
           onSubmit={handleSubmit}
-          onCancel={() => navigate(fromScience ? -1 : target)}
+          onCancel={() => navigate(cancelTarget, { replace: true })}
         />
       )}
       {!canShowForm && !hasFetchError && <CircularProgress />}

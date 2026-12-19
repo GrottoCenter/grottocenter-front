@@ -81,14 +81,16 @@ const usePointLocation = point => {
   const hasLocationSource = Boolean(
     point.entrance?.id || point.network?.id || legacyCaveId
   );
-  if (usesAssociatedLocation && hasLocationSource) {
+  // Even a surface point's own coordinates can reveal a protected entrance.
+  // Wait for the visibility check before exposing any location or map link.
+  if (hasLocationSource) {
     if (locationQuery.error || locationQuery.isPaused) {
       return { association, failedQuery: locationQuery };
     }
     if (locationQuery.isPending) return { association, isPending: true };
   }
 
-  const isSensitive = usesAssociatedLocation && undergroundLocation.isSensitive;
+  const { isSensitive } = undergroundLocation;
   if (isSensitive && !permissions.isAdmin)
     return { association, isProtected: true };
 

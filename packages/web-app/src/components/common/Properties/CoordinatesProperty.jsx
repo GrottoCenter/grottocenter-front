@@ -9,9 +9,7 @@ const CoordinatesProperty = ({
   latitude,
   longitude,
   precision,
-  loading = false,
-  entityType = null,
-  entityId = null
+  loading = false
 }) => {
   const { formatMessage } = useIntl();
   const [preferredCRS] = useCoordinatePreference();
@@ -28,8 +26,6 @@ const CoordinatesProperty = ({
           longitude={longitude}
           precision={precision}
           showMapLinks
-          entityType={entityType}
-          entityId={entityId}
         />
       }
       icon={<CustomIcon type="coordinates" />}
@@ -41,9 +37,7 @@ CoordinatesProperty.propTypes = {
   latitude: PropTypes.number,
   longitude: PropTypes.number,
   precision: PropTypes.number,
-  loading: PropTypes.bool,
-  entityType: PropTypes.string,
-  entityId: PropTypes.number
+  loading: PropTypes.bool
 };
 
 export default CoordinatesProperty;

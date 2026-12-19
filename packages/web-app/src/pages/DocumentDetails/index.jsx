@@ -215,7 +215,9 @@ const Document = ({
   const unlinkEntranceMutation = useUnlinkDocumentToEntrance();
   const unlinkMassifMutation = useUnlinkDocumentToMassif();
   const unlinkPointMutation = useUnlinkDocumentFromPoint();
-  const linkPointMutation = useLinkDocumentsToPoint();
+  const linkPointMutation = useLinkDocumentsToPoint({
+    errorPresentation: 'inline'
+  });
   const [associationSearch, setAssociationSearch] = useState(null);
   const { data: languages = [] } = useLanguages();
   const { locale } = useSelector(state => state.intl);
@@ -1131,6 +1133,8 @@ const Document = ({
                             name: documentData.title
                           }}
                           isPending={linkPointMutation.isPending}
+                          error={linkPointMutation.error}
+                          onDismiss={linkPointMutation.reset}
                           onSubmit={pointId =>
                             linkPointMutation.mutate(
                               { pointId, documents: [documentData] },

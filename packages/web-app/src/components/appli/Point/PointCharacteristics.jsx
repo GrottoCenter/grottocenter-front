@@ -13,6 +13,7 @@ import InfoPanel, {
 import Property from '@/components/common/Properties/Property';
 import { useAnchorScroll, usePointPositions } from '@/hooks';
 import pointType from '@/types/point.type';
+import { getPointAssociationUrl } from './association';
 
 const DESCRIPTION_ANCHOR = 'description';
 
@@ -40,11 +41,7 @@ const PointCharacteristics = ({ point, association, showMap }) => {
         id: association.type === 'entrance' ? 'Entrance' : 'Network'
       })}
       value={association.name ?? String(association.id)}
-      url={
-        association.type === 'entrance'
-          ? `/ui/entrances/${association.id}`
-          : `/ui/caves/${association.id}`
-      }
+      url={getPointAssociationUrl(association)}
       icon={<CustomIcon type={association.type} />}
     />
   );
