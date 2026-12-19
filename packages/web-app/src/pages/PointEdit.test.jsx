@@ -7,7 +7,7 @@ import {
   Routes
 } from 'react-router-dom';
 import { apiGet } from '@/api/client';
-import { pointKeys } from '@/api/queryKeys';
+import { pointKeys, referenceKeys } from '@/api/queryKeys';
 import {
   renderWithProviders,
   createTestQueryClient
@@ -28,6 +28,13 @@ vi.mock('@/utils/installedApp', async importOriginal => ({
   hasPreviousAppPage: vi.fn()
 }));
 
+const createPointFormQueryClient = () => {
+  const queryClient = createTestQueryClient();
+  // Surface forms load the projection list independently of the point.
+  queryClient.setQueryData(referenceKeys.projections(), []);
+  return queryClient;
+};
+
 it.each([
   ['/ui/points/8/edit', 'POP', '/ui/entrances/101'],
   ['/ui/entity/add/point', 'POP', '/ui/entrances/101'],
@@ -35,12 +42,14 @@ it.each([
   ['/ui/entity/add/point', 'REPLACE', '/ui/points']
 ])('cancels %s with %s to %s', async (path, action, destination) => {
   const hasPrevious = action === 'POP';
-  const queryClient = createTestQueryClient();
-  queryClient.setQueryData(pointKeys.detail(8), {
-    id: 8,
-    label: 'Station',
-    underground: true
-  });
+  const queryClient = createPointFormQueryClient();
+  if (path === '/ui/points/8/edit') {
+    queryClient.setQueryData(pointKeys.detail(8), {
+      id: 8,
+      label: 'Station',
+      underground: true
+    });
+  }
   const router = createMemoryRouter(
     [
       { path: '/ui/points/:pointId/edit', element: <PointEdit /> },
@@ -64,7 +73,7 @@ const renderCreation = (search = '') =>
     <MemoryRouter initialEntries={[`/ui/entity/add/point${search}`]}>
       <PointEdit isNew />
     </MemoryRouter>,
-    { messages }
+    { messages, queryClient: createPointFormQueryClient() }
   );
 
 it('keeps the location editable when creating from the points catalogue', () => {
