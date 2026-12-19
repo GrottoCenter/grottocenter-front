@@ -18,6 +18,7 @@ import FetchErrorState from '@/components/common/FetchErrorState';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
 import { useCave, usePoint, useCreatePoint, useUpdatePoint } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
+import { hasPreviousAppPage } from '@/utils/installedApp';
 
 const PointEdit = ({ isNew = false }) => {
   const { pointId } = useParams();
@@ -49,9 +50,17 @@ const PointEdit = ({ isNew = false }) => {
   // Display the public entrance or network name, but keep the cave ID for POST.
   const cave = caveQuery.data;
   const association = fromScience && getPointAssociation({ caveId }, cave);
-  const cancelTarget = association
-    ? `${getPointAssociationUrl(association)}?tab=science`
-    : target;
+  const handleCancel = () => {
+    // A network point may have been opened from any of its entrances.
+    if (hasPreviousAppPage(window)) {
+      navigate(-1);
+      return;
+    }
+    const fallback = association
+      ? `${getPointAssociationUrl(association)}?tab=science`
+      : target;
+    navigate(fallback, { replace: true });
+  };
   const lockedCave = association
     ? { id: caveId, name: association.name || `#${association.id}` }
     : undefined;
@@ -85,7 +94,7 @@ const PointEdit = ({ isNew = false }) => {
           values={isNew ? undefined : query.data}
           error={mutation.error}
           onSubmit={handleSubmit}
-          onCancel={() => navigate(cancelTarget, { replace: true })}
+          onCancel={handleCancel}
         />
       )}
       {!canShowForm && !hasFetchError && <CircularProgress />}

@@ -158,19 +158,26 @@ describe('Associated points in Science', () => {
     cy.location('pathname').should('eq', '/ui/points/8');
   });
 
-  it('returns to the network Science tab after cancelling point creation', () => {
-    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
-      replyPage(req, [])
-    );
-    visit('/caves/11?tab=science');
-    cy.get('[data-testid="science-points"]').contains('button', 'New').click();
-    cy.get('[data-testid="point-form"] input[role="combobox"]')
-      .should('be.disabled')
-      .and('have.value', 'Test network');
-    cy.contains('button', 'Cancel').click();
-    cy.location('pathname').should('eq', '/ui/caves/11');
-    cy.location('search').should('eq', '?tab=science');
-    cy.get('[data-testid="science-points"]').should('be.visible');
+  ['/caves/11', '/entrances/101'].forEach(path => {
+    it(`returns to the Science tab on ${path} after cancelling network point creation`, () => {
+      cy.intercept('GET', '**/api/v1/entrances/101', {
+        body: makeEntrance(true)
+      });
+      cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
+        replyPage(req, [])
+      );
+      visit(`${path}?tab=science`);
+      cy.get('[data-testid="science-points"]')
+        .contains('button', 'New')
+        .click();
+      cy.get('[data-testid="point-form"] input[role="combobox"]')
+        .should('be.disabled')
+        .and('have.value', 'Test network');
+      cy.contains('button', 'Cancel').click();
+      cy.location('pathname').should('eq', `/ui${path}`);
+      cy.location('search').should('eq', '?tab=science');
+      cy.get('[data-testid="science-points"]').should('be.visible');
+    });
   });
 
   it('returns to the single entrance when cancelling a bookmarked creation URL', () => {
