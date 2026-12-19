@@ -26,7 +26,7 @@ const makeEntrance = isNetwork => ({
   massifs: []
 });
 
-const visit = (path, { isMobile = false } = {}) =>
+const visit = (path, { isMobile = false } = {}) => {
   cy.visit(path, {
     onBeforeLoad: win => {
       win.localStorage.setItem('selectedLanguage', 'en');
@@ -40,6 +40,9 @@ const visit = (path, { isMobile = false } = {}) =>
       }
     }
   });
+  // Wait for the lazy-loaded page before timing requests from the Science tab.
+  cy.get('h1', { timeout: 30000 }).should('be.visible');
+};
 
 const replyPage = (req, points) => {
   const page = Number(req.query.page);
@@ -81,7 +84,6 @@ describe('Associated points in Science', () => {
         replyPage(req, points);
       }).as('associatedPoints');
       visit(path);
-      cy.get('h1').should('be.visible');
       cy.get('@associatedPoints.all').should('have.length', 0);
       cy.contains('[role="tab"]', 'Science').click();
       cy.wait('@associatedPoints');
@@ -119,6 +121,124 @@ describe('Associated points in Science', () => {
         cy.contains('td', /^Station 1$/).should('not.exist');
       });
     });
+  });
+
+  it('creates a point on the cave of a standalone entrance with a locked location', () => {
+    cy.intercept('GET', '**/api/v1/caves/11', {
+      body: makeEntrance(false).cave
+    });
+    const point = {
+      id: 8,
+      label: 'New station',
+      underground: true,
+      caveId: 11
+    };
+    cy.intercept('GET', '**/api/v1/points/8', { body: point });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
+      expect(req.query.caveId).to.eq('11');
+      replyPage(req, []);
+    }).as('points');
+    cy.intercept('POST', '**/api/v1/points', { body: point }).as('createPoint');
+    visit('/entrances/101?tab=science');
+    cy.wait('@points');
+    cy.get('[data-testid="science-points"]').contains('button', 'New').click();
+    cy.location('pathname').should('eq', '/ui/entity/add/point');
+    cy.location('search').should('eq', '?caveId=11');
+    cy.get('[data-testid="point-form"] input[role="combobox"]')
+      .should('be.disabled')
+      .and('have.value', 'First entrance');
+    cy.get('[data-testid="point-label"] input').type('New station');
+    cy.get('[data-testid="point-underground"]').check();
+    cy.get('[data-testid="point-submit"]').click();
+    cy.wait('@createPoint').its('request.body').should('deep.equal', {
+      label: 'New station',
+      underground: true,
+      caveId: 11
+    });
+    cy.location('pathname').should('eq', '/ui/points/8');
+  });
+
+  it('returns to the network Science tab after cancelling point creation', () => {
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
+      replyPage(req, [])
+    );
+    visit('/caves/11?tab=science');
+    cy.get('[data-testid="science-points"]').contains('button', 'New').click();
+    cy.get('[data-testid="point-form"] input[role="combobox"]')
+      .should('be.disabled')
+      .and('have.value', 'Test network');
+    cy.contains('button', 'Cancel').click();
+    cy.location('pathname').should('eq', '/ui/caves/11');
+    cy.location('search').should('eq', '?tab=science');
+    cy.get('[data-testid="science-points"]').should('be.visible');
+  });
+
+  it('associates a free point with the whole network from a member entrance', () => {
+    const station = {
+      id: 8,
+      label: 'Station',
+      caveId: null,
+      underground: false
+    };
+    cy.intercept('GET', '**/api/v1/entrances/101', {
+      body: makeEntrance(true)
+    });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
+      const points = [station, { ...station, id: 9, caveId: 99 }];
+      replyPage(
+        req,
+        req.query.caveId
+          ? points.filter(point => String(point.caveId) === req.query.caveId)
+          : points
+      );
+    }).as('points');
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points/8' }, req =>
+      req.reply(station)
+    );
+    cy.intercept({ method: 'PATCH', pathname: '/api/v1/points/8' }, req => {
+      station.caveId = req.body.caveId;
+      req.reply(station);
+    }).as('associatePoint');
+    visit('/entrances/101?tab=science');
+    cy.wait('@points');
+    cy.get('[data-testid="associate-point-button"]').click();
+    cy.get('[data-result-id="9"]')
+      .should('contain.text', 'Already linked')
+      .find('button')
+      .should('not.exist');
+    cy.get('[data-result-id="8"]').contains('button', 'Select').click();
+    cy.get('[data-testid="confirm-point-association"]')
+      .closest('[role="dialog"]')
+      .should('contain.text', 'Test network #11')
+      .and('contain.text', 'Station #8');
+    cy.get('[data-testid="confirm-point-association"]').click();
+    cy.wait('@associatePoint')
+      .its('request.body')
+      .should('deep.equal', { caveId: 11 });
+    cy.get('[data-testid="points-search"]').should('not.exist');
+    cy.get('[data-testid="science-points"]')
+      .contains('Station')
+      .should('be.visible');
+  });
+
+  it('prevents moving a point linked elsewhere after the network search opened', () => {
+    cy.viewport('iphone-x');
+    const point = { id: 8, label: 'Station', caveId: null, underground: false };
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
+      replyPage(req, req.query.caveId ? [] : [point])
+    ).as('points');
+    cy.intercept('GET', '**/api/v1/points/8', {
+      body: { ...point, caveId: 99 }
+    });
+    cy.intercept('PATCH', '**/api/v1/points/*', { statusCode: 409 }).as('move');
+    visit('/caves/11?tab=science', { isMobile: true });
+    cy.wait('@points');
+    cy.get('[data-testid="associate-point-button"]').click();
+    cy.get('[data-result-id="8"]').contains('button', 'Select').click();
+    cy.get('[data-testid="confirm-point-association"]').click();
+    cy.contains('This point is no longer available.').should('be.visible');
+    cy.get('[data-testid="confirm-point-association"]').should('be.disabled');
+    cy.get('@move.all').should('have.length', 0);
   });
 
   it('labels the network collection explicitly on an entrance belonging to that network', () => {

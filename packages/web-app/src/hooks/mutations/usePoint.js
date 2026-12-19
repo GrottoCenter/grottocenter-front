@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { apiPost, apiPatch, apiDelete } from '@/api/client';
+import { apiGet, apiPost, apiPatch, apiDelete } from '@/api/client';
 import associateAll from '@/api/associateAll';
 import { documentKeys, pointKeys } from '@/api/queryKeys';
 import {
@@ -15,6 +15,7 @@ import {
   completeEntityRestoration
 } from '@/utils/entityDeletionCache';
 import { invalidateAll } from '@/utils/mapTileCache';
+import { isDetachedPoint } from '@/utils/points';
 
 const usePointMutation = mutationFn => {
   const queryClient = useQueryClient();
@@ -34,6 +35,22 @@ export const useCreatePoint = () =>
 
 export const useUpdatePoint = () =>
   usePointMutation(({ id, ...body }) => apiPatch(pointUrl(id), body));
+
+export const useAssociatePointWithCave = () => {
+  const queryClient = useQueryClient();
+  return usePointMutation(async ({ pointId, caveId }) => {
+    // PATCH can move a point. Recheck the live record, bypassing cached search
+    // results, until the API supports a conditional association.
+    const point = await apiGet(pointUrl(pointId));
+    if (point.id !== pointId || !isDetachedPoint(point)) {
+      await queryClient.invalidateQueries({ queryKey: pointKeys.all });
+      throw Object.assign(new Error('Point unavailable'), {
+        code: 'points.linkUnavailable'
+      });
+    }
+    return apiPatch(pointUrl(pointId), { caveId });
+  });
+};
 
 const invalidatePointLists = queryClient =>
   queryClient.invalidateQueries({

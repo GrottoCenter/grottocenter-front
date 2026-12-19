@@ -16,6 +16,7 @@ import {
 import SendIcon from '@mui/icons-material/Send';
 import DownloadIcon from '@mui/icons-material/Download';
 
+import EntityId, { EntityNameWithId } from '@/components/common/EntityId';
 import { submitObservationsImport } from '../../../../actions/Observations/importWizard';
 import { exportProfile, deriveProfileFileName } from '../utils/profileManager';
 
@@ -157,11 +158,13 @@ const SubmitStep = () => {
               })}
             </Typography>
             <Typography variant="body2" data-testid="summary-cave-id">
-              {caveId != null
-                ? caveId
-                : formatMessage({
-                    id: 'ImportObservationsWizard.SubmitStep.notSet'
-                  })}
+              {caveId != null ? (
+                <EntityId id={caveId} />
+              ) : (
+                formatMessage({
+                  id: 'ImportObservationsWizard.SubmitStep.notSet'
+                })
+              )}
             </Typography>
           </Box>
 
@@ -181,14 +184,16 @@ const SubmitStep = () => {
               variant="body2"
               sx={{ overflowWrap: 'anywhere' }}
               data-testid="summary-point-label">
-              {existing && `#${context.pointId} · `}
-              {created &&
-                submission.pointId != null &&
-                `#${submission.pointId} · `}
-              {point?.label ||
+              {(creating || existing) && point?.label ? (
+                <EntityNameWithId
+                  name={point.label}
+                  id={existing ? context.pointId : submission.pointId}
+                />
+              ) : (
                 formatMessage({
                   id: 'ImportObservationsWizard.SubmitStep.notSet'
-                })}
+                })
+              )}
             </Typography>
           </Box>
 

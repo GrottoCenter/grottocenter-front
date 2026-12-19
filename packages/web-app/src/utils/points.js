@@ -9,6 +9,13 @@ export const isSurfaceMapPoint = point =>
   !point.isDeleted &&
   hasGeographicCoordinates(point.longitude, point.latitude);
 
+// Missing association data is not proof that a point is free to attach.
+export const isDetachedPoint = point =>
+  !point.isDeleted &&
+  point.caveId === null &&
+  !point.entrance &&
+  !point.network;
+
 // Compact map records are [longitude, latitude, underground]. Legacy records
 // without explicit classification must not become surface points implicitly.
 export const selectSurfacePointCoordinates = coordinates =>

@@ -10,6 +10,7 @@ import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import AddIcon from '@mui/icons-material/Add';
 import { SET_CONTEXT } from '@/actions/Observations/importWizard';
 import EntityAutocompleteInput from '@/components/common/AutoCompleteSearch/EntityAutocompleteInput';
+import EntityId, { EntityNameWithId } from '@/components/common/EntityId';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { useCave, useDebounce, usePointSuggestions, usePoint } from '@/hooks';
@@ -102,23 +103,11 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
   };
 
   const describe = item => {
+    const association = item.network ?? item.entrance;
     const name =
-      item.network?.name ||
-      item.entrance?.name ||
-      caveName ||
-      cave?.name ||
-      cave?.entrances?.[0]?.name;
-    const fallback =
-      item.caveId != null &&
-      `${formatMessage({
-        id: 'ImportObservationsWizard.ContextStep.caveLabel'
-      })} #${item.caveId}`;
-    const context = [
-      formatMessage({ id: pointTypeLabel(item) }),
-      name || fallback,
-      item.city,
-      item.countryName
-    ].filter(Boolean);
+      association?.name || caveName || cave?.name || cave?.entrances?.[0]?.name;
+    const locationId = association?.name ? association.id : item.caveId;
+    const region = [item.city, item.countryName].filter(Boolean).join(' · ');
     return (
       <Box sx={{ minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}>
         <Box
@@ -131,16 +120,25 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
           <Typography variant="subtitle2" component="span">
             {item.label}
           </Typography>
-          <Typography
-            variant="body2"
-            component="span"
-            color="text.secondary"
-            sx={{ whiteSpace: 'nowrap' }}>
-            #{item.id}
-          </Typography>
+          <EntityId id={item.id} label={item.label} />
         </Box>
         <Typography variant="body2" color="text.secondary">
-          {context.join(' · ')}
+          {formatMessage({ id: pointTypeLabel(item) })}
+          {(name || locationId != null) && (
+            <>
+              {' · '}
+              <EntityNameWithId
+                name={
+                  name ||
+                  formatMessage({
+                    id: 'ImportObservationsWizard.ContextStep.caveLabel'
+                  })
+                }
+                id={locationId}
+              />
+            </>
+          )}
+          {region && ` · ${region}`}
         </Typography>
       </Box>
     );
@@ -162,7 +160,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
                     {formatMessage({ id: 'Retry' })}
                   </Button>
                 }>
-                #{pointId} ·{' '}
+                <EntityId id={pointId} /> ·{' '}
                 {formatMessage({
                   id: 'ImportObservationsWizard.pointMismatch'
                 })}

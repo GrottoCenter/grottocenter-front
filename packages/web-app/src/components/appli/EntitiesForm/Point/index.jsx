@@ -1,12 +1,20 @@
 import PropTypes from 'prop-types';
 import { useForm } from 'react-hook-form';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
+import idNameType from '@/types/idName.type';
 import pointType from '@/types/point.type';
 import { FormContainer, FormActionRow } from '../utils/FormContainers';
 import PointFields from './PointFields';
 import { pointDraft, pointFormValues, pointPayload } from './pointValues';
 
-const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
+const PointForm = ({
+  values,
+  lockedCave,
+  isNew,
+  onSubmit,
+  onCancel,
+  error
+}) => {
   const {
     control,
     setValue,
@@ -17,6 +25,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
     reValidateMode: 'onChange',
     defaultValues: {
       ...pointFormValues(values),
+      ...(lockedCave && { cave: lockedCave }),
       underground: values?.underground ?? false
     }
   });
@@ -27,7 +36,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
     // send one explicit null to detach. Keep coordinate handling separate.
     // Update PointForm.test.jsx and points.cy.js payloads, including clears.
     const body = pointPayload(
-      pointDraft(data),
+      pointDraft(lockedCave ? { ...data, cave: lockedCave } : data),
       Boolean(dirtyFields.description)
     );
     // Hidden underground coordinates are never requested or sent. In PATCH,
@@ -50,10 +59,12 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
           control={control}
           setValue={setValue}
           initialCaveId={values?.caveId}
+          caveIdLocked={Boolean(lockedCave)}
         />
         <FormActionRow
           isNew={isNew}
           isSubmitting={isSubmitting}
+          isCancelDisabled={isSubmitting}
           onCancel={onCancel}
           submitTestId="point-submit"
         />
@@ -64,6 +75,7 @@ const PointForm = ({ values, isNew, onSubmit, onCancel, error }) => {
 
 PointForm.propTypes = {
   values: pointType,
+  lockedCave: idNameType,
   isNew: PropTypes.bool.isRequired,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import {
   useDocument,
+  useLinkDocumentsToPoint,
   usePermissions,
   useRestoreDocument,
   useUnlinkDocumentToEntrance,
@@ -25,6 +26,21 @@ vi.mock('@/hooks', () => ({
   useDeleteDocument: () => ({ mutate: vi.fn() }),
   useRestoreDocument: vi.fn(),
   useLinkDocumentToEntrances: () => ({ mutateAsync: vi.fn() }),
+  useLinkDocumentsToPoint: vi.fn(),
+  useMeasuredHeight: () => [null, 0],
+  usePoints: () => ({
+    data: {
+      points: [
+        { id: 8, label: 'Station', underground: true },
+        { id: 9, label: 'Station', underground: false },
+        { id: 10, label: 'Station', isDeleted: true }
+      ],
+      total: 3
+    },
+    isFetching: false,
+    isPaused: false,
+    refetch: vi.fn()
+  }),
   useUnlinkDocumentToEntrance: vi.fn(),
   useUnlinkDocumentToMassif: vi.fn(),
   useUnlinkDocumentFromPoint: vi.fn(),
@@ -107,6 +123,10 @@ beforeEach(() => {
   });
   usePermissions.mockReturnValue({ isAuth: true, isModerator: true });
   useRestoreDocument.mockReturnValue({ mutate: vi.fn() });
+  useLinkDocumentsToPoint.mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false
+  });
   useUnlinkDocumentToEntrance.mockReturnValue({
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false
@@ -718,6 +738,85 @@ it.each([null, undefined])(
     ).not.toBeInTheDocument();
   }
 );
+
+it('lets a signed-in user confirm one point by ID on a pending document', async () => {
+  const user = userEvent.setup();
+  const data = { ...document, isValidated: false, point: null };
+  useDocument.mockReturnValue({ data, isPending: false });
+  usePermissions.mockReturnValue({ isAuth: true, isModerator: false });
+  renderPage();
+  await user.click(
+    screen.getByRole('button', { name: /Associate to a point/ })
+  );
+  expect(
+    screen.getAllByRole('button', { name: /Select Station/ })
+  ).toHaveLength(2);
+  const select = screen.getByRole('button', { name: 'Select Station #9' });
+  const cells = within(select.closest('tr')).getAllByRole('cell');
+  expect(cells[0]).toContainElement(select);
+  expect(cells[1]).toHaveTextContent('9');
+  await user.click(select);
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText('Document')).toBeVisible();
+  expect(within(dialog).getByText('Point')).toBeVisible();
+  expect(dialog).toHaveTextContent('#123');
+  expect(dialog).toHaveTextContent(data.title);
+  expect(dialog).toHaveTextContent('Station #9');
+  const { mutate } = useLinkDocumentsToPoint();
+  expect(mutate).not.toHaveBeenCalled();
+  await user.click(screen.getByTestId('confirm-point-association'));
+  expect(mutate).toHaveBeenCalledWith(
+    { pointId: 9, documents: [data] },
+    expect.objectContaining({ onSuccess: expect.any(Function) })
+  );
+});
+
+it('discards the selected point when switching searches or cancelling', async () => {
+  const user = userEvent.setup();
+  useDocument.mockReturnValue({
+    data: { ...document, point: null },
+    isPending: false
+  });
+  renderPage();
+  await user.click(screen.getByTestId('associate-point-button'));
+  const search = within(screen.getByTestId('points-search')).getByRole(
+    'textbox'
+  );
+  await user.type(search, 'Station');
+  await user.click(screen.getByRole('button', { name: 'Select Station #8' }));
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+  );
+  expect(search).toHaveValue('Station');
+  await user.click(screen.getByTestId('associate-entrances-button'));
+  expect(screen.queryByTestId('confirm-point-association')).toBeNull();
+  await user.click(screen.getByTestId('associate-point-button'));
+  expect(
+    within(screen.getByTestId('points-search')).getByRole('textbox')
+  ).toHaveValue('');
+  await user.click(screen.getByTestId('associate-point-button'));
+  expect(screen.queryByTestId('points-search')).toBeNull();
+  expect(useLinkDocumentsToPoint().mutate).not.toHaveBeenCalled();
+});
+
+it.each(['anonymous', 'deleted', 'preview', 'hidden actions'])(
+  'hides point association for %s',
+  mode => {
+    if (mode === 'anonymous') usePermissions.mockReturnValue({ isAuth: false });
+    useDocument.mockReturnValue({
+      data: { ...document, point: null, isDeleted: mode === 'deleted' },
+      isPending: false
+    });
+    renderPage(mode === 'hidden actions', mode === 'preview');
+    expect(screen.queryByTestId('associate-point-button')).toBeNull();
+  }
+);
+
+it('requires unlinking the current point before choosing another one', () => {
+  renderPage();
+  expect(screen.queryByTestId('associate-point-button')).toBeNull();
+  expect(screen.getByTestId('associate-entrances-button')).toBeEnabled();
+});
 
 it('offers unlink actions for massifs, entrances and points, but not caves', () => {
   renderPage();

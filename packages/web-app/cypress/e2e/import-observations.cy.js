@@ -289,6 +289,10 @@ describe('Import Observations Wizard', () => {
       cy.get('[data-testid="submit-button"]').click();
       cy.wait('@submitImport');
       cy.get('[data-testid="submit-button"]').should('not.exist');
+      cy.get('[data-testid="summary-point-label"]').should(
+        'contain.text',
+        'Salle du Chaos - T1 #8'
+      );
       cy.get('[data-testid="export-profile-button"]').click();
       const downloadsFolder = Cypress.config('downloadsFolder');
       cy.readFile(
@@ -506,7 +510,7 @@ describe('Import Observations Wizard', () => {
       // Verify summary shows restored values
       cy.get('[data-testid="summary-point-label"]').should(
         'contain',
-        '#8 · Salle du Chaos - T1'
+        'Salle du Chaos - T1 #8'
       );
 
       // Submit the import

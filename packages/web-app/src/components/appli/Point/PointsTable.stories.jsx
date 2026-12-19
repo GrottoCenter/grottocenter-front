@@ -26,6 +26,7 @@ const meta = {
 
 export default meta;
 export const Catalogue = {};
+export const Selectable = { args: { onSelect: action('select point') } };
 export const Associated = { args: { isAssociated: true } };
 export const ErrorState = {
   args: { query: { ...query, data: undefined, error: { status: 500 } } }

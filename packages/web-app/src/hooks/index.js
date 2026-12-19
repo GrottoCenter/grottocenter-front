@@ -261,6 +261,7 @@ export {
 } from './queries/usePoints';
 export {
   useCreatePoint,
+  useAssociatePointWithCave,
   useUpdatePoint,
   useDeletePoint,
   useRestorePoint,

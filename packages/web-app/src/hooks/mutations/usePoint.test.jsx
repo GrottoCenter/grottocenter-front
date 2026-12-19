@@ -2,7 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import PropTypes from 'prop-types';
 
-import { apiPut, apiDelete, apiPatch, apiPost } from '@/api/client';
+import { apiGet, apiPut, apiDelete, apiPatch, apiPost } from '@/api/client';
 import { documentKeys, pointKeys } from '@/api/queryKeys';
 import {
   deletePointUrl,
@@ -13,6 +13,7 @@ import {
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import { invalidateAll } from '@/utils/mapTileCache';
 import {
+  useAssociatePointWithCave,
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint,
   useDeletePoint,
@@ -21,6 +22,7 @@ import {
 } from './usePoint';
 
 vi.mock('@/api/client', () => ({
+  apiGet: vi.fn(),
   apiPut: vi.fn(),
   apiPost: vi.fn(),
   apiPatch: vi.fn(),
@@ -41,6 +43,45 @@ beforeEach(() => {
   invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
 });
 afterEach(() => queryClient.clear());
+
+it('rechecks the selected point and sends only the cave ID', async () => {
+  apiGet.mockResolvedValue({
+    id: 8,
+    label: 'Station',
+    underground: null,
+    caveId: null
+  });
+  apiPatch.mockResolvedValue({ id: 8, caveId: 11 });
+  const { result } = renderHook(() => useAssociatePointWithCave(), {
+    wrapper: Wrapper
+  });
+  await act(async () => {
+    await result.current.mutateAsync({ pointId: 8, caveId: 11 });
+  });
+  expect(apiGet).toHaveBeenCalledWith(pointUrl(8));
+  expect(apiPatch).toHaveBeenCalledWith(pointUrl(8), { caveId: 11 });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
+});
+
+it.each([
+  { id: 8, caveId: 11 },
+  { id: 8, caveId: 99 },
+  { id: 8, caveId: null, isDeleted: true },
+  { id: 8 },
+  { id: 9, caveId: null }
+])('does not reassign an unavailable point %j', async point => {
+  apiGet.mockResolvedValue(point);
+  const { result } = renderHook(() => useAssociatePointWithCave(), {
+    wrapper: Wrapper
+  });
+  await act(async () => {
+    await expect(
+      result.current.mutateAsync({ pointId: 8, caveId: 11 })
+    ).rejects.toMatchObject({ code: 'points.linkUnavailable' });
+  });
+  expect(apiPatch).not.toHaveBeenCalled();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
+});
 
 it('waits for all document links before refreshing, including after a conflict', async () => {
   const conflict = Object.assign(new Error('Already attached'), {

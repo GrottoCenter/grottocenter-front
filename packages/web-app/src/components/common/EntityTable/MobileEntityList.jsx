@@ -31,6 +31,7 @@ const MobileEntityCard = React.memo(
     icon,
     selected = false,
     onToggle = null,
+    renderSelection,
     onRowClick = null
   }) => {
     const { formatMessage } = useIntl();
@@ -132,7 +133,8 @@ const MobileEntityCard = React.memo(
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  justifyContent: 'space-between'
+                  justifyContent: 'space-between',
+                  pb: renderSelection ? 0.5 : undefined
                 }}>
                 <Box
                   sx={{
@@ -140,6 +142,11 @@ const MobileEntityCard = React.memo(
                     alignItems: 'center',
                     minWidth: 0
                   }}>
+                  {!onToggle && renderSelection && (
+                    <Box sx={{ flexShrink: 0, mr: 1 }}>
+                      {renderSelection(doc)}
+                    </Box>
+                  )}
                   {onToggle && (
                     <Checkbox
                       checked={selected}
@@ -287,6 +294,7 @@ MobileEntityCard.propTypes = {
   icon: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
   selected: PropTypes.bool,
   onToggle: PropTypes.func,
+  renderSelection: PropTypes.func,
   onRowClick: PropTypes.func
 };
 
@@ -304,6 +312,7 @@ const MobileEntityList = ({
   icon,
   renderCellFn,
   onSelected = null,
+  renderSelection,
   selectedIds: controlledSelectedIds,
   onRowClick = null,
   paginated = false,
@@ -437,6 +446,7 @@ const MobileEntityList = ({
             renderCellFn={renderCellFn}
             selected={onSelected ? selectedIds.includes(doc.id) : false}
             onToggle={onSelected ? handleToggle : null}
+            renderSelection={renderSelection}
             onRowClick={onRowClick}
           />
         ))}
@@ -489,6 +499,7 @@ MobileEntityList.propTypes = {
   icon: PropTypes.oneOfType([PropTypes.node, PropTypes.func]),
   renderCellFn: PropTypes.func.isRequired,
   onSelected: PropTypes.func,
+  renderSelection: PropTypes.func,
   selectedIds: PropTypes.arrayOf(
     PropTypes.oneOfType([PropTypes.number, PropTypes.string])
   ),

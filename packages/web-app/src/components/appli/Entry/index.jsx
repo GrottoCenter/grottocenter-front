@@ -478,9 +478,10 @@ export const Entry = ({
                 <Science
                   key={`${entrance.id}-${entrance.cave.id}-${isNetwork}`}
                   caveId={entrance.cave.id}
+                  canEdit={canEdit && !entrance.cave.isDeleted}
+                  targetName={isNetwork ? entrance.cave.name : entrance.name}
                   entranceId={isNetwork ? null : entrance.id}
                   networkId={isNetwork ? entrance.cave.id : null}
-                  networkName={entrance.cave.name}
                   isNetworkEntrance={isNetwork}
                 />
               </SectionStack>

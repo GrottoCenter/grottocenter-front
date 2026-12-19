@@ -229,7 +229,7 @@ describe('SubmitStep', () => {
   it('should display the cave ID in the summary', () => {
     renderComponent();
 
-    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('42');
+    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('#42');
   });
 
   // Requirements: 19.1 — summary shows point label
@@ -237,8 +237,23 @@ describe('SubmitStep', () => {
     renderComponent();
 
     expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
-      'Salle du Chaos'
+      'Salle du Chaos #8'
     );
+  });
+
+  it('omits a previous point selection in the cave-only summary', () => {
+    renderComponent({
+      context: {
+        locationMode: 'caveOnly',
+        caveId: 42,
+        pointId: 8,
+        selectedPoint: { id: 8, label: 'Station' }
+      }
+    });
+    expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
+      'Not set'
+    );
+    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('#42');
   });
 
   // Requirements: 19.1 — summary shows sensor config count
@@ -313,6 +328,9 @@ describe('SubmitStep', () => {
       const newPoint = { label: 'Station', underground: true, caveId: 42 };
       const context = { locationMode: 'newPoint', newPoint };
       const { rerender } = renderComponent({ context });
+      expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
+        /^Station$/
+      );
       expect(screen.queryByTestId('export-profile-button')).toBeNull();
       fireEvent.click(screen.getByTestId('submit-button'));
       mockStoreState = makeState({
@@ -325,6 +343,9 @@ describe('SubmitStep', () => {
         </IntlProvider>
       );
       expect(screen.queryByTestId('submit-button')).toBeNull();
+      expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
+        'Station #91'
+      );
       expect(mockNavigate).not.toHaveBeenCalled();
       exportProfile.mockReturnValueOnce({ newPoint, deviceId: 8 });
       fireEvent.click(screen.getByTestId('export-profile-button'));

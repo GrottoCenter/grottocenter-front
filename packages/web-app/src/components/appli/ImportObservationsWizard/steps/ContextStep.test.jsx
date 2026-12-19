@@ -335,6 +335,8 @@ describe('ContextStep', () => {
     expect(
       screen.getByRole('option', { name: /Station.*#7.*Underground.*Cave #42/ })
     ).toBeInTheDocument();
+    expect(screen.getByText('#7')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('#42')).toHaveAttribute('dir', 'ltr');
     fireEvent.click(
       screen.getByRole('option', { name: /Station.*#8.*Unclassified/ })
     );
@@ -342,6 +344,32 @@ describe('ContextStep', () => {
       type: 'SET_CONTEXT',
       context: expect.objectContaining({ pointId: 8, selectedPoint: null })
     });
+  });
+  it('uses the named entrance ID and does not repeat an ID used as a fallback label', () => {
+    mockObservationPoints.mockReturnValue({
+      data: {
+        pages: [
+          {
+            points: [
+              {
+                id: 8,
+                label: '#8',
+                caveId: 42,
+                entrance: { id: 19, name: 'East opening' },
+                underground: true
+              }
+            ],
+            total: 1
+          }
+        ]
+      }
+    });
+    renderComponent();
+    fireEvent.focus(screen.getByTestId('existing-point-search'));
+    const option = screen.getByRole('option');
+    expect(option).toHaveTextContent('East opening #19');
+    expect(option).not.toHaveTextContent('#42');
+    expect(screen.getAllByText('#8')).toHaveLength(1);
   });
   it('offers to create a named point for an empty search result without selecting by name', () => {
     renderComponent({}, { context: { pointCaveId: 42 } });
@@ -379,6 +407,7 @@ describe('ContextStep', () => {
     renderComponent({}, { context: { pointId: 8 } });
     expect(screen.queryByTestId('existing-point-search')).toBeNull();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/ui/points/8');
+    expect(screen.getByText('#8')).toHaveAttribute('dir', 'ltr');
     expect(mockDispatch).toHaveBeenCalledWith({
       type: 'SET_CONTEXT',
       context: { selectedPoint: { id: 8, label: 'Live', caveId: null } }
