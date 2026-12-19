@@ -1,5 +1,11 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes
+} from 'react-router-dom';
 import { apiGet } from '@/api/client';
 import { pointKeys } from '@/api/queryKeys';
 import {
@@ -7,6 +13,7 @@ import {
   createTestQueryClient
 } from '@/test/renderWithProviders';
 import messages from '@/../public/lang/en.json';
+import { hasPreviousAppPage } from '@/utils/installedApp';
 import PointEdit from './PointEdit';
 
 vi.mock('@/api/client', async importOriginal => ({
@@ -16,6 +23,41 @@ vi.mock('@/api/client', async importOriginal => ({
 vi.mock('@/components/common/Layouts/Fixed/FixedContent', () => ({
   default: ({ content }) => content
 }));
+vi.mock('@/utils/installedApp', async importOriginal => ({
+  ...(await importOriginal()),
+  hasPreviousAppPage: vi.fn()
+}));
+
+it.each([
+  ['/ui/points/8/edit', 'POP', '/ui/entrances/101'],
+  ['/ui/entity/add/point', 'POP', '/ui/entrances/101'],
+  ['/ui/points/8/edit', 'REPLACE', '/ui/points/8'],
+  ['/ui/entity/add/point', 'REPLACE', '/ui/points']
+])('cancels %s with %s to %s', async (path, action, destination) => {
+  const hasPrevious = action === 'POP';
+  const queryClient = createTestQueryClient();
+  queryClient.setQueryData(pointKeys.detail(8), {
+    id: 8,
+    label: 'Station',
+    underground: true
+  });
+  const router = createMemoryRouter(
+    [
+      { path: '/ui/points/:pointId/edit', element: <PointEdit /> },
+      { path: '/ui/entity/add/point', element: <PointEdit isNew /> },
+      { path: '*', element: <div /> }
+    ],
+    { initialEntries: hasPrevious ? [destination, path] : [path] }
+  );
+  hasPreviousAppPage.mockReturnValue(hasPrevious);
+  renderWithProviders(<RouterProvider router={router} />, {
+    queryClient,
+    messages
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(destination));
+  expect(router.state.historyAction).toBe(action);
+});
 
 const renderCreation = (search = '') =>
   renderWithProviders(
