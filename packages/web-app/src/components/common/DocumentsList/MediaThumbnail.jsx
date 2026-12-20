@@ -145,7 +145,14 @@ const MediaThumbnail = ({
   const [aspectRatio, setAspectRatio] = useState(null);
   const handleLoad = ({ currentTarget }) => {
     const { naturalWidth, naturalHeight } = currentTarget;
-    if (useNaturalRatio && naturalWidth && naturalHeight) {
+    // With sizes="auto", Firefox rounds natural dimensions to the tile's
+    // current width. Feeding each new ratio back into flex makes the row jitter.
+    if (
+      useNaturalRatio &&
+      aspectRatio === null &&
+      naturalWidth &&
+      naturalHeight
+    ) {
       // Keep a usable touch target for panoramas and exceptionally tall scans.
       setAspectRatio(Math.min(2, Math.max(0.6, naturalWidth / naturalHeight)));
     }

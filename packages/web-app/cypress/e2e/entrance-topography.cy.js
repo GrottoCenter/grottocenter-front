@@ -41,7 +41,7 @@ describe('Topographies on the entrance documents tab', () => {
   it('previews an SVG without thumbnails and restores its zoom on mobile', () => {
     cy.intercept('GET', '/images/caves/survey.svg', {
       headers: { 'content-type': 'image/svg+xml' },
-      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><path d="M10 40L150 150L750 360" fill="none" stroke="black" stroke-width="8"/></svg>'
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><path d="M10 40L150 150L750 360" fill="none" stroke="black" stroke-width="8"/><circle cx="400" cy="200" r="20" fill="red"/></svg>'
     });
     cy.viewport(390, 844);
     cy.visit('/entrances/42?tab=documents', {
@@ -53,11 +53,10 @@ describe('Topographies on the entrance documents tab', () => {
       .should('be.visible')
       .and(([image]) => expect(image.naturalWidth).to.be.greaterThan(0))
       .click();
-    cy.get('[data-testid="topography-map"] img[alt="Survey.svg"]').should(
-      'have.attr',
-      'src',
-      '/images/caves/survey.svg'
-    );
+    const drawing =
+      '[data-testid="topography-map"] canvas[aria-label="Survey.svg"]';
+    const detail = '[data-testid="topography-map"] canvas[aria-hidden="true"]';
+    cy.get(drawing).should('be.visible');
     cy.get('[data-testid="topography-map"] .leaflet-control-rotate').should(
       'not.exist'
     );
@@ -70,24 +69,44 @@ describe('Topographies on the entrance documents tab', () => {
       'href',
       '/ui/documents/91'
     );
-    cy.get('[data-testid="topography-map"] .leaflet-image-layer')
-      .invoke('width')
+    cy.get(drawing)
+      .then(([canvas]) => canvas.getBoundingClientRect().width)
       .then(initialWidth => {
         cy.get('button[aria-label="Zoom in"]').click();
-        cy.get('[data-testid="topography-map"] .leaflet-image-layer').should(
-          $image => expect($image.width()).to.be.greaterThan(initialWidth)
-        );
+        const checkZoom = () =>
+          cy
+            .get(drawing)
+            .should(([canvas]) =>
+              expect(canvas.getBoundingClientRect().width).to.be.greaterThan(
+                initialWidth
+              )
+            );
+        checkZoom();
+        cy.get(detail)
+          .should('be.visible')
+          .and(([canvas]) => {
+            const { width, height } = canvas;
+            const { devicePixelRatio } = canvas.ownerDocument.defaultView;
+            expect(width).to.be.closeTo(390 * devicePixelRatio, 1);
+            const pixel = canvas
+              .getContext('2d')
+              .getImageData(width / 2, height / 2, 1, 1);
+            expect(Array.from(pixel.data)).to.deep.equal([255, 0, 0, 255]);
+          });
         cy.get('[data-topography-viewer] button[aria-label="Close"]').click();
         cy.get('#documents button[aria-label="Survey.svg"]').click();
-        cy.get('[data-testid="topography-map"] .leaflet-image-layer').should(
-          $image => expect($image.width()).to.be.greaterThan(initialWidth)
-        );
+        checkZoom();
+        cy.get(detail).should('be.visible');
         cy.get('[data-testid="topography-minimap"]').click('right');
         cy.get('button[aria-label="Fit drawing"]').click();
         cy.get('[data-testid="topography-minimap"]').should('not.exist');
-        cy.get('[data-testid="topography-map"] .leaflet-image-layer').should(
-          $image => expect($image.width()).to.be.closeTo(initialWidth, 1)
+        cy.get(drawing).should(([canvas]) =>
+          expect(canvas.getBoundingClientRect().width).to.be.closeTo(
+            initialWidth,
+            1
+          )
         );
+        cy.get(detail).should('not.be.visible');
       });
     cy.get('[data-topography-viewer] button[aria-label="Download"]').should(
       'be.enabled'

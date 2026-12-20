@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Box, Divider, Typography } from '@mui/material';
@@ -11,10 +11,19 @@ import {
   PreviewControlButton
 } from '@/components/common/MediaPreviewControls';
 import { getDrawingBounds } from '@/utils/topography';
+import { addSvgDrawing } from './svgDrawingLayer';
 
 const clampToSheet = value => Math.max(0, Math.min(1, value));
 
-const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
+const TopographyMap = ({
+  src,
+  alt,
+  width,
+  height,
+  svgImage,
+  views,
+  viewKey
+}) => {
   const { formatMessage, formatNumber } = useIntl();
   const hostRef = useRef(null);
   const viewportRef = useRef(null);
@@ -22,7 +31,23 @@ const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
   const [zoom, setZoom] = useState(0);
   const mapRef = useRef(null);
   const fitRef = useRef(null);
+  const previewRef = useRef(null);
   const [overview, setOverview] = useState(null);
+
+  // Rasterizing the full SVG again when the minimap appears stalls the first zoom.
+  const drawMinimap = useCallback(canvas => {
+    const preview = previewRef.current;
+    if (!canvas || !preview) return;
+    const scale =
+      (128 * window.devicePixelRatio) / Math.max(preview.width, preview.height);
+    Object.assign(canvas, {
+      width: Math.ceil(preview.width * scale),
+      height: Math.ceil(preview.height * scale)
+    });
+    canvas
+      .getContext('2d')
+      .drawImage(preview, 0, 0, canvas.width, canvas.height);
+  }, []);
 
   useLayoutEffect(() => {
     const host = hostRef.current;
@@ -69,7 +94,8 @@ const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
       fitCenter = bounds.getCenter();
       fitCenter.lat += shiftDown - shiftUp;
       map.setMinZoom(minimumZoom);
-      map.setMaxZoom(Math.max(2, minimumZoom + 2));
+      const zoomLevels = svgImage ? 4 : 2;
+      map.setMaxZoom(Math.max(0, minimumZoom) + zoomLevels);
       // Leave space around the plan so an edge can be inspected at the centre.
       const limits = bounds.pad(0.35);
       map.setMaxBounds([
@@ -87,7 +113,8 @@ const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
     updateLimits();
     if (atOverview) fit();
     else map.setView(savedView.center, savedView.zoom, { animate: false });
-    imageOverlay(src, bounds, { alt }).addTo(map);
+    if (svgImage) previewRef.current = addSvgDrawing(map, svgImage, alt);
+    else imageOverlay(src, bounds, { alt }).addTo(map);
 
     const markView = () => {
       setZoom(map.getZoom());
@@ -132,10 +159,11 @@ const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
       const { _timer: pendingWheelZoom } = map.scrollWheelZoom;
       clearTimeout(pendingWheelZoom);
       map.remove();
+      previewRef.current = null;
       mapRef.current = null;
       fitRef.current = null;
     };
-  }, [src, alt, width, height, views, viewKey]);
+  }, [src, alt, width, height, svgImage, views, viewKey]);
 
   const handleOverviewClick = event => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -160,7 +188,12 @@ const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
           inset: 0,
           '&&': { bgcolor: 'transparent' },
           zIndex: 0,
-          '& .leaflet-image-layer': { bgcolor: 'white', boxShadow: 1 }
+          '& img.leaflet-image-layer': { bgcolor: 'white', boxShadow: 1 },
+          '& canvas': {
+            transformOrigin: 'top left',
+            pointerEvents: 'none',
+            bgcolor: 'white'
+          }
         }}
       />
       <Box
@@ -200,9 +233,10 @@ const TopographyMap = ({ src, alt, width, height, views, viewKey }) => {
               maxWidth: { xs: 84, sm: 128 }
             }}>
             <Box
-              component="img"
-              src={src}
-              alt=""
+              component={svgImage ? 'canvas' : 'img'}
+              ref={svgImage ? drawMinimap : undefined}
+              src={svgImage ? undefined : src}
+              alt={svgImage ? undefined : ''}
               sx={{
                 width: 'auto',
                 height: 'auto',
@@ -278,6 +312,7 @@ TopographyMap.propTypes = {
   alt: PropTypes.string.isRequired,
   width: PropTypes.number.isRequired,
   height: PropTypes.number.isRequired,
+  svgImage: PropTypes.instanceOf(HTMLImageElement),
   views: PropTypes.instanceOf(Map).isRequired,
   viewKey: PropTypes.string.isRequired
 };

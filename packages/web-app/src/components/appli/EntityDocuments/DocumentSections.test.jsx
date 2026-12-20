@@ -94,6 +94,33 @@ it('keeps a mixed image document in the gallery alone', () => {
   ).not.toBeInTheDocument();
 });
 
+it('keeps the first measured ratio when Firefox rounds responsive image sizes', () => {
+  renderDocuments([
+    {
+      id: 20,
+      type: 'Image',
+      title: 'Photos',
+      files: [
+        { fileName: 'portrait.jpg', completePath: '/portrait.jpg' },
+        { fileName: 'landscape.jpg', completePath: '/landscape.jpg' }
+      ]
+    }
+  ]);
+  const image = screen.getByAltText('portrait.jpg');
+  const card = image.closest('button').parentElement;
+  const loadAt = (width, height) => {
+    Object.defineProperties(image, {
+      naturalWidth: { configurable: true, value: width },
+      naturalHeight: { configurable: true, value: height }
+    });
+    fireEvent.load(image);
+  };
+  loadAt(192, 256);
+  expect(getComputedStyle(card).flexGrow).toBe('0.75');
+  loadAt(193, 258);
+  expect(getComputedStyle(card).flexGrow).toBe('0.75');
+});
+
 it('keeps SVGs with their document and opens map attachments in a local lightbox', () => {
   renderDocuments([
     {

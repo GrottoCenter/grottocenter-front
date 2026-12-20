@@ -23,7 +23,8 @@ import AppLink from '@/components/common/AppLink';
 import { FilePropTypes } from '@/types/document.type';
 import {
   decodeFileName,
-  downloadFile
+  downloadFile,
+  isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 const TopographyMap = lazy(() => import('./TopographyMap'));
@@ -108,7 +109,7 @@ SheetMenu.propTypes = {
 
 const TopographyImage = ({ file, name, views, viewKey }) => {
   const { formatMessage } = useIntl();
-  const [dimensions, setDimensions] = useState(null);
+  const [drawing, setDrawing] = useState(null);
   const [hasError, setHasError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -116,10 +117,7 @@ const TopographyImage = ({ file, name, views, viewKey }) => {
     const image = new Image();
     image.onload = () => {
       if (image.naturalWidth && image.naturalHeight) {
-        setDimensions({
-          width: image.naturalWidth,
-          height: image.naturalHeight
-        });
+        setDrawing(image);
       } else setHasError(true);
     };
     image.onerror = () => setHasError(true);
@@ -163,14 +161,15 @@ const TopographyImage = ({ file, name, views, viewKey }) => {
       />
     </Box>
   );
-  if (!dimensions) return loading;
+  if (!drawing) return loading;
   return (
     <Suspense fallback={loading}>
       <TopographyMap
         src={file.completePath}
         alt={name}
-        width={dimensions.width}
-        height={dimensions.height}
+        width={drawing.naturalWidth}
+        height={drawing.naturalHeight}
+        svgImage={isSvgFile(file.fileName) ? drawing : null}
         views={views}
         viewKey={viewKey}
       />
