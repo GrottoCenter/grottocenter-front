@@ -17,6 +17,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import RestoreIcon from '@mui/icons-material/RestoreFromTrash';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import EntityId from '@/components/common/EntityId';
 import AppLink from '@/components/common/AppLink';
 import CustomIcon from '@/components/common/CustomIcon';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
@@ -241,12 +242,10 @@ const DeletedEntitiesContent = () => {
                     </AppLink>
                   </Typography>
                   {(entity.title || entity.name) && (
-                    <Typography
-                      component="span"
-                      variant="body2"
-                      sx={{ color: 'grey.600', whiteSpace: 'nowrap' }}>
-                      #{entity.id}
-                    </Typography>
+                    <EntityId
+                      id={entity.id}
+                      label={getDeletedEntityName(entity)}
+                    />
                   )}
                 </Box>
               </Stack>

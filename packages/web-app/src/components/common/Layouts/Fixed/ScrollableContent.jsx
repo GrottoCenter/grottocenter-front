@@ -55,6 +55,7 @@ const StyledCardContent = styled(CardContent, {
 export const CountBadge = ({ count }) => (
   <Chip
     label={count}
+    role={typeof count === 'string' ? 'status' : undefined}
     size="small"
     sx={{
       ml: 0.5,
@@ -65,7 +66,7 @@ export const CountBadge = ({ count }) => (
 );
 
 CountBadge.propTypes = {
-  count: PropTypes.number.isRequired
+  count: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired
 };
 
 const ScrollableContent = ({
@@ -189,7 +190,7 @@ const ScrollableContent = ({
 
 ScrollableContent.propTypes = {
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
-  count: PropTypes.number,
+  count: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   icon: PropTypes.node,
   headerControls: PropTypes.node,
   content: (props, propName, componentName) => {

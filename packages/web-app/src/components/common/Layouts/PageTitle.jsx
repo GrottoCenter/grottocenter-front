@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { Box, Skeleton, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import EntityId from '@/components/common/EntityId';
 
 const Row = styled('div')(({ theme }) => ({
   display: 'flex',
@@ -42,7 +43,14 @@ const Actions = styled('div')({
   flexShrink: 0
 });
 
-const PageTitle = ({ title, icon, titleAdornment, subheader, actions }) => {
+const PageTitle = ({
+  title,
+  entityId,
+  icon,
+  titleAdornment,
+  subheader,
+  actions
+}) => {
   const hasTitle = title !== undefined && title !== null;
   return (
     <Row>
@@ -58,12 +66,21 @@ const PageTitle = ({ title, icon, titleAdornment, subheader, actions }) => {
               <Skeleton variant="text" width="100%" />
             </TitleHeading>
           )}
-          {hasTitle && titleAdornment && (
-            <Box
-              component="span"
-              sx={{ display: 'inline-flex', verticalAlign: 'middle', ml: 0.5 }}>
-              {titleAdornment}
-            </Box>
+          {hasTitle && (entityId != null || titleAdornment) && (
+            <>
+              {' '}
+              <Box
+                component="span"
+                sx={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 0.5,
+                  verticalAlign: entityId == null ? 'middle' : 'baseline'
+                }}>
+                <EntityId id={entityId} label={title} variant="body2" />
+                {titleAdornment}
+              </Box>
+            </>
           )}
         </div>
         {subheader}
@@ -74,6 +91,7 @@ const PageTitle = ({ title, icon, titleAdornment, subheader, actions }) => {
 };
 
 PageTitle.propTypes = {
+  entityId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   title: PropTypes.oneOfType([PropTypes.string, PropTypes.node]),
   icon: PropTypes.node,
   titleAdornment: PropTypes.node,

@@ -5,6 +5,7 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import UnreadNotificationIcon from '@mui/icons-material/FiberManualRecord';
 import PublishIcon from '@mui/icons-material/Publish';
 import { useIntl } from 'react-intl';
+import EntityId from '@/components/common/EntityId';
 import {
   canOrganizationExplore,
   getOrganizationTypeLabelId,
@@ -262,9 +263,19 @@ const notifications = {
   link: doc => doc.link
 };
 
+const entityIdColumn = {
+  field: 'id',
+  label: 'Id',
+  visible: false,
+  sortable: false,
+  isEntityId: true,
+  render: value => <EntityId id={value} />
+};
+
 const guidelines = {
   icon: <CustomIcon type="guidelines" size={16} />,
   columns: [
+    entityIdColumn,
     {
       visible: true,
       field: 'title',
@@ -316,7 +327,7 @@ const guidelines = {
 const massifs = {
   icon: <CustomIcon type="massif" size={16} />,
   columns: [
-    { visible: false, field: 'id', label: 'Id', sortable: false },
+    entityIdColumn,
     { visible: true, field: 'name', label: 'Name', sortable: true },
     { visible: false, field: 'language', label: 'Language', sortable: true },
     { visible: true, field: 'nbEntrances', label: 'Entrances', sortable: true }
@@ -326,7 +337,7 @@ const massifs = {
 
 const organizations = {
   columns: [
-    { visible: false, field: 'id', label: 'Id', sortable: false },
+    entityIdColumn,
     {
       visible: true,
       field: 'name',
@@ -390,7 +401,7 @@ const organizations = {
 const persons = {
   icon: <CustomIcon type="person" size={16} alt="" />,
   columns: [
-    { visible: true, field: 'id', label: 'Id', sortable: false },
+    { ...entityIdColumn, visible: true },
     {
       visible: true,
       field: 'nickname',
@@ -416,9 +427,7 @@ const entrances = {
   icon: <CustomIcon type="entrance" size={16} />,
   columns: [
     {
-      visible: false,
-      field: 'id',
-      label: 'Id',
+      ...entityIdColumn,
       sortable: true,
       apiField: 'numericId'
     },
@@ -510,7 +519,7 @@ const entrances = {
 const documents = {
   icon: <CustomIcon type="bibliography" size={16} />,
   columns: [
-    { visible: false, field: 'id', label: 'Id', sortable: false },
+    entityIdColumn,
     {
       visible: false,
       field: 'creator',

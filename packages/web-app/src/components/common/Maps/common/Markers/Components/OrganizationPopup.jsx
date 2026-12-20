@@ -14,6 +14,7 @@ export const OrganizationPopup = ({ organization }) => {
     <>
       <Information
         isTitle
+        entityId={organization.id}
         value={organization.name && organization.name.toUpperCase()}
         url={`/ui/organizations/${organization.id}`}
       />

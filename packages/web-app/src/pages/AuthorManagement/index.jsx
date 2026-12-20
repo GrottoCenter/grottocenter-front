@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { Alert, Box, Button, Card, Typography } from '@mui/material';
+import { EntityNameWithId } from '@/components/common/EntityId';
 import AuthorIcon from '@/components/common/AuthorIcon';
 import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
@@ -157,12 +158,20 @@ const AuthorManagementContent = () => {
                     {formatMessage(
                       { id: 'authorDuplicates.success' },
                       {
-                        source: `${getPersonName(source)} (#${source.id})`,
+                        source: (
+                          <EntityNameWithId
+                            name={getPersonName(source)}
+                            id={source.id}
+                          />
+                        ),
                         target: (
                           <AppLink
                             to={`/ui/persons/${target.id}`}
                             openInNewTabDesktop>
-                            {getPersonName(target)} (#{target.id})
+                            <EntityNameWithId
+                              name={getPersonName(target)}
+                              id={target.id}
+                            />
                           </AppLink>
                         )
                       }

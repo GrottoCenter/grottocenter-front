@@ -20,7 +20,7 @@ import ExploreOutlinedIcon from '@mui/icons-material/ExploreOutlined';
 import BiotechIcon from '@mui/icons-material/Biotech';
 import ChatOutlinedIcon from '@mui/icons-material/ChatOutlined';
 import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
-import { useExplored } from '@/hooks/useExplored';
+import { useEntrancePractice } from '@/hooks/useEntrancePractice';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import PageBreadcrumbs, {
@@ -28,7 +28,10 @@ import PageBreadcrumbs, {
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import { getDocumentMedia } from '@/utils/mediaUtils';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
-import EntranceExploredButton from './EntranceExploredButton';
+import EntrancePracticeButton from '@/components/appli/CavingPractice/EntrancePracticeButton';
+import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
+import { GOAL_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
+import { GOAL, VISITED } from '@/utils/entrancePractice';
 import FeaturedImage from './FeaturedImage';
 import AppLink from '../../common/AppLink';
 
@@ -109,10 +112,10 @@ export const Entry = ({
   const canViewLocation = !entrance?.isSensitive || isAdmin;
   const canContribute =
     !!entrance && isAuth && !isPreview && !entrance.isDeleted;
-  const canToggleExplored = canContribute && !!userId && !!entrance.cave?.id;
-  const exploration = useExplored({
-    entranceId: canToggleExplored ? entrance.id : null,
-    userId: canToggleExplored ? userId : null
+  const canSetPractice = canContribute && !!userId && !!entrance.cave?.id;
+  const practice = useEntrancePractice({
+    entranceId: canSetPractice ? entrance.id : null,
+    userId: canSetPractice ? userId : null
   });
   const commentFormRequest =
     canContribute &&
@@ -310,35 +313,28 @@ export const Entry = ({
   ];
 
   const entranceTitle = entrance?.name ?? (isLoading ? undefined : '');
-  const titleEnd = exploration.isExplored && entranceTitle?.match(/\S+\s*$/);
+  const isGoal = practice.status === GOAL;
+  const StatusIcon = isGoal ? GoalIcon : CheckIcon;
 
   return (
     <PageContainer>
       <div>
         <PageHeader
-          title={
-            titleEnd ? (
-              <>
-                {entranceTitle.slice(0, titleEnd.index)}
-                <Box
-                  component="span"
-                  sx={{ display: 'inline-block', maxWidth: '100%' }}>
-                  {titleEnd[0]}
-                  <CheckIcon
-                    titleAccess={formatMessage({ id: 'entrance.explored' })}
-                    sx={{
-                      marginInlineStart: 0.5,
-                      verticalAlign: 'middle',
-                      bgcolor: 'success.main',
-                      color: 'success.contrastText',
-                      borderRadius: '50%',
-                      fontSize: '0.875rem'
-                    }}
-                  />
-                </Box>
-              </>
-            ) : (
-              entranceTitle
+          entityId={entrance?.id}
+          title={entranceTitle}
+          titleAdornment={
+            (isGoal || practice.status === VISITED) && (
+              <StatusIcon
+                titleAccess={formatMessage({
+                  id: isGoal ? 'practice.goal' : 'entrance.visited'
+                })}
+                sx={{
+                  bgcolor: isGoal ? GOAL_MARKER_COLOR : 'success.main',
+                  color: isGoal ? 'common.white' : 'success.contrastText',
+                  borderRadius: '50%',
+                  fontSize: '0.875rem'
+                }}
+              />
             )
           }
           icon={<CustomIcon type="entrance" />}
@@ -423,13 +419,16 @@ export const Entry = ({
                         onComment={canContribute ? openCommentForm : undefined}
                         canAddImage={canContribute}
                         canViewLocation={canViewLocation}
-                        exploredAction={
-                          canToggleExplored ? (
-                            <EntranceExploredButton
+                        practiceAction={
+                          canSetPractice ? (
+                            <EntrancePracticeButton
                               key={`${userId}-${entrance.id}`}
-                              entranceId={entrance.id}
-                              userId={userId}
-                              exploration={exploration}
+                              entrance={entrance}
+                              status={practice.status}
+                              isSaving={practice.isSaving}
+                              isProfileError={practice.isProfileError}
+                              retryProfile={practice.retryProfile}
+                              updateStatus={practice.updateStatus}
                             />
                           ) : null
                         }

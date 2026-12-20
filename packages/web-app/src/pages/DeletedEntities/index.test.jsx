@@ -155,7 +155,8 @@ describe.each(resources)('%s', resource => {
   it('permanently deletes with explicit isPermanent after confirmation', async () => {
     renderPage(resource);
     const dialog = await openAction('Permanently delete');
-    expect(dialog.getByText('Deleted record (#42)')).toBeVisible();
+    expect(dialog.getByText('Deleted record')).toBeVisible();
+    expect(dialog.getByText('#42')).toBeVisible();
     expect(apiDelete).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: 'Permanently delete' }));
     await waitFor(() => expect(apiDelete).toHaveBeenCalledTimes(1));
@@ -722,7 +723,8 @@ it('fetches fresh details instead of acting on a cached deleted flag', async () 
     isDeleted: false
   });
   const dialog = await openAction('Permanently delete');
-  expect(dialog.getByText('Deleted record (#42)')).toBeVisible();
+  expect(dialog.getByText('Deleted record')).toBeVisible();
+  expect(dialog.getByText('#42')).toBeVisible();
   expect(apiGet).toHaveBeenCalledWith(
     `${DELETED_ENTITY_RESOURCES.organizations.collectionUrl}/42`
   );

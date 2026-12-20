@@ -66,8 +66,8 @@ const WaypointLayer = ({
         position={[waypoint.lat, waypoint.lng]}
         icon={waypointIcon}
         keyboard={false}
-        // Sit above every other marker layer, notably the explored-cave badges
-        // (zIndexOffset 1000 in ExploredOverlay).
+        // Sit above every other marker layer, notably the visited-entrance badges
+        // (zIndexOffset 1000 in PracticeOverlay).
         zIndexOffset={2000}
         eventHandlers={{ contextmenu: handleMarkerContextMenu }}
       />

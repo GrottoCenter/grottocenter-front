@@ -65,7 +65,7 @@ const BenefitIcon = styled(Box)(({ theme }) => ({
 
 const BENEFITS = [
   { id: 'Add and edit caves, topos and more', Icon: EditIcon },
-  { id: 'Keep track of the caves you have explored', Icon: CheckCircleIcon },
+  { id: 'Keep track of your visits', Icon: CheckCircleIcon },
   { id: 'Rate the caves you have visited', Icon: StarIcon },
   { id: 'Message other cavers', Icon: EmailIcon }
 ];

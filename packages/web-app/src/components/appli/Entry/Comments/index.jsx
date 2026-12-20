@@ -7,8 +7,8 @@ import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { createRetryAction } from '@/components/common/snackbarActions';
 import { useNotification } from '@/hooks/useNotification';
-import { usePerson } from '@/hooks/queries/usePerson';
-import { useLinkExploredEntrance } from '@/hooks/mutations/useExploredEntrance';
+import { useEntrancePractice } from '@/hooks/useEntrancePractice';
+import { VISITED, GOAL, NONE } from '@/utils/entrancePractice';
 import ScrollableContent from '../../../common/Layouts/Fixed/ScrollableContent';
 import { CommentPropTypes } from '../../../../types/entrance.type';
 import Comment from './Comment';
@@ -54,23 +54,21 @@ const Comments = ({
   }, [openFormRequest, onFormRequestHandled]);
   const createMutation = useCreateComment({ isInline: true });
   const userId = useUserProperties()?.id;
-  const personQuery = usePerson(userId);
-  const linkExploredMutation = useLinkExploredEntrance({ isInline: true });
-  const isExplored = personQuery.data?.exploredEntrances?.some(
-    entrance => String(entrance.id) === String(entranceId)
-  );
-  const explorationSnackbarKey = `comment-exploration-${userId}-${entranceId}`;
+  const { status, updateStatus, isSaving } = useEntrancePractice({
+    entranceId,
+    userId,
+    isInline: true
+  });
+  const isVisited = status === VISITED;
+  const visitSnackbarKey = `comment-visit-${userId}-${entranceId}`;
   useEffect(() => {
-    if (isExplored) onClose(explorationSnackbarKey);
-  }, [isExplored, explorationSnackbarKey, onClose]);
-  let explorationStatus = null;
-  if (userId && personQuery.isSuccess)
-    explorationStatus = isExplored ? 'explored' : 'unexplored';
+    if (isVisited) onClose(visitSnackbarKey);
+  }, [isVisited, visitSnackbarKey, onClose]);
   const moveMutation = useMoveCommentRelevance();
   const { movingId, handleMove } = useMoveRelevanceWithUndo(moveMutation);
 
-  const handleMarkExplored = () =>
-    linkExploredMutation.mutateAsync({ entranceId, caverId: userId });
+  const handleMarkVisited = messageId =>
+    updateStatus({ id: entranceId }, VISITED, { messageId });
 
   const onSubmitForm = async data => {
     await createMutation.mutateAsync({
@@ -85,14 +83,16 @@ const Comments = ({
       language: data.language
     });
     setIsFormVisible(false);
-    if (data.shouldMarkExplored && explorationStatus === 'unexplored') {
+    if (data.shouldMarkVisited && (status === NONE || status === GOAL)) {
       try {
-        await handleMarkExplored();
-        onClose(explorationSnackbarKey);
+        const updated = await handleMarkVisited('practice.commentPublished');
+        if (!updated) onSuccess(<FormattedMessage id="Comment published." />);
+        onClose(visitSnackbarKey);
+        return;
       } catch (error) {
         onWarning(
           <>
-            <FormattedMessage id="Comment published, but the entrance could not be added to your explored entrances." />
+            <FormattedMessage id="Comment published, but the entrance could not be marked as visited." />
             {error?.status === 429 && (
               <>
                 {' '}
@@ -101,18 +101,13 @@ const Comments = ({
             )}
           </>,
           {
-            key: explorationSnackbarKey,
+            key: visitSnackbarKey,
             persist: true,
             preventDuplicate: true,
             action: createRetryAction({
-              onRetry: async () => {
-                await handleMarkExplored();
-                onSuccess(
-                  <FormattedMessage id="Entrance added to your explored entrances." />
-                );
-              },
+              onRetry: () => handleMarkVisited(),
               onClose,
-              labelId: 'Retry adding'
+              labelId: 'Retry status change'
             })
           }
         );
@@ -123,9 +118,8 @@ const Comments = ({
   };
 
   const handleToggleForm = () => {
-    if (createMutation.isPending || linkExploredMutation.isPending) return;
+    if (createMutation.isPending || isSaving) return;
     createMutation.reset();
-    linkExploredMutation.reset();
     setIsFormVisible(!isFormVisible);
   };
 
@@ -141,9 +135,7 @@ const Comments = ({
             testId="create-comment"
             isOpen={isFormVisible}
             onToggle={handleToggleForm}
-            disabled={
-              createMutation.isPending || linkExploredMutation.isPending
-            }
+            disabled={createMutation.isPending || isSaving}
             label={formatMessage({ id: 'New' })}
             tooltip={formatMessage({ id: 'Add a new comment' })}
             openTooltip={formatMessage({ id: 'Cancel adding a new comment' })}
@@ -171,7 +163,7 @@ const Comments = ({
                   onSubmit={onSubmitForm}
                   closeForm={handleToggleForm}
                   error={createMutation.error}
-                  explorationStatus={explorationStatus}
+                  practiceStatus={status}
                 />
               </Box>
               <Divider sx={{ mb: 2 }} />

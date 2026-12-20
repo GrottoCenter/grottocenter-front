@@ -13,6 +13,7 @@ import {
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import Skeleton from '@mui/material/Skeleton';
+import EntityId from '@/components/common/EntityId';
 import AppLink from '@/components/common/AppLink';
 import InfoPanel from '@/components/common/InfoPanel';
 import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
@@ -94,7 +95,17 @@ const EntrancesList = ({
                   <ListItemIcon>
                     <CustomIcon type="entrance" />
                   </ListItemIcon>
-                  <ListItemText primary={entrance.name} />
+                  <ListItemText
+                    primary={entrance.name}
+                    slotProps={{ primary: { sx: { lineHeight: 1.2 } } }}
+                    secondary={
+                      <EntityId
+                        id={entrance.id}
+                        label={entrance.name}
+                        stacked
+                      />
+                    }
+                  />
                 </ListItemButton>
               </ListItem>
             );

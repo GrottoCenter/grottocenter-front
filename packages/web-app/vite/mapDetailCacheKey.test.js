@@ -1,6 +1,9 @@
 import { runInNewContext } from 'node:vm';
 import { webcrypto } from 'node:crypto';
-import { mapDetailCacheKey } from './mapDetailCacheKey.mjs';
+import {
+  mapDetailCacheKey,
+  cachedProfileResponse
+} from './mapDetailCacheKey.mjs';
 
 // Exercise the serialized hook, as Workbox does, without module bindings.
 const cacheKey = runInNewContext(`(${mapDetailCacheKey.toString()})`, {
@@ -14,7 +17,13 @@ const keyFor = (path, token, prefix = '') =>
   });
 
 it.each(
-  ['entrances/1', 'caves/2', 'massifs/3', 'organizations/4'].flatMap(path =>
+  [
+    'entrances/1',
+    'caves/2',
+    'massifs/3',
+    'organizations/4',
+    'cavers/5'
+  ].flatMap(path =>
     ['', '/grottocenter', '/proxy/grottocenter'].map(prefix => [path, prefix])
   )
 )(
@@ -65,5 +74,25 @@ it.each([null, 'alice-token'])(
     );
     expect(keys[0]).toBe(keys[1]);
     expect(keys[0]).not.toContain('019abb54');
+  }
+);
+
+it.each([
+  ['cavers/7', 'reload', false],
+  ['cavers/7', 'default', true],
+  ['organizations/7', 'reload', true]
+])(
+  'handles cached %s with cache mode %s',
+  async (path, cache, shouldUseCache) => {
+    const match = runInNewContext(`(${cachedProfileResponse.toString()})`, {
+      globalThis: { URL }
+    });
+    const request = new Request(`https://api.example.org/api/v1/${path}`, {
+      cache
+    });
+    const cachedResponse = new Response('{}');
+    expect(await match({ event: { request }, cachedResponse })).toBe(
+      shouldUseCache ? cachedResponse : null
+    );
   }
 );

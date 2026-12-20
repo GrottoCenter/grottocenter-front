@@ -8,7 +8,7 @@ const COMMENT = {
 };
 
 const visitEntrance = ({
-  isExplored = false,
+  isVisited = false,
   comments = [],
   width = 1280
 } = {}) => {
@@ -24,7 +24,7 @@ const visitEntrance = ({
   );
   cy.intercept(
     { method: 'GET', pathname: '/api/v1/cavers/1' },
-    { body: { id: 1, exploredEntrances: isExplored ? [{ id: 42 }] : [] } }
+    { body: { id: 1, exploredEntrances: isVisited ? [{ id: 42 }] : [] } }
   );
   cy.intercept(
     { method: 'GET', pathname: '/api/v1/entrances/42' },
@@ -65,7 +65,7 @@ const fillComment = () => {
 const submitComment = () =>
   cy.get('[data-testid="comment-form"] button[type="submit"]').click();
 
-describe('Comment publication and explored entrances', () => {
+describe('Comment publication and visited entrances', () => {
   it('opens the comment form from the overview and keeps it closed after cancellation', () => {
     visitEntrance({ width: 390 });
     const shortcut = 'Comment and rate';
@@ -163,10 +163,10 @@ describe('Comment publication and explored entrances', () => {
       .should('have.value', source.replace('Footpath', '**Footpath**'));
   });
 
-  it('preserves a failed publication and retries exploration without publishing twice', () => {
+  it('preserves a failed publication and retries visit without publishing twice', () => {
     visitComments();
     let publications = 0;
-    let explorations = 0;
+    let statusUpdates = 0;
     cy.intercept({ method: 'POST', pathname: '/api/v1/comments' }, request => {
       publications += 1;
       request.reply({
@@ -176,20 +176,20 @@ describe('Comment publication and explored entrances', () => {
       });
     }).as('publish');
     cy.intercept(
-      { method: 'PUT', pathname: '/api/v1/entrances/42/cavers/1' },
+      { method: 'PUT', pathname: '/api/v1/entrances/42/cavers/1/practice' },
       request => {
-        explorations += 1;
+        statusUpdates += 1;
         request.reply({
-          statusCode: explorations === 1 ? 500 : 200,
+          statusCode: statusUpdates === 1 ? 500 : 200,
           delay: 500,
           body: {}
         });
       }
-    ).as('explore');
+    ).as('markVisited');
 
     cy.get('[data-testid="create-comment"]').click();
     fillComment();
-    cy.get('[data-testid="comment-mark-explored"]')
+    cy.get('[data-testid="comment-mark-visited"]')
       .should('not.be.checked')
       .check();
     submitComment();
@@ -207,17 +207,17 @@ describe('Comment publication and explored entrances', () => {
     cy.get('[data-testid="comment-body"] textarea')
       .first()
       .should('have.value', COMMENT.body);
-    cy.get('[data-testid="comment-mark-explored"]').should('be.checked');
-    cy.get('@explore.all').should('have.length', 0);
+    cy.get('[data-testid="comment-mark-visited"]').should('be.checked');
+    cy.get('@markVisited.all').should('have.length', 0);
     submitComment();
     cy.wait('@publish');
-    cy.wait('@explore');
+    cy.wait('@markVisited');
     cy.get('[data-testid="comment-form"]').should('not.exist');
     cy.get('[data-testid="app-snackbar"]')
       .should('have.length', 1)
       .and(
         'contain',
-        'Comment published, but the entrance could not be added to your explored entrances.'
+        'Comment published, but the entrance could not be marked as visited.'
       );
     cy.get('[id="comments"]').should('not.contain', 'Comment published');
     cy.viewport(390, 844);
@@ -230,26 +230,26 @@ describe('Comment publication and explored entrances', () => {
       });
     cy.get('[data-testid="app-snackbar"]').within(() => {
       cy.get('button[aria-label="Close"]').should('be.visible');
-      cy.contains('button', 'Retry adding').click();
+      cy.contains('button', 'Retry status change').click();
     });
-    cy.contains('button', 'Retry adding').should('be.disabled');
-    cy.wait('@explore');
-    cy.contains('button', 'Retry adding').should('not.exist');
+    cy.contains('button', 'Retry status change').should('be.disabled');
+    cy.wait('@markVisited');
+    cy.contains('button', 'Retry status change').should('not.exist');
     cy.get('[data-testid="app-snackbar"]')
       .should('have.length', 1)
-      .and('contain', 'Entrance added to your explored entrances.');
+      .and('contain', 'Entrance marked as visited.');
     cy.get('@publish.all').should('have.length', 2);
   });
 
-  it('shows an existing exploration without an add option', () => {
-    visitComments({ isExplored: true });
+  it('shows an existing visit without an add option', () => {
+    visitComments({ isVisited: true });
     cy.intercept(
       { method: 'POST', pathname: '/api/v1/comments' },
       { body: COMMENT }
     ).as('publish');
     cy.get('[data-testid="create-comment"]').click();
-    cy.contains('Already in my explored entrances').should('be.visible');
-    cy.get('[data-testid="comment-mark-explored"]').should('not.exist');
+    cy.contains('Already marked as visited').should('be.visible');
+    cy.get('[data-testid="comment-mark-visited"]').should('not.exist');
     cy.get('[data-testid="comment-form"] button[type="submit"]').should(
       'have.text',
       'Publish my comment'
@@ -263,16 +263,16 @@ describe('Comment publication and explored entrances', () => {
     cy.get('[id="comments"]').should('not.contain', 'Comment published.');
   });
 
-  it('keeps a failed edit open and shows no exploration information when editing', () => {
-    visitComments({ isExplored: true, comments: [COMMENT] });
+  it('keeps a failed edit open and shows no visit information when editing', () => {
+    visitComments({ isVisited: true, comments: [COMMENT] });
     cy.intercept(
       { method: 'PATCH', pathname: '/api/v1/comments/12' },
       { statusCode: 500, delay: 500, body: {} }
     ).as('save');
     cy.get('button[aria-label="Edit"]').last().click();
     cy.get('[data-testid="comment-form"]').within(() => {
-      cy.get('[data-testid="comment-mark-explored"]').should('not.exist');
-      cy.contains('Already in my explored entrances').should('not.exist');
+      cy.get('[data-testid="comment-mark-visited"]').should('not.exist');
+      cy.contains('Already marked as visited').should('not.exist');
       cy.get('[data-testid="comment-body"] textarea').first().clear();
       cy.get('[data-testid="comment-body"] textarea')
         .first()

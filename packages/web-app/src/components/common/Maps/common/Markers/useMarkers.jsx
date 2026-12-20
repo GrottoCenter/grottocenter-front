@@ -38,10 +38,21 @@ const useMarkers = ({
             : circleMarkerStyle;
         markerEl = L.circleMarker([latitude, longitude], style);
       } else {
+        const options =
+          typeof markerOptions === 'function'
+            ? markerOptions(marker)
+            : markerOptions;
         markerEl = L.marker([latitude, longitude], {
           icon: typeof icon === 'function' ? icon(marker) : icon,
-          ...markerOptions
+          ...options
         });
+        // Leaflet only applies alt to images. Give div icons an accessible
+        // name without triggering a native tooltip alongside Leaflet's.
+        if (options?.alt && markerEl.options.icon instanceof L.DivIcon) {
+          markerEl.on('add', () => {
+            markerEl.getElement().setAttribute('aria-label', options.alt);
+          });
+        }
       }
 
       // Lazy popup: content is rendered only when the popup is opened
@@ -65,11 +76,19 @@ const useMarkers = ({
         markerEl.bindTooltip(`${tooltipContent(marker)}`, { opacity: 1 });
       }
 
-      // Registered on its own rather than alongside the tooltip: ExploredOverlay
+      // Registered on its own rather than alongside the tooltip: PracticeOverlay
       // drives its navigation through this callback, so tying it to the tooltip
       // would silently disable it on the very devices we are fixing here.
       if (onMarkerClick) {
         markerEl.on('click', () => onMarkerClick(marker));
+        if (markerEl.options.keyboard && !popupContent) {
+          markerEl.on('keydown', ({ originalEvent }) => {
+            if (['Enter', ' '].includes(originalEvent.key)) {
+              L.DomEvent.stop(originalEvent);
+              onMarkerClick(marker);
+            }
+          });
+        }
       }
 
       // Callbacks must stay stable: retained markers keep their event closures.

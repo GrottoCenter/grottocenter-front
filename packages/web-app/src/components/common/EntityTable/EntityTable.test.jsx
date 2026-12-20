@@ -26,6 +26,21 @@ const renderTable = (modifier, { onPageChange, nbTotalRows = 1 } = {}) =>
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
+it.each([true, false])(
+  'respects the ID column visibility in table and card views: %s',
+  visible => {
+    localStorage.setItem(
+      'entityTable_documents_columns',
+      JSON.stringify(visible ? ['title', 'id'] : ['title'])
+    );
+    renderTable();
+    expect(screen.queryAllByText('#1')).toHaveLength(visible ? 1 : 0);
+    fireEvent.click(screen.getByRole('button', { name: 'Card view' }));
+    expect(screen.queryAllByText('#1')).toHaveLength(visible ? 1 : 0);
+    expect(screen.queryAllByText('Id')).toHaveLength(visible ? 1 : 0);
+  }
+);
+
 it('synchronizes the stored page size without resetting subsequent pagination', () => {
   localStorage.setItem('entityTable_rowsPerPage', '100');
   const onPageChange = vi.fn();

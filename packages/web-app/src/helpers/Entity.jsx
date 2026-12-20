@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { styled } from '@mui/material/styles';
+import EntityId from '@/components/common/EntityId';
 import { getOrganizationIconSource } from '@/utils/organizationIcons';
 import {
   getOrganizationTypeLabelId,
@@ -37,10 +38,12 @@ const EntityContent = styled('div')`
   min-width: 0;
 `;
 
-const EntityId = styled('i')`
-  font-size: 0.625rem;
-  color: #4f4f4ff2;
-`;
+const EntityHeading = styled('div')(({ theme }) => ({
+  display: 'flex',
+  alignItems: 'baseline',
+  gap: theme.spacing(0.75),
+  '& > bdi': { flexShrink: 0 }
+}));
 
 const EntitySubtitle = styled('div')`
   font-size: 0.75rem;
@@ -149,9 +152,10 @@ export const entityOptionForSelector = (props, option) => {
         />
       )),
     <EntityContent>
-      <EntityTitle title={title}>
-        {title} <EntityId>{id}</EntityId>
-      </EntityTitle>
+      <EntityHeading>
+        <EntityTitle title={title}>{title}</EntityTitle>
+        <EntityId id={id} label={title} />
+      </EntityHeading>
       <EntitySubtitle title={subtitle}>
         {subtitle}
         {subtitle && typeLabelId && ' · '}

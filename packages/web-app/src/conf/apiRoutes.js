@@ -367,10 +367,8 @@ export const unbanCaverUrl = caverId =>
   `${API_BASE_PATH}/cavers/${caverId}/unban`;
 export const deletePersonUrl = (userId, entityId) =>
   `${API_BASE_PATH}/cavers/${userId}?${entityId ? `entityId=${entityId}` : ''}`;
-export const linkExploredEntranceUrl = (entranceId, caverId) =>
-  `${API_BASE_PATH}/entrances/${entranceId}/cavers/${caverId}`;
-export const unlinkExploredEntranceUrl = (entranceId, caverId) =>
-  `${API_BASE_PATH}/entrances/${entranceId}/cavers/${caverId}`;
+export const entrancePracticeUrl = (entranceId, caverId) =>
+  `${API_BASE_PATH}/entrances/${entranceId}/cavers/${caverId}/practice`;
 
 // ===== RSS urls
 export const frenchRssUrl = `${API_URL}/api/rss/FR`;

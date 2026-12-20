@@ -41,6 +41,15 @@ describe('Person family identity and record type', () => {
           .should('contain.text', 'Marie Dupont')
           .and('not.contain.text', 'Author');
         cy.get('h1').find('img').should('have.attr', 'alt', 'Person');
+        cy.get('h1')
+          .parent()
+          .contains('#42')
+          .should('be.visible')
+          .and('have.css', 'font-size', width === 390 ? '13px' : '14px');
+        cy.get('[data-testid="person-properties"]').should(
+          'not.contain.text',
+          '#42'
+        );
         cy.contains('Your profile').should('not.exist');
         cy.get('[data-testid="person-properties"]')
           .should('contain.text', 'Type')

@@ -202,7 +202,7 @@ it.each([
       })
     );
     expect(await screen.findByTestId(testId)).toBeVisible();
-    expect(screen.getByRole('option', { name: /Li 88/ })).toBeVisible();
+    expect(screen.getByRole('option', { name: /Li #88/ })).toBeVisible();
     if (entityType === 'persons')
       expect(
         screen.getByTestId('create-author-organization-search-button')

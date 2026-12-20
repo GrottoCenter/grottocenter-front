@@ -26,7 +26,7 @@ const AuthorBody = ({ person }) => {
                 id: 'This person is a reference used to attribute documents. It is not a caver account.'
               })}
             />
-            <PersonProperties person={person} />
+            <PersonProperties person={person} showId={false} />
           </Box>
         }
       />

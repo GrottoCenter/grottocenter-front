@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { Alert, Box, Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
+import EntityId from '@/components/common/EntityId';
 import {
   ANOMALY_STATUSES,
   DOCUMENT_PROCESS_STATUSES
@@ -29,7 +30,7 @@ const ProcessResults = ({ batches }) => {
                 data-testid={`document-process-result-${result.id}`}
                 sx={{ mb: 0.5, overflowWrap: 'anywhere' }}>
                 <Typography component="p">
-                  #{result.id}
+                  <EntityId id={result.id} label={result.title} />
                   {result.title ? ` — ${result.title}` : ''}
                   {' — '}
                   {formatMessage(

@@ -420,7 +420,10 @@ describe('Organization type presentation', () => {
     });
     cy.get('[data-organization-type="SPELEOLOGY"]').click();
     cy.get('.leaflet-popup-content').within(() => {
-      cy.get('.map-popup-title').should('have.text', 'CLUB');
+      cy.get('.map-popup-title a')
+        .should('have.text', 'CLUB')
+        .and('have.attr', 'href', '/ui/organizations/42');
+      cy.get('.map-popup-title bdi').should('have.text', '#42');
       cy.get('.map-popup-title').parent().find('img').should('not.exist');
       cy.contains('.map-popup-property', 'Caving group')
         .find('img')

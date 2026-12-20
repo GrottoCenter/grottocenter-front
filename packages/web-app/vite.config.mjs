@@ -7,7 +7,10 @@ import { visualizer } from 'rollup-plugin-visualizer';
 import { VitePWA } from 'vite-plugin-pwa';
 import pdfJsWasmAssets from './vite/pdfJsWasmAssets.mjs';
 import serviceWorkerBuildGuard from './vite/serviceWorkerBuildGuard.mjs';
-import { mapDetailCacheKey } from './vite/mapDetailCacheKey.mjs';
+import {
+  mapDetailCacheKey,
+  cachedProfileResponse
+} from './vite/mapDetailCacheKey.mjs';
 import { osmTileCachePlugin } from './vite/osmTileCachePlugin.mjs';
 import { mapRateLimitPlugin } from './vite/mapRateLimitPlugin.mjs';
 import { resolveCacheSuffix, resolvePreviewBase } from './vite/previewBase.mjs';
@@ -648,7 +651,10 @@ export default defineConfig(({ mode }) => {
                       // so a closure would land as `undefined` in the service
                       // worker and fail silently.
                       plugins: [
-                        { cacheKeyWillBeUsed: mapDetailCacheKey },
+                        {
+                          cacheKeyWillBeUsed: mapDetailCacheKey,
+                          cachedResponseWillBeUsed: cachedProfileResponse
+                        },
                         {
                           cacheWillUpdate: async ({ response }) => {
                             if (

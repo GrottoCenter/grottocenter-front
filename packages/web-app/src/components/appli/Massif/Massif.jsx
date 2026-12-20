@@ -189,6 +189,7 @@ const Massif = ({
     <PageContainer>
       <div>
         <PageHeader
+          entityId={massif?.id}
           title={massif?.name ?? (isLoading ? undefined : '')}
           icon={<CustomIcon type="massif" />}
           actions={isPreview ? null : actions}

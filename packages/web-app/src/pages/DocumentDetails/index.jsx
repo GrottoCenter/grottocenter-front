@@ -11,6 +11,7 @@ import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 import NewspaperIcon from '@mui/icons-material/Newspaper';
 import ShareIcon from '@mui/icons-material/Share';
 import LinkIcon from '@mui/icons-material/Link';
+import EntityId from '@/components/common/EntityId';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
 import PageBreadcrumbs, {
@@ -447,7 +448,7 @@ const Document = ({
         type: 'massif',
         iconType: 'massif',
         label: entity.name,
-        secondary: formatMessage({ id: 'Massif' }),
+        typeLabel: formatMessage({ id: 'Massif' }),
         url: `/ui/massifs/${entity.id}`,
         canUnlink: true
       })),
@@ -458,7 +459,7 @@ const Document = ({
               type: 'cave',
               iconType: 'network',
               label: documentData.cave.name,
-              secondary: formatMessage({ id: 'Cave' }),
+              typeLabel: formatMessage({ id: 'Cave' }),
               url: `/ui/caves/${documentData.cave.id}`,
               canUnlink: false
             }
@@ -469,7 +470,7 @@ const Document = ({
         type: 'entrance',
         iconType: 'entrance',
         label: entity.name,
-        secondary: formatMessage({ id: 'Entrance' }),
+        typeLabel: formatMessage({ id: 'Entrance' }),
         url: `/ui/entrances/${entity.id}`,
         canUnlink: true
       }))
@@ -664,7 +665,7 @@ const Document = ({
               display: 'flex',
               alignItems: 'flex-start',
               flexWrap: 'wrap',
-              gap: 0.5
+              columnGap: 0.5
             }}>
             <CustomIcon type="bibliography" size={24} />
             <Typography
@@ -673,11 +674,13 @@ const Document = ({
               sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
               {documentData?.title ?? (isLoading ? <Skeleton /> : '')}
             </Typography>
+            <EntityId id={documentData?.id} label={documentData?.title} />
           </Box>
           {breadcrumb ?? coverage}
         </Box>
       ) : (
         <PageHeader
+          entityId={documentData?.id}
           title={documentData?.title ?? (isLoading ? undefined : '')}
           icon={<CustomIcon type="bibliography" />}
           subheader={breadcrumb ?? coverage}

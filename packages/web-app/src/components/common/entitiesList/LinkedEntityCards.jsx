@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, IconButton, Tooltip, Typography } from '@mui/material';
+import { IconButton, Tooltip, Typography } from '@mui/material';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import { useIntl } from 'react-intl';
 
@@ -8,7 +8,7 @@ import { useOnlineStatus } from '@/hooks';
 import CustomIcon from '@/components/common/CustomIcon';
 import OfflineDisabled from '@/components/common/OfflineDisabled';
 import ConfirmationDialog from '@/components/common/ConfirmationDialog';
-import { EntityCard, EntityCardsGrid } from './EntitiesListItem';
+import { CardLabel, EntityCard, EntityCardsGrid } from './EntitiesListItem';
 
 const LinkedEntityCards = ({
   entities = [],
@@ -52,6 +52,8 @@ const LinkedEntityCards = ({
     <>
       <EntityCardsGrid>
         {entities.map(entity => {
+          // Countries and regions share an icon, so keep their type visible.
+          const isGeographic = ['country', 'region'].includes(entity.type);
           const unlinkLabel = `${formatMessage({ id: 'unlink' })} ${
             entity.label
           }`;
@@ -83,36 +85,25 @@ const LinkedEntityCards = ({
             <EntityCard
               key={`${entity.type}-${entity.id}`}
               to={entity.url}
-              icon={<CustomIcon type={entity.iconType} size={32} />}
+              icon={
+                <CustomIcon
+                  type={entity.iconType}
+                  size={32}
+                  alt={isGeographic ? '' : entity.typeLabel}
+                />
+              }
               itemActionButton={itemActionButton}>
-              <Box
-                sx={{
-                  flex: 1,
-                  minWidth: 0,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'center'
-                }}>
-                <Typography
-                  variant="body1"
-                  sx={{
-                    fontWeight: 600,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                  }}>
-                  {entity.label}
-                </Typography>
-                {entity.secondary && (
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: 'text.secondary'
-                    }}>
-                    {entity.secondary}
-                  </Typography>
-                )}
-              </Box>
+              <CardLabel
+                id={isGeographic ? undefined : entity.id}
+                secondary={
+                  isGeographic && (
+                    <Typography variant="body2" color="text.secondary">
+                      {entity.typeLabel}
+                    </Typography>
+                  )
+                }>
+                {entity.label}
+              </CardLabel>
             </EntityCard>
           );
         })}
@@ -147,7 +138,7 @@ LinkedEntityCards.propTypes = {
       type: PropTypes.string.isRequired,
       iconType: PropTypes.string.isRequired,
       label: PropTypes.string.isRequired,
-      secondary: PropTypes.string,
+      typeLabel: PropTypes.string.isRequired,
       url: PropTypes.string.isRequired,
       canUnlink: PropTypes.bool
     })

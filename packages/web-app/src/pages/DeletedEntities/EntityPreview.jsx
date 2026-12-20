@@ -2,14 +2,9 @@ import { lazy, Suspense } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Button,
-  CircularProgress,
-  Stack,
-  Typography,
-  useMediaQuery
-} from '@mui/material';
+import { Button, CircularProgress, Stack, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import EntityId from '@/components/common/EntityId';
 import { apiGet } from '@/api/client';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
 import StandardDialog from '@/components/common/StandardDialog';
@@ -65,9 +60,7 @@ const EntityPreview = ({ resource, entity, onClose }) => {
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
           <EntityIcon resource={resource} entity={data ?? entity} />
           <span>{formatMessage({ id: 'Preview' })}</span>
-          <Typography component="span" sx={{ color: 'grey.600' }}>
-            #{entity.id}
-          </Typography>
+          {!data && <EntityId id={entity.id} />}
         </Stack>
       }>
       {query.isPending && <CircularProgress size={24} />}

@@ -16,12 +16,23 @@ import { STALE } from '../../conf/queryClient';
  *   freshness window, for views showing counters that change outside the app
  *   (e.g. failed login attempts on the admin user page).
  */
-export const usePerson = (personId, { staleTime = STALE.STANDARD } = {}) =>
-  useQuery({
-    queryKey: personKeys.detail(personId),
-    queryFn: () => apiGet(`${getCaverUrl}${personId}`),
-    enabled: Boolean(personId),
-    staleTime
-  });
+export const personQueryOptions = (
+  personId,
+  { staleTime = STALE.STANDARD } = {}
+) => ({
+  queryKey: personKeys.detail(personId),
+  queryFn: ({ client, queryKey }) => {
+    const url = `${getCaverUrl}${personId}`;
+    // After a write a pre-write offline snapshot would undo a confirmed change.
+    return client.getQueryState(queryKey)?.isInvalidated
+      ? apiGet(url, { cache: 'reload' })
+      : apiGet(url);
+  },
+  enabled: Boolean(personId),
+  staleTime
+});
+
+export const usePerson = (personId, options) =>
+  useQuery(personQueryOptions(personId, options));
 
 export default usePerson;
