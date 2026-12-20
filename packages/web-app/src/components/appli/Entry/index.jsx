@@ -17,17 +17,15 @@ import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 import ShareIcon from '@mui/icons-material/Share';
 import { useEntrancePractice } from '@/hooks/useEntrancePractice';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
-import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
+import { useDocumentViewers } from '@/components/appli/EntityDocuments/useDocumentViewers';
 import PageBreadcrumbs, {
   BREADCRUMB_ROW_SX
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
-import { getDocumentMedia } from '@/utils/mediaUtils';
+import { getEntityGallery } from '@/utils/entityGallery';
 import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { getDocumentFiles, isTopographyImage } from '@/utils/topography';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
-import { useTopographyViewer } from '@/components/common/Maps/useTopographyViewer';
-import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import EntrancePracticeButton from '@/components/appli/CavingPractice/EntrancePracticeButton';
 import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
 import { GOAL_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
@@ -81,7 +79,7 @@ export const Entry = ({
   networkDescriptionsCount = 0,
   isPreview = false
 }) => {
-  const { formatMessage, locale } = useIntl();
+  const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const { key: navigationKey, state: navigationState } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -135,8 +133,7 @@ export const Entry = ({
       state: { ...navigationState, openCommentFormFor: entrance.id }
     });
   };
-  const [gallery, setGallery] = useState(null);
-  const { openTopography, topographyViewer } = useTopographyViewer();
+  const { openGallery, openTopography, viewers } = useDocumentViewers();
   const documents = getEntranceDocuments(entrance);
   const [unavailableFeaturedImage, setUnavailableFeaturedImage] =
     useState(null);
@@ -145,9 +142,7 @@ export const Entry = ({
     : null;
   const hasFeaturedImage =
     featuredImageKey !== null && unavailableFeaturedImage !== featuredImageKey;
-  const handleMediaClick = React.useCallback((media, initialIndex) => {
-    setGallery({ media, initialIndex });
-  }, []);
+
   const handleFeaturedImageClick = () => {
     const topography = documents.find(
       document =>
@@ -164,23 +159,10 @@ export const Entry = ({
         return;
       }
     }
-    const media = getDocumentMedia(
-      sortDocuments(
-        documents
-          .filter(
-            document => document.type !== DocumentTypes.TOPOGRAPHIC_DRAWING
-          )
-          .map(document => ({
-            ...document,
-            files: getDocumentFiles(document)
-          })),
-        DOCUMENT_SORT_ORDERS.TYPE,
-        locale
-      )
-    );
+    const media = getEntityGallery(documents);
     const index = media.findIndex(file => file.id === entrance.featuredFile.id);
     if (index < 0) media.unshift(entrance.featuredFile);
-    handleMediaClick(media, Math.max(0, index));
+    openGallery(media, Math.max(0, index));
   };
   const featuredImage = hasFeaturedImage ? (
     <FeaturedImage
@@ -501,7 +483,7 @@ export const Entry = ({
                   documents={documents}
                   entranceId={entrance.id}
                   isEditAllowed={!isPreview && !entrance.isDeleted}
-                  onMediaClick={handleMediaClick}
+                  onMediaClick={openGallery}
                   onExplore={openTopography}
                 />
               </SectionStack>
@@ -533,16 +515,7 @@ export const Entry = ({
             )
           }}
         />
-        {gallery && (
-          <MediaLightbox
-            open
-            media={gallery.media}
-            initialIndex={gallery.initialIndex}
-            onExplore={file => openTopography(file.documentTitle, [file], file)}
-            onClose={() => setGallery(null)}
-          />
-        )}
-        {topographyViewer}
+        {viewers}
         {hasOpenedPdfExport && entrance && (
           <Suspense
             fallback={

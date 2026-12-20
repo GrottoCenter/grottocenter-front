@@ -66,36 +66,58 @@ describe('entrance document previews', () => {
     thumbnails: { small: `https://example.org/${id}/small` }
   });
 
-  it('groups media by document while preserving the full gallery order', () => {
-    const onMediaClick = vi.fn();
-    const photos = Array.from({ length: 7 }, (_, index) =>
-      file(index, `Photo-${index}.jpg`)
-    );
-    render(
-      <IntlProvider locale="en" messages={{}} onError={() => {}}>
-        <MemoryRouter>
-          <Documents
-            documents={[
-              { id: 1, title: 'Access', type: 'Image', files: photos }
-            ]}
-            entranceId={42}
-            onMediaClick={onMediaClick}
-            onExplore={vi.fn()}
-          />
-        </MemoryRouter>
-      </IntlProvider>
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
-    expect(screen.getAllByRole('link')).toHaveLength(1);
-    expect(screen.getByRole('link', { name: 'Access' })).toHaveAttribute(
-      'href',
-      '/ui/documents/1'
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Photo-6.jpg' }));
-    const [gallery, index] = onMediaClick.mock.calls[0];
-    expect(gallery.map(item => item.id)).toEqual(photos.map(item => item.id));
-    expect(index).toBe(6);
-  });
+  it.each([6, 10, 11])(
+    'shows a single gallery with up to ten of %i files',
+    count => {
+      const onMediaClick = vi.fn();
+      const photos = Array.from({ length: count }, (_, index) =>
+        file(index, `Photo-${index}.jpg`)
+      );
+      render(
+        <IntlProvider locale="en" messages={{}} onError={() => {}}>
+          <MemoryRouter>
+            <Documents
+              documents={[
+                {
+                  id: 1,
+                  title: 'Access',
+                  type: 'Image',
+                  files: photos.slice(0, 3)
+                },
+                {
+                  id: 2,
+                  title: 'Inside',
+                  type: 'Image',
+                  files: photos.slice(3)
+                }
+              ]}
+              entranceId={42}
+              onMediaClick={onMediaClick}
+              onExplore={vi.fn()}
+            />
+          </MemoryRouter>
+        </IntlProvider>
+      );
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: /Photo-/ })).toHaveLength(
+        Math.min(10, count)
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Photo-3.jpg' }));
+      const [gallery, index] = onMediaClick.mock.calls[0];
+      expect(gallery.map(item => item.id)).toEqual(photos.map(item => item.id));
+      expect(index).toBe(3);
+      expect(gallery[index]).toMatchObject({
+        documentId: 2,
+        documentType: 'Image'
+      });
+      const expand = screen.queryByRole('button', { name: 'Show more' });
+      if (count > 10) {
+        fireEvent.click(expand);
+        fireEvent.click(screen.getByRole('button', { name: 'Photo-10.jpg' }));
+        expect(onMediaClick).toHaveBeenLastCalledWith(gallery, 10);
+      } else expect(expand).not.toBeInTheDocument();
+    }
+  );
 
   it('shortens the caption without changing the original drawing or inferring its content', () => {
     const onExplore = vi.fn();

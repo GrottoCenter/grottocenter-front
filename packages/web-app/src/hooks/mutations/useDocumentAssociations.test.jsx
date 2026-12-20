@@ -3,12 +3,19 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import PropTypes from 'prop-types';
 
 import { apiDelete, apiPut } from '@/api/client';
-import { documentKeys, entranceKeys, massifKeys } from '@/api/queryKeys';
 import {
+  caveKeys,
+  documentKeys,
+  entranceKeys,
+  massifKeys
+} from '@/api/queryKeys';
+import {
+  associateDocumentToCaveUrl,
   associateDocumentToEntranceUrl,
   associateDocumentToMassifUrl
 } from '@/conf/apiRoutes';
 import { createTestQueryClient } from '@/test/renderWithProviders';
+import { useCaveDocumentLinks } from './useCaveDocumentLinks';
 import {
   useLinkDocumentToEntrance,
   useLinkDocumentToEntrances,
@@ -218,6 +225,32 @@ describe('document association mutations', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: documentKeys.detail(7)
     });
+  });
+
+  it('refreshes the network and the inherited entrance documents after each change', async () => {
+    const cave = { id: 66, entrances: [1, { id: 2 }] };
+    const { result } = renderHook(() => useCaveDocumentLinks(cave), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiPut.mockResolvedValue(null);
+    apiDelete.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.link.mutateAsync([{ id: 9 }]);
+    });
+    expect(apiPut).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 9));
+    await act(async () => {
+      await result.current.unlink.mutateAsync({ id: 9 });
+    });
+    expect(apiDelete).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 9));
+    [
+      caveKeys.detail(66),
+      documentKeys.detail(9),
+      entranceKeys.detail(1),
+      entranceKeys.detail(2)
+    ].forEach(queryKey => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
+    });
+    expect(invalidateQueries).toHaveBeenCalledTimes(8);
   });
 
   it('links several massif documents and invalidates once after the batch', async () => {

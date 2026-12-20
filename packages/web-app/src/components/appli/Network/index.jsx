@@ -35,6 +35,7 @@ import Science from '../Science';
 import { NetworkForm } from '../EntitiesForm';
 import StandardDialog from '../../common/StandardDialog';
 import ContributionMetadata from '../../common/Contribution/ContributionMetadata';
+import Documents from './Documents';
 import EntrancesList from './EntrancesList';
 import Descriptions from '../Descriptions';
 import { CavePropTypes } from '../../../types/cave.type';
@@ -193,6 +194,15 @@ export const Network = ({
     {
       id: 'information'
     },
+    ...(!isPreview
+      ? [
+          {
+            id: 'documents',
+            count: cave?.documents?.length,
+            disabled: !!cave && !isAuth && !cave.documents?.length
+          }
+        ]
+      : []),
     // FIXME: 'science' tab is admin-only until the Science API is available.
     // Remove the isAdmin filter once the API is integrated.
     ...(!isPreview && isAdmin
@@ -340,6 +350,7 @@ export const Network = ({
                 )}
               </SectionStack>
             ),
+            documents: cave && <Documents cave={cave} />,
             science: cave && (
               <SectionStack>
                 <Science

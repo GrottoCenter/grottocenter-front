@@ -1,6 +1,6 @@
 # Documents d’une cavité et consultation des topographies
 
-Proposition du 18 décembre 2026 pour les fiches d’entrée de Grottocenter.
+Proposition du 18 décembre 2026 pour les fiches d’entrée, de massif et de réseau de Grottocenter.
 Le périmètre couvre la consultation sur ordinateur et mobile, depuis la
 préparation d’une sortie jusqu’à la lecture sur le terrain. Aucune modification
 de l’API n’est nécessaire pour les lots 1 à 4.
@@ -94,9 +94,8 @@ topographiques reste accessible même si aucun lecteur ne le comprend.
 Une notice sans fichier conserve son titre, son état, sa description et ses
 liens. Si une topo sans fichier précède une topo consultable, rendre la seconde
 visible dès le premier affichage. Si l’ensemble est vide, conserver le message
-et les actions autorisées. Pour un dessin classé « Image », proposer « Explorer l’image » dans la
-visionneuse classique afin d’ouvrir le même lecteur Leaflet sans reclasser la
-notice. Cette action est réservée aux images planes compatibles.
+et les actions autorisées. Un dessin classé « Image » reste dans la galerie.
+La visionneuse Leaflet est réservée aux dessins topographiques.
 
 ### Composition proposée
 
@@ -117,9 +116,9 @@ ouvrable permet un accès direct, plusieurs ramènent au choix des fichiers.
 
 **Volumes importants.** Regrouper avant de limiter les résultats. Garder la
 première topo ouvrable visible, proposer « Voir les autres topographies » au-delà
-de deux notices, montrer initialement six médias et dix lectures. Proposer
-« Tout afficher » avec le nombre restant par section. Ces seuils sont des
-valeurs de départ à tester. Révéler et restaurer l’élément actif au retour.
+de deux notices, montrer initialement dix médias et dix lectures. « Afficher
+plus » apparaît dès le onzième média. La navigation dans la visionneuse
+couvre la série complète dès la première ouverture.
 Les limites d’écran ne doivent jamais tronquer l’impression ou l’export.
 
 **Tri et gestion.** Ordre des sections fixe. Trier les topographies et lectures
@@ -216,7 +215,12 @@ notice en possède plusieurs. Aucune extrapolation aux PNG ou aux PDF.
 ## 5. Galerie, bibliographie et usage hors connexion
 
 **Galerie.** Réutiliser `MediaThumbnail`, `MediaLightbox` et les utilitaires
-de `mediaUtils`. Montrer le titre du document et, si utile, le nom du fichier.
+de `mediaUtils`. Rassembler uniquement les médias des types `IMAGE`,
+`STILL_IMAGE` et `MOVING_IMAGE` dans une grille de vignettes sans titres
+ni menus. Conserver les illustrations d’articles avec leur notice.
+La galerie utilise toute la largeur quand elle est seule. Dans la visionneuse,
+l’icône du type précède le titre cliquable de la notice. La description
+apparaît en dessous en plus petit. Le téléchargement conserve le nom du fichier.
 Conserver les commandes de lecture, les panoramas, les descriptions, l’accès
 à la fiche et les pièces jointes non visuelles. Utiliser les mêmes identifiants
 pour les miniatures et la navigation. L’image à la une ouvre le bon fichier,
@@ -266,7 +270,7 @@ en parallèle après le premier. Le lot 4 réutilise la base Leaflet du lot 3.
 | Lot                        | Travaux et fichiers à examiner dans `packages/web-app/src`                                                                                                                                                                                      | Critère de sortie                                                                                                                                                  |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1. Sélection et classement | Sélection pure à côté de `components/appli/Entry/Documents`, consommation dans `Entry/index.jsx`, `components/appli/PdfExport` et `pdf/entrance/model.js`. Réutiliser `documentTypeHelpers`, `documentSort`, `documentReference`, `imageUtils`. | Toutes les notices visibles sont comptées une fois, provenance conservée, aucun changement des données d’édition, aucun appel de détail au chargement de l’onglet. |
-| 2. Onglet de consultation  | Composer les sections dans `Entry/Documents`. Réutiliser les sous-composants de `common/DocumentsList`, les actions et mutations existantes. Extraire les règles de lecture partagées avec `pages/DocumentDetails`.                             | Les trois captures sont couvertes, y compris sans topo. La galerie et les références fonctionnent. Conserver l’ouverture classique des images jusqu’au lot 3.      |
+| 2. Onglet de consultation  | Composer les sections dans `appli/EntityDocuments`. Réutiliser les sous-composants de `common/DocumentsList`, les actions et mutations existantes. Extraire les règles de lecture partagées avec `pages/DocumentDetails`.                             | Les trois captures sont couvertes, y compris sans topo. La galerie et les références fonctionnent. Conserver l’ouverture classique des images jusqu’au lot 3.      |
 | 3. Visionneuse raster      | Extraire les éléments communs de la PR #1540 dans `common/Maps`, ajouter le rendu raster et le raccorder au lecteur plein écran, aux aperçus et aux fiches document. Réutiliser `PdfPreview` séparément.                                        | Un appui ouvre le bon fichier, la navigation et la reprise de vue fonctionnent sur mobile et PC. Les PDF et les formats non reconnus restent accessibles.          |
 | 4. SVG                     | Ouvrir les SVG dans le même lecteur, avec le rendu image natif du navigateur. Vérifier les fichiers distants et l’échec du rendu.                                                                                                               | SVG lisible sans balises spéciales, sans point, sans proxy local et avec accès à l’original en cas d’échec.                                                        |
 | 5. Confort de navigation   | Tester la vue d’ensemble et la rotation sur de grands réseaux.                                                                                                                                                                                  | Garder les commandes qui facilitent réellement le repérage sur petit écran.                                                                                        |
