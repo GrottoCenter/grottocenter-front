@@ -287,8 +287,7 @@ const MediaLightbox = ({
             sx={{
               color: 'rgba(255,255,255,0.85)',
               maxWidth: '85ch',
-              overflowY: 'auto',
-              maxHeight: '20dvh',
+              ...(!isPanorama && { overflowY: 'auto', maxHeight: '20dvh' }),
               pointerEvents: 'auto'
             }}>
             {captionDescription}

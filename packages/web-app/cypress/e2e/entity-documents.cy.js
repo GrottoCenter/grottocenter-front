@@ -38,7 +38,15 @@ describe('Document galleries on networks and massifs', () => {
         'have.length',
         2
       );
-      cy.get('#documents article img[alt="Picture-2.jpg"]').should('exist');
+      cy.contains('#documents article a', 'Document 2').should(
+        'have.attr',
+        'href',
+        '/ui/documents/12'
+      );
+      cy.get('#documents article [aria-label="File available"]').should(
+        'be.visible'
+      );
+      cy.get('#documents img[alt="Picture-2.jpg"]').should('not.exist');
       cy.get('[data-testid="document-gallery"] button').first().click();
       cy.get('[data-testid="lightbox-caption"] a')
         .should('have.text', 'Document 0')

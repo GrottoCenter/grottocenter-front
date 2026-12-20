@@ -6,6 +6,22 @@ const playableVideo = {
   fileName: 'playable.webm',
   completePath: '/video-tests/playable.webm'
 };
+const archiveFiles = ['avi', 'mpeg'].map(extension => ({
+  fileName: `archive.${extension}`,
+  completePath: `/archive.${extension}`
+}));
+const mediaDocument = {
+  id: 1,
+  title: 'Cave media',
+  type: 'Moving Image',
+  isValidated: true,
+  files: [
+    video,
+    { fileName: 'plan.png', completePath: '/video-tests/plan.png' },
+    playableVideo,
+    ...archiveFiles
+  ]
+};
 
 describe('Entrance mixed media gallery', () => {
   beforeEach(() => {
@@ -18,21 +34,7 @@ describe('Entrance mixed media gallery', () => {
           id: 42,
           name: 'Test entrance',
           isDeleted: false,
-          documents: [
-            {
-              id: 1,
-              title: 'Cave media',
-              type: 'Moving Image',
-              isValidated: true,
-              files: [
-                video,
-                { fileName: 'plan.png', completePath: '/video-tests/plan.png' },
-                playableVideo,
-                { fileName: 'archive.avi', completePath: '/archive.avi' },
-                { fileName: 'archive.mpeg', completePath: '/archive.mpeg' }
-              ]
-            }
-          ],
+          documents: [mediaDocument],
           massifs: [],
           locations: [],
           descriptions: [],
@@ -42,13 +44,17 @@ describe('Entrance mixed media gallery', () => {
         }
       }
     );
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/1' },
+      { body: mediaDocument }
+    );
     cy.intercept('/video-tests/plan.png', {
       headers: { 'content-type': 'image/svg+xml' },
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="white"/></svg>'
     });
     cy.intercept(video.completePath, { statusCode: 415, body: '' }).as('video');
     cy.intercept('/video-tests/playable.webm', {
-      headers: { 'content-type': 'video/webm' },
+      headers: { 'content-type': 'video/webm', 'cache-control': 'no-store' },
       fixture: 'media-preview.webm,null'
     }).as('playableVideo');
   });
@@ -63,15 +69,9 @@ describe('Entrance mixed media gallery', () => {
         timeout: 30000
       }).scrollIntoView();
       cy.get('[aria-label="Open video: cave.mp4"]').should('be.visible');
-      ['avi', 'mpeg'].forEach(extension => {
-        cy.contains('a', `archive.${extension}`).should(
-          'have.attr',
-          'href',
-          `/archive.${extension}`
-        );
-        cy.get(`[aria-label="Open video: archive.${extension}"]`).should(
-          'not.exist'
-        );
+      archiveFiles.forEach(({ fileName }) => {
+        cy.contains('a', fileName).should('not.exist');
+        cy.get(`[aria-label="Open video: ${fileName}"]`).should('not.exist');
       });
       cy.get('@video.all').should('have.length', 0);
       cy.get('[data-testid="video-preview"]').should('not.exist');
@@ -91,6 +91,14 @@ describe('Entrance mixed media gallery', () => {
       cy.get('[aria-label="Close"]').type('{esc}');
       cy.get('[role="dialog"][aria-label="plan.png"]').should('not.exist');
       cy.get('[aria-label="Open video: cave.mp4"]').should('have.focus');
+      cy.get('[aria-label="Open video: cave.mp4"]').click();
+      cy.contains('[data-testid="lightbox-caption"] a', mediaDocument.title)
+        .should('have.attr', 'href', '/ui/documents/1')
+        .click();
+      cy.location('pathname').should('eq', '/ui/documents/1');
+      archiveFiles.forEach(({ fileName, completePath }) => {
+        cy.contains('a', fileName).should('have.attr', 'href', completePath);
+      });
     });
 
     it(`plays supported media and stops it on navigation at ${width}px`, () => {

@@ -117,7 +117,9 @@ describe('Document panorama viewer', () => {
           }
         }
       );
-      cy.visit('/documents/7');
+      cy.visit('/documents/7', {
+        onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+      });
       cy.get('img[alt="sphere.jpg"]', { timeout: 30000 }).click();
       cy.get('[data-testid="panorama-preview"]', { timeout: 30000 })
         .should('have.attr', 'data-status', 'ready')
