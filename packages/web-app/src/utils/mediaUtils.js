@@ -1,7 +1,8 @@
 import {
   getFileExtension,
   getThumbnailSources,
-  isImageFile
+  isPreviewableImageFile,
+  isRasterImageFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
@@ -24,7 +25,9 @@ export const isVideoFile = fileName =>
 export const isModelFile = fileName => getFileExtension(fileName) === '.glb';
 
 export const isGalleryFile = fileName =>
-  isImageFile(fileName) || isVideoFile(fileName) || isModelFile(fileName);
+  isPreviewableImageFile(fileName) ||
+  isVideoFile(fileName) ||
+  isModelFile(fileName);
 
 export const getDocumentMedia = documents =>
   (documents ?? []).flatMap(document =>
@@ -47,7 +50,7 @@ export const getFeaturedImageCandidates = documents =>
     .flatMap(document =>
       (document.files ?? [])
         .filter(
-          file => file.isValidated !== false && isImageFile(file.fileName)
+          file => file.isValidated !== false && isRasterImageFile(file.fileName)
         )
         .map(file => ({ ...file, documentTitle: document.title }))
     );

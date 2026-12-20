@@ -129,6 +129,7 @@ const MediaThumbnail = ({
   alt,
   onClick,
   action = null,
+  isSvg = false,
   isModel = false,
   isVideo = false,
   isPanorama = false
@@ -218,7 +219,8 @@ const MediaThumbnail = ({
               onLoad={handleLoad}
               onError={handleError}
               style={{
-                objectFit: isModel ? 'contain' : objectFit,
+                objectFit: isModel || isSvg ? 'contain' : objectFit,
+                backgroundColor: isSvg ? 'white' : undefined,
                 opacity: loading ? 0 : 1,
                 transition: 'opacity 0.3s'
               }}
@@ -292,6 +294,7 @@ MediaThumbnail.propTypes = {
   alt: PropTypes.string.isRequired,
   onClick: PropTypes.func.isRequired,
   action: PropTypes.node,
+  isSvg: PropTypes.bool,
   isModel: PropTypes.bool,
   isVideo: PropTypes.bool,
   isPanorama: PropTypes.bool

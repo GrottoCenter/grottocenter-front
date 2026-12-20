@@ -62,7 +62,7 @@ it('keeps unrelated documents and protects inherited models', () => {
   ).toBeVisible();
 });
 
-it('counts media separately from documents and shows only the remaining files in the list', () => {
+it('keeps a mixed image document in the gallery alone', () => {
   renderDocuments([
     {
       id: 33,
@@ -84,16 +84,57 @@ it('counts media separately from documents and shows only the remaining files in
     '2'
   );
   expect(
-    screen.getByRole('heading', { name: /Other documents/ })
-  ).toHaveTextContent('1');
+    screen.queryByRole('heading', { name: /Other documents/ })
+  ).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'plan.jpg' })).toBeVisible();
-  expect(screen.getByRole('link', { name: 'notes.pdf' })).toHaveAttribute(
-    'href',
-    '/notes.pdf'
-  );
+  expect(screen.getByRole('button', { name: 'section.jpg' })).toBeVisible();
+  expect(screen.queryByText('notes.pdf')).not.toBeInTheDocument();
   expect(
     screen.queryByRole('button', { name: 'draft.jpg' })
   ).not.toBeInTheDocument();
+});
+
+it('keeps SVGs with their document and opens map attachments in a local lightbox', () => {
+  renderDocuments([
+    {
+      id: 20,
+      type: 'Image',
+      title: 'Sketch',
+      files: [
+        { fileName: 'photo.jpg', completePath: '/photo.jpg' },
+        { fileName: 'sketch.SVG', completePath: '/sketch.svg' }
+      ]
+    },
+    {
+      id: 21,
+      type: 'Map',
+      title: 'Location map',
+      files: [
+        {
+          fileName: 'map.svg',
+          completePath: '/map.svg',
+          thumbnails: { small: '/map.webp' }
+        }
+      ]
+    }
+  ]);
+  const gallery = within(screen.getByTestId('document-gallery'));
+  expect(gallery.getAllByRole('button')).toHaveLength(2);
+  expect(gallery.getByAltText('sketch.SVG')).toHaveAttribute(
+    'src',
+    '/sketch.svg'
+  );
+  expect(gallery.queryByAltText('map.svg')).toBeNull();
+  expect(screen.getAllByAltText('sketch.SVG')).toHaveLength(1);
+  const map = screen.getByAltText('map.svg');
+  expect(map).toHaveAttribute('src', '/map.webp');
+  expect(map).toHaveStyle({ objectFit: 'contain' });
+  fireEvent.click(map);
+  expect(screen.getByTestId('lightbox-image')).toHaveAttribute(
+    'src',
+    '/map.svg'
+  );
+  expect(screen.queryByTestId('topography-map')).toBeNull();
 });
 
 it('identifies data formats, links to the original files and plays audio only on demand', () => {

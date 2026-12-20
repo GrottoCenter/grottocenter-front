@@ -27,7 +27,8 @@ import {
   decodeFileName,
   getFileExtension,
   getThumbnailSources,
-  isImageFile
+  isPreviewableImageFile,
+  isSvgFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
 import { ThumbnailsPropTypes } from '../../types/document.type';
 
@@ -220,7 +221,9 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
   const images = useMemo(
     () =>
       fileList.filter(
-        f => isImageFile(f.fileName) && !(isTopography && isTopographyImage(f))
+        f =>
+          isPreviewableImageFile(f.fileName) &&
+          !(isTopography && isTopographyImage(f))
       ),
     [fileList, isTopography]
   );
@@ -240,13 +243,12 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
     () =>
       fileList.filter(
         f =>
-          !isImageFile(f.fileName) &&
-          !(isTopography && isTopographyImage(f)) &&
+          !isPreviewableImageFile(f.fileName) &&
           !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
           !['.pdf', '.glb'].includes(getFileExtension(f.fileName))
       ),
-    [fileList, isTopography]
+    [fileList]
   );
 
   const models = useMemo(
@@ -278,6 +280,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
                 srcSet={srcSet}
                 maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
                 alt={decodeFileName(file.fileName)}
+                isSvg={isSvgFile(file.fileName)}
                 isPanorama={file.isPanorama === true}
                 onClick={() => setLightboxIndex(idx)}
               />
@@ -287,10 +290,12 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
       )}
       {topographies.length > 0 && (
         <TopographyFiles
-          title={topographyTitle}
           files={topographies}
           onExplore={file =>
-            openTopography(topographyTitle, topographies, file)
+            openTopography(
+              [{ title: topographyTitle, files: topographies }],
+              file
+            )
           }
         />
       )}

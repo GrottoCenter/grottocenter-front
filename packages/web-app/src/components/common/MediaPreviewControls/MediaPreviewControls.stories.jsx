@@ -3,12 +3,15 @@ import ZoomIn from '@mui/icons-material/ZoomIn';
 import ZoomOut from '@mui/icons-material/ZoomOut';
 import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
 import { useIntl } from 'react-intl';
-import { PreviewControls, PreviewControlButton } from './index';
+import { PreviewControls, PreviewControlButton, PreviewActions } from './index';
 
 const ControlsStory = () => {
   const { formatMessage } = useIntl();
   return (
-    <Box sx={{ position: 'relative', height: 200, bgcolor: 'grey.100' }}>
+    <Box sx={{ position: 'relative', height: 200, bgcolor: 'grey.800' }}>
+      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, p: 1.5 }}>
+        <PreviewActions onClose={() => {}} onDownload={() => {}} />
+      </Box>
       <PreviewControls role="group" aria-label={formatMessage({ id: 'Image' })}>
         <PreviewControlButton
           label={formatMessage({ id: 'Zoom in' })}

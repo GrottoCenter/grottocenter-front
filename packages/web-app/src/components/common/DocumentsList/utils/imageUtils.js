@@ -88,7 +88,7 @@ export const downloadFile = async (url, fileName) => {
   }
 };
 
-const IMAGE_EXTENSIONS = new Set([
+const RASTER_IMAGE_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',
   '.png',
@@ -97,13 +97,13 @@ const IMAGE_EXTENSIONS = new Set([
   '.bmp'
 ]);
 
-/**
- * Check if a file is an image based on its extension
- * @param {string} fileName - The name of the file
- * @returns {boolean} True if the file is an image
- */
-export const isImageFile = fileName =>
-  IMAGE_EXTENSIONS.has(getFileExtension(fileName));
+export const isRasterImageFile = fileName =>
+  RASTER_IMAGE_EXTENSIONS.has(getFileExtension(fileName));
+
+export const isSvgFile = fileName => getFileExtension(fileName) === '.svg';
+
+export const isPreviewableImageFile = fileName =>
+  isRasterImageFile(fileName) || isSvgFile(fileName);
 
 /**
  * Build `src`/`srcSet` for a responsive thumbnail card, falling back to

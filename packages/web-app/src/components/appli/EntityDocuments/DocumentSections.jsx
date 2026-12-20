@@ -24,38 +24,32 @@ import DocumentSortSelect from '@/components/common/DocumentSortSelect';
 import Files from '@/components/common/DocumentsList/Files';
 import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
 import TopographyFiles from '@/components/common/Maps/TopographyFiles';
-import { decodeFileName } from '@/components/common/DocumentsList/utils/imageUtils';
+import {
+  decodeFileName,
+  isSvgFile
+} from '@/components/common/DocumentsList/utils/imageUtils';
 import { useOnlineStatus } from '@/hooks';
+import { useMeasuredWidth } from '@/hooks/useMeasuredWidth';
 import { DocumentChildPropTypes, FilePropTypes } from '@/types/document.type';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import {
   formatDocumentReference,
-  getArticleMetadata,
-  getAuthorNames,
-  REFERENCE_TYPES
+  getArticleMetadata
 } from '@/utils/documentReference';
 import { DOCUMENT_SORT_ORDERS, sortDocuments } from '@/utils/documentSort';
 import {
   getMediaThumbnailSources,
-  isGalleryFile,
   isModelFile,
   isVideoFile
 } from '@/utils/mediaUtils';
-import { getEntityGallery, isMediaDocumentType } from '@/utils/entityGallery';
+import { getEntityDocumentSections } from '@/utils/entityGallery';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
-import { getDocumentFiles, getDocumentWebUrl } from '@/utils/topography';
+import { getDocumentWebUrl } from '@/utils/topography';
 import linkifyOptions from '@/helpers/linkifyOptions';
 import DocumentTitle from './DocumentTitle';
 import Publication from './Publication';
 
 const GALLERY_LIMIT = 10;
-
-const classify = type => {
-  if (type === DocumentTypes.TOPOGRAPHIC_DRAWING) return 'topographies';
-  if (isMediaDocumentType(type)) return 'media';
-  if (REFERENCE_TYPES.has(type)) return 'publications';
-  return 'other';
-};
 
 const DocumentUnlink = ({ document, onUnlink, direct = false }) => {
   const { formatMessage } = useIntl();
@@ -153,13 +147,16 @@ DocumentHeader.propTypes = {
   metadata: PropTypes.string
 };
 
-const Section = ({ title, items, limit, renderItems, control }) => {
-  const { formatMessage } = useIntl();
+const Section = ({ title, items, limit, renderItems, control, sectionRef }) => {
+  const { formatMessage, formatNumber } = useIntl();
   const [expanded, setExpanded] = useState(false);
   if (!items.length) return null;
   const hasMore = items.length > limit;
   return (
-    <Box component="section" sx={{ minWidth: 0, containerType: 'inline-size' }}>
+    <Box
+      component="section"
+      ref={sectionRef}
+      sx={{ minWidth: 0, containerType: 'inline-size' }}>
       <Stack
         direction="row"
         sx={{
@@ -186,15 +183,24 @@ const Section = ({ title, items, limit, renderItems, control }) => {
       {!expanded && hasMore && (
         <>
           <Button
-            variant="text"
+            variant="outlined"
+            fullWidth
+            endIcon={<ExpandMore />}
             sx={{
-              textTransform: 'none',
-              mt: 1,
+              display: 'flex',
+              maxWidth: '18rem',
+              mx: 'auto',
+              mt: 1.5,
               minHeight: 44,
+              textTransform: 'none',
+              fontWeight: 600,
+              bgcolor: 'action.hover',
+              '&:hover': { bgcolor: 'action.selected' },
               '@media print': { display: 'none' }
             }}
             onClick={() => setExpanded(true)}>
-            {formatMessage({ id: 'Show more' })}
+            {formatMessage({ id: 'Show more' })} (+
+            {formatNumber(items.length - limit)})
           </Button>
           <Box sx={{ display: 'none', '@media print': { display: 'block' } }}>
             {renderItems(items.slice(limit))}
@@ -210,6 +216,7 @@ Section.propTypes = {
     PropTypes.oneOfType([DocumentChildPropTypes, FilePropTypes])
   ).isRequired,
   limit: PropTypes.number.isRequired,
+  sectionRef: PropTypes.func,
   renderItems: PropTypes.func.isRequired,
   control: PropTypes.node
 };
@@ -291,51 +298,7 @@ SummaryPreview.propTypes = {
   description: PropTypes.string.isRequired
 };
 
-const Summary = ({ description }) => {
-  const { formatMessage } = useIntl();
-  if (!description) return null;
-  const text = (
-    <Typography
-      variant="body2"
-      sx={{
-        mt: 0.75,
-        textWrap: 'pretty',
-        maxWidth: '80ch',
-        whiteSpace: 'pre-wrap',
-        overflowWrap: 'anywhere'
-      }}>
-      <Linkify options={linkifyOptions}>{description}</Linkify>
-    </Typography>
-  );
-  if (description.length <= 120) return text;
-  return (
-    <Box
-      component="details"
-      sx={{ '&[open] svg': { transform: 'rotate(180deg)' } }}>
-      <Typography
-        component="summary"
-        variant="body2"
-        sx={{
-          cursor: 'pointer',
-          color: 'primary.main',
-          py: 0.75,
-          display: 'flex',
-          alignItems: 'center',
-          width: 'fit-content',
-          gap: 0.5,
-          '&:hover': { textDecoration: 'underline' },
-          '&::-webkit-details-marker': { display: 'none' }
-        }}>
-        {formatMessage({ id: 'Summary' })}
-        <ExpandMore fontSize="small" />
-      </Typography>
-      {text}
-    </Box>
-  );
-};
-Summary.propTypes = {
-  description: PropTypes.string
-};
+const normalizeText = text => text?.trim().replace(/\s+/g, ' ').toLowerCase();
 
 // Balance the rows within the available panel width. For example, ten
 // thumbnails on a desktop form two rows of five instead of seven and three.
@@ -352,29 +315,19 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
   const [sortOrder, setSortOrder] = useState(
     DOCUMENT_SORT_ORDERS.PUBLICATION_DESC
   );
-  // Keep the gallery in API order, independently of the bibliography sort.
-  const gallery = getEntityGallery(documents);
-  const modelDocumentIds = new Set(
-    gallery
-      .filter(file => isModelFile(file.fileName))
-      .map(file => file.documentId)
+  const {
+    gallery,
+    topographies,
+    publications: referencesToSort,
+    otherDocuments
+  } = getEntityDocumentSections(documents, locale);
+  const documentsById = new Map(
+    documents.map(document => [document.id, document])
   );
-  const modelDocuments = new Map();
-  const groups = { topographies: [], media: [], publications: [], other: [] };
-  documents.forEach(document => {
-    if (modelDocumentIds.has(document.id)) {
-      modelDocuments.set(document.id, document);
-    } else {
-      groups[classify(document.type)].push(document);
-    }
-  });
-  const topographies = sortDocuments(
-    groups.topographies,
-    DOCUMENT_SORT_ORDERS.PUBLICATION_DESC,
-    locale
-  );
+  const [topographyRef, topographyWidth] = useMeasuredWidth();
+  const wideTopographies = topographyWidth >= 720;
   const publications = sortDocuments(
-    groups.publications.map(document => ({
+    referencesToSort.map(document => ({
       ...document,
       datePublication:
         document.type === DocumentTypes.ARTICLE
@@ -390,24 +343,6 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     online: formatMessage({ id: 'online' })
   };
 
-  const topographyMetadata = document =>
-    [
-      publicationYear(document),
-      getAuthorNames(document, labels).join(', '),
-      document.editor?.name,
-      document.isLinkedToCave && formatMessage({ id: 'documents.linkedToCave' })
-    ]
-      .filter(Boolean)
-      .join(' · ');
-
-  const otherDocuments = [
-    ...groups.media.filter(document => {
-      const files = getDocumentFiles(document);
-      return !files.length || files.some(file => !isGalleryFile(file.fileName));
-    }),
-    ...groups.other
-  ];
-
   const references = publications.map(
     document =>
       formatDocumentReference(document, labels) ||
@@ -419,14 +354,21 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     <Section
       title={formatMessage({ id: 'documents.topographies' })}
       items={topographies}
-      limit={2}
+      sectionRef={topographyRef}
+      limit={wideTopographies ? 4 : 2}
       renderItems={items => (
-        <Stack
-          sx={{ mt: 1 }}
-          spacing={1.25}
-          divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
+        <Box
+          sx={{
+            display: 'grid',
+            mt: 1,
+            gap: 2,
+            gridTemplateColumns:
+              wideTopographies && items.length > 1
+                ? 'repeat(2, minmax(0, 1fr))'
+                : 'minmax(0, 1fr)'
+          }}>
           {items.map(document => {
-            const files = getDocumentFiles(document);
+            const { files } = document;
             const pdfUrl = findDocumentPdfUrl(document);
             const displayFiles =
               pdfUrl && !files.some(file => file.completePath === pdfUrl)
@@ -439,20 +381,29 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                   ]
                 : files;
             return (
-              <Stack key={document.id} spacing={1}>
-                <DocumentHeader
-                  document={document}
-                  metadata={topographyMetadata(document)}
-                  onUnlink={onUnlink}
-                />
-                <TopographyFiles
-                  title={document.title}
-                  files={displayFiles}
-                  onExplore={file =>
-                    onExplore(document.title, displayFiles, file)
-                  }
-                />
-                <Summary description={document.description} />
+              <Stack
+                key={document.id}
+                spacing={1}
+                sx={{
+                  minWidth: 0,
+                  gridColumn: displayFiles.length > 1 ? '1 / -1' : 'auto'
+                }}>
+                <Box>
+                  <DocumentHeader document={document} onUnlink={onUnlink} />
+                  {document.description?.trim() &&
+                    normalizeText(document.description) !==
+                      normalizeText(document.title) && (
+                      <SummaryPreview
+                        description={document.description.trim()}
+                      />
+                    )}
+                </Box>
+                {displayFiles.length > 0 && (
+                  <TopographyFiles
+                    files={displayFiles}
+                    onExplore={file => onExplore(topographies, file)}
+                  />
+                )}
                 {getDocumentWebUrl(document) && !pdfUrl && (
                   <AppLink href={getDocumentWebUrl(document)}>
                     {formatMessage({ id: 'Open link' })}
@@ -461,7 +412,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
               </Stack>
             );
           })}
-        </Stack>
+        </Box>
       )}
     />
   );
@@ -498,8 +449,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
           {items.map((file, index) => {
             const { src, srcSet } = getMediaThumbnailSources(file);
             const isModel = isModelFile(file.fileName);
-            const modelDocument =
-              isModel && modelDocuments.get(file.documentId);
+            const modelDocument = isModel && documentsById.get(file.documentId);
             return (
               <MediaThumbnail
                 key={JSON.stringify([
@@ -517,6 +467,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                   formatMessage({ id: 'Image' })
                 }
                 isPanorama={file.isPanorama === true}
+                isSvg={isSvgFile(file.fileName)}
                 isVideo={isVideoFile(file.fileName)}
                 isModel={isModel}
                 action={
@@ -625,11 +576,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
         limit={10}
         renderItems={items =>
           items.map(document => {
-            const files = getDocumentFiles(document).filter(
-              file =>
-                !isMediaDocumentType(document.type) ||
-                !isGalleryFile(file.fileName)
-            );
+            const { files } = document;
             const url = getDocumentWebUrl(document);
             return (
               <Box

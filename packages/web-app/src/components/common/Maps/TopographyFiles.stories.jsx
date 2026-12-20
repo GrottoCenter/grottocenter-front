@@ -18,7 +18,9 @@ const SurveyStory = () => {
     <Box sx={{ maxWidth: 680 }}>
       <TopographyFiles
         files={files}
-        onExplore={file => openTopography('Cave survey', files, file)}
+        onExplore={file =>
+          openTopography([{ title: 'Cave survey', files }], file)
+        }
       />
       {topographyViewer}
     </Box>

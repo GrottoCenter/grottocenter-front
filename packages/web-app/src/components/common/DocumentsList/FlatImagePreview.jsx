@@ -5,6 +5,10 @@ import { styled } from '@mui/material/styles';
 import FitScreen from '@mui/icons-material/FitScreen';
 import { useIntl } from 'react-intl';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
+import {
+  overlayInteraction,
+  overlaySurface
+} from '@/components/common/MediaPreviewControls';
 
 // The bitmap already fits at 100%; smaller zooms would leave unused space.
 const MIN_ZOOM = 1;
@@ -18,9 +22,8 @@ const ZoomResetButton = styled(ButtonBase)`
   top: ${({ theme }) => theme.spacing(2)};
   left: ${({ theme }) => theme.spacing(1.5)};
   z-index: 3;
-  background-color: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(4px);
-  color: white;
+  ${({ theme }) => overlaySurface(theme)}
+  ${overlayInteraction}
   height: ${({ theme }) => theme.spacing(5)};
   min-width: ${({ theme }) => theme.spacing(5)};
   padding: ${({ theme }) => theme.spacing(0, 1.5)};
@@ -33,11 +36,6 @@ const ZoomResetButton = styled(ButtonBase)`
   font-weight: 500;
   user-select: none;
   transition: opacity 0.2s;
-
-  &:hover,
-  &:focus-visible {
-    background-color: rgba(0, 0, 0, 0.65);
-  }
 `;
 
 const LightboxImage = styled('img')`

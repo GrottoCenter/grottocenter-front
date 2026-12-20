@@ -103,6 +103,54 @@ describe('Document image viewer', () => {
     cy.get('@original.all').should('have.length', 2);
   });
 
+  it('shows an uncropped SVG without a thumbnail and opens it in the image viewer', () => {
+    const drawing = {
+      fileName: 'Profile.SVG',
+      completePath: '/lightbox-tests/profile.svg'
+    };
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/234422' },
+      { body: { ...document, files: [drawing, files[0]] } }
+    );
+    cy.intercept(drawing.completePath, {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120"><path d="M5 5L635 115" stroke="black"/></svg>'
+    });
+    cy.intercept('https://images.example.org/**', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: imageBody
+    });
+    cy.visit('/documents/234422', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('img[alt="Profile.SVG"]')
+      .should(([image]) => {
+        expect(image.loading).to.equal('lazy');
+        expect(getComputedStyle(image).objectFit).to.equal('contain');
+        expect(getComputedStyle(image).backgroundColor).to.equal(
+          'rgb(255, 255, 255)'
+        );
+      })
+      .click();
+    cy.get('[data-testid="lightbox-image"]')
+      .should('be.visible')
+      .should(([image]) => {
+        expect(image.getAttribute('src')).to.equal(drawing.completePath);
+        expect(image.naturalWidth).to.be.greaterThan(0);
+        expect(getComputedStyle(image).backgroundColor).to.equal(
+          'rgb(255, 255, 255)'
+        );
+      })
+      .trigger('wheel', { deltaY: -100 });
+    cy.get('[aria-label="Reset zoom"]').should('contain', '120%');
+    cy.get('[aria-label="Next image"]').click();
+    cy.get('[data-testid="lightbox-image"]').should(
+      'have.attr',
+      'src',
+      files[0].completePath
+    );
+  });
+
   it('keeps the white backing fitted to a transparent image on resize and zoom', () => {
     cy.intercept('/lightbox-tests/portrait.png', {
       headers: { 'content-type': 'image/svg+xml' },

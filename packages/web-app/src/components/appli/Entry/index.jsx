@@ -22,10 +22,9 @@ import PageBreadcrumbs, {
   BREADCRUMB_ROW_SX
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
-import { getEntityGallery } from '@/utils/entityGallery';
+import { getEntityDocumentSections } from '@/utils/entityGallery';
 import { getEntranceDocuments } from '@/utils/entranceDocuments';
-import { getDocumentFiles, isTopographyImage } from '@/utils/topography';
-import { DocumentTypes } from '@/utils/documentTypeHelpers';
+import { isTopographyImage } from '@/utils/topography';
 import EntrancePracticeButton from '@/components/appli/CavingPractice/EntrancePracticeButton';
 import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
 import { GOAL_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
@@ -79,7 +78,7 @@ export const Entry = ({
   networkDescriptionsCount = 0,
   isPreview = false
 }) => {
-  const { formatMessage } = useIntl();
+  const { formatMessage, locale } = useIntl();
   const navigate = useNavigate();
   const { key: navigationKey, state: navigationState } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -144,22 +143,19 @@ export const Entry = ({
     featuredImageKey !== null && unavailableFeaturedImage !== featuredImageKey;
 
   const handleFeaturedImageClick = () => {
-    const topography = documents.find(
-      document =>
-        document.type === DocumentTypes.TOPOGRAPHIC_DRAWING &&
-        getDocumentFiles(document).some(
-          file => file.id === entrance.featuredFile.id
-        )
+    const { topographies, gallery: media } = getEntityDocumentSections(
+      documents,
+      locale
     );
-    if (topography) {
-      const files = getDocumentFiles(topography);
-      const file = files.find(item => item.id === entrance.featuredFile.id);
-      if (isTopographyImage(file)) {
-        openTopography(topography.title, files, file);
-        return;
-      }
+    const drawing = topographies
+      .flatMap(document => document.files)
+      .find(
+        item => item.id === entrance.featuredFile.id && isTopographyImage(item)
+      );
+    if (drawing) {
+      openTopography(topographies, drawing);
+      return;
     }
-    const media = getEntityGallery(documents);
     const index = media.findIndex(file => file.id === entrance.featuredFile.id);
     if (index < 0) media.unshift(entrance.featuredFile);
     openGallery(media, Math.max(0, index));
