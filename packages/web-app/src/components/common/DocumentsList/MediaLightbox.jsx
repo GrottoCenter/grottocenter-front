@@ -19,6 +19,8 @@ import { useIntl } from 'react-intl';
 import VideoPreview from '@/components/common/VideoPreview';
 import PanoramaPreview from '@/components/common/PanoramaPreview';
 import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
+import ExploreIcon from '@mui/icons-material/ExploreOutlined';
+import { isTopographyImage } from '@/utils/topography';
 import FlatImagePreview from './FlatImagePreview';
 import { decodeFileName, downloadFile } from './utils/imageUtils';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
@@ -156,7 +158,8 @@ const MediaLightbox = ({
   media,
   initialIndex = 0,
   description = null,
-  documentTitle = null
+  documentTitle = null,
+  onExplore
 }) => {
   const [currentIndex, setCurrentIndex] = useState(initialIndex);
   const [isCaptionVisible, setIsCaptionVisible] = useState(true);
@@ -189,7 +192,13 @@ const MediaLightbox = ({
 
   useEffect(() => {
     const handleKeyDown = e => {
-      if (!open) return;
+      if (
+        !open ||
+        e.target.closest?.(
+          '[data-testid=topography-map], [data-topography-viewer]'
+        )
+      )
+        return;
       // Arrow keys rotate the panorama only while focus is inside its viewer.
       if (
         isPanorama &&
@@ -351,6 +360,15 @@ const MediaLightbox = ({
         )}
 
         <TopBar>
+          {onExplore && !isVideo && isTopographyImage(currentMedia) && (
+            <Tooltip title={formatMessage({ id: 'topography.explore' })}>
+              <OverlayButton
+                aria-label={formatMessage({ id: 'topography.explore' })}
+                onClick={() => onExplore(currentMedia)}>
+                <ExploreIcon />
+              </OverlayButton>
+            </Tooltip>
+          )}
           <Tooltip title={captionToggleLabel}>
             <OverlayButton
               onClick={() => setIsCaptionVisible(visible => !visible)}
@@ -419,7 +437,8 @@ MediaLightbox.propTypes = {
   ).isRequired,
   initialIndex: PropTypes.number,
   description: PropTypes.string,
-  documentTitle: PropTypes.string
+  documentTitle: PropTypes.string,
+  onExplore: PropTypes.func
 };
 
 export default MediaLightbox;

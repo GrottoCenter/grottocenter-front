@@ -6,6 +6,9 @@ import { styled } from '@mui/material/styles';
 import { EventAvailable, InsertDriveFile } from '@mui/icons-material';
 import Linkify from 'linkify-react';
 
+import TopographyFiles from '@/components/common/Maps/TopographyFiles';
+import { useTopographyViewer } from '@/components/common/Maps/useTopographyViewer';
+import { isTopographyImage } from '@/utils/topography';
 import PdfPreview from '@/components/common/PdfPreview';
 import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
@@ -217,15 +220,21 @@ export const EventDateSection = ({ date }) => {
 };
 EventDateSection.propTypes = { date: PropTypes.string };
 
-export const FilesSection = ({ files, externalPdfUrl }) => {
+export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
+  const { openTopography, topographyViewer } = useTopographyViewer();
   const { formatMessage } = useIntl();
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
   const fileList = useMemo(() => files ?? [], [files]);
 
+  const isTopography = topographyTitle != null;
+  const topographies = isTopography ? fileList.filter(isTopographyImage) : [];
   const images = useMemo(
-    () => fileList.filter(f => isImageFile(f.fileName)),
-    [fileList]
+    () =>
+      fileList.filter(
+        f => isImageFile(f.fileName) && !(isTopography && isTopographyImage(f))
+      ),
+    [fileList, isTopography]
   );
   const pdfs = useMemo(
     () => fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
@@ -244,11 +253,12 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
       fileList.filter(
         f =>
           !isImageFile(f.fileName) &&
+          !(isTopography && isTopographyImage(f)) &&
           !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
           !['.pdf', '.glb'].includes(getFileExtension(f.fileName))
       ),
-    [fileList]
+    [fileList, isTopography]
   );
 
   const models = useMemo(
@@ -287,6 +297,16 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
           })}
         </ThumbnailsGrid>
       )}
+      {topographies.length > 0 && (
+        <TopographyFiles
+          title={topographyTitle}
+          files={topographies}
+          onExplore={file =>
+            openTopography(topographyTitle, topographies, file)
+          }
+        />
+      )}
+      {topographyViewer}
       {pdfs.map(file => (
         <Box key={file.completePath}>
           <Box
@@ -390,6 +410,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
   );
 };
 FilesSection.propTypes = {
+  topographyTitle: PropTypes.string,
   files: PropTypes.arrayOf(
     PropTypes.shape({
       fileName: PropTypes.string,

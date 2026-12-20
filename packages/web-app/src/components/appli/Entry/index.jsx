@@ -23,6 +23,10 @@ import PageBreadcrumbs, {
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
 import { getDocumentMedia } from '@/utils/mediaUtils';
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
+import { getDocumentFiles, isTopographyImage } from '@/utils/topography';
+import { DocumentTypes } from '@/utils/documentTypeHelpers';
+import { useTopographyViewer } from '@/components/common/Maps/useTopographyViewer';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import EntrancePracticeButton from '@/components/appli/CavingPractice/EntrancePracticeButton';
 import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
@@ -132,6 +136,8 @@ export const Entry = ({
     });
   };
   const [gallery, setGallery] = useState(null);
+  const { openTopography, topographyViewer } = useTopographyViewer();
+  const documents = getEntranceDocuments(entrance);
   const [unavailableFeaturedImage, setUnavailableFeaturedImage] =
     useState(null);
   const featuredImageKey = entrance?.featuredFile
@@ -143,8 +149,34 @@ export const Entry = ({
     setGallery({ media, initialIndex });
   }, []);
   const handleFeaturedImageClick = () => {
+    const topography = documents.find(
+      document =>
+        document.type === DocumentTypes.TOPOGRAPHIC_DRAWING &&
+        getDocumentFiles(document).some(
+          file => file.id === entrance.featuredFile.id
+        )
+    );
+    if (topography) {
+      const files = getDocumentFiles(topography);
+      const file = files.find(item => item.id === entrance.featuredFile.id);
+      if (isTopographyImage(file)) {
+        openTopography(topography.title, files, file);
+        return;
+      }
+    }
     const media = getDocumentMedia(
-      sortDocuments(entrance.documents, DOCUMENT_SORT_ORDERS.TYPE, locale)
+      sortDocuments(
+        documents
+          .filter(
+            document => document.type !== DocumentTypes.TOPOGRAPHIC_DRAWING
+          )
+          .map(document => ({
+            ...document,
+            files: getDocumentFiles(document)
+          })),
+        DOCUMENT_SORT_ORDERS.TYPE,
+        locale
+      )
     );
     const index = media.findIndex(file => file.id === entrance.featuredFile.id);
     if (index < 0) media.unshift(entrance.featuredFile);
@@ -279,8 +311,8 @@ export const Entry = ({
     },
     {
       id: 'documents',
-      count: entrance?.documents?.length,
-      disabled: !!entrance && !isAuth && entrance.documents.length === 0
+      count: documents.length,
+      disabled: !!entrance && !isAuth && documents.length === 0
     },
     // FIXME: 'science' tab is admin-only until the Science API is available.
     // Remove the isAdmin filter once the API is integrated.
@@ -466,10 +498,11 @@ export const Entry = ({
             documents: entrance && (
               <SectionStack>
                 <Documents
-                  documents={entrance.documents}
+                  documents={documents}
                   entranceId={entrance.id}
                   isEditAllowed={!isPreview && !entrance.isDeleted}
                   onMediaClick={handleMediaClick}
+                  onExplore={openTopography}
                 />
               </SectionStack>
             ),
@@ -505,9 +538,11 @@ export const Entry = ({
             open
             media={gallery.media}
             initialIndex={gallery.initialIndex}
+            onExplore={file => openTopography(file.documentTitle, [file], file)}
             onClose={() => setGallery(null)}
           />
         )}
+        {topographyViewer}
         {hasOpenedPdfExport && entrance && (
           <Suspense
             fallback={

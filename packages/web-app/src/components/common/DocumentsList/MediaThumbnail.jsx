@@ -38,9 +38,12 @@ export const ThumbnailsGrid = styled(Box, {
 // letterboxes and `object-fit: cover` crops.
 const ThumbnailCard = styled(Card, {
   shouldForwardProp: prop => prop[0] !== '$'
-})(({ theme, $maxHeight }) => ({
+})(({ theme, $maxHeight, $aspectRatio }) => ({
   width: '100%',
-  aspectRatio: '4 / 3',
+  aspectRatio: $aspectRatio || '4 / 3',
+  // In a row of photos, share width in proportion to each image's aspect
+  // ratio so portrait and landscape thumbnails have the same height.
+  ...($aspectRatio && { flex: `${$aspectRatio} 1 0%`, minWidth: 0 }),
   maxHeight: $maxHeight,
   cursor: 'pointer',
   transition: 'box-shadow 0.3s ease',
@@ -121,6 +124,7 @@ const MediaThumbnail = ({
   sizes = DEFAULT_SIZES,
   maxHeight = DEFAULT_MAX_HEIGHT,
   objectFit = 'cover',
+  useNaturalRatio = false,
   alt,
   onClick,
   to,
@@ -134,7 +138,13 @@ const MediaThumbnail = ({
   const [error, setError] = useState(false);
   const Fallback = isVideo ? VideoFallback : FallbackIconWrapper;
 
-  const handleLoad = () => {
+  const [aspectRatio, setAspectRatio] = useState(null);
+  const handleLoad = ({ currentTarget }) => {
+    const { naturalWidth, naturalHeight } = currentTarget;
+    if (useNaturalRatio && naturalWidth && naturalHeight) {
+      // Keep a usable touch target for panoramas and exceptionally tall scans.
+      setAspectRatio(Math.min(2, Math.max(0.6, naturalWidth / naturalHeight)));
+    }
     setLoading(false);
   };
 
@@ -144,7 +154,9 @@ const MediaThumbnail = ({
   };
 
   return (
-    <ThumbnailCard $maxHeight={maxHeight}>
+    <ThumbnailCard
+      $maxHeight={maxHeight}
+      $aspectRatio={useNaturalRatio ? (aspectRatio ?? 4 / 3) : undefined}>
       <CardActionArea
         component={to ? AppLink : 'button'}
         to={to}
@@ -252,6 +264,7 @@ MediaThumbnail.propTypes = {
   srcSet: PropTypes.string,
   sizes: PropTypes.string,
   maxHeight: PropTypes.number,
+  useNaturalRatio: PropTypes.bool,
   objectFit: PropTypes.oneOf(['cover', 'contain']),
   alt: PropTypes.string.isRequired,
   onClick: PropTypes.func,

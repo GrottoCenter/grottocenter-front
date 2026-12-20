@@ -89,6 +89,7 @@ describe('Previewing a document before association', () => {
     cy.visit('/entrances/42?tab=documents', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
+    cy.get('[data-testid="add-entrance-document"]', { timeout: 30000 }).click();
     cy.get('[data-testid="associate-documents-button"]', {
       timeout: 30000
     }).click();
@@ -207,6 +208,7 @@ describe('Previewing a document before association', () => {
     cy.visit('/entrances/42?tab=documents', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
+    cy.get('[data-testid="add-entrance-document"]', { timeout: 30000 }).click();
     cy.get('[data-testid="associate-documents-button"]', {
       timeout: 30000
     }).click();

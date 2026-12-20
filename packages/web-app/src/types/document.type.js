@@ -21,6 +21,7 @@ export const FilePropTypes = PropTypes.shape({
   id: PropTypes.number,
   fileName: PropTypes.string,
   completePath: PropTypes.string,
+  isValidated: PropTypes.bool,
   pdfPageOffset: PropTypes.number,
   isPanorama: PropTypes.bool,
   thumbnails: ThumbnailsPropTypes
@@ -67,6 +68,7 @@ const CitationParentPropTypes = PropTypes.shape({
 // Richer than the simple shape: it carries the dates the lists are ordered on
 // and the availability information used by their indicators.
 export const DocumentChildPropTypes = PropTypes.shape({
+  isLinkedToCave: PropTypes.bool,
   validationStatus: DocumentValidationStatusPropType,
   id: PropTypes.number.isRequired,
   type: PropTypes.string,
