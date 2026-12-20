@@ -17,7 +17,13 @@ vi.mock('./steps/ValidateStep', () => ({
   default: () => <div data-testid="validate-step" />
 }));
 vi.mock('./steps/ContextStep', () => ({
-  default: () => <div data-testid="context-step" />
+  default: () => (
+    <form
+      id="observation-context"
+      data-testid="context-step"
+      onSubmit={event => event.preventDefault()}
+    />
+  )
 }));
 vi.mock('./steps/SubmitStep', () => ({
   default: () => <div data-testid="submit-step" />
@@ -131,6 +137,21 @@ describe('ImportObservationsWizard — Navigation', () => {
     fireEvent.click(startOverButton);
 
     expect(mockDispatch).toHaveBeenCalledWith({ type: 'RESET_WIZARD' });
+  });
+});
+
+it('submits the context form without advancing past invalid fields', () => {
+  renderComponent({ currentStep: 4 });
+  const button = screen.getByTestId('next-button');
+  const form = screen.getByTestId('context-step');
+  const submit = vi.fn();
+  form.addEventListener('submit', submit);
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  expect(submit).toHaveBeenCalledOnce();
+  expect(mockDispatch).not.toHaveBeenCalledWith({
+    type: 'SET_WIZARD_STEP',
+    step: 5
   });
 });
 

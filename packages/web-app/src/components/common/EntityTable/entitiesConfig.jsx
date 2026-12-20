@@ -896,7 +896,79 @@ const duplicate = {
   link: () => false
 };
 
+const points = {
+  icon: <CustomIcon type="point" size={16} />,
+  columns: [
+    {
+      visible: true,
+      field: 'id',
+      label: 'Id',
+      sortable: false
+    },
+    {
+      visible: true,
+      field: 'label',
+      label: 'Name',
+      sortable: false,
+      isTitle: true
+    },
+    {
+      visible: true,
+      field: 'underground',
+      label: 'points.underground',
+      sortable: false
+    },
+    {
+      visible: true,
+      field: 'dateInscription',
+      label: 'Creation date',
+      sortable: false,
+      render: cellsRender.date
+    },
+    {
+      visible: true,
+      field: 'dateReviewed',
+      label: 'Last update',
+      sortable: false,
+      render: cellsRender.date
+    },
+    {
+      visible: true,
+      field: 'countryName',
+      label: 'Country',
+      sortable: false,
+      render: (value, point) => value ?? point.country
+    },
+    {
+      visible: true,
+      field: 'region',
+      label: 'Region',
+      sortable: false
+    },
+    {
+      visible: true,
+      field: 'county',
+      label: 'County',
+      sortable: false
+    },
+    {
+      visible: true,
+      field: 'city',
+      label: 'City',
+      sortable: false
+    }
+  ],
+  link: point => `/ui/points/${point.id}`
+};
+
 const o = {
+  points,
+  associatedPoints: {
+    ...points,
+    columns: points.columns.filter(column =>
+      ['id', 'label', 'underground'].includes(column.field)
+    )
+  },
   placeholder,
   persons,
   organizations,

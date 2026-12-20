@@ -13,6 +13,22 @@ import ShareIcon from '@mui/icons-material/Share';
 import LinkIcon from '@mui/icons-material/Link';
 import EntityId from '@/components/common/EntityId';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
+import {
+  useLinkDocumentsToPoint,
+  useUnlinkDocumentFromPoint,
+  useDocument,
+  useDocumentChildren,
+  useDeleteDocument,
+  useRestoreDocument,
+  useLinkDocumentToEntrances,
+  useUnlinkDocumentToEntrance,
+  useUnlinkDocumentToMassif,
+  useLanguages,
+  useLicenses,
+  findLicenseByName,
+  usePermissions,
+  useSharePage
+} from '@/hooks';
 import DocumentAuthorLabel from '@/components/common/DocumentAuthorLabel';
 import PageBreadcrumbs, {
   BREADCRUMB_ROW_SX
@@ -36,6 +52,7 @@ import {
 import { getFileExtension } from '@/components/common/DocumentsList/utils/imageUtils';
 import LinkedEntityCards from '@/components/common/entitiesList/LinkedEntityCards';
 import SearchEntranceForm from '@/components/appli/SearchEntranceForm';
+import PointAssociationForm from '@/components/appli/Point/PointAssociationForm';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import AppLink from '../../components/common/AppLink';
@@ -67,20 +84,6 @@ import DocumentChildrenList, {
   ChildrenSectionHeader,
   DocumentChildrenTiles
 } from './DocumentChildrenList';
-import {
-  useDocument,
-  useDocumentChildren,
-  useDeleteDocument,
-  useRestoreDocument,
-  useLinkDocumentToEntrances,
-  useUnlinkDocumentToEntrance,
-  useUnlinkDocumentToMassif,
-  useLanguages,
-  useLicenses,
-  findLicenseByName,
-  usePermissions,
-  useSharePage
-} from '../../hooks';
 import PageContainer from '../../components/common/Layouts/PageContainer';
 import PageHeader from '../../components/common/Layouts/PageHeader';
 import SectionStack from '../../components/common/Layouts/SectionStack';
@@ -211,7 +214,11 @@ const Document = ({
   const linkEntranceMutation = useLinkDocumentToEntrances();
   const unlinkEntranceMutation = useUnlinkDocumentToEntrance();
   const unlinkMassifMutation = useUnlinkDocumentToMassif();
-  const [isEntranceSearchVisible, setIsEntranceSearchVisible] = useState(false);
+  const unlinkPointMutation = useUnlinkDocumentFromPoint();
+  const linkPointMutation = useLinkDocumentsToPoint({
+    errorPresentation: 'inline'
+  });
+  const [associationSearch, setAssociationSearch] = useState(null);
   const { data: languages = [] } = useLanguages();
   const { locale } = useSelector(state => state.intl);
   const { data: licenses } = useLicenses();
@@ -243,17 +250,20 @@ const Document = ({
   };
   const handleShare = useSharePage();
 
-  const canAssociateEntrances =
+  const canAssociate =
     permissions.isAuth &&
     !!documentData &&
     !documentData.isDeleted &&
     !deleteMutation.isPending &&
     !hideActions;
-  // Both entrance/unlink-document.js and massif/unlink-document.js in
+  // Entrance, massif and point unlink-document.js controllers in
   // grottocenter-api require a moderator to unlink a document.
-  const canUnlinkLinkedEntities =
-    permissions.isModerator && canAssociateEntrances;
-  const isEntranceSearchOpen = canAssociateEntrances && isEntranceSearchVisible;
+  const canUnlinkLinkedEntities = permissions.isModerator && canAssociate;
+  const canAssociatePoint = canAssociate && !documentData.point;
+  const isEntranceSearchOpen = canAssociate && associationSearch === 'entrance';
+  const isPointSearchOpen = canAssociatePoint && associationSearch === 'point';
+  const isAssociating =
+    linkEntranceMutation.isPending || linkPointMutation.isPending;
 
   let onEdit = null;
   let onDelete = null;
@@ -473,7 +483,20 @@ const Document = ({
         typeLabel: formatMessage({ id: 'Entrance' }),
         url: `/ui/entrances/${entity.id}`,
         canUnlink: true
-      }))
+      })),
+      ...(documentData.point
+        ? [
+            {
+              id: documentData.point.id,
+              type: 'point',
+              iconType: 'point',
+              label: documentData.point.label,
+              secondary: formatMessage({ id: 'Point' }),
+              url: `/ui/points/${documentData.point.id}`,
+              canUnlink: true
+            }
+          ]
+        : [])
     ];
   }, [documentData, formatMessage]);
 
@@ -1029,31 +1052,60 @@ const Document = ({
               }
             />
 
-            {(hasLinkedEntities || canAssociateEntrances) && (
+            {(hasLinkedEntities || canAssociate) && (
               <ScrollableContent
                 dense
                 title={formatMessage({ id: 'Linked entities' })}
                 icon={
-                  canAssociateEntrances ? (
-                    <SectionCreateButton
-                      isOpen={isEntranceSearchOpen}
-                      onToggle={() =>
-                        setIsEntranceSearchVisible(value => !value)
-                      }
-                      label={formatMessage({ id: 'Associate' })}
-                      tooltip={formatMessage({
-                        id: 'Associate to an entrance'
-                      })}
-                      openTooltip={formatMessage({ id: 'Cancel this search' })}
-                      testId="associate-entrances-button"
-                      icon={
-                        <EntityIcon
-                          iconType="entrance"
-                          size={24}
-                          BadgeIcon={LinkIcon}
+                  canAssociate ? (
+                    <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
+                      <SectionCreateButton
+                        isOpen={isEntranceSearchOpen}
+                        onToggle={() =>
+                          setAssociationSearch(
+                            isEntranceSearchOpen ? null : 'entrance'
+                          )
+                        }
+                        disabled={isAssociating}
+                        label={formatMessage({
+                          id: 'Associate to an entrance'
+                        })}
+                        openTooltip={formatMessage({
+                          id: 'Cancel this search'
+                        })}
+                        testId="associate-entrances-button"
+                        icon={
+                          <EntityIcon
+                            iconType="entrance"
+                            size={24}
+                            BadgeIcon={LinkIcon}
+                          />
+                        }
+                      />
+                      {canAssociatePoint && (
+                        <SectionCreateButton
+                          isOpen={isPointSearchOpen}
+                          onToggle={() =>
+                            setAssociationSearch(
+                              isPointSearchOpen ? null : 'point'
+                            )
+                          }
+                          disabled={isAssociating}
+                          label={formatMessage({ id: 'Associate to a point' })}
+                          openTooltip={formatMessage({
+                            id: 'Cancel this search'
+                          })}
+                          testId="associate-point-button"
+                          icon={
+                            <EntityIcon
+                              iconType="point"
+                              size={24}
+                              BadgeIcon={LinkIcon}
+                            />
+                          }
                         />
-                      }
-                    />
+                      )}
+                    </Stack>
                   ) : undefined
                 }
                 content={
@@ -1067,7 +1119,28 @@ const Document = ({
                               entrances
                             })
                           }
-                          onSuccess={() => setIsEntranceSearchVisible(false)}
+                          onSuccess={() => setAssociationSearch(null)}
+                        />
+                        {hasLinkedEntities && <Divider />}
+                      </>
+                    )}
+                    {isPointSearchOpen && (
+                      <>
+                        <PointAssociationForm
+                          target={{
+                            type: 'document',
+                            id: documentData.id,
+                            name: documentData.title
+                          }}
+                          isPending={linkPointMutation.isPending}
+                          error={linkPointMutation.error}
+                          onDismiss={linkPointMutation.reset}
+                          onSubmit={pointId =>
+                            linkPointMutation.mutate(
+                              { pointId, documents: [documentData] },
+                              { onSuccess: () => setAssociationSearch(null) }
+                            )
+                          }
                         />
                         {hasLinkedEntities && <Divider />}
                       </>
@@ -1090,6 +1163,12 @@ const Document = ({
                                     documentId: documentData.id
                                   });
                                 }
+                                if (entity.type === 'point') {
+                                  return unlinkPointMutation.mutateAsync({
+                                    pointId: entity.id,
+                                    documentId: documentData.id
+                                  });
+                                }
                                 throw new Error(
                                   `Unsupported document unlink type: ${entity.type}`
                                 );
@@ -1098,11 +1177,13 @@ const Document = ({
                         }
                         isUnlinking={
                           unlinkEntranceMutation.isPending ||
-                          unlinkMassifMutation.isPending
+                          unlinkMassifMutation.isPending ||
+                          unlinkPointMutation.isPending
                         }
                       />
                     ) : (
-                      !isEntranceSearchOpen && (
+                      !isEntranceSearchOpen &&
+                      !isPointSearchOpen && (
                         <Alert
                           severity="info"
                           content={formatMessage({ id: 'No linked entities.' })}

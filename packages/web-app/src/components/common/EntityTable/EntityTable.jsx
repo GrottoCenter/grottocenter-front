@@ -65,6 +65,7 @@ const EntityTable = ({
   isLoading = true,
   isOffline = false,
   onSelected,
+  renderSelection,
   selectedIds,
   pageRows,
   loadedCardRows,
@@ -299,6 +300,7 @@ const EntityTable = ({
             icon={entityConfig.icon}
             renderCellFn={renderCell}
             onSelected={onSelected ? handleSelected : undefined}
+            renderSelection={renderSelection}
             selectedIds={effectiveSelectedIds}
             onRowClick={onRowClick}
           />
@@ -315,6 +317,7 @@ const EntityTable = ({
       isLoading={isLoading}
       isOffline={isOffline}
       onSelected={onSelected ? handleSelected : undefined}
+      renderSelection={renderSelection}
       selectedIds={effectiveSelectedIds}
       pageRows={pageRows}
       nbTotalRows={nbTotalRows}
@@ -340,6 +343,8 @@ EntityTable.propTypes = {
   isLoading: PropTypes.bool,
   isOffline: PropTypes.bool,
   onSelected: PropTypes.func,
+  // Single-result action in the same position as multi-select checkboxes.
+  renderSelection: PropTypes.func,
   selectedIds: PropTypes.arrayOf(
     PropTypes.oneOfType([PropTypes.number, PropTypes.string])
   ),

@@ -1,0 +1,69 @@
+import { apiGet, apiPostForm } from '@/api/client';
+import queryClient from '@/conf/queryClient';
+import {
+  submitObservationsImport,
+  SUBMIT_OBSERVATIONS_IMPORT_FAILURE
+} from './importWizard';
+
+vi.mock('@/api/client', () => ({ apiGet: vi.fn(), apiPostForm: vi.fn() }));
+vi.mock('@/conf/queryClient', async () => {
+  const { QueryClient } = await import('@tanstack/react-query');
+  return { default: new QueryClient() };
+});
+vi.mock('../Login', () => ({ postLogout: vi.fn() }));
+
+const file = new File(['data'], 'sample.csv');
+
+beforeEach(() => {
+  queryClient.clear();
+  vi.resetAllMocks();
+});
+
+it.each([
+  { pointId: 9 },
+  { pointId: 9, caveId: 42 },
+  { caveId: 42 },
+  {
+    newPoint: {
+      label: 'Station',
+      underground: true,
+      caveId: 42,
+      description: '**Station**'
+    }
+  },
+  {
+    newPoint: {
+      label: 'Weather',
+      underground: false,
+      latitude: 0,
+      longitude: 0
+    }
+  }
+])('sends the profile without a label lookup: %o', async profile => {
+  const dispatch = vi.fn();
+  const pointId = profile.newPoint ? 10 : (profile.pointId ?? null);
+  apiPostForm.mockResolvedValue({ documentId: 1, pointId });
+  await submitObservationsImport(file, profile)(dispatch);
+  expect(apiGet).not.toHaveBeenCalled();
+  expect(apiPostForm).toHaveBeenCalledOnce();
+  const form = apiPostForm.mock.calls[0][1];
+  expect(form.get('file').name).toBe(file.name);
+  expect(JSON.parse(form.get('profile'))).toEqual(profile);
+  expect(dispatch).toHaveBeenLastCalledWith(
+    expect.objectContaining({ documentId: 1, pointId })
+  );
+});
+
+it.each(['IMPORT_VALIDATION_ERROR', 'IMPORT_REFERENCE_ERROR'])(
+  'reports %s without retrying as creation',
+  async code => {
+    apiPostForm.mockRejectedValue({ status: 400, body: { code } });
+    const dispatch = vi.fn();
+    await submitObservationsImport(file, { pointId: 9 })(dispatch);
+    expect(apiPostForm).toHaveBeenCalledOnce();
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: SUBMIT_OBSERVATIONS_IMPORT_FAILURE,
+      error: expect.objectContaining({ code, status: 400 })
+    });
+  }
+);

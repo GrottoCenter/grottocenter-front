@@ -17,10 +17,10 @@ const DocumentSubmissionSuccess = ({
   isArticle,
   isNewDocument,
   failedFiles = [],
-  isLinking = false,
-  entranceLinkFailed = false,
+  linkingMessage,
+  linkError,
   createdDocumentId,
-  onRetryEntranceLink,
+  onRetryLink,
   onSubmitAnotherArticle,
   onSubmitAnotherDocument,
   onFinish
@@ -33,7 +33,8 @@ const DocumentSubmissionSuccess = ({
         id: 'It will be verified by one of ours moderators.'
       })}`
     : formatMessage({ id: 'Document successfully updated.' });
-  const canRecoverLink = entranceLinkFailed && !isLinking;
+  const isLinking = Boolean(linkingMessage);
+  const canRecoverLink = Boolean(linkError) && !isLinking;
 
   return (
     <CenteredBlock>
@@ -45,9 +46,7 @@ const DocumentSubmissionSuccess = ({
             '& .MuiAlert-message': { flex: 1, minWidth: 0 }
           }}>
           <Stack spacing={1}>
-            <Typography variant="body2">
-              {formatMessage({ id: 'documentForm.entranceLinkFailed' })}
-            </Typography>
+            <Typography variant="body2">{linkError}</Typography>
             <ResponsiveActionRow>
               {createdDocumentId && (
                 <Button
@@ -58,11 +57,8 @@ const DocumentSubmissionSuccess = ({
                   {formatMessage({ id: 'documentForm.openCreatedDocument' })}
                 </Button>
               )}
-              {onRetryEntranceLink && (
-                <Button
-                  type="button"
-                  onClick={onRetryEntranceLink}
-                  variant="contained">
+              {onRetryLink && (
+                <Button type="button" onClick={onRetryLink} variant="contained">
                   {formatMessage({ id: 'Retry' })}
                 </Button>
               )}
@@ -74,9 +70,7 @@ const DocumentSubmissionSuccess = ({
           severity={isLinking ? 'info' : 'success'}
           variant="outlined"
           role="status">
-          {isLinking
-            ? formatMessage({ id: 'documentForm.linkingEntrance' })
-            : successMessage}
+          {linkingMessage || successMessage}
         </Alert>
       )}
       {failedFiles.length > 0 && (
@@ -136,9 +130,7 @@ const DocumentSubmissionSuccess = ({
             </Button>
             <Button
               onClick={onFinish}
-              variant={
-                canRecoverLink && onRetryEntranceLink ? 'outlined' : 'contained'
-              }
+              variant={canRecoverLink && onRetryLink ? 'outlined' : 'contained'}
               sx={{ width: { xs: '100%', sm: 'auto' } }}>
               <Translate>Finish</Translate>
             </Button>
@@ -153,10 +145,10 @@ DocumentSubmissionSuccess.propTypes = {
   isArticle: PropTypes.bool.isRequired,
   isNewDocument: PropTypes.bool.isRequired,
   failedFiles: PropTypes.arrayOf(PropTypes.string),
-  isLinking: PropTypes.bool,
-  entranceLinkFailed: PropTypes.bool,
+  linkingMessage: PropTypes.string,
+  linkError: PropTypes.string,
   createdDocumentId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
-  onRetryEntranceLink: PropTypes.func,
+  onRetryLink: PropTypes.func,
   // Only called for articles; keeping it required ensures every form
   // integration wires the complete repeat-submission workflow.
   onSubmitAnotherArticle: PropTypes.func.isRequired,

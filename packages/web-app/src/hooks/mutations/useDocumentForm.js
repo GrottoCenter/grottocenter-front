@@ -7,13 +7,13 @@ import {
   getDocumentLicenseSource,
   getDocumentTypeRules
 } from '@/utils/documentTypeHelpers';
+import { documentKeys, entranceKeys, pointKeys } from '@/api/queryKeys';
 import {
   postDocumentUrl,
   putDocumentUrl,
   putDocumentyWithNewEntitiesUrl
 } from '../../conf/apiRoutes';
 import { apiPostForm, apiPutForm, apiPut } from '../../api/client';
-import { documentKeys, entranceKeys } from '../../api/queryKeys';
 import { buildFormData } from '../../actions/Document/utils';
 import {
   DOCUMENT_AUTHORIZE_TO_PUBLISH,
@@ -210,6 +210,7 @@ export const useUpdateDocument = () => {
       // File edits can change featured-image eligibility; the API returns no
       // complete list of affected entrances, so refresh detail and popup reads.
       queryClient.invalidateQueries({ queryKey: entranceKeys.all });
+      queryClient.invalidateQueries({ queryKey: pointKeys.details });
     }
   });
 };
@@ -257,6 +258,7 @@ export const useUpdateDocumentWithNewEntities = () => {
       });
       queryClient.invalidateQueries({ queryKey: documentKeys.all });
       queryClient.invalidateQueries({ queryKey: entranceKeys.all });
+      queryClient.invalidateQueries({ queryKey: pointKeys.details });
     }
   });
 };

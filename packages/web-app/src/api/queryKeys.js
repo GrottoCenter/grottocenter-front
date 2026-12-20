@@ -70,6 +70,30 @@ export const entranceKeys = {
   featuredImage: id => [...entranceKeys.detail(id), 'featuredImage']
 };
 
+export const pointKeys = {
+  all: ['point'],
+  details: ['point', 'detail'],
+  list: criteria => [...pointKeys.all, 'list', criteria],
+  suggestions: criteria => [...pointKeys.all, 'suggestions', criteria],
+  // #1696 / grottocenter-api#1978: remove legacyCaveId from the argument
+  // and the normalized object. Keep both public IDs to separate caches.
+  associated: ({ entranceId, networkId, legacyCaveId, page, size }) => [
+    ...pointKeys.all,
+    'associated',
+    {
+      entranceId: normalizeId(entranceId),
+      networkId: normalizeId(networkId),
+      legacyCaveId: normalizeId(legacyCaveId),
+      page,
+      size
+    }
+  ],
+  coordinates: () => [...pointKeys.all, 'coordinates', { underground: false }],
+  documents: (id, criteria) => [...pointKeys.detail(id), 'documents', criteria],
+  positions: id => [...pointKeys.detail(id), 'positions'],
+  detail: detailKey('point')
+};
+
 export const personKeys = {
   all: ['person'],
   duplicates: ['person', 'authorDuplicates'],

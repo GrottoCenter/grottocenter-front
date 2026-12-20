@@ -3,6 +3,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import PropTypes from 'prop-types';
 
 import { apiPostForm, apiPutForm, apiPut } from '@/api/client';
+import { pointKeys } from '@/api/queryKeys';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import {
@@ -30,7 +31,7 @@ const renderMutation = hook => {
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
   Wrapper.propTypes = { children: PropTypes.node.isRequired };
-  return renderHook(hook, { wrapper: Wrapper });
+  return { ...renderHook(hook, { wrapper: Wrapper }), queryClient };
 };
 
 const newFile = (name, pdfPageOffset, type = 'application/pdf') => ({
@@ -67,7 +68,9 @@ describe('document PDF pagination uploads', () => {
   });
 
   it('keeps existing attachment removals when changing to a type without files', async () => {
-    const { result } = renderMutation(useUpdateDocument);
+    const { result, queryClient } = renderMutation(useUpdateDocument);
+    const key = pointKeys.documents(7, { page: 1 });
+    queryClient.setQueryData(key, { documents: [{ id: 42 }] });
     await act(async () =>
       result.current.mutateAsync({
         id: 42,
@@ -81,6 +84,7 @@ describe('document PDF pagination uploads', () => {
         license: { id: 1 }
       })
     );
+    expect(queryClient.getQueryState(key).isInvalidated).toBe(true);
     const body = apiPutForm.mock.calls[0][1];
     expect(body.get('deletedFiles[0][id]')).toBe('5');
     expect(body.has('option')).toBe(false);

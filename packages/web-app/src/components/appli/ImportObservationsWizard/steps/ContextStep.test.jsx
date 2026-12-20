@@ -1,6 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
+import messages from '../../../../../public/lang/en.json';
 
+import { initialLocation } from '../utils/location';
 import ContextStep from './ContextStep';
 
 // ---- Redux mock ----
@@ -16,6 +18,8 @@ vi.mock('react-redux', async () => ({
 // Licenses and the language list now come from React Query, not the store —
 // the tests drive the hooks instead of seeding `licenses` / `language` slices.
 let mockLicenses = { data: null, isLoading: false };
+let mockUser;
+const mockObservationPoints = vi.fn();
 const mockLanguages = {
   data: [
     { id: 'eng', refName: 'English' },
@@ -26,7 +30,7 @@ const mockLanguages = {
 
 // ---- useUserProperties mock ----
 vi.mock('../../../../hooks', () => ({
-  useUserProperties: () => ({ id: 1, nickname: 'testuser' }),
+  useUserProperties: () => mockUser,
   useCreatePerson: () => ({
     data: null,
     isPending: false,
@@ -35,6 +39,11 @@ vi.mock('../../../../hooks', () => ({
   useLicenses: () => mockLicenses,
   useLanguages: () => mockLanguages,
   useDebounce: value => value,
+  useCave: () => ({}),
+  usePointSuggestions: options => mockObservationPoints(options),
+  usePoint: id => ({
+    data: id ? { id, label: 'Live', caveId: null, underground: null } : null
+  }),
   useEntitySearch: () => ({
     inputValue: '',
     setInputValue: vi.fn(),
@@ -49,10 +58,16 @@ vi.mock('../../../common/AutoCompleteSearch/CaveAutoCompleteSearch', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: ({ onSelection, disabled }) =>
+    default: ({ onSelection, disabled, inputRef, helperText, error }) =>
       React.createElement(
         'div',
         { 'data-testid': 'cave-autocomplete-search' },
+        React.createElement('input', {
+          ref: inputRef,
+          'aria-invalid': error,
+          'aria-label': 'Cave'
+        }),
+        helperText,
         React.createElement(
           'button',
           {
@@ -96,58 +111,6 @@ vi.mock('../../EntitiesForm/utils/CoordinateFormSection', () => {
   };
 });
 
-// ---- i18n messages used by ContextStep ----
-const messages = {
-  'ImportObservationsWizard.ContextStep.caveLabel': 'Cave',
-  'ImportObservationsWizard.ContextStep.caveId': 'Cave ID',
-  'ImportObservationsWizard.ContextStep.caveIdHelper':
-    'Enter the numeric ID of the cave',
-  'ImportObservationsWizard.ContextStep.clearCave': 'Clear cave selection',
-  'ImportObservationsWizard.ContextStep.locationModeLabel':
-    'Location data available',
-  'ImportObservationsWizard.ContextStep.locationMode.pointAndCave':
-    'Point and cave',
-  'ImportObservationsWizard.ContextStep.locationMode.pointOnly': 'Point only',
-  'ImportObservationsWizard.ContextStep.locationMode.caveOnly': 'Cave only',
-  'ImportObservationsWizard.ContextStep.unknownCoordinates':
-    'Unknown coordinates',
-  'ImportObservationsWizard.ContextStep.pointLabel': 'Point label',
-  'ImportObservationsWizard.ContextStep.pointLabelPlaceholder':
-    'e.g. Main gallery - sensor A',
-  'ImportObservationsWizard.ContextStep.authorsLabel': 'Authors',
-  'ImportObservationsWizard.ContextStep.authorsNoOptions':
-    'No caver matches your search (type at least 3 characters)',
-  'Type at least {nbOfChars} character(s)':
-    'Type at least {nbOfChars} character(s)',
-  'Choose one or more authors among those already registered. If the author you are looking for does not exist in Grottocenter, it is possible to add him/her using the + button on the right.':
-    'Choose one or more authors among those already registered. If the author you are looking for does not exist in Grottocenter, it is possible to add him/her using the + button on the right.',
-  'new entity': 'new entity',
-  Surname: 'Surname',
-  'Caver.Name': 'Name',
-  create: 'Create',
-  'ImportObservationsWizard.ContextStep.licenseLabel': 'License',
-  'ImportObservationsWizard.ContextStep.loadingLicenses': 'Loading licenses…',
-  'ImportObservationsWizard.ContextStep.samplingIntervalLabel':
-    'Sampling interval (seconds)',
-  'ImportObservationsWizard.ContextStep.samplingIntervalHelper':
-    'Auto-detected from data (seconds); you may adjust it',
-  'ImportObservationsWizard.ContextStep.optionalFieldsTitle': 'Optional fields',
-  'ImportObservationsWizard.ContextStep.observationName': 'Observation name',
-  'ImportObservationsWizard.ContextStep.observationNamePlaceholder':
-    'e.g. Summer 2024 monitoring',
-  'ImportObservationsWizard.ContextStep.documentTitle': 'Document title',
-  'ImportObservationsWizard.ContextStep.latitude': 'Latitude',
-  'ImportObservationsWizard.ContextStep.longitude': 'Longitude',
-  'ImportObservationsWizard.ContextStep.dataQuality': 'Data quality',
-  'ImportObservationsWizard.ContextStep.dataQuality.raw': 'Raw',
-  'ImportObservationsWizard.ContextStep.dataQuality.validated': 'Validated',
-  Language: 'Language',
-  'Select a language': 'Select a language',
-  'Loading...': 'Loading...',
-  English: 'English',
-  French: 'French'
-};
-
 // ---- Default Redux state ----
 const defaultImportWizardState = {
   encoding: 'UTF-8',
@@ -163,11 +126,7 @@ const defaultImportWizardState = {
   validationResult: null,
   samplingIntervalSeconds: null,
   context: {
-    locationMode: 'pointAndCave',
-    unknownCoordinates: true,
-    caveId: null,
-    caveIdLocked: false,
-    pointLabel: '',
+    ...initialLocation,
     authorIds: [],
     licenseId: null,
     latitude: null,
@@ -200,52 +159,307 @@ const buildState = (overrides = {}) => ({
   }
 });
 
-const renderComponent = (props = {}, stateOverrides = {}) => {
+const renderComponent = (props = {}, stateOverrides = {}, locale = 'en') => {
   mockStoreState = buildState(stateOverrides);
   return render(
-    <IntlProvider locale="en" messages={messages}>
-      <ContextStep {...props} />
+    <IntlProvider locale={locale} messages={messages}>
+      <ContextStep onNext={vi.fn()} {...props} />
     </IntlProvider>
   );
 };
 
 beforeEach(() => {
+  mockUser = { id: 1, nickname: 'testuser' };
+  mockObservationPoints.mockReturnValue({
+    data: { pages: [{ points: [], total: 0 }] }
+  });
   mockDispatch.mockClear();
   mockDispatch.mockImplementation(() => Promise.resolve());
   mockLicenses = { data: null, isLoading: false };
 });
 
 describe('ContextStep', () => {
-  // Requirements: 11.1
-  describe('cave selection', () => {
-    it('should render the cave autocomplete search', () => {
-      renderComponent({ caveIdLocked: false });
-
-      expect(
-        screen.getByTestId('cave-autocomplete-search')
-      ).toBeInTheDocument();
-    });
-
-    it('should disable the cave search when caveIdLocked is true', () => {
-      renderComponent({ caveIdLocked: true, initialCaveId: 42 });
-
-      const selectButton = screen.getByTestId('cave-select-button');
-      expect(selectButton).toBeDisabled();
-    });
-
-    it('should dispatch SET_CONTEXT with caveId when a cave is selected', () => {
-      renderComponent({ caveIdLocked: false });
-
-      fireEvent.click(screen.getByTestId('cave-select-button'));
-
-      expect(mockDispatch).toHaveBeenCalledWith({
-        type: 'SET_CONTEXT',
-        context: { caveId: 42 }
-      });
+  it('initializes the exported language from the current interface', () => {
+    renderComponent({}, { documentLanguage: null }, 'fr');
+    expect(
+      screen.getByRole('combobox', { name: /Language/ })
+    ).toHaveTextContent('French');
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_DOCUMENT_LANGUAGE',
+      documentLanguage: 'fra'
     });
   });
 
-  // Requirements: 11.4
+  it('preserves an explicit language when returning to the form or loading a profile', () => {
+    renderComponent({}, { documentLanguage: 'eng' }, 'fr');
+    expect(
+      screen.getByRole('combobox', { name: /Language/ })
+    ).toHaveTextContent('English');
+    expect(mockDispatch).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'SET_DOCUMENT_LANGUAGE' })
+    );
+  });
+
+  it('allows the current user to be added again without losing restored authors', async () => {
+    mockDispatch.mockImplementation(() =>
+      Promise.resolve({ id: 42, nickname: 'Sam' })
+    );
+    renderComponent({}, { context: { authorIds: [42] } });
+    await screen.findByText('Sam');
+    fireEvent.click(
+      screen.getByRole('button', { name: messages['documentForm.addMe'] })
+    );
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: { authorIds: [42, 1] }
+    });
+    expect(
+      screen.queryByText(messages['authorDuplicates.unknownAuthor'])
+    ).toBeNull();
+  });
+
+  it('shows all missing fields at submission and focuses the search without accepting a typed label', async () => {
+    mockUser = {};
+    const onNext = vi.fn();
+    renderComponent({ onNext });
+    const input = screen.getByTestId('existing-point-search');
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    fireEvent.change(input, { target: { value: 'Station' } });
+    fireEvent.submit(screen.getByTestId('context-step'));
+    expect(
+      await screen.findByText('Select a point from the list.')
+    ).toBeVisible();
+    expect(screen.getByText('Select at least one author.')).toBeVisible();
+    expect(screen.getByText('Select a license')).toBeVisible();
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it('validates a cave on submission and proceeds after correction', async () => {
+    const onNext = vi.fn();
+    mockLicenses = { data: [{ id: 1, name: 'ODbL' }] };
+    renderComponent(
+      { onNext },
+      { context: { locationMode: 'caveOnly', licenseId: 1 } }
+    );
+    const submit = () => fireEvent.submit(screen.getByTestId('context-step'));
+    submit();
+    const cave = screen.getByLabelText('Cave');
+    await waitFor(() => expect(cave).toHaveFocus());
+    expect(cave).toHaveAttribute('aria-invalid', 'true');
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('cave-select-button'));
+    await waitFor(() => expect(cave).toHaveAttribute('aria-invalid', 'false'));
+    submit();
+    await waitFor(() => expect(onNext).toHaveBeenCalledOnce());
+  });
+
+  it('requires a classification then a cave for an underground point', async () => {
+    const onNext = vi.fn();
+    mockLicenses = { data: [{ id: 1, name: 'ODbL' }] };
+    renderComponent(
+      { onNext },
+      { context: { locationMode: 'newPoint', licenseId: 1 } }
+    );
+    const submit = () => fireEvent.submit(screen.getByTestId('context-step'));
+    const name = screen.getByTestId('point-label').querySelector('input');
+    submit();
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(
+      screen.getByRole('radiogroup', { name: /Point type/ })
+    ).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(name, { target: { value: 'Station' } });
+    submit();
+    await waitFor(() =>
+      expect(screen.getByDisplayValue('false')).toHaveFocus()
+    );
+    fireEvent.click(screen.getByDisplayValue('true'));
+    submit();
+    await waitFor(() => expect(screen.getByLabelText('Cave')).toHaveFocus());
+    expect(onNext).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('cave-select-button'));
+    submit();
+    await waitFor(() => expect(onNext).toHaveBeenCalledOnce());
+  });
+
+  it.each([
+    [null, true],
+    [42, false]
+  ])(
+    'checks the live point against the cave filter %s before advancing',
+    async (pointCaveId, valid) => {
+      const onNext = vi.fn();
+      mockLicenses = { data: [{ id: 1, name: 'ODbL' }] };
+      renderComponent(
+        { onNext },
+        { context: { pointId: 8, pointCaveId, licenseId: 1 } }
+      );
+      fireEvent.submit(screen.getByTestId('context-step'));
+      if (valid) await waitFor(() => expect(onNext).toHaveBeenCalledOnce());
+      else {
+        await waitFor(() =>
+          expect(screen.getByTestId('change-point')).toHaveFocus()
+        );
+        expect(onNext).not.toHaveBeenCalled();
+      }
+    }
+  );
+
+  it('only searches on demand and selects a detached homonym by ID', () => {
+    mockObservationPoints.mockReturnValue({
+      data: {
+        pages: [
+          {
+            points: [
+              { id: 7, label: 'Station', caveId: 42, underground: true },
+              { id: 8, label: 'Station', caveId: null, underground: null }
+            ],
+            total: 2
+          }
+        ]
+      }
+    });
+    renderComponent();
+    expect(mockObservationPoints).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: false })
+    );
+    expect(screen.queryByRole('listbox')).toBeNull();
+    const input = screen.getByTestId('existing-point-search');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'Stat' } });
+    expect(mockObservationPoints).toHaveBeenLastCalledWith(
+      expect.objectContaining({ enabled: true, query: 'Stat' })
+    );
+    expect(
+      screen.getByRole('option', { name: /Station.*#7.*Underground.*Cave #42/ })
+    ).toBeInTheDocument();
+    expect(screen.getByText('#7')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('#42')).toHaveAttribute('dir', 'ltr');
+    fireEvent.click(
+      screen.getByRole('option', { name: /Station.*#8.*Unclassified/ })
+    );
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: expect.objectContaining({ pointId: 8, selectedPoint: null })
+    });
+  });
+  it('uses the named entrance ID and does not repeat an ID used as a fallback label', () => {
+    mockObservationPoints.mockReturnValue({
+      data: {
+        pages: [
+          {
+            points: [
+              {
+                id: 8,
+                label: '#8',
+                caveId: 42,
+                entrance: { id: 19, name: 'East opening' },
+                underground: true
+              }
+            ],
+            total: 1
+          }
+        ]
+      }
+    });
+    renderComponent();
+    fireEvent.focus(screen.getByTestId('existing-point-search'));
+    const option = screen.getByRole('option');
+    expect(option).toHaveTextContent('East opening #19');
+    expect(option).not.toHaveTextContent('#42');
+    expect(screen.getAllByText('#8')).toHaveLength(1);
+  });
+  it('offers to create a named point for an empty search result without selecting by name', () => {
+    renderComponent({}, { context: { pointCaveId: 42 } });
+    const input = screen.getByTestId('existing-point-search');
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'New station' } });
+    fireEvent.click(
+      screen.getByRole('option', { name: /Create point.*New station/ })
+    );
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: {
+        locationMode: 'newPoint',
+        newPoint: expect.objectContaining({
+          label: 'New station',
+          underground: null,
+          caveId: 42
+        })
+      }
+    });
+  });
+  it('distinguishes the required point type and keeps Markdown optional', () => {
+    renderComponent({}, { context: { locationMode: 'newPoint' } });
+    expect(
+      screen.getByRole('radiogroup', { name: /Point type/ })
+    ).toHaveAttribute('aria-required', 'true');
+    expect(screen.getByTestId('toggle-point-description')).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    fireEvent.click(screen.getByDisplayValue('false'));
+    expect(screen.getByTestId('coordinate-form-section')).toBeInTheDocument();
+  });
+  it('uses the live details of an unclassified point and clears them before searching again', () => {
+    renderComponent({}, { context: { pointId: 8 } });
+    expect(screen.queryByTestId('existing-point-search')).toBeNull();
+    const openPoint = screen.getByRole('link', { name: 'Open point' });
+    expect(openPoint).toHaveAttribute('href', '/ui/points/8');
+    expect(openPoint).toHaveAttribute('target', '_blank');
+    expect(screen.getByTestId('change-point')).toHaveTextContent(
+      'Change point'
+    );
+    expect(screen.getByText('#8')).toHaveAttribute('dir', 'ltr');
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: { selectedPoint: { id: 8, label: 'Live', caveId: null } }
+    });
+    fireEvent.click(screen.getByTestId('change-point'));
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: expect.objectContaining({ pointId: null, selectedPoint: null })
+    });
+  });
+  it('rejects a point outside the profile cave', () => {
+    renderComponent({}, { context: { pointId: 8, pointCaveId: 42 } });
+    expect(screen.getByRole('alert')).toHaveTextContent('#8');
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: { selectedPoint: null }
+    });
+  });
+  it('locks the cave for all three choices', () => {
+    renderComponent({ initialCaveId: 42, caveIdLocked: true });
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: expect.objectContaining({
+        caveId: 42,
+        pointCaveId: 42,
+        newPoint: expect.objectContaining({ caveId: 42 })
+      })
+    });
+  });
+  it('selects a cave without a point', () => {
+    renderComponent({}, { context: { locationMode: 'caveOnly' } });
+    expect(screen.queryByTestId('existing-point-search')).toBeNull();
+    fireEvent.click(screen.getByTestId('cave-select-button'));
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: { caveId: 42 }
+    });
+  });
+  it('preserves both drafts while switching modes', () => {
+    renderComponent();
+    fireEvent.click(screen.getByDisplayValue('newPoint'));
+    expect(mockDispatch).toHaveBeenCalledWith({
+      type: 'SET_CONTEXT',
+      context: { locationMode: 'newPoint' }
+    });
+  });
+
   describe('license dropdown', () => {
     const licensesWithCC = [
       { id: 1, name: 'ODbL' },
@@ -262,7 +476,7 @@ describe('ContextStep', () => {
 
       render(
         <IntlProvider locale="en" messages={messages}>
-          <ContextStep />
+          <ContextStep onNext={vi.fn()} />
         </IntlProvider>
       );
 
@@ -302,7 +516,7 @@ describe('ContextStep', () => {
 
       render(
         <IntlProvider locale="en" messages={messages}>
-          <ContextStep />
+          <ContextStep onNext={vi.fn()} />
         </IntlProvider>
       );
 
@@ -314,335 +528,6 @@ describe('ContextStep', () => {
 
       const options = screen.getAllByRole('option');
       expect(options).toHaveLength(3);
-    });
-  });
-
-  // Requirements: 11.7
-  describe('pointLabel field', () => {
-    it('should render the point-label field', () => {
-      renderComponent();
-
-      const pointLabelField = screen.getByTestId('point-label-field');
-      expect(pointLabelField).toBeInTheDocument();
-    });
-
-    it('should show an empty point-label field when context.pointLabel is empty', () => {
-      renderComponent(
-        {},
-        { context: { ...defaultImportWizardState.context, pointLabel: '' } }
-      );
-
-      const pointLabelField = screen.getByTestId('point-label-field');
-      const input = pointLabelField.querySelector('input');
-      expect(input.value).toBe('');
-    });
-
-    it('should dispatch SET_CONTEXT when pointLabel changes', () => {
-      renderComponent(
-        {},
-        { context: { ...defaultImportWizardState.context, pointLabel: '' } }
-      );
-
-      const pointLabelField = screen.getByTestId('point-label-field');
-      const input = pointLabelField.querySelector('input');
-
-      fireEvent.change(input, { target: { value: 'Salle du Chaos' } });
-
-      expect(mockDispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'SET_CONTEXT',
-          context: expect.objectContaining({ pointLabel: 'Salle du Chaos' })
-        })
-      );
-    });
-
-    it('should display the placeholder text', () => {
-      renderComponent();
-
-      const pointLabelField = screen.getByTestId('point-label-field');
-      const input = pointLabelField.querySelector('input');
-      expect(input).toHaveAttribute(
-        'placeholder',
-        'e.g. Main gallery - sensor A'
-      );
-    });
-  });
-
-  describe('location mode radio group', () => {
-    it('should render the location mode radio group', () => {
-      renderComponent();
-
-      expect(screen.getByTestId('location-mode-radio')).toBeInTheDocument();
-      expect(screen.getByLabelText('Point and cave')).toBeInTheDocument();
-      expect(screen.getByLabelText('Point only')).toBeInTheDocument();
-      expect(screen.getByLabelText('Cave only')).toBeInTheDocument();
-    });
-
-    it('should default to pointAndCave mode showing both sections', () => {
-      renderComponent();
-
-      expect(screen.getByTestId('point-label-field')).toBeInTheDocument();
-      expect(
-        screen.getByTestId('cave-autocomplete-search')
-      ).toBeInTheDocument();
-    });
-
-    it('should hide cave section when pointOnly is selected', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointOnly'
-          }
-        }
-      );
-
-      expect(screen.getByTestId('point-label-field')).toBeInTheDocument();
-      expect(
-        screen.queryByTestId('cave-autocomplete-search')
-      ).not.toBeInTheDocument();
-    });
-
-    it('should hide point section when caveOnly is selected', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'caveOnly'
-          }
-        }
-      );
-
-      expect(screen.queryByTestId('point-label-field')).not.toBeInTheDocument();
-      expect(
-        screen.getByTestId('cave-autocomplete-search')
-      ).toBeInTheDocument();
-    });
-
-    it('should dispatch SET_CONTEXT clearing point fields when switching to caveOnly', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointAndCave',
-            pointLabel: 'Some point'
-          }
-        }
-      );
-
-      const caveOnlyRadio = screen.getByLabelText('Cave only');
-      fireEvent.click(caveOnlyRadio);
-
-      expect(mockDispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'SET_CONTEXT',
-          context: expect.objectContaining({
-            locationMode: 'caveOnly',
-            pointLabel: '',
-            latitude: null,
-            longitude: null,
-            unknownCoordinates: false
-          })
-        })
-      );
-    });
-
-    it('should dispatch SET_CONTEXT clearing caveId when switching to pointOnly', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointAndCave',
-            caveId: 42
-          }
-        }
-      );
-
-      const pointOnlyRadio = screen.getByLabelText('Point only');
-      fireEvent.click(pointOnlyRadio);
-
-      expect(mockDispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'SET_CONTEXT',
-          context: expect.objectContaining({
-            locationMode: 'pointOnly',
-            unknownCoordinates: false,
-            caveId: null
-          })
-        })
-      );
-    });
-
-    it('should disable pointOnly radio when caveIdLocked is true', () => {
-      renderComponent({ caveIdLocked: true, initialCaveId: 42 });
-
-      const pointOnlyRadio = screen.getByLabelText('Point only');
-      expect(pointOnlyRadio.closest('label')).toHaveClass('Mui-disabled');
-    });
-
-    it('should dispatch SET_CONTEXT with unknownCoordinates true when switching to pointAndCave', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointOnly',
-            unknownCoordinates: false,
-            latitude: 45.5,
-            longitude: 6.2
-          }
-        }
-      );
-
-      const pointAndCaveRadio = screen.getByLabelText('Point and cave');
-      fireEvent.click(pointAndCaveRadio);
-
-      expect(mockDispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'SET_CONTEXT',
-          context: expect.objectContaining({
-            locationMode: 'pointAndCave',
-            unknownCoordinates: true,
-            latitude: null,
-            longitude: null
-          })
-        })
-      );
-    });
-  });
-
-  describe('unknown coordinates checkbox', () => {
-    it('should render the unknown coordinates checkbox when locationMode is pointAndCave', () => {
-      renderComponent();
-
-      expect(
-        screen.getByTestId('unknown-coordinates-checkbox')
-      ).toBeInTheDocument();
-    });
-
-    it('should not render the checkbox when locationMode is caveOnly', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'caveOnly'
-          }
-        }
-      );
-
-      expect(
-        screen.queryByTestId('unknown-coordinates-checkbox')
-      ).not.toBeInTheDocument();
-    });
-
-    it('should not render the checkbox when locationMode is pointOnly', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointOnly',
-            unknownCoordinates: false
-          }
-        }
-      );
-
-      expect(
-        screen.queryByTestId('unknown-coordinates-checkbox')
-      ).not.toBeInTheDocument();
-    });
-
-    it('should hide coordinate form section when unknownCoordinates is checked', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            unknownCoordinates: true
-          }
-        }
-      );
-
-      expect(
-        screen.queryByTestId('coordinate-form-section')
-      ).not.toBeInTheDocument();
-    });
-
-    it('should show coordinate form section when unknownCoordinates is unchecked', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            unknownCoordinates: false
-          }
-        }
-      );
-
-      expect(screen.getByTestId('coordinate-form-section')).toBeInTheDocument();
-    });
-
-    it('should always show coordinate form section in pointOnly mode', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointOnly',
-            unknownCoordinates: false
-          }
-        }
-      );
-
-      expect(screen.getByTestId('coordinate-form-section')).toBeInTheDocument();
-    });
-
-    it('should show coordinate form section in pointOnly mode even when unknownCoordinates is true (profile import)', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            locationMode: 'pointOnly',
-            unknownCoordinates: true
-          }
-        }
-      );
-
-      expect(screen.getByTestId('coordinate-form-section')).toBeInTheDocument();
-    });
-
-    it('should dispatch SET_CONTEXT clearing coordinates when checked', () => {
-      renderComponent(
-        {},
-        {
-          context: {
-            ...defaultImportWizardState.context,
-            unknownCoordinates: false,
-            latitude: 45.5,
-            longitude: 6.2
-          }
-        }
-      );
-
-      const checkbox = screen.getByTestId('unknown-coordinates-checkbox');
-      fireEvent.click(checkbox);
-
-      expect(mockDispatch).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'SET_CONTEXT',
-          context: expect.objectContaining({
-            unknownCoordinates: true,
-            latitude: null,
-            longitude: null
-          })
-        })
-      );
     });
   });
 });

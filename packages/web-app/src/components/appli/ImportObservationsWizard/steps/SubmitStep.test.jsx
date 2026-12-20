@@ -34,6 +34,10 @@ vi.mock('../utils/profileManager', () => ({
 
 // ---- i18n messages used by SubmitStep ----
 const messages = {
+  'points.underground': 'Underground',
+  'ImportObservationsWizard.SubmitStep.createWarning': 'Creates a point',
+  'ImportObservationsWizard.SubmitStep.created': 'Point created',
+  'ImportObservationsWizard.SubmitStep.openDocument': 'Open document',
   'ImportObservationsWizard.SubmitStep.summaryTitle': 'Review',
   'ImportObservationsWizard.SubmitStep.summary.fileName': 'File',
   'ImportObservationsWizard.SubmitStep.summary.caveId': 'Cave ID',
@@ -57,8 +61,9 @@ const makeState = (overrides = {}) => ({
   importWizard: {
     file: { name: 'data.csv' },
     context: {
-      caveId: 42,
-      pointLabel: 'Salle du Chaos'
+      locationMode: 'existingPoint',
+      pointId: 8,
+      selectedPoint: { id: 8, label: 'Salle du Chaos', caveId: 42 }
     },
     sensorConfigs: [
       { id: 's1', deviceName: 'Sensor A' },
@@ -224,7 +229,7 @@ describe('SubmitStep', () => {
   it('should display the cave ID in the summary', () => {
     renderComponent();
 
-    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('42');
+    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('#42');
   });
 
   // Requirements: 19.1 — summary shows point label
@@ -232,8 +237,23 @@ describe('SubmitStep', () => {
     renderComponent();
 
     expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
-      'Salle du Chaos'
+      'Salle du Chaos #8'
     );
+  });
+
+  it('omits a previous point selection in the cave-only summary', () => {
+    renderComponent({
+      context: {
+        locationMode: 'caveOnly',
+        caveId: 42,
+        pointId: 8,
+        selectedPoint: { id: 8, label: 'Station' }
+      }
+    });
+    expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
+      'Not set'
+    );
+    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('#42');
   });
 
   // Requirements: 19.1 — summary shows sensor config count
@@ -302,6 +322,44 @@ describe('SubmitStep', () => {
 
       expect(exportProfile).toHaveBeenCalled();
       expect(deriveProfileFileName).toHaveBeenCalledWith('Salle du Chaos');
+    });
+
+    it('only exports a reusable point ID after a successful creation', async () => {
+      const newPoint = { label: 'Station', underground: true, caveId: 42 };
+      const context = { locationMode: 'newPoint', newPoint };
+      const { rerender } = renderComponent({ context });
+      expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
+        /^Station$/
+      );
+      expect(screen.queryByTestId('export-profile-button')).toBeNull();
+      fireEvent.click(screen.getByTestId('submit-button'));
+      mockStoreState = makeState({
+        context,
+        submission: { status: 'SUCCEEDED', documentId: 111, pointId: 91 }
+      });
+      rerender(
+        <IntlProvider locale="en" messages={messages}>
+          <SubmitStep />
+        </IntlProvider>
+      );
+      expect(screen.queryByTestId('submit-button')).toBeNull();
+      expect(screen.getByTestId('summary-point-label')).toHaveTextContent(
+        'Station #91'
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+      exportProfile.mockReturnValueOnce({ newPoint, deviceId: 8 });
+      fireEvent.click(screen.getByTestId('export-profile-button'));
+      const blob = createObjectURLMock.mock.calls[0][0];
+      const reader = new FileReader();
+      const contents = new Promise(resolve => {
+        reader.onload = () => resolve(reader.result);
+      });
+      reader.readAsText(blob);
+      expect(JSON.parse(await contents)).toEqual({ pointId: 91, deviceId: 8 });
+      fireEvent.click(screen.getByTestId('open-document'));
+      expect(mockNavigate).toHaveBeenCalledWith('/ui/documents/111', {
+        replace: true
+      });
     });
 
     it('should create a blob download with the derived file name', () => {

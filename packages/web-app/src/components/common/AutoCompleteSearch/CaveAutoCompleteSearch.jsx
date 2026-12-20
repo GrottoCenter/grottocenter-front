@@ -11,7 +11,7 @@ const CAVE_ENTITIES = ['caves'];
 
 // Async single-select search of an existing entrance/network, on the standard
 // MUI Autocomplete + quicksearch pattern used elsewhere in the app (see
-// AuthorsSelect / OrganizationAssociation). One field: it searches and, once a
+// OrganizationAssociation). One field: it searches and, once a
 // result is picked, displays it with a native clear button.
 const getCaveLabel = cave => cave?.name ?? '';
 
@@ -21,6 +21,7 @@ const CaveAutoCompleteSearch = ({
   required = false,
   disabled = false,
   label,
+  name,
   onBlur,
   inputRef,
   error = false,
@@ -28,7 +29,7 @@ const CaveAutoCompleteSearch = ({
 }) => {
   const { formatMessage } = useIntl();
   const { inputValue, setInputValue, results, isLoading, hasError } =
-    useEntitySearch(CAVE_ENTITIES);
+    useEntitySearch(CAVE_ENTITIES, { skipQuery: getCaveLabel(value) });
 
   // Keep the current value matchable so MUI doesn't warn when it isn't part of
   // the latest results (e.g. right after selection, when results are empty).
@@ -45,11 +46,10 @@ const CaveAutoCompleteSearch = ({
       options={options}
       loading={isLoading}
       inputValue={inputValue}
-      onInputChange={(_event, newInput, reason) =>
-        setInputValue(reason === 'reset' || reason === 'clear' ? '' : newInput)
-      }
+      onInputChange={(_event, newInput) => setInputValue(newInput)}
       onChange={(_event, newValue) => onSelection(newValue)}
       getOptionLabel={getCaveLabel}
+      getOptionKey={option => String(option.id)}
       renderOption={entityOptionForSelector}
       isOptionEqualToValue={(option, val) =>
         String(option?.id) === String(val?.id)
@@ -72,6 +72,7 @@ const CaveAutoCompleteSearch = ({
           error={hasError || error}
           helperText={helperText}
           inputRef={inputRef}
+          name={name}
           onBlur={onBlur}
           label={label ?? formatMessage({ id: 'Entrance or network' })}
           placeholder={formatMessage({
@@ -101,6 +102,7 @@ CaveAutoCompleteSearch.propTypes = {
   required: PropTypes.bool,
   disabled: PropTypes.bool,
   label: PropTypes.string,
+  name: PropTypes.string,
   onBlur: PropTypes.func,
   inputRef: PropTypes.func,
   error: PropTypes.bool,

@@ -4,14 +4,13 @@ import {
   devicesSearchUrl,
   getDeviceUrl,
   deviceConfigurationsUrl,
-  getCaveUrl,
   getCaverUrl
 } from '../../conf/apiRoutes';
 import { makeUrl } from '../utils';
 import { postLogout } from '../Login';
 import queryClient, { STALE } from '../../conf/queryClient';
 import { apiGet, apiPost, apiPostForm } from '../../api/client';
-import { caveKeys, personKeys } from '../../api/queryKeys';
+import { personKeys, pointKeys } from '../../api/queryKeys';
 import { detectEncoding } from '../../components/appli/ImportObservationsWizard/utils/encodingDetector';
 import { parseFile } from '../../components/appli/ImportObservationsWizard/utils/csvParser';
 import {
@@ -231,9 +230,17 @@ export const submitObservationsImport =
 
     try {
       const data = await apiPostForm(observationsImportUrl, formData);
+      if (data.pointId != null) {
+        queryClient.invalidateQueries({
+          queryKey: profileJson.newPoint
+            ? pointKeys.all
+            : pointKeys.detail(data.pointId)
+        });
+      }
       dispatch({
         type: SUBMIT_OBSERVATIONS_IMPORT_SUCCESS,
-        documentId: data.documentId
+        documentId: data.documentId,
+        pointId: data.pointId
       });
       return data;
     } catch (error) {
@@ -251,30 +258,6 @@ export const submitObservationsImport =
       return undefined;
     }
   };
-
-// Both lookups piggy-back on the shared RQ cache (caveKeys.detail /
-// personKeys.detail) so a cave already loaded by useCave / a caver by usePerson
-// is reused here without an extra request. The thunk signature is preserved
-// (`dispatch(fetchCaveById(id))`) so wizard callers do not change.
-//
-// The optional `signal` argument is dropped: RQ handles in-flight
-// deduplication and cache reuse; the wizard's cancelled/AbortController flags
-// still gate the state updates on the caller side.
-export const fetchCaveById = caveId => async () => {
-  try {
-    return await queryClient.fetchQuery({
-      queryKey: caveKeys.detail(caveId),
-      queryFn: () => apiGet(`${getCaveUrl}${caveId}`),
-      staleTime: STALE.STANDARD
-    });
-  } catch (error) {
-    // 401s are dispatched to postLogout by the QueryClient's global onError,
-    // so this catch only sees non-auth errors — same graceful degradation as
-    // the legacy thunk (log and return undefined).
-    console.error(`Failed to fetch cave ${caveId}:`, error.message);
-    return undefined;
-  }
-};
 
 export const fetchCaverById = caverId => async () => {
   try {

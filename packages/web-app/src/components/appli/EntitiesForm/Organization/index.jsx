@@ -40,6 +40,8 @@ export const OrganizationForm = ({ organizationValues = null, onCancel }) => {
   const {
     handleSubmit,
     control,
+    setValue,
+    watch,
     formState: { errors, isSubmitting }
   } = useForm({
     mode: 'onTouched',
@@ -80,7 +82,12 @@ export const OrganizationForm = ({ organizationValues = null, onCancel }) => {
         )}
       <form noValidate autoComplete="off" onSubmit={handleSubmit(onSubmit)}>
         <FormSubmissionError error={organizationError} />
-        <OrganizationFields control={control} errors={errors} />
+        <OrganizationFields
+          control={control}
+          setValue={setValue}
+          errors={errors}
+          organizationType={watch('organization.type')}
+        />
         <FormActionRow
           isNew={isNewOrganization}
           isSubmitting={isSubmitting || organizationLoading || isAvatarPending}

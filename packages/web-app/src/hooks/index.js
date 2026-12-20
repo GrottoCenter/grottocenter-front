@@ -250,6 +250,24 @@ export {
   useRemoveMassifOrganization
 } from './mutations/useOrganizationAssociation';
 export { useNotification } from './useNotification';
+export {
+  usePoints,
+  usePointSuggestions,
+  useAssociatedPoints,
+  usePoint,
+  usePointDocuments,
+  usePointPositions,
+  useSurfacePointCoordinates
+} from './queries/usePoints';
+export {
+  useCreatePoint,
+  useAssociatePointWithCave,
+  useUpdatePoint,
+  useDeletePoint,
+  useRestorePoint,
+  useLinkDocumentsToPoint,
+  useUnlinkDocumentFromPoint
+} from './mutations/usePoint';
 export { usePermissions } from './usePermissions';
 export { useSessionExpiry } from './useSessionExpiry';
 export { useSubscriptions } from './useSubscriptions';

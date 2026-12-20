@@ -112,7 +112,9 @@ describe('Required organization classification', () => {
     ).as('createOrganization');
     visitForm('/entity/add/organization');
     cy.get('[data-testid="organization-name"] input').type('New organization');
-    cy.get('[name="organization.customMessage"]').type('Test description');
+    cy.get('[name="organization.customMessage"]').type('Test **description**');
+    cy.contains('[role="tab"]', 'Preview').click();
+    cy.get('[role="tabpanel"] strong').should('have.text', 'description');
     cy.contains('button', 'Create').click();
     cy.contains('Choose an organization type.').should('be.visible');
     cy.get('[data-testid="organization-type-field"] [role="combobox"]').should(
@@ -120,11 +122,18 @@ describe('Required organization classification', () => {
     );
     cy.get('@createOrganization.all').should('have.length', 0);
 
+    cy.get('[data-testid="coordinate-map-marker"] svg image').should('exist');
     selectType('RESEARCH');
+    cy.get('[data-testid="coordinate-map-marker"] svg').should(
+      'have.attr',
+      'data-organization-type',
+      'RESEARCH'
+    );
     cy.contains('button', 'Create').click();
-    cy.wait('@createOrganization')
-      .its('request.body.type')
-      .should('eq', 'RESEARCH');
+    cy.wait('@createOrganization').its('request.body').should('include', {
+      type: 'RESEARCH',
+      customMessage: 'Test **description**'
+    });
     cy.get('[data-testid="organization-name"] input').should(
       'have.value',
       'New organization'
@@ -218,10 +227,10 @@ describe('Required organization classification', () => {
 
   it('lets users classify the name language without renaming the organization', () => {
     cy.intercept(
-      { method: 'GET', pathname: '/api/v1/organizations/42' },
+      { method: 'GET', pathname: '/api/v1/organizations/43' },
       {
         body: {
-          id: 42,
+          id: 43,
           nameId: 17,
           name: 'Old organization',
           language: '000',
@@ -230,16 +239,22 @@ describe('Required organization classification', () => {
           customMessage: 'Test description'
         }
       }
-    );
+    ).as('organizationToEdit');
     cy.intercept(
       { method: 'PATCH', pathname: '/api/v1/names/17' },
       { body: {} }
     ).as('updateNameLanguage');
     cy.intercept(
-      { method: 'PUT', pathname: '/api/v1/organizations/42' },
+      { method: 'PUT', pathname: '/api/v1/organizations/43' },
       { statusCode: 400, body: { message: 'Test rejection' } }
     ).as('saveOrganization');
-    visitForm('/organizations/42/edit');
+    visitForm('/organizations/43/edit');
+    cy.wait('@organizationToEdit');
+    cy.get('[data-testid="coordinate-map-marker"] svg').should(
+      'have.attr',
+      'data-organization-type',
+      'SPELEOLOGY'
+    );
     cy.contains('[role="combobox"]', 'Select a language').click();
     cy.contains('[role="option"]', 'French').click();
     cy.contains('button', 'Update').click();

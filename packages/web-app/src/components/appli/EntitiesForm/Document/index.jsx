@@ -1,6 +1,6 @@
 import { useCallback, useContext, useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { useBlocker, useNavigate, useSearchParams } from 'react-router-dom';
+import { useBlocker, useNavigate } from 'react-router-dom';
 import { Button, Stack } from '@mui/material';
 import Alert from '@mui/material/Alert';
 import { useIntl } from 'react-intl';
@@ -17,10 +17,8 @@ import {
   getDocumentTypeRules
 } from '@/utils/documentTypeHelpers';
 import {
-  useEntrance,
   useLicenses,
   findLicenseByName,
-  useLinkDocumentToEntrance,
   usePermissions,
   useCreateDocument,
   useUpdateDocument
@@ -32,6 +30,7 @@ import { defaultDocumentValuesTypes } from './types';
 import FormContent from './FormContent';
 import DocumentSubmissionDialog from './DocumentSubmissionDialog';
 import DocumentSubmissionSuccess from './DocumentSubmissionSuccess';
+import useDocumentAssociations from './useDocumentAssociations';
 import { isRetainedFile } from './formElements/AddFileForm/FileHelpers';
 import Translate from '../../../common/Translate';
 
@@ -45,7 +44,6 @@ export const DocumentSubmission = ({
   const permissions = usePermissions();
   const { formatMessage } = useIntl();
   const { isArticle } = documentTypeHelpers;
-  const [searchParams] = useSearchParams();
   const {
     document,
     isFormValid,
@@ -62,7 +60,6 @@ export const DocumentSubmission = ({
   } = useContext(DocumentFormContext);
 
   const [isMissingFileDialogOpen, setMissingFileDialogOpen] = useState(false);
-  const [skipEntranceLink, setSkipEntranceLink] = useState(false);
 
   const createMutation = useCreateDocument();
   const updateMutation = useUpdateDocument();
@@ -91,33 +88,24 @@ export const DocumentSubmission = ({
     ? submissionError.errorMessages
     : submissionError && ['genericError'];
 
-  const entranceIdParam = isNewDocument && searchParams.get('entranceId');
-  const wantsEntranceLink = Boolean(entranceIdParam) && !skipEntranceLink;
-  const entranceId = Number(entranceIdParam);
-  const canLoadEntrance =
-    wantsEntranceLink &&
-    permissions.isAuth &&
-    Number.isSafeInteger(entranceId) &&
-    entranceId > 0;
-  const entranceQuery = useEntrance(canLoadEntrance ? entranceId : null);
-  const linkedEntrance =
-    wantsEntranceLink && entranceQuery.data?.id ? entranceQuery.data : null;
-  const isLoadingEntrance =
-    canLoadEntrance && entranceQuery.isPending && !entranceQuery.isPaused;
+  const createdDocument = createMutation.data?.document;
+  const associations = useDocumentAssociations({
+    enabled: isNewDocument && permissions.isAuth,
+    createdDocument
+  });
+  const { notice } = associations;
   const isResolvingDocument =
     isWaitingForStoredLicense ||
     isWaitingForGrant ||
     isResolvingParentAuthorization ||
     !!parentAuthorizationError ||
     document.isParentPending ||
-    (wantsEntranceLink && !linkedEntrance);
+    !!notice;
   const canSubmit = isFormValid && !isResolvingDocument;
-  const linkEntranceMutation = useLinkDocumentToEntrance();
-  const createdDocument = createMutation.data?.document;
-  const isLinking = linkEntranceMutation.isPending;
   const hasUnsavedChanges =
     permissions.isAuth &&
-    ((!isDocSubmittedWithSuccess && (isDirty || isSubmitting)) || isLinking);
+    ((!isDocSubmittedWithSuccess && (isDirty || isSubmitting)) ||
+      associations.isLinking);
 
   useEffect(() => {
     onDraftStateChange?.({ hasUnsavedChanges, isSubmitting });
@@ -133,21 +121,12 @@ export const DocumentSubmission = ({
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [hasUnsavedChanges]);
 
-  const linkCreatedDocument = savedDocument => {
-    linkEntranceMutation.mutate({
-      entranceId: linkedEntrance.id,
-      document: savedDocument
-    });
-  };
-
   const submitDocument = () => {
     if (!canSubmit || isSubmitting) return;
     if (isNewDocument) {
       createMutation.mutate(document, {
-        onSuccess: ({ document: savedDocument }) => {
-          if (linkedEntrance && savedDocument?.id)
-            linkCreatedDocument(savedDocument);
-        }
+        onSuccess: ({ document: savedDocument }) =>
+          associations.linkDocument(savedDocument)
       });
     } else {
       updateMutation.mutate({
@@ -183,8 +162,7 @@ export const DocumentSubmission = ({
 
   const resetSubmissionState = () => {
     createMutation.reset();
-    linkEntranceMutation.reset();
-    setSkipEntranceLink(false);
+    associations.resetLinks();
   };
 
   const onSubmitAnotherDocument = () => {
@@ -234,17 +212,10 @@ export const DocumentSubmission = ({
           isArticle={isArticle(document.type)}
           isNewDocument={isNewDocument}
           failedFiles={createMutation.data?.failedFiles}
-          isLinking={isLinking}
-          entranceLinkFailed={Boolean(
-            linkedEntrance &&
-            (!createdDocument?.id || linkEntranceMutation.isError)
-          )}
+          linkingMessage={associations.linkingMessage}
+          linkError={associations.linkError}
           createdDocumentId={createdDocument?.id}
-          onRetryEntranceLink={
-            linkedEntrance && createdDocument?.id
-              ? () => linkCreatedDocument(createdDocument)
-              : undefined
-          }
+          onRetryLink={associations.retryLink}
           onSubmitAnotherArticle={onSubmitAnotherArticle}
           onSubmitAnotherDocument={onSubmitAnotherDocument}
           onFinish={() => navigate(-1)}
@@ -279,30 +250,22 @@ export const DocumentSubmission = ({
           <form noValidate onSubmit={onFormSubmit} aria-busy={isSubmitting}>
             <FormContent
               onCancel={onCancel}
-              linkedEntrance={linkedEntrance}
-              entranceNotice={
-                wantsEntranceLink &&
-                !linkedEntrance && (
+              linkedEntrance={associations.linkedEntrance}
+              linkedPointName={associations.linkedPointName}
+              linkNotice={
+                notice && (
                   <Alert
-                    severity={isLoadingEntrance ? 'info' : 'error'}
+                    severity={notice.isLoading ? 'info' : 'error'}
                     sx={{ mb: 2 }}>
-                    {formatMessage({
-                      id: isLoadingEntrance
-                        ? 'Loading the entrance data...'
-                        : 'documentForm.entranceUnavailable'
-                    })}
-                    {!isLoadingEntrance && (
+                    {notice.message}
+                    {!notice.isLoading && (
                       <ResponsiveActionRow>
-                        {canLoadEntrance && (
-                          <Button
-                            type="button"
-                            onClick={() => entranceQuery.refetch()}>
+                        {notice.retry && (
+                          <Button type="button" onClick={notice.retry}>
                             {formatMessage({ id: 'Retry' })}
                           </Button>
                         )}
-                        <Button
-                          type="button"
-                          onClick={() => setSkipEntranceLink(true)}>
+                        <Button type="button" onClick={notice.skip}>
                           {formatMessage({
                             id: 'documentForm.continueWithoutEntrance'
                           })}

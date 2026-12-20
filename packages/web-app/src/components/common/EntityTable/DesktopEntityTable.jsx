@@ -101,6 +101,7 @@ const EntityTableHead = ({
   isSortDisabled = false,
   numSelected,
   rowCount,
+  hasSelectionColumn,
   onSelectAllClick,
   stickyTop = 0,
   headRef,
@@ -150,19 +151,22 @@ const EntityTableHead = ({
         '& .MuiCheckbox-root': { color: 'inherit' }
       }}>
       <TableRow role="row">
-        {onSelectAllClick && (
+        {hasSelectionColumn && (
           <TableCell
             role="columnheader"
-            padding="checkbox"
+            padding={onSelectAllClick ? 'checkbox' : 'normal'}
+            aria-label={formatMessage({ id: 'Select' })}
             sx={{ top: stickyTop }}>
-            <span>
-              <Checkbox
-                color="primary"
-                indeterminate={numSelected > 0 && numSelected < rowCount}
-                checked={rowCount > 0 && numSelected === rowCount}
-                onChange={onSelectAllClick}
-              />
-            </span>
+            {onSelectAllClick && (
+              <span>
+                <Checkbox
+                  color="primary"
+                  indeterminate={numSelected > 0 && numSelected < rowCount}
+                  checked={rowCount > 0 && numSelected === rowCount}
+                  onChange={onSelectAllClick}
+                />
+              </span>
+            )}
           </TableCell>
         )}
         {columns
@@ -201,6 +205,7 @@ EntityTableHead.propTypes = {
   numSelected: PropTypes.number.isRequired,
   onRequestSort: PropTypes.func.isRequired,
   onSelectAllClick: PropTypes.func,
+  hasSelectionColumn: PropTypes.bool.isRequired,
   order: PropTypes.oneOf(['', 'asc', 'desc']).isRequired,
   orderBy: PropTypes.string.isRequired,
   rowCount: PropTypes.number.isRequired,
@@ -331,6 +336,7 @@ const DesktopEntityTable = ({
   isLoading,
   isOffline = false,
   onSelected,
+  renderSelection,
   selectedIds: controlledSelectedIds,
   pageRows,
   nbTotalRows,
@@ -384,6 +390,7 @@ const DesktopEntityTable = ({
   });
   const showStickyControls = !shouldHideFooter || !compact;
   const showTopScrollbar = showStickyControls && scrollMetrics.hasOverflow;
+  const hasSelectionColumn = Boolean(onSelected || renderSelection);
   const columnLayoutKey = entityColumns
     .filter(column => column.visible)
     .map(column => column.field)
@@ -423,7 +430,7 @@ const DesktopEntityTable = ({
     if (scroller) observer.observe(scroller);
     update();
     return () => observer.disconnect();
-  }, [compact, toolbarHeight, isLoading, columnLayoutKey, onSelected]);
+  }, [compact, toolbarHeight, isLoading, columnLayoutKey, hasSelectionColumn]);
 
   useLayoutEffect(() => {
     // Initialize the new scrollbar before it can receive a user scroll.
@@ -595,7 +602,7 @@ const DesktopEntityTable = ({
     }
   }, [isNewQuery, isSelectionControlled]);
 
-  const colSpan = visibleColumns.length + (onSelected ? 1 : 0);
+  const colSpan = visibleColumns.length + (hasSelectionColumn ? 1 : 0);
 
   // Plain CSV export (every entity type but entrances, which gets a format
   // menu). A tooltip only where it adds something: the reason the button is
@@ -656,13 +663,20 @@ const DesktopEntityTable = ({
             key={doc.id}
             selected={isItemSelected}
             sx={{ cursor: 'pointer' }}>
-            {onSelected && (
-              <TableCell role="cell" padding="checkbox">
-                <Checkbox
-                  color="primary"
-                  checked={isItemSelected}
-                  onClick={event => handleRowSelect(event, doc)}
-                />
+            {hasSelectionColumn && (
+              <TableCell
+                role="cell"
+                padding={onSelected ? 'checkbox' : 'normal'}
+                sx={onSelected ? undefined : { width: '1%' }}>
+                {onSelected ? (
+                  <Checkbox
+                    color="primary"
+                    checked={isItemSelected}
+                    onClick={event => handleRowSelect(event, doc)}
+                  />
+                ) : (
+                  renderSelection(doc)
+                )}
               </TableCell>
             )}
             {visibleColumns.map(column => {
@@ -978,8 +992,8 @@ const DesktopEntityTable = ({
                   {scrollMetrics.columns.map((width, index) => (
                     <col
                       key={
-                        visibleColumns[index - (onSelected ? 1 : 0)]?.field ??
-                        'selection'
+                        visibleColumns[index - (hasSelectionColumn ? 1 : 0)]
+                          ?.field ?? 'selection'
                       }
                       style={{ width }}
                     />
@@ -991,6 +1005,7 @@ const DesktopEntityTable = ({
                   numSelected={selected.length}
                   order={order}
                   orderBy={orderBy}
+                  hasSelectionColumn={hasSelectionColumn}
                   onSelectAllClick={onSelected ? handleSelectAllClick : null}
                   onRequestSort={onSortChange ? handleRequestSort : null}
                   rowCount={pageRows.length}
@@ -1046,6 +1061,7 @@ const DesktopEntityTable = ({
               numSelected={selected.length}
               order={order}
               orderBy={orderBy}
+              hasSelectionColumn={hasSelectionColumn}
               onSelectAllClick={onSelected ? handleSelectAllClick : null}
               onRequestSort={onSortChange ? handleRequestSort : null}
               rowCount={pageRows.length}
@@ -1067,6 +1083,7 @@ DesktopEntityTable.propTypes = {
   isLoading: PropTypes.bool,
   isOffline: PropTypes.bool,
   onSelected: PropTypes.func,
+  renderSelection: PropTypes.func,
   selectedIds: PropTypes.arrayOf(
     PropTypes.oneOfType([PropTypes.number, PropTypes.string])
   ),

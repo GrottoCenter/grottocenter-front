@@ -1,13 +1,16 @@
+import { useState } from 'react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import {
   useDocument,
+  useLinkDocumentsToPoint,
   usePermissions,
   useRestoreDocument,
   useUnlinkDocumentToEntrance,
-  useUnlinkDocumentToMassif
+  useUnlinkDocumentToMassif,
+  useUnlinkDocumentFromPoint
 } from '@/hooks';
 import { renderWithProviders } from '@/test/renderWithProviders';
 import messages from '@/../public/lang/en.json';
@@ -24,8 +27,24 @@ vi.mock('@/hooks', () => ({
   useDeleteDocument: () => ({ mutate: vi.fn() }),
   useRestoreDocument: vi.fn(),
   useLinkDocumentToEntrances: () => ({ mutateAsync: vi.fn() }),
+  useLinkDocumentsToPoint: vi.fn(),
+  useMeasuredHeight: () => [null, 0],
+  usePoints: () => ({
+    data: {
+      points: [
+        { id: 8, label: 'Station', underground: true },
+        { id: 9, label: 'Station', underground: false },
+        { id: 10, label: 'Station', isDeleted: true }
+      ],
+      total: 3
+    },
+    isFetching: false,
+    isPaused: false,
+    refetch: vi.fn()
+  }),
   useUnlinkDocumentToEntrance: vi.fn(),
   useUnlinkDocumentToMassif: vi.fn(),
+  useUnlinkDocumentFromPoint: vi.fn(),
   useSharePage: () => vi.fn(),
   useOnlineStatus: () => true,
   useIsDesktopLayout: () => true,
@@ -75,7 +94,8 @@ const document = {
   authorsOrganization: [],
   massifs: [{ id: 7, name: 'Vercors' }],
   cave: { id: 7, name: 'Survey network' },
-  entrances: [{ id: 7, name: 'Survey entrance' }]
+  entrances: [{ id: 7, name: 'Survey entrance' }],
+  point: { id: 7, label: 'Underground station' }
 };
 
 const renderPage = (hideActions = false, isPreview = false) =>
@@ -104,11 +124,19 @@ beforeEach(() => {
   });
   usePermissions.mockReturnValue({ isAuth: true, isModerator: true });
   useRestoreDocument.mockReturnValue({ mutate: vi.fn() });
+  useLinkDocumentsToPoint.mockReturnValue({
+    mutate: vi.fn(),
+    isPending: false
+  });
   useUnlinkDocumentToEntrance.mockReturnValue({
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false
   });
   useUnlinkDocumentToMassif.mockReturnValue({
+    mutateAsync: vi.fn().mockResolvedValue(undefined),
+    isPending: false
+  });
+  useUnlinkDocumentFromPoint.mockReturnValue({
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false
   });
@@ -654,7 +682,174 @@ describe('external PDF fallback', () => {
   );
 });
 
-it('offers unlink actions for massifs and entrances, but not caves', () => {
+it('shows the referenced point beside other linked entities with its own icon and route', () => {
+  useDocument.mockReturnValue({
+    data: { ...document, point: { id: 7, label: 'Underground station' } },
+    isPending: false,
+    refetch: vi.fn()
+  });
+  renderPage();
+  const link = screen.getByRole('link', { name: /Underground station/ });
+  expect(link).toHaveAttribute('href', '/ui/points/7');
+  expect(within(link).getByRole('img', { name: 'Point' })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Survey entrance/ })).toBeVisible();
+  expect(screen.getByRole('link', { name: /Survey network/ })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: 'unlink Underground station' })
+  ).toBeEnabled();
+});
+
+it.each([false, true])(
+  'shows a point-only linked entity section to readers (hidden actions: %s)',
+  hideActions => {
+    usePermissions.mockReturnValue({ isAuth: false, isModerator: false });
+    useDocument.mockReturnValue({
+      data: {
+        ...document,
+        massifs: [],
+        cave: null,
+        entrances: [],
+        point: { id: 7, label: 'Underground station' }
+      },
+      isPending: false,
+      refetch: vi.fn()
+    });
+    renderPage(hideActions);
+    expect(
+      screen.getByRole('heading', { name: 'Linked entities' })
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /Underground station/ })
+    ).toBeVisible();
+  }
+);
+
+it.each([null, undefined])(
+  'does not create an empty linked entity section without a referenced point (%s)',
+  point => {
+    usePermissions.mockReturnValue({ isAuth: false, isModerator: false });
+    useDocument.mockReturnValue({
+      data: { ...document, massifs: [], cave: null, entrances: [], point },
+      isPending: false,
+      refetch: vi.fn()
+    });
+    renderPage();
+    expect(
+      screen.queryByRole('heading', { name: 'Linked entities' })
+    ).not.toBeInTheDocument();
+  }
+);
+
+it('lets a signed-in user confirm one point by ID on a pending document', async () => {
+  const user = userEvent.setup();
+  const data = { ...document, isValidated: false, point: null };
+  useDocument.mockReturnValue({ data, isPending: false });
+  usePermissions.mockReturnValue({ isAuth: true, isModerator: false });
+  renderPage();
+  await user.click(
+    screen.getByRole('button', { name: /Associate to a point/ })
+  );
+  expect(
+    screen.getAllByRole('button', { name: /Select Station/ })
+  ).toHaveLength(2);
+  const select = screen.getByRole('button', { name: 'Select Station #9' });
+  const cells = within(select.closest('tr')).getAllByRole('cell');
+  expect(cells[0]).toContainElement(select);
+  expect(cells[1]).toHaveTextContent('9');
+  await user.click(select);
+  const dialog = screen.getByRole('dialog');
+  expect(within(dialog).getByText('Document')).toBeVisible();
+  expect(within(dialog).getByText('Point')).toBeVisible();
+  expect(dialog).toHaveTextContent('#123');
+  expect(dialog).toHaveTextContent(data.title);
+  expect(dialog).toHaveTextContent('Station #9');
+  const { mutate } = useLinkDocumentsToPoint();
+  expect(mutate).not.toHaveBeenCalled();
+  await user.click(screen.getByTestId('confirm-point-association'));
+  expect(mutate).toHaveBeenCalledWith(
+    { pointId: 9, documents: [data] },
+    expect.objectContaining({ onSuccess: expect.any(Function) })
+  );
+});
+
+it('shows a rejected point link inside the dialog and clears it on dismissal', async () => {
+  const user = userEvent.setup();
+  useDocument.mockReturnValue({
+    data: { ...document, point: null },
+    isPending: false
+  });
+  const useRejectedLink = () => {
+    const [error, setError] = useState(null);
+    return {
+      mutate: () => setError({ status: 409, message: 'Point already linked' }),
+      isPending: false,
+      error,
+      reset: () => setError(null)
+    };
+  };
+  useLinkDocumentsToPoint.mockImplementation(useRejectedLink);
+  renderPage();
+  expect(useLinkDocumentsToPoint).toHaveBeenCalledWith({
+    errorPresentation: 'inline'
+  });
+  await user.click(screen.getByTestId('associate-point-button'));
+  await user.click(screen.getByRole('button', { name: 'Select Station #8' }));
+  await user.click(screen.getByTestId('confirm-point-association'));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('alert')).toHaveTextContent('Point already linked');
+  await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Select Station #9' }));
+  expect(within(screen.getByRole('dialog')).queryByRole('alert')).toBeNull();
+});
+
+it('discards the selected point when switching searches or cancelling', async () => {
+  const user = userEvent.setup();
+  useDocument.mockReturnValue({
+    data: { ...document, point: null },
+    isPending: false
+  });
+  renderPage();
+  await user.click(screen.getByTestId('associate-point-button'));
+  const search = within(screen.getByTestId('points-search')).getByRole(
+    'textbox'
+  );
+  await user.type(search, 'Station');
+  await user.click(screen.getByRole('button', { name: 'Select Station #8' }));
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })
+  );
+  expect(search).toHaveValue('Station');
+  await user.click(screen.getByTestId('associate-entrances-button'));
+  expect(screen.queryByTestId('confirm-point-association')).toBeNull();
+  await user.click(screen.getByTestId('associate-point-button'));
+  expect(
+    within(screen.getByTestId('points-search')).getByRole('textbox')
+  ).toHaveValue('');
+  await user.click(screen.getByTestId('associate-point-button'));
+  expect(screen.queryByTestId('points-search')).toBeNull();
+  expect(useLinkDocumentsToPoint().mutate).not.toHaveBeenCalled();
+});
+
+it.each(['anonymous', 'deleted', 'preview', 'hidden actions'])(
+  'hides point association for %s',
+  mode => {
+    if (mode === 'anonymous') usePermissions.mockReturnValue({ isAuth: false });
+    useDocument.mockReturnValue({
+      data: { ...document, point: null, isDeleted: mode === 'deleted' },
+      isPending: false
+    });
+    renderPage(mode === 'hidden actions', mode === 'preview');
+    expect(screen.queryByTestId('associate-point-button')).toBeNull();
+  }
+);
+
+it('requires unlinking the current point before choosing another one', () => {
+  renderPage();
+  expect(screen.queryByTestId('associate-point-button')).toBeNull();
+  expect(screen.getByTestId('associate-entrances-button')).toBeEnabled();
+});
+
+it('offers unlink actions for massifs, entrances and points, but not caves', () => {
   renderPage();
   expect(
     screen.getByRole('heading', { level: 1, name: /Cave survey$/ })
@@ -671,7 +866,10 @@ it('offers unlink actions for massifs and entrances, but not caves', () => {
   expect(
     screen.getByRole('button', { name: 'unlink Survey entrance' })
   ).toBeEnabled();
-  expect(screen.getAllByRole('button', { name: /^unlink / })).toHaveLength(2);
+  expect(
+    screen.getByRole('button', { name: 'unlink Underground station' })
+  ).toBeEnabled();
+  expect(screen.getAllByRole('button', { name: /^unlink / })).toHaveLength(3);
 });
 
 it('renders the document title as a smaller heading when embedded in the moderation result', () => {
@@ -697,6 +895,12 @@ it.each([
     useUnlinkDocumentToEntrance,
     useUnlinkDocumentToMassif,
     'entranceId'
+  ],
+  [
+    'Underground station',
+    useUnlinkDocumentFromPoint,
+    useUnlinkDocumentToEntrance,
+    'pointId'
   ]
 ])(
   'unlinks %s through its own mutation after confirmation',
@@ -720,6 +924,43 @@ it.each([
       documentId: document.id
     });
     expect(otherMutation).not.toHaveBeenCalled();
+    [
+      useUnlinkDocumentToEntrance,
+      useUnlinkDocumentToMassif,
+      useUnlinkDocumentFromPoint
+    ]
+      .filter(hook => hook !== expectedHook)
+      .forEach(hook => expect(hook().mutateAsync).not.toHaveBeenCalled());
+  }
+);
+
+it('disables unlink actions while a point dissociation is pending', () => {
+  useUnlinkDocumentFromPoint.mockReturnValue({
+    mutateAsync: vi.fn(),
+    isPending: true
+  });
+  renderPage();
+  screen.getAllByRole('button', { name: /^unlink / }).forEach(button => {
+    expect(button).toBeDisabled();
+  });
+});
+
+it.each([
+  ['deleted document', true, false, false],
+  ['hidden actions', false, true, false],
+  ['moderation preview', false, false, true]
+])(
+  'does not offer point dissociation in a %s',
+  (_context, isDeleted, hideActions, isPreview) => {
+    useDocument.mockReturnValue({
+      data: { ...document, isDeleted },
+      isPending: false,
+      refetch: vi.fn()
+    });
+    renderPage(hideActions, isPreview);
+    expect(
+      screen.queryByRole('button', { name: 'unlink Underground station' })
+    ).not.toBeInTheDocument();
   }
 );
 
@@ -949,5 +1190,6 @@ it.each([true, false])(
     ).not.toBeInTheDocument();
     expect(useUnlinkDocumentToEntrance().mutateAsync).not.toHaveBeenCalled();
     expect(useUnlinkDocumentToMassif().mutateAsync).not.toHaveBeenCalled();
+    expect(useUnlinkDocumentFromPoint().mutateAsync).not.toHaveBeenCalled();
   }
 );

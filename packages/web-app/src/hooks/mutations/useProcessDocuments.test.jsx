@@ -9,7 +9,8 @@ import {
   entranceKeys,
   massifKeys,
   organizationKeys,
-  personKeys
+  personKeys,
+  pointKeys
 } from '@/api/queryKeys';
 import { processDocumentIdsUrl } from '@/conf/apiRoutes';
 import { createTestQueryClient } from '@/test/renderWithProviders';
@@ -68,7 +69,8 @@ describe('useProcessDocuments', () => {
       entranceKeys.all,
       massifKeys.all,
       organizationKeys.all,
-      personKeys.all
+      personKeys.all,
+      pointKeys.details
     ].forEach(queryKey => {
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
     });

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useFormState, useWatch } from 'react-hook-form';
+import { get, useFormState, useWatch } from 'react-hook-form';
 import { useIntl } from 'react-intl';
 import { find } from 'linkifyjs';
 import PropTypes from 'prop-types';
@@ -28,6 +28,11 @@ const normalizeLinkDestination = source => {
 const MarkdownInput = ({
   control,
   setValue,
+  formKey = 'body',
+  isRequired = true,
+  maxLength,
+  characterLimit,
+  minRows = 4,
   labelName = 'Text',
   testId,
   hasTitle = true
@@ -37,13 +42,14 @@ const MarkdownInput = ({
   const inputId = `${id}-body`;
   const getInput = () => document.getElementById(inputId);
   const { errors, submitCount } = useFormState({ control });
-  const body = useWatch({ control, name: 'body' }) ?? '';
+  const body = useWatch({ control, name: formKey }) ?? '';
+  const hasError = Boolean(get(errors, formKey));
   const title = useWatch({ control, name: 'title', disabled: !hasTitle });
   const [previewAt, setPreviewAt] = useState(null);
   const addressInput = useRef(null);
   const [linkDraft, setLinkDraft] = useState(null);
   const revealBody =
-    previewAt !== null && previewAt !== submitCount && Boolean(errors.body);
+    previewAt !== null && previewAt !== submitCount && hasError;
   const isPreview = previewAt !== null && !revealBody;
 
   useEffect(() => {
@@ -92,10 +98,10 @@ const MarkdownInput = ({
       .replaceAll(' ', '%20')
       .replace(/[\\()]/g, '\\$&');
     const markdown = `[${text}](${address})`;
-    setValue('body', source.slice(0, start) + markdown + source.slice(end), {
+    setValue(formKey, source.slice(0, start) + markdown + source.slice(end), {
       shouldDirty: true,
       shouldTouch: true,
-      shouldValidate: Boolean(errors.body)
+      shouldValidate: hasError
     });
     closeLink(start + markdown.length);
   };
@@ -176,15 +182,17 @@ const MarkdownInput = ({
         sx={{ p: 1 }}>
         <InputText
           id={inputId}
-          formKey="body"
+          formKey={formKey}
           labelName={labelName}
           isLabelHidden
           variant="outlined"
-          minRows={4}
+          minRows={minRows}
+          maxLength={maxLength}
+          characterLimit={characterLimit}
           testId={testId}
           control={control}
-          isError={Boolean(errors.body)}
-          isRequired
+          isError={hasError}
+          isRequired={isRequired}
           sx={{
             '& .MuiOutlinedInput-root': {
               p: 1.25,
@@ -301,6 +309,11 @@ const MarkdownInput = ({
 MarkdownInput.propTypes = {
   control: PropTypes.shape({}).isRequired,
   setValue: PropTypes.func.isRequired,
+  formKey: PropTypes.string,
+  isRequired: PropTypes.bool,
+  maxLength: PropTypes.number,
+  characterLimit: PropTypes.number,
+  minRows: PropTypes.number,
   labelName: PropTypes.string,
   testId: PropTypes.string,
   hasTitle: PropTypes.bool

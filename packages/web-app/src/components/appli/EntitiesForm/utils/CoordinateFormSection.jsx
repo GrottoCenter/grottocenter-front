@@ -48,7 +48,8 @@ const CoordinateFormSection = ({
   onLocationAccuracyChange,
   accuracyField,
   markerIcon,
-  mapHeight
+  mapHeight,
+  mapAfterFields = false
 }) => {
   const { formatMessage } = useIntl();
   const projections = useProjections();
@@ -309,23 +310,25 @@ const CoordinateFormSection = ({
   const crsShortLabels = { [WGS84_DD]: 'WGS84', [DMS_CODE]: 'DMS' };
   const crsButtonLabel = crsShortLabels[selectedCRS.code] ?? selectedCRS.title;
 
+  const map = (
+    <MapMarkerSelector
+      control={control}
+      formLatitudeKey={formLatitudeKey}
+      formLongitudeKey={formLongitudeKey}
+      onLatitudeChange={latField.onChange}
+      onLongitudeChange={lngField.onChange}
+      formAccuracyKey={formAccuracyKey}
+      additionalPositions={additionalPositions}
+      additionalMarkersLabel={additionalMarkersLabel}
+      onZoomChange={onZoomChange}
+      onLocationAccuracyChange={onLocationAccuracyChange}
+      markerIcon={markerIcon}
+      mapHeight={mapHeight}
+    />
+  );
   return (
     <>
-      <MapMarkerSelector
-        control={control}
-        formLatitudeKey={formLatitudeKey}
-        formLongitudeKey={formLongitudeKey}
-        onLatitudeChange={latField.onChange}
-        onLongitudeChange={lngField.onChange}
-        formAccuracyKey={formAccuracyKey}
-        additionalPositions={additionalPositions}
-        additionalMarkersLabel={additionalMarkersLabel}
-        onZoomChange={onZoomChange}
-        onLocationAccuracyChange={onLocationAccuracyChange}
-        markerIcon={markerIcon}
-        mapHeight={mapHeight}
-      />
-      {/* CRS selector + coordinate fields, below the map */}
+      {!mapAfterFields && map}
       <Box
         sx={{
           display: { xs: accuracyField ? 'grid' : 'flex', sm: 'flex' },
@@ -396,9 +399,13 @@ const CoordinateFormSection = ({
                 label={xLabel}
                 size="small"
                 sx={{ gridArea: 'latitude' }}
+                name={latField.name}
+                inputRef={latField.ref}
+                onBlur={latField.onBlur}
+                helperText={latitudeError}
                 value={localX}
                 onChange={e => setLocalX(e.target.value)}
-                error={conversionError}
+                error={conversionError || !!latitudeError}
                 slotProps={{
                   htmlInput: {
                     inputMode: isDMS ? 'text' : 'decimal',
@@ -411,9 +418,13 @@ const CoordinateFormSection = ({
                 label={yLabel}
                 size="small"
                 sx={{ gridArea: 'longitude' }}
+                name={lngField.name}
+                inputRef={lngField.ref}
+                onBlur={lngField.onBlur}
+                helperText={longitudeError}
                 value={localY}
                 onChange={e => setLocalY(e.target.value)}
-                error={conversionError}
+                error={conversionError || !!longitudeError}
                 slotProps={{
                   htmlInput: {
                     inputMode: isDMS ? 'text' : 'decimal',
@@ -498,6 +509,7 @@ const CoordinateFormSection = ({
           />
         </Box>
       )}
+      {mapAfterFields && map}
       <CRSMenu
         anchorEl={crsMenuAnchor}
         onClose={() => setCrsMenuAnchor(null)}
@@ -522,8 +534,9 @@ CoordinateFormSection.propTypes = {
   onZoomChange: PropTypes.func,
   onLocationAccuracyChange: PropTypes.func,
   accuracyField: PropTypes.node,
-  markerIcon: PropTypes.string,
-  mapHeight: PropTypes.string
+  markerIcon: PropTypes.oneOfType([PropTypes.string, PropTypes.element]),
+  mapHeight: PropTypes.string,
+  mapAfterFields: PropTypes.bool
 };
 
 export default CoordinateFormSection;

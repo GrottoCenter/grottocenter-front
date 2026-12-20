@@ -246,6 +246,83 @@ describe('Previewing a document before association', () => {
     cy.wait('@associatePendingDocument');
   });
 
+  for (const width of [1280, 375]) {
+    it(`filters points and links one result at ${width}px`, () => {
+      cy.viewport(width, 800);
+      const point = { id: 12, label: 'Station', underground: false };
+      let linkedPoint = null;
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/documents/7' },
+        request =>
+          request.reply({
+            id: 7,
+            title: 'Measurement series',
+            type: 'Dataset',
+            files: [],
+            authors: [],
+            authorsOrganization: [],
+            massifs: [],
+            entrances: [],
+            isValidated: true,
+            point: linkedPoint
+          })
+      );
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/points' },
+        {
+          points: [{ ...point, id: 11, underground: true }, point],
+          total: 2
+        }
+      ).as('points');
+      cy.intercept(
+        { method: 'PUT', pathname: '/api/v1/points/12/documents/7' },
+        request => {
+          linkedPoint = point;
+          request.reply({ statusCode: 200, body: {} });
+        }
+      ).as('linkPoint');
+      cy.loginAs({ groups: ['User'] });
+      cy.visit('/documents/7', {
+        onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+      });
+      cy.get('[data-testid="associate-point-button"]', {
+        timeout: 30000
+      }).click();
+      cy.wait('@points');
+      cy.get('[data-testid="points-search"] input').type('Station');
+      cy.contains('button', 'Advanced filters').click();
+      cy.get('input[aria-label="Region"]').type('Occitanie');
+      cy.contains('button[type="submit"]', /^Search$/).click();
+      cy.wait('@points').its('request.query').should('include', {
+        query: 'Station',
+        region: 'Occitanie',
+        page: '1'
+      });
+      cy.get('[data-result-id="11"]').contains('button', 'Select').click();
+      cy.get('[role="dialog"]')
+        .should('contain.text', '#11')
+        .contains('button', 'Cancel')
+        .click();
+      cy.get('[data-testid="points-search"] input').should(
+        'have.value',
+        'Station'
+      );
+      cy.get('[data-result-id="12"]').within(() => {
+        cy.get('button, a').first().should('have.text', 'Select').click();
+      });
+      cy.get('[data-testid="confirm-point-association"]')
+        .closest('[role="dialog"]')
+        .should('contain.text', 'Measurement series #7')
+        .and('contain.text', 'Station #12');
+      cy.get('[data-testid="confirm-point-association"]').click();
+      cy.wait('@linkPoint');
+      cy.get('[data-testid="points-search"]').should('not.exist');
+      cy.get('a[href="/ui/points/12"]').should('contain.text', 'Station');
+      cy.get('[data-testid="associate-point-button"]').should('not.exist');
+      cy.get('[data-testid="associate-entrances-button"]').should('be.visible');
+    });
+  }
+
   it('closes entrance association when a document is soft-deleted', () => {
     let isDeleted = false;
     cy.intercept({ method: 'GET', pathname: '/api/v1/documents/7' }, request =>

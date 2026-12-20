@@ -43,6 +43,7 @@ describe('Import Observations Wizard', () => {
   describe('Happy path (authenticated)', () => {
     beforeEach(() => {
       cy.mockApiCatchAll();
+      cy.intercept('GET', '**/api/v1/points?*', { points: [], total: 0 });
       mockDeviceApis();
       mockLicensesApi();
       mockObservationsImportApi();
@@ -178,17 +179,49 @@ describe('Import Observations Wizard', () => {
       // Step 4: Context
       cy.get('[data-testid="context-step"]').should('be.visible');
 
-      // Select "Point only" mode
-      cy.get('[data-testid="location-mode-radio"]')
-        .find('input[value="pointOnly"]')
-        .click({ force: true });
+      cy.get(
+        '[data-testid="location-mode-radio"] input[value="newPoint"]'
+      ).check();
+      cy.get('[data-testid="next-button"]').should('be.enabled').click();
+      cy.get('[data-testid="point-label"] input')
+        .should('be.focused')
+        .and('have.attr', 'aria-invalid', 'true');
+      cy.get('[aria-labelledby="point-type"]').should(
+        'have.attr',
+        'aria-invalid',
+        'true'
+      );
+      cy.get('[data-testid="point-label"] input').type('Salle du Chaos - T1');
+      cy.get('[data-testid="toggle-point-description"]')
+        .should('have.attr', 'aria-expanded', 'false')
+        .click();
+      cy.get(
+        '[data-testid="point-description-input"] textarea[name="description"]'
+      ).type('**Station**');
+      cy.get('[data-testid="context-step"] input[value="false"]').check();
+      cy.get(
+        '[data-testid="location-mode-radio"] input[value="caveOnly"]'
+      ).check();
+      cy.get(
+        '[data-testid="location-mode-radio"] input[value="newPoint"]'
+      ).check();
+      cy.get('[data-testid="point-label"] input').should(
+        'have.value',
+        'Salle du Chaos - T1'
+      );
 
-      // Requirement 13.6: Fill context fields
-      cy.get('[data-testid="point-label-field"]')
-        .find('input')
-        .type('Salle du Chaos - T1');
-
-      // Fill coordinates (required in pointOnly mode)
+      cy.get(
+        '[data-testid="point-description-input"] textarea[name="description"]'
+      )
+        .should('be.visible')
+        .and('have.value', '**Station**');
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('input[name="latitude"]').should('be.focused');
+      cy.get('input[name="longitude"]').should(
+        'have.attr',
+        'aria-invalid',
+        'true'
+      );
       cy.get('[data-testid="context-step"]').within(() => {
         cy.get('label')
           .contains('Latitude')
@@ -201,6 +234,34 @@ describe('Import Observations Wizard', () => {
           .find('input')
           .type('2.987');
       });
+
+      // Only people can be credited on an observation.
+      cy.intercept('POST', '**/api/v1/search', request => {
+        if (request.body.query === 'Jane Doe') request.alias = 'authorSearch';
+        request.reply({ body: { results: [] } });
+      });
+      cy.intercept('POST', '**/api/v1/cavers', {
+        body: { id: 43, nickname: 'Jane Doe', type: 'AUTHOR' }
+      }).as('createAuthor');
+      cy.get('[data-testid="observation-authors"] input').type('Jane Doe');
+      cy.wait('@authorSearch')
+        .its('request.body.entities')
+        .should('deep.equal', ['persons']);
+      cy.get('[data-testid="create-author-organization-search-button"]').should(
+        'not.exist'
+      );
+      cy.get('[data-testid="create-author-search-button"]').click();
+      cy.get('[data-testid="related-entity-dialog"]').within(() => {
+        cy.get('[name="surname"]').should('have.value', 'Jane Doe').clear();
+        cy.get('[name="surname"]').type('Doe');
+        cy.get('[name="name"]').type('Jane{enter}');
+      });
+      cy.wait('@createAuthor');
+      cy.get('[data-testid="observation-authors"]').should(
+        'contain.text',
+        'Jane Doe'
+      );
+      cy.get('[data-testid="observation-authors"] input').should('have.focus');
 
       // Select license
       cy.get('[data-testid="license-select"]').click();
@@ -224,27 +285,32 @@ describe('Import Observations Wizard', () => {
         'Salle du Chaos - T1'
       );
 
-      // Requirement 13.5: Export profile before submitting
+      cy.get('[data-testid="export-profile-button"]').should('not.exist');
+      cy.get('[data-testid="submit-button"]').click();
+      cy.wait('@submitImport');
+      cy.get('[data-testid="submit-button"]').should('not.exist');
+      cy.get('[data-testid="summary-point-label"]').should(
+        'contain.text',
+        'Salle du Chaos - T1 #8'
+      );
       cy.get('[data-testid="export-profile-button"]').click();
-
-      // Verify the profile file was downloaded
       const downloadsFolder = Cypress.config('downloadsFolder');
-      // Retry incomplete downloads rather than parsing JSON inside readFile.
       cy.readFile(
         `${downloadsFolder}/SalleduChaos-T1_profile.json`,
         null
       ).should(contents => {
-        expect(JSON.parse(contents.toString('utf8'))).to.have.property(
+        const profile = JSON.parse(contents.toString('utf8'));
+        expect(profile.authorIds).to.include(43);
+        expect(profile.pointId).to.equal(8);
+        expect(profile).not.to.have.any.keys(
           'pointLabel',
-          'Salle du Chaos - T1'
+          'newPoint',
+          'caveId',
+          'latitude',
+          'longitude'
         );
       });
-
-      // Requirement 12.2: Submit the import
-      cy.get('[data-testid="submit-button"]').click();
-
-      // Wait for the POST request
-      cy.wait('@submitImport');
+      cy.get('[data-testid="open-document"]').click();
 
       // Requirement 19.1: Redirect to document page
       cy.url().should('include', '/ui/documents/123');
@@ -292,6 +358,61 @@ describe('Import Observations Wizard', () => {
       cy.checkPageLoaded();
     });
 
+    const openContext = overrides => {
+      selectObservationsFile();
+      cy.get('[data-testid="file-info"]').should('exist');
+      cy.fixture('test-profile.json').then(profile => {
+        cy.get('[data-testid="profile-input"]').selectFile(
+          {
+            contents: { ...profile, pointLabel: null, ...overrides },
+            fileName: 'profile.json',
+            mimeType: 'application/json'
+          },
+          { force: true }
+        );
+      });
+      cy.get('[data-testid="profile-file-info"]').should('exist');
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('[data-testid="sensor-config-list"]').should('exist');
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('[data-testid="validation-indicator-valid"]').should('exist');
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('[data-testid="validate-step"]').should('be.visible');
+
+      // The navigation click must finish without submitting the newly mounted form.
+      cy.document().then(doc => {
+        doc.addEventListener('submit', cy.spy().as('contextSubmit'), true);
+      });
+      cy.get('[data-testid="next-button"]').should('be.enabled').click();
+      cy.get('[data-testid="context-step"]').should('be.visible');
+      cy.get('@contextSubmit').should('not.have.been.called');
+    };
+
+    it('shows no errors on entry and validates only when asked to continue', () => {
+      openContext({ caveId: null, licenseId: null });
+      cy.get('[data-testid="context-step"] [aria-invalid="true"]').should(
+        'not.exist'
+      );
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('@contextSubmit').should('have.been.calledOnce');
+      cy.get('[data-testid="existing-point-search"]').should('be.focused');
+      cy.get('[data-testid="license-select"] [role="combobox"]').should(
+        'have.attr',
+        'aria-invalid',
+        'true'
+      );
+    });
+
+    it('keeps a complete profile on Context until the user confirms it', () => {
+      openContext({ caveId: 42, licenseId: 1 });
+      cy.get(
+        '[data-testid="location-mode-radio"] input[value="caveOnly"]'
+      ).should('be.checked');
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('@contextSubmit').should('have.been.calledOnce');
+      cy.get('[data-testid="submit-step"]').should('be.visible');
+    });
+
     it('imports a profile, walks through all steps, and submits', () => {
       // Requirement 13.5: Profile import restores wizard state
       // Uses a static profile fixture with cave, authors, and device references
@@ -337,27 +458,48 @@ describe('Import Observations Wizard', () => {
       cy.get('[data-testid="validate-step"]').should('be.visible');
       cy.get('[data-testid="next-button"]').should('not.be.disabled');
 
+      const point = {
+        id: 8,
+        label: 'Salle du Chaos - T1',
+        caveId: 42,
+        underground: true
+      };
+      cy.intercept('GET', '**/api/v1/points?*', req => {
+        expect(req.query.caveId).to.equal('42');
+        req.reply({ points: [{ ...point, id: 7 }, point], total: 2 });
+      }).as('searchPoints');
+      cy.intercept('GET', '**/api/v1/points/8', point);
       // Click Next to go to Context step
       cy.get('[data-testid="next-button"]').click();
 
       // Step 4: Context — fields should be restored from profile
       cy.get('[data-testid="context-step"]').should('be.visible');
 
-      // Location mode should be restored as "pointAndCave"
-      cy.get('[data-testid="location-mode-radio"]')
-        .find('input[value="pointAndCave"]')
-        .should('be.checked');
-
-      // Cave should be restored (fetched via GET /caves/42)
+      cy.get(
+        '[data-testid="location-mode-radio"] input[value="existingPoint"]'
+      ).should('be.checked');
       cy.wait('@getCave');
-
-      // Author should be restored (fetched via GET /cavers/1)
       cy.wait('@getCaver');
-
-      // Point label should be restored
-      cy.get('[data-testid="point-label-field"]')
-        .find('input')
-        .should('have.value', 'Salle du Chaos - T1');
+      cy.get('[data-testid="existing-point-search"]').click();
+      cy.wait('@searchPoints');
+      cy.get('[data-testid="existing-point-search"]').should(
+        'have.value',
+        point.label
+      );
+      cy.get('[data-testid="existing-point-search"]').type('{esc}');
+      cy.get('[data-testid="next-button"]').should('be.enabled').click();
+      cy.get('[data-testid="existing-point-search"]')
+        .should('be.focused')
+        .and('have.attr', 'aria-invalid', 'true');
+      cy.get('[data-testid="existing-point-search"]').type('{downarrow}');
+      cy.get('[role="option"]').should('have.length', 2);
+      cy.contains('[role="option"]', '#7').should('contain.text', point.label);
+      cy.contains('[role="option"]', '#8').click();
+      cy.get('[data-testid="change-point"]').should('have.focus').click();
+      cy.get('[data-testid="existing-point-search"]')
+        .should('have.focus')
+        .type('{downarrow}{downarrow}{enter}');
+      cy.get('a[href="/ui/points/8"]').should('have.attr', 'target', '_blank');
 
       // Click Next to go to Submit step
       cy.get('[data-testid="next-button"]').click();
@@ -368,7 +510,7 @@ describe('Import Observations Wizard', () => {
       // Verify summary shows restored values
       cy.get('[data-testid="summary-point-label"]').should(
         'contain',
-        'Salle du Chaos - T1'
+        'Salle du Chaos - T1 #8'
       );
 
       // Submit the import

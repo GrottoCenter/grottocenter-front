@@ -1,5 +1,10 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
-import { organizationKeys, documentKeys, entranceKeys } from '@/api/queryKeys';
+import {
+  organizationKeys,
+  documentKeys,
+  entranceKeys,
+  pointKeys
+} from '@/api/queryKeys';
 import {
   completeEntityDeletion,
   completeEntityRestoration
@@ -97,6 +102,57 @@ describe('entity deletion cache lifecycle', () => {
 
       expect(client.getQueryData(detailKey)).toEqual(response);
       expect(client.getQueryData(variantKey)).toEqual(response);
+    }
+  );
+
+  it.each([true, false])(
+    'preserves point document pages and complete positions (isDeleted: %s)',
+    async isDeleted => {
+      const detailKey = pointKeys.detail(7);
+      const documentsKey = pointKeys.documents(7, { page: 2, size: 20 });
+      const positionsKey = pointKeys.positions(7);
+      const documents = Array.from({ length: 25 }, (_, id) => ({ id }));
+      const positions = documents.map(({ id }) => ({ documentId: id }));
+      const page = { documents: documents.slice(20), total: 25, page: 2 };
+      const fullPositions = { positions, total: 25 };
+      const response = {
+        id: 7,
+        isDeleted,
+        documents,
+        positions: positions.slice(0, 20)
+      };
+      client.setQueryData(detailKey, { id: 7, isDeleted: !isDeleted });
+      client.setQueryData(documentsKey, page);
+      client.setQueryData(positionsKey, fullPositions);
+      const complete = isDeleted
+        ? completeEntityDeletion
+        : completeEntityRestoration;
+      await complete(client, pointKeys, response, { id: 7 });
+      expect(client.getQueryData(detailKey)).toMatchObject(response);
+      expect(client.getQueryData(documentsKey)).toEqual(page);
+      expect(client.getQueryData(positionsKey)).toEqual(fullPositions);
+      [documentsKey, positionsKey].forEach(key =>
+        expect(client.getQueryState(key).isInvalidated).toBe(true)
+      );
+    }
+  );
+
+  it.each([true, false])(
+    'invalidates point detail and collection data after a document change (isDeleted: %s)',
+    async isDeleted => {
+      const keys = [
+        pointKeys.detail(5),
+        pointKeys.documents(5, { page: 1 }),
+        pointKeys.positions(5)
+      ];
+      keys.forEach(key => client.setQueryData(key, {}));
+      const complete = isDeleted
+        ? completeEntityDeletion
+        : completeEntityRestoration;
+      await complete(client, documentKeys, { id: 42, isDeleted }, { id: 42 });
+      keys.forEach(key =>
+        expect(client.getQueryState(key).isInvalidated).toBe(true)
+      );
     }
   );
 

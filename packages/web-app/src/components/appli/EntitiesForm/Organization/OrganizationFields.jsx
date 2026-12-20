@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import OrganizationTypeField from '@/components/common/OrganizationTypeField';
+import { OrganizationMarkerIcon } from '@/components/common/Maps/common/Markers/Components/OrganizationMarker';
 
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import {
@@ -8,6 +9,7 @@ import {
   validateOrganizationEmail
 } from './validation';
 import InputText from '../utils/InputText';
+import MarkdownInput from '../utils/MarkdownInput';
 import InputCountry from '../utils/InputCountry';
 import InputLanguage from '../utils/InputLanguage';
 import CoordinateFormSection from '../utils/CoordinateFormSection';
@@ -15,7 +17,12 @@ import { FormRow, FormSectionLabel } from '../utils/FormContainers';
 
 // The full editor owns its layout; contextual creation shares validation,
 // while keeping its compact five-field composition.
-const OrganizationFields = ({ control, errors }) => (
+const OrganizationFields = ({
+  control,
+  setValue,
+  errors,
+  organizationType
+}) => (
   <>
     <FormSectionLabel label="Basic Information" />
     <FormRow>
@@ -39,11 +46,14 @@ const OrganizationFields = ({ control, errors }) => (
 
     <OrganizationTypeField control={control} name="organization.type" />
 
-    <InputText
+    <FormSectionLabel label="Description" />
+    <MarkdownInput
       formKey="organization.customMessage"
-      labelName="Custom message"
+      labelName="Description"
       control={control}
-      isError={!!errors?.organization?.customMessage}
+      setValue={setValue}
+      hasTitle={false}
+      isRequired={false}
       minRows={6}
       characterLimit={TEXT_LENGTH_LIMITS.ORGANIZATION_MESSAGE}
     />
@@ -105,12 +115,15 @@ const OrganizationFields = ({ control, errors }) => (
       formLongitudeKey="organization.longitude"
       latitudeError={errors?.organization?.latitude?.message}
       longitudeError={errors?.organization?.longitude?.message}
+      markerIcon={<OrganizationMarkerIcon type={organizationType} />}
     />
   </>
 );
 
 OrganizationFields.propTypes = {
   control: PropTypes.shape({}).isRequired,
+  setValue: PropTypes.func.isRequired,
+  organizationType: PropTypes.string,
   errors: PropTypes.shape({
     organization: PropTypes.objectOf(
       PropTypes.shape({ message: PropTypes.string })

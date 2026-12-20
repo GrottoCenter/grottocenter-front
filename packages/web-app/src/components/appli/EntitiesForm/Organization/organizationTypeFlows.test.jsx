@@ -79,6 +79,28 @@ beforeEach(() => {
 });
 
 describe('organization editor classification', () => {
+  it('previews Markdown and saves the source in the nested description field', async () => {
+    renderForm(
+      <OrganizationForm
+        organizationValues={makeOrganizationValueData({
+          ...existingOrganization,
+          type: 'SPELEOLOGY'
+        })}
+      />
+    );
+    const description = screen.getByRole('textbox', { name: 'Description' });
+    expect(description).toHaveValue(existingOrganization.customMessage);
+    fireEvent.change(description, { target: { value: '**Club**' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+    expect(screen.getByText('Club', { selector: 'strong' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+    await screen.findByText('Organization saved');
+    expect(apiPut).toHaveBeenCalledWith(
+      expect.stringContaining('/organizations/42'),
+      expect.objectContaining({ customMessage: '**Club**' })
+    );
+  });
+
   it.each([null, ''])(
     'allows saving an organization without a country (%s)',
     async country => {
