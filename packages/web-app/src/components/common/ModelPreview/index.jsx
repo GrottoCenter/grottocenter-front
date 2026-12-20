@@ -31,6 +31,7 @@ const Frame = styled('div')(({ theme }) => ({
   overflow: 'hidden',
   [theme.breakpoints.up('sm')]: { height: 480 },
   [theme.breakpoints.up('md')]: { height: 600 },
+  '&[data-lightbox="true"]': { height: '100%', border: 0, borderRadius: 0 },
   '&[data-background="dark"]': {
     '--model-background': theme.palette.grey[900],
     '--model-overlay-start': alpha(theme.palette.grey[900], 0.25),
@@ -66,13 +67,26 @@ const Centered = styled('div')(({ theme }) => ({
     'linear-gradient(135deg, var(--model-overlay-start), var(--model-overlay-end))'
 }));
 
-const ModelPreviewSession = ({ src, title, poster = null }) => {
+// Match modelCacheSize below. Only reuse a successful load, including its
+// actual retry URL. Starting a different scan can evict the previous one.
+let lastLoadedModel = null;
+
+const ModelPreviewSession = ({
+  src,
+  title,
+  poster = null,
+  isLightbox,
+  autoStart
+}) => {
   const { formatMessage } = useIntl();
   const frameRef = useRef(null);
   const viewerRef = useRef(null);
-  const [status, setStatus] = useState('idle');
+  const [cachedUrl] = useState(() =>
+    isLightbox && lastLoadedModel?.src === src ? lastLoadedModel.url : null
+  );
+  const [attempt, setAttempt] = useState(autoStart || cachedUrl ? 1 : 0);
+  const [status, setStatus] = useState(attempt ? 'loading' : 'idle');
   const [isViewerReady, setIsViewerReady] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [progress, setProgress] = useState(null);
   const [hasFullscreenError, setHasFullscreenError] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -88,25 +102,43 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
 
-  const handleStart = async () => {
+  const handleStart = () => {
     setStatus('loading');
     setProgress(null);
-    try {
-      // Register the web component only after the user requests a preview.
-      const { ModelViewerElement } = await import('./modelViewer');
-      // Large scans should not accumulate in the library's five-model cache.
-      ModelViewerElement.modelCacheSize = 1;
-      setIsViewerReady(true);
-      setAttempt(current => current + 1);
-    } catch (_error) {
-      setStatus('error');
-    }
+    setAttempt(current => current + 1);
   };
+
+  useEffect(() => {
+    if (!attempt || isViewerReady) return undefined;
+    let active = true;
+    import('./modelViewer').then(
+      viewerModule => {
+        if (!active) return;
+        const { ModelViewerElement } = viewerModule;
+        ModelViewerElement.modelCacheSize = 1;
+        setIsViewerReady(true);
+      },
+      () => {
+        if (active) setStatus('error');
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [attempt, isViewerReady]);
 
   useEffect(() => {
     if (!isViewerReady) return undefined;
     const viewer = viewerRef.current;
-    const handleLoad = () => setStatus('ready');
+    const modelUrl = new URL(cachedUrl ?? src, window.location.href);
+    if (attempt > 1) {
+      modelUrl.searchParams.set('modelPreviewRetry', String(Date.now()));
+    }
+    if (lastLoadedModel?.url !== modelUrl.href) lastLoadedModel = null;
+    const handleLoad = () => {
+      lastLoadedModel = { src, url: modelUrl.href };
+      setStatus('ready');
+    };
     const handleError = () => setStatus('error');
     const handleProgress = event =>
       setProgress(Math.round(event.detail.totalProgress * 100));
@@ -115,10 +147,6 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
     viewer.addEventListener('progress', handleProgress);
     // Subscribe before setting src: a cached model can finish immediately.
     // The library caches failed loads too. A retry needs a fresh URL and element.
-    const modelUrl = new URL(src, window.location.href);
-    if (attempt > 1) {
-      modelUrl.searchParams.set('modelPreviewRetry', String(Date.now()));
-    }
     viewer.src = modelUrl.href;
     return () => {
       viewer.removeEventListener('load', handleLoad);
@@ -126,7 +154,7 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
       viewer.removeEventListener('progress', handleProgress);
       viewer.removeAttribute('src');
     };
-  }, [isViewerReady, src, attempt]);
+  }, [isViewerReady, src, cachedUrl, attempt]);
 
   const handleReset = useCallback(async () => {
     const viewer = viewerRef.current;
@@ -150,9 +178,13 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
   };
 
   return (
-    <Box data-testid="model-preview" data-status={status}>
+    <Box
+      data-testid="model-preview"
+      data-status={status}
+      sx={isLightbox ? { height: '100%' } : undefined}>
       <Frame
         ref={frameRef}
+        data-lightbox={isLightbox}
         aria-busy={status === 'loading'}
         data-background={isDarkBackground ? 'dark' : 'light'}
         data-testid="model-preview-frame">
@@ -175,7 +207,7 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
             alt={title}
             camera-controls=""
             camera-orbit="0deg 75deg auto"
-            touch-action="pan-y"
+            touch-action={isLightbox ? 'none' : 'pan-y'}
             interaction-prompt="none"
             loading="eager">
             {/* The centered overlay above the canvas owns loading feedback. */}
@@ -251,16 +283,18 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
               onClick={handleReset}>
               <CenterFocusStrongIcon />
             </ControlButton>
-            {document.fullscreenEnabled && !hasFullscreenError && (
-              <ControlButton
-                label={formatMessage({
-                  id: isFullscreen ? 'Exit full screen' : 'Full screen'
-                })}
-                testId="model-preview-fullscreen"
-                onClick={handleFullscreen}>
-                {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
-              </ControlButton>
-            )}
+            {!isLightbox &&
+              document.fullscreenEnabled &&
+              !hasFullscreenError && (
+                <ControlButton
+                  label={formatMessage({
+                    id: isFullscreen ? 'Exit full screen' : 'Full screen'
+                  })}
+                  testId="model-preview-fullscreen"
+                  onClick={handleFullscreen}>
+                  {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+                </ControlButton>
+              )}
             <ControlButton
               label={formatMessage({
                 id: isDarkBackground ? 'Light background' : 'Dark background'
@@ -279,15 +313,30 @@ const ModelPreviewSession = ({ src, title, poster = null }) => {
 const modelPreviewPropTypes = {
   src: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
-  poster: PropTypes.string
+  poster: PropTypes.string,
+  isLightbox: PropTypes.bool,
+  autoStart: PropTypes.bool
 };
 
 ModelPreviewSession.propTypes = modelPreviewPropTypes;
 
 // A different file starts a fresh session: never show an old model or retain
 // its loading/error/background state when API data replaces the source URL.
-const ModelPreview = ({ src, title, poster = null }) => (
-  <ModelPreviewSession key={src} src={src} title={title} poster={poster} />
+const ModelPreview = ({
+  src,
+  title,
+  poster = null,
+  isLightbox = false,
+  autoStart = false
+}) => (
+  <ModelPreviewSession
+    key={src}
+    src={src}
+    title={title}
+    poster={poster}
+    isLightbox={isLightbox}
+    autoStart={autoStart}
+  />
 );
 
 ModelPreview.propTypes = modelPreviewPropTypes;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import {
@@ -8,19 +8,18 @@ import {
   Menu,
   MenuItem,
   Stack,
+  Tooltip,
   Typography
 } from '@mui/material';
-import CollectionsOutlined from '@mui/icons-material/CollectionsOutlined';
-import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined';
-import MapOutlined from '@mui/icons-material/MapOutlined';
-import DescriptionOutlined from '@mui/icons-material/DescriptionOutlined';
+import OpenInNew from '@mui/icons-material/OpenInNew';
 import ExpandMore from '@mui/icons-material/ExpandMore';
+import LinkOff from '@mui/icons-material/LinkOff';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import Linkify from 'linkify-react';
 import AppLink from '@/components/common/AppLink';
 import ConfirmationDialog from '@/components/common/ConfirmationDialog';
 import CopyToClipboardIconButton from '@/components/common/CopyToClipboardIconButton';
-import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
+import { CountBadge } from '@/components/common/Layouts/Fixed/ScrollableContent';
 import DocumentSortSelect from '@/components/common/DocumentSortSelect';
 import Files from '@/components/common/DocumentsList/Files';
 import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
@@ -29,150 +28,132 @@ import { decodeFileName } from '@/components/common/DocumentsList/utils/imageUti
 import { useOnlineStatus } from '@/hooks';
 import { DocumentChildPropTypes, FilePropTypes } from '@/types/document.type';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
-import { getDocumentAuthorName } from '@/utils/documentAuthor';
 import {
   formatDocumentReference,
-  getArticleMetadata
+  getArticleMetadata,
+  getAuthorNames,
+  REFERENCE_TYPES
 } from '@/utils/documentReference';
 import { DOCUMENT_SORT_ORDERS, sortDocuments } from '@/utils/documentSort';
 import {
   getMediaThumbnailSources,
   isGalleryFile,
+  isModelFile,
   isVideoFile
 } from '@/utils/mediaUtils';
 import { getEntityGallery, isMediaDocumentType } from '@/utils/entityGallery';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
-import {
-  getDocumentFiles,
-  getDocumentWebUrl,
-  isTopographyPdf
-} from '@/utils/topography';
+import { getDocumentFiles, getDocumentWebUrl } from '@/utils/topography';
 import linkifyOptions from '@/helpers/linkifyOptions';
-import PublicationAccess from './PublicationAccess';
+import DocumentTitle from './DocumentTitle';
+import Publication from './Publication';
 
 const GALLERY_LIMIT = 10;
-
-const PUBLICATION_TYPES = new Set([
-  DocumentTypes.ARTICLE,
-  DocumentTypes.REPORT,
-  DocumentTypes.BOOK,
-  DocumentTypes.ISSUE,
-  DocumentTypes.COLLECTION,
-  DocumentTypes.TEXT
-]);
-const documentUrl = id => `/ui/documents/${id}`;
 
 const classify = type => {
   if (type === DocumentTypes.TOPOGRAPHIC_DRAWING) return 'topographies';
   if (isMediaDocumentType(type)) return 'media';
-  if (PUBLICATION_TYPES.has(type)) return 'publications';
+  if (REFERENCE_TYPES.has(type)) return 'publications';
   return 'other';
 };
 
-const DocumentTitle = ({ document, onUnlink, metadata, actions, year }) => {
+const DocumentUnlink = ({ document, onUnlink, direct = false }) => {
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const [menu, setMenu] = useState(null);
   const [confirm, setConfirm] = useState(false);
   return (
-    <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 0.5 }}>
-      <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
-        <Stack
-          direction="row"
-          sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 0.75 }}>
-          <Typography variant="h5" component="h4">
-            <AppLink underline="hover" to={documentUrl(document.id)}>
-              {document.title || formatMessage({ id: 'Document' })}
-            </AppLink>
-          </Typography>
-          <DocumentValidationBadge
-            validationStatus={document.validationStatus}
-          />
-        </Stack>
-        {(metadata || year || document.isLinkedToCave) && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {year && (
-              <Box
-                component="span"
-                sx={{ '@container (min-width: 640px)': { display: 'none' } }}>
-                {year}
-                {metadata || document.isLinkedToCave ? ' · ' : ''}
-              </Box>
-            )}
-            {[
-              metadata,
-              document.isLinkedToCave &&
-                formatMessage({ id: 'documents.linkedToCave' })
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Typography>
-        )}
-      </Box>
-      <Stack
-        direction="row"
-        sx={{
-          mt: -1,
-          mb: -1,
-          alignItems: 'center',
-          '& .MuiIconButton-root': { width: 44, height: 44 },
-          '@media print': { display: 'none' }
-        }}>
-        {actions}
-        {onUnlink && !document.isLinkedToCave && (
-          <>
-            <IconButton
-              aria-label={formatMessage({
-                id: 'Document management description'
-              })}
-              onClick={event => setMenu(event.currentTarget)}
-              aria-haspopup="menu"
-              aria-expanded={Boolean(menu)}>
-              <MoreHoriz fontSize="small" />
-            </IconButton>
-            <Menu
-              anchorEl={menu}
-              open={Boolean(menu)}
-              onClose={() => setMenu(null)}>
-              <MenuItem
-                disabled={!isOnline}
-                onClick={() => {
-                  setMenu(null);
-                  setConfirm(true);
-                }}>
-                {formatMessage({ id: 'Unlink this document' })}
-              </MenuItem>
-            </Menu>
-            <ConfirmationDialog
-              open={confirm}
-              onClose={() => setConfirm(false)}
-              title={formatMessage({ id: 'Unlink this document?' })}
-              onConfirm={() => {
-                setConfirm(false);
-                if (isOnline) onUnlink(document);
-              }}
-              confirmLabel={formatMessage({ id: 'Yes' })}
-              cancelLabel={formatMessage({ id: 'No' })}
-              color="error">
-              {formatMessage({
-                id: 'Are you sure you want to unlink this document of this entity?'
-              })}
-            </ConfirmationDialog>
-          </>
-        )}
-      </Stack>
-    </Stack>
+    <>
+      {direct ? (
+        <Tooltip title={formatMessage({ id: 'Unlink this document' })}>
+          <IconButton
+            color="error"
+            size="small"
+            disabled={!isOnline}
+            aria-label={formatMessage({ id: 'Unlink this document' })}
+            onClick={() => setConfirm(true)}
+            sx={{
+              width: 44,
+              height: 44,
+              my: -1,
+              '@media print': { display: 'none' }
+            }}>
+            <LinkOff fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      ) : (
+        <>
+          <IconButton
+            aria-label={formatMessage({
+              id: 'Document management description'
+            })}
+            onClick={event => setMenu(event.currentTarget)}
+            aria-haspopup="menu"
+            aria-expanded={Boolean(menu)}>
+            <MoreHoriz fontSize="small" />
+          </IconButton>
+          <Menu
+            anchorEl={menu}
+            open={Boolean(menu)}
+            onClose={() => setMenu(null)}>
+            <MenuItem
+              disabled={!isOnline}
+              onClick={() => {
+                setMenu(null);
+                setConfirm(true);
+              }}>
+              {formatMessage({ id: 'Unlink this document' })}
+            </MenuItem>
+          </Menu>
+        </>
+      )}
+      <ConfirmationDialog
+        open={confirm}
+        onClose={() => setConfirm(false)}
+        title={formatMessage({ id: 'Unlink this document?' })}
+        onConfirm={() => {
+          setConfirm(false);
+          if (isOnline) onUnlink(document);
+        }}
+        confirmLabel={formatMessage({ id: 'Yes' })}
+        cancelLabel={formatMessage({ id: 'No' })}
+        color="error">
+        {formatMessage({
+          id: 'Are you sure you want to unlink this document of this entity?'
+        })}
+      </ConfirmationDialog>
+    </>
   );
 };
-DocumentTitle.propTypes = {
+
+DocumentUnlink.propTypes = {
+  direct: PropTypes.bool,
   document: DocumentChildPropTypes.isRequired,
-  onUnlink: PropTypes.func,
-  metadata: PropTypes.string,
-  year: PropTypes.string,
-  actions: PropTypes.node
+  onUnlink: PropTypes.func.isRequired
 };
 
-const Section = ({ icon, title, items, limit, renderItems, control }) => {
+const DocumentHeader = ({ document, onUnlink, metadata }) => (
+  <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 1 }}>
+    <Box sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+      <DocumentTitle document={document} />
+      {metadata && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
+          {metadata}
+        </Typography>
+      )}
+    </Box>
+    {onUnlink && !document.isLinkedToCave && (
+      <DocumentUnlink direct document={document} onUnlink={onUnlink} />
+    )}
+  </Stack>
+);
+DocumentHeader.propTypes = {
+  document: DocumentChildPropTypes.isRequired,
+  onUnlink: PropTypes.func,
+  metadata: PropTypes.string
+};
+
+const Section = ({ title, items, limit, renderItems, control }) => {
   const { formatMessage } = useIntl();
   const [expanded, setExpanded] = useState(false);
   if (!items.length) return null;
@@ -186,8 +167,8 @@ const Section = ({ icon, title, items, limit, renderItems, control }) => {
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          minHeight: 48,
-          mb: control ? 0 : 1.5,
+          boxSizing: 'content-box',
+          minHeight: 'var(--document-heading-height, 2rem)',
           borderBottom: 1,
           borderColor: 'divider',
           '& .MuiIconButton-root': { width: 44, height: 44 }
@@ -195,9 +176,9 @@ const Section = ({ icon, title, items, limit, renderItems, control }) => {
         <Typography
           component="h3"
           variant="h5"
-          sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          {icon}
+          sx={{ display: 'flex', alignItems: 'center' }}>
           {title}
+          <CountBadge count={items.length} />
         </Typography>
         {control}
       </Stack>
@@ -224,7 +205,6 @@ const Section = ({ icon, title, items, limit, renderItems, control }) => {
   );
 };
 Section.propTypes = {
-  icon: PropTypes.node.isRequired,
   title: PropTypes.string.isRequired,
   items: PropTypes.arrayOf(
     PropTypes.oneOfType([DocumentChildPropTypes, FilePropTypes])
@@ -232,6 +212,83 @@ Section.propTypes = {
   limit: PropTypes.number.isRequired,
   renderItems: PropTypes.func.isRequired,
   control: PropTypes.node
+};
+
+const PREVIEW_LINES = 3;
+
+const SummaryPreview = ({ description }) => {
+  const { formatMessage } = useIntl();
+  const id = useId();
+  const ref = useRef(null);
+  const [expanded, setExpanded] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const measure = () => {
+      const lineHeight = Number.parseFloat(getComputedStyle(node).lineHeight);
+      setHasMore(node.scrollHeight > PREVIEW_LINES * lineHeight + 1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [description]);
+
+  return (
+    <>
+      <Typography
+        ref={ref}
+        id={id}
+        variant="body2"
+        sx={{
+          mt: 0.5,
+          maxWidth: '115ch',
+          whiteSpace: 'pre-wrap',
+          overflowWrap: 'anywhere',
+          ...(!expanded && {
+            '@media screen': {
+              display: '-webkit-box',
+              WebkitBoxOrient: 'vertical',
+              WebkitLineClamp: PREVIEW_LINES,
+              overflow: 'hidden'
+            }
+          })
+        }}>
+        {/* Clipped links must not receive keyboard focus. */}
+        {hasMore && !expanded ? (
+          description
+        ) : (
+          <Linkify options={linkifyOptions}>{description}</Linkify>
+        )}
+      </Typography>
+      {hasMore && (
+        <Button
+          variant="text"
+          size="small"
+          aria-controls={id}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(open => !open)}
+          endIcon={
+            <ExpandMore
+              sx={{ transform: expanded ? 'rotate(180deg)' : undefined }}
+            />
+          }
+          sx={{
+            px: 0,
+            textTransform: 'none',
+            '@media print': { display: 'none' }
+          }}>
+          {formatMessage({ id: expanded ? 'Show less' : 'Read more' })}
+        </Button>
+      )}
+    </>
+  );
+};
+
+SummaryPreview.propTypes = {
+  description: PropTypes.string.isRequired
 };
 
 const Summary = ({ description }) => {
@@ -295,8 +352,22 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
   const [sortOrder, setSortOrder] = useState(
     DOCUMENT_SORT_ORDERS.PUBLICATION_DESC
   );
+  // Keep the gallery in API order, independently of the bibliography sort.
+  const gallery = getEntityGallery(documents);
+  const modelDocumentIds = new Set(
+    gallery
+      .filter(file => isModelFile(file.fileName))
+      .map(file => file.documentId)
+  );
+  const modelDocuments = new Map();
   const groups = { topographies: [], media: [], publications: [], other: [] };
-  documents.forEach(document => groups[classify(document.type)].push(document));
+  documents.forEach(document => {
+    if (modelDocumentIds.has(document.id)) {
+      modelDocuments.set(document.id, document);
+    } else {
+      groups[classify(document.type)].push(document);
+    }
+  });
   const topographies = sortDocuments(
     groups.topographies,
     DOCUMENT_SORT_ORDERS.PUBLICATION_DESC,
@@ -313,36 +384,21 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     sortOrder,
     locale
   );
-  // Keep the gallery in API order, independently of the bibliography sort.
-  const gallery = getEntityGallery(documents);
   const labels = {
     formatMessage,
     availableAt: formatMessage({ id: 'Available at:' }),
     online: formatMessage({ id: 'online' })
   };
 
-  const metadata = document => {
-    const article =
-      document.type === DocumentTypes.ARTICLE
-        ? getArticleMetadata(document)
-        : null;
-    const authors = [
-      ...(document.authors ?? []).map(author =>
-        getDocumentAuthorName(author, formatMessage)
-      ),
-      ...(document.authorsOrganization ?? []).map(author => author.name)
-    ].filter(Boolean);
-    return [
-      document.type === DocumentTypes.TOPOGRAPHIC_DRAWING &&
-        publicationYear(document),
-      authors.join(', '),
-      article?.publicationTitle ?? document.editor?.name,
-      article?.issue,
-      article?.pages
+  const topographyMetadata = document =>
+    [
+      publicationYear(document),
+      getAuthorNames(document, labels).join(', '),
+      document.editor?.name,
+      document.isLinkedToCave && formatMessage({ id: 'documents.linkedToCave' })
     ]
       .filter(Boolean)
       .join(' · ');
-  };
 
   const otherDocuments = [
     ...groups.media.filter(document => {
@@ -352,19 +408,22 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     ...groups.other
   ];
 
-  const references = publications
-    .map(document => formatDocumentReference(document, labels))
-    .filter(Boolean);
+  const references = publications.map(
+    document =>
+      formatDocumentReference(document, labels) ||
+      document.title?.trim() ||
+      `${formatMessage({ id: 'Document' })} #${document.id}`
+  );
 
   const topographySection = (
     <Section
-      icon={<MapOutlined fontSize="small" color="primary" />}
       title={formatMessage({ id: 'documents.topographies' })}
       items={topographies}
       limit={2}
       renderItems={items => (
         <Stack
-          spacing={2}
+          sx={{ mt: 1 }}
+          spacing={1.25}
           divider={<Box sx={{ borderBottom: 1, borderColor: 'divider' }} />}>
           {items.map(document => {
             const files = getDocumentFiles(document);
@@ -380,10 +439,10 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                   ]
                 : files;
             return (
-              <Stack key={document.id} spacing={1.5}>
-                <DocumentTitle
+              <Stack key={document.id} spacing={1}>
+                <DocumentHeader
                   document={document}
-                  metadata={metadata(document)}
+                  metadata={topographyMetadata(document)}
                   onUnlink={onUnlink}
                 />
                 <TopographyFiles
@@ -409,14 +468,14 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
 
   const gallerySection = (
     <Section
-      icon={<CollectionsOutlined fontSize="small" color="primary" />}
-      title={formatMessage({ id: 'documents.imagesAndVideos' })}
+      title={formatMessage({ id: 'documents.gallery' })}
       items={gallery}
       limit={GALLERY_LIMIT}
       renderItems={items => (
         <Box
           data-testid="document-gallery"
           sx={{
+            mt: 1,
             display: items.length === 2 ? 'flex' : 'grid',
             gap: 1,
             gridTemplateColumns: galleryColumns(items.length, 2),
@@ -438,6 +497,9 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
           }}>
           {items.map((file, index) => {
             const { src, srcSet } = getMediaThumbnailSources(file);
+            const isModel = isModelFile(file.fileName);
+            const modelDocument =
+              isModel && modelDocuments.get(file.documentId);
             return (
               <MediaThumbnail
                 key={JSON.stringify([
@@ -456,6 +518,15 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 }
                 isPanorama={file.isPanorama === true}
                 isVideo={isVideoFile(file.fileName)}
+                isModel={isModel}
+                action={
+                  onUnlink && modelDocument && !modelDocument.isLinkedToCave ? (
+                    <DocumentUnlink
+                      document={modelDocument}
+                      onUnlink={onUnlink}
+                    />
+                  ) : null
+                }
                 onClick={() => onMediaClick(gallery, index)}
               />
             );
@@ -467,122 +538,50 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
 
   const bibliography = (
     <Section
-      icon={<MenuBookOutlined fontSize="small" color="primary" />}
       title={formatMessage({ id: 'Bibliography' })}
       items={publications}
       limit={10}
       control={
-        publications.length > 1 && (
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: 'center',
-              gap: 1,
-              '@media print': { display: 'none' }
-            }}>
+        <Stack
+          direction="row"
+          sx={{
+            alignItems: 'center',
+            gap: 1,
+            '@media print': { display: 'none' }
+          }}>
+          {publications.length > 1 && (
             <DocumentSortSelect
               value={sortOrder}
               onChange={setSortOrder}
               excludeType
             />
-            {references.length > 1 && (
-              <CopyToClipboardIconButton
-                successLabel={formatMessage({ id: 'Reference copied' })}
-                errorLabel={formatMessage({ id: 'genericError' })}
-                value={references.join('\n')}
-                label={formatMessage({ id: 'documents.copyBibliography' })}
-              />
-            )}
-          </Stack>
-        )
+          )}
+          <CopyToClipboardIconButton
+            successLabel={formatMessage({ id: 'documents.bibliographyCopied' })}
+            errorLabel={formatMessage({ id: 'genericError' })}
+            value={references.join('\n')}
+            label={formatMessage({ id: 'documents.copyBibliography' })}
+          />
+        </Stack>
       }
       renderItems={items =>
-        items.map(document => {
-          const reference = formatDocumentReference(document, labels);
-          const files = getDocumentFiles(document);
-          const directPdf =
-            files.find(isTopographyPdf)?.completePath ??
-            findDocumentPdfUrl(document);
-          const year = publicationYear(document);
-          return (
-            <Box
-              component="article"
-              key={document.id}
-              sx={{
-                containerType: 'inline-size',
-                '& + article': { borderTop: 1, borderColor: 'divider' },
-                py: 1.75
-              }}>
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr)',
-                  alignItems: 'start',
-                  '@container (min-width: 640px)': {
-                    gridTemplateColumns: '5ch minmax(0, 1fr) auto',
-                    columnGap: 2
-                  }
-                }}>
-                <Typography
-                  variant="h5"
-                  component="span"
-                  color="text.secondary"
-                  sx={{
-                    display: 'none',
-                    fontVariantNumeric: 'tabular-nums',
-                    '@container (min-width: 640px)': { display: 'block' }
-                  }}>
-                  {year}
-                </Typography>
-                <Box>
-                  <DocumentTitle
-                    document={document}
-                    metadata={metadata(document)}
-                    year={year}
-                    onUnlink={onUnlink}
-                    actions={
-                      reference && (
-                        <CopyToClipboardIconButton
-                          successLabel={formatMessage({
-                            id: 'Reference copied'
-                          })}
-                          errorLabel={formatMessage({ id: 'genericError' })}
-                          value={reference}
-                          label={formatMessage({ id: 'Copy reference' })}
-                        />
-                      )
-                    }
-                  />
-                  <Summary description={document.description} />
-                </Box>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    alignItems: 'center',
-                    maxWidth: '100%',
-                    '@container (min-width: 640px)': {
-                      mt: -1,
-                      '&:not(:empty)': { width: 208 },
-                      justifyContent: 'flex-end'
-                    }
-                  }}>
-                  <PublicationAccess
-                    document={document}
-                    directPdf={directPdf}
-                  />
-                </Box>
-              </Box>
-              <Files
-                files={files.filter(file => file.completePath !== directPdf)}
-                documentId={document.id}
-                documentType={document.type}
-                description={document.description}
-                documentTitle={document.title}
-              />
-            </Box>
-          );
-        })
+        items.map(document => (
+          <Publication
+            key={document.id}
+            document={document}
+            year={publicationYear(document)}
+            unlinkAction={
+              onUnlink &&
+              !document.isLinkedToCave && (
+                <DocumentUnlink
+                  direct
+                  document={document}
+                  onUnlink={onUnlink}
+                />
+              )
+            }
+          />
+        ))
       }
     />
   );
@@ -595,13 +594,12 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     gallery.length <= 2 &&
     publications.length > 0;
   return (
-    <Stack spacing={3} sx={{ containerType: 'inline-size' }}>
+    <Stack spacing={2} sx={{ containerType: 'inline-size' }}>
       {hasVisuals && (
         <Box
           sx={{
             display: 'grid',
-            columnGap: 3,
-            rowGap: 2.5,
+            gap: 2,
             alignItems: 'start',
             gridTemplateColumns: 'minmax(0, 1fr)',
             '@container (min-width: 720px)': {
@@ -609,7 +607,9 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)'
               }),
               ...(isGalleryBesideBibliography && {
-                gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)'
+                gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
+                // Align the gallery with the bibliography toolbar.
+                '--document-heading-height': '44px'
               })
             }
           }}>
@@ -620,47 +620,61 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       )}
       {!isGalleryBesideBibliography && bibliography}
       <Section
-        icon={<DescriptionOutlined fontSize="small" color="primary" />}
         title={formatMessage({ id: 'documents.other' })}
         items={otherDocuments}
         limit={10}
         renderItems={items =>
-          items.map(document => (
-            <Box
-              key={document.id}
-              sx={{
-                '& + div': { borderTop: 1, borderColor: 'divider' },
-                py: 1.25
-              }}>
-              <DocumentTitle
-                document={document}
-                onUnlink={onUnlink}
-                metadata={
-                  isMediaDocumentType(document.type)
-                    ? undefined
-                    : formatMessage({ id: document.type || 'Document' })
-                }
-              />
-              <Summary description={document.description} />
-              <Files
-                files={getDocumentFiles(document).filter(
-                  file =>
-                    !isMediaDocumentType(document.type) ||
-                    !isGalleryFile(file.fileName)
+          items.map(document => {
+            const files = getDocumentFiles(document).filter(
+              file =>
+                !isMediaDocumentType(document.type) ||
+                !isGalleryFile(file.fileName)
+            );
+            const url = getDocumentWebUrl(document);
+            return (
+              <Box
+                key={document.id}
+                sx={{
+                  '& + div': { borderTop: 1, borderColor: 'divider' },
+                  py: 1.25,
+                  '&:last-child': { pb: 0 }
+                }}>
+                <DocumentHeader
+                  document={document}
+                  onUnlink={onUnlink}
+                  /*  */ metadata={document.editor?.name}
+                />
+                {document.description?.trim() && (
+                  <SummaryPreview description={document.description.trim()} />
                 )}
-                documentId={document.id}
-                documentType={document.type}
-                description={document.description}
-                documentTitle={document.title}
-                documentUrl={documentUrl(document.id)}
-              />
-              {getDocumentWebUrl(document) && (
-                <AppLink href={getDocumentWebUrl(document)}>
-                  {formatMessage({ id: 'Open link' })}
-                </AppLink>
-              )}
-            </Box>
-          ))
+                <Files
+                  compact
+                  files={files}
+                  documentId={document.id}
+                  documentType={document.type}
+                  description={document.description}
+                  documentTitle={document.title}
+                />
+                {url && !files.some(file => file.completePath === url) && (
+                  <AppLink
+                    href={url}
+                    variant="body2"
+                    underline="hover"
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 0.5,
+                      maxWidth: '100%',
+                      overflowWrap: 'anywhere',
+                      mt: 0.75
+                    }}>
+                    <OpenInNew fontSize="small" />
+                    {new URL(url).hostname}
+                  </AppLink>
+                )}
+              </Box>
+            );
+          })
         }
       />
     </Stack>

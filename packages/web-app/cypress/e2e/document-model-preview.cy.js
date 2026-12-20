@@ -142,7 +142,7 @@ describe('Document 3D preview', () => {
       }
     );
 
-    it(`shows model thumbnails on an entrance at ${width}px without loading 3D`, () => {
+    it(`opens a model directly from the entrance gallery at ${width}px`, () => {
       cy.viewport(width, 900);
       cy.intercept('**/modelViewer*.js*').as('modelRuntime');
       cy.intercept(modelRequest, modelResponse).as('modelFile');
@@ -153,7 +153,30 @@ describe('Document 3D preview', () => {
             id: 42,
             name: 'Test entrance',
             isDeleted: false,
-            documents: [document],
+            documents: [
+              {
+                ...document,
+                type: 'Interactive Resource',
+                identifierType: 'URL',
+                identifier: 'https://models.example.org/scan',
+                files: [
+                  modelFile,
+                  { id: 14, fileName: 'notes.pdf', completePath: '/notes.pdf' }
+                ]
+              },
+              {
+                id: 2,
+                title: 'Entrance photo',
+                type: 'Image',
+                files: [
+                  {
+                    id: 13,
+                    fileName: 'photo.jpg',
+                    completePath: modelFile.thumbnails.medium
+                  }
+                ]
+              }
+            ],
             massifs: [],
             locations: [],
             descriptions: [],
@@ -171,24 +194,44 @@ describe('Document 3D preview', () => {
         .should('be.visible')
         .and(image => expect(image[0].naturalWidth).to.be.greaterThan(0))
         .and('have.css', 'object-fit', 'contain');
-      cy.contains('a', 'cave-scan.glb')
-        .should('have.attr', 'href', modelUrl)
-        .find('svg')
-        .should('have.css', 'color', 'rgb(135, 197, 64)');
+      cy.get(
+        '[data-testid="document-gallery"] [data-testid="model-thumbnail-badge"]'
+      ).should('be.visible');
+      cy.contains('Other documents').should('not.exist');
+      cy.contains('notes.pdf').should('not.exist');
       cy.get('@modelFile.all').should('have.length', 0);
       cy.get('@modelRuntime.all').should('have.length', 0);
-      cy.get('img[alt="cave-scan.glb"]')
-        .closest('a')
-        .should('have.attr', 'href', '/ui/documents/1')
-        .click();
-      cy.contains('h1', 'Cave scan').should('be.visible');
-      cy.get('[data-testid="model-preview"]').should(
+      cy.get('button[aria-label="photo.jpg"]').click();
+      cy.get('button[aria-label="Previous media"]').click();
+      cy.get('[data-testid="model-preview-start"]').should('be.visible');
+      cy.get('@modelFile.all').should('have.length', 0);
+      cy.get('@modelRuntime.all').should('have.length', 0);
+      cy.get('[role="dialog"] button[aria-label="Close"]').click();
+      cy.get('button[aria-label="cave-scan.glb"]').click();
+      cy.wait('@modelFile', { requestTimeout: 30000 });
+      cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
         'have.attr',
         'data-status',
-        'idle'
+        'ready'
       );
-      cy.get('@modelFile.all').should('have.length', 0);
-      cy.get('@modelRuntime.all').should('have.length', 0);
+      cy.location('pathname').should('eq', '/ui/entrances/42');
+      cy.contains('[data-testid="lightbox-caption"] a', 'Cave scan').should(
+        'have.attr',
+        'href',
+        '/ui/documents/1'
+      );
+      cy.get('[data-testid="model-preview-zoom-in"]').should('be.visible');
+      cy.get('button[aria-label="Next media"]').click();
+      cy.get(viewerSelector).should('not.exist');
+      cy.get('button[aria-label="Previous media"]').click();
+      cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
+        'have.attr',
+        'data-status',
+        'ready'
+      );
+      cy.get('@modelFile.all').should('have.length', 1);
+      cy.get('[role="dialog"] button[aria-label="Close"]').click();
+      cy.get(viewerSelector).should('not.exist');
     });
   });
 

@@ -5,7 +5,7 @@ import { alpha, styled } from '@mui/material/styles';
 import { Description, PlayArrow, ThreeSixty } from '@mui/icons-material';
 import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import { useIntl } from 'react-intl';
-import AppLink from '@/components/common/AppLink';
+import ViewInAr from '@mui/icons-material/ViewInAr';
 
 // Preview count at which tiles stop sharing one card and get a tiling of their
 // own. DocumentsList imports it to give those documents the full row, so the
@@ -41,6 +41,7 @@ const ThumbnailCard = styled(Card, {
 })(({ theme, $maxHeight, $aspectRatio }) => ({
   width: '100%',
   aspectRatio: $aspectRatio || '4 / 3',
+  position: 'relative',
   // In a row of photos, share width in proportion to each image's aspect
   // ratio so portrait and landscape thumbnails have the same height.
   ...($aspectRatio && { flex: `${$aspectRatio} 1 0%`, minWidth: 0 }),
@@ -127,13 +128,15 @@ const MediaThumbnail = ({
   useNaturalRatio = false,
   alt,
   onClick,
-  to,
+  action = null,
+  isModel = false,
   isVideo = false,
   isPanorama = false
 }) => {
   const { formatMessage } = useIntl();
-  const panoramaDescriptionId = useId();
-  const hasPanoramaBadge = isPanorama && !isVideo;
+  const badgeDescriptionId = useId();
+  const hasBadge = isModel || (isPanorama && !isVideo);
+  const FallbackIcon = isModel ? ViewInAr : Description;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const Fallback = isVideo ? VideoFallback : FallbackIconWrapper;
@@ -158,10 +161,9 @@ const MediaThumbnail = ({
       $maxHeight={maxHeight}
       $aspectRatio={useNaturalRatio ? (aspectRatio ?? 4 / 3) : undefined}>
       <CardActionArea
-        component={to ? AppLink : 'button'}
-        to={to}
+        component="button"
         onClick={onClick}
-        aria-describedby={hasPanoramaBadge ? panoramaDescriptionId : undefined}
+        aria-describedby={hasBadge ? badgeDescriptionId : undefined}
         aria-label={
           isVideo
             ? formatMessage({ id: 'media.openVideo' }, { name: alt })
@@ -175,7 +177,7 @@ const MediaThumbnail = ({
                 <PlayArrow sx={{ fontSize: 40 }} />
               </VideoPlayControl>
             ) : (
-              <Description color="action" fontSize="large" />
+              <FallbackIcon color="action" fontSize="large" />
             )}
           </Fallback>
         ) : (
@@ -216,21 +218,23 @@ const MediaThumbnail = ({
               onLoad={handleLoad}
               onError={handleError}
               style={{
-                objectFit,
+                objectFit: isModel ? 'contain' : objectFit,
                 opacity: loading ? 0 : 1,
                 transition: 'opacity 0.3s'
               }}
             />
           </>
         )}
-        {hasPanoramaBadge && (
+        {hasBadge && (
           <>
-            <Box component="span" id={panoramaDescriptionId} hidden>
-              {formatMessage({ id: 'panorama.view' })}
+            <Box component="span" id={badgeDescriptionId} hidden>
+              {formatMessage({ id: isModel ? 'View in 3D' : 'panorama.view' })}
             </Box>
             <Box
               component="span"
-              data-testid="panorama-thumbnail-badge"
+              data-testid={
+                isModel ? 'model-thumbnail-badge' : 'panorama-thumbnail-badge'
+              }
               aria-hidden="true"
               sx={{
                 position: 'absolute',
@@ -247,14 +251,33 @@ const MediaThumbnail = ({
                 color: 'common.white',
                 pointerEvents: 'none'
               }}>
-              <ThreeSixty fontSize="small" />
+              {isModel ? (
+                <ViewInAr fontSize="small" />
+              ) : (
+                <ThreeSixty fontSize="small" />
+              )}
               <Typography component="span" variant="caption">
-                360°
+                {isModel ? '3D' : '360°'}
               </Typography>
             </Box>
           </>
         )}
       </CardActionArea>
+      {action && (
+        <Box
+          sx={{
+            position: 'absolute',
+            top: 1,
+            right: 1,
+            bgcolor: 'background.paper',
+            borderRadius: '50%',
+            boxShadow: 1,
+            '& .MuiIconButton-root': { width: 44, height: 44 },
+            '@media print': { display: 'none' }
+          }}>
+          {action}
+        </Box>
+      )}
     </ThumbnailCard>
   );
 };
@@ -267,8 +290,9 @@ MediaThumbnail.propTypes = {
   useNaturalRatio: PropTypes.bool,
   objectFit: PropTypes.oneOf(['cover', 'contain']),
   alt: PropTypes.string.isRequired,
-  onClick: PropTypes.func,
-  to: PropTypes.string,
+  onClick: PropTypes.func.isRequired,
+  action: PropTypes.node,
+  isModel: PropTypes.bool,
   isVideo: PropTypes.bool,
   isPanorama: PropTypes.bool
 };

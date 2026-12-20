@@ -1,0 +1,270 @@
+import { fireEvent, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import renderWithProviders from '@/test/renderWithProviders';
+import copyToClipboard from '@/utils/clipboard';
+import messages from '@/../public/lang/en.json';
+import DocumentSections from './DocumentSections';
+
+vi.mock('@/utils/clipboard', () => ({ default: vi.fn(async () => {}) }));
+
+const scan = {
+  id: 42,
+  title: 'LiDAR scan',
+  type: 'Interactive Resource',
+  files: [
+    { fileName: 'scan.glb', completePath: '/scan.glb' },
+    { fileName: 'notes.pdf', completePath: '/notes.pdf' }
+  ]
+};
+
+const renderDocuments = (documents, onUnlink) =>
+  renderWithProviders(
+    <MemoryRouter>
+      <DocumentSections
+        documents={documents}
+        onUnlink={onUnlink}
+        onMediaClick={vi.fn()}
+        onExplore={vi.fn()}
+      />
+    </MemoryRouter>,
+    { messages }
+  );
+
+it('lets moderators unlink a mixed model document from the gallery alone', async () => {
+  const onUnlink = vi.fn();
+  renderDocuments([scan], onUnlink);
+  expect(screen.queryByText('Other documents')).not.toBeInTheDocument();
+  expect(screen.queryByText('notes.pdf')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Manage documents' }));
+  fireEvent.click(
+    await screen.findByRole('menuitem', { name: 'Unlink this document' })
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+  expect(onUnlink).toHaveBeenCalledExactlyOnceWith(scan);
+});
+
+it('keeps unrelated documents and protects inherited models', () => {
+  renderDocuments(
+    [
+      { ...scan, isLinkedToCave: true },
+      { id: 43, title: 'Other survey', type: 'Dataset', files: [scan.files[1]] }
+    ],
+    vi.fn()
+  );
+  expect(screen.getByRole('button', { name: 'scan.glb' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Other survey' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'notes.pdf' })).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Manage documents' })
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Unlink this document' })
+  ).toBeVisible();
+});
+
+it('counts media separately from documents and shows only the remaining files in the list', () => {
+  renderDocuments([
+    {
+      id: 33,
+      type: 'Image',
+      title: 'Plans',
+      files: [
+        { fileName: 'plan.jpg', completePath: '/plan.jpg' },
+        { fileName: 'section.jpg', completePath: '/section.jpg' },
+        {
+          fileName: 'draft.jpg',
+          completePath: '/draft.jpg',
+          isValidated: false
+        },
+        scan.files[1]
+      ]
+    }
+  ]);
+  expect(screen.getByRole('heading', { name: /Gallery/ })).toHaveTextContent(
+    '2'
+  );
+  expect(
+    screen.getByRole('heading', { name: /Other documents/ })
+  ).toHaveTextContent('1');
+  expect(screen.getByRole('button', { name: 'plan.jpg' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'notes.pdf' })).toHaveAttribute(
+    'href',
+    '/notes.pdf'
+  );
+  expect(
+    screen.queryByRole('button', { name: 'draft.jpg' })
+  ).not.toBeInTheDocument();
+});
+
+it('identifies data formats, links to the original files and plays audio only on demand', () => {
+  renderDocuments([
+    {
+      id: 1,
+      type: 'Topographic Data',
+      title: 'Survey data',
+      files: [{ fileName: 'survey.tro', completePath: '/survey.tro' }]
+    },
+    {
+      id: 2,
+      type: 'Sound',
+      title: 'Underground river',
+      files: [{ fileName: 'river.mp3', completePath: '/river.mp3' }]
+    },
+    {
+      id: 3,
+      type: 'Service',
+      title: 'Catalogue',
+      identifierType: 'URL',
+      identifier: 'https://example.org/catalogue'
+    }
+  ]);
+  expect(screen.getByRole('img', { name: 'Topographic Data' })).toBeVisible();
+  expect(screen.getByText('TRO')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'survey.tro' })).toHaveAttribute(
+    'href',
+    '/survey.tro'
+  );
+  expect(screen.getByRole('link', { name: 'example.org' })).toHaveAttribute(
+    'href',
+    'https://example.org/catalogue'
+  );
+  const audio = screen.getByLabelText('river.mp3', { selector: 'audio' });
+  expect(audio).toHaveAttribute('controls');
+  expect(audio).toHaveAttribute('preload', 'none');
+});
+
+it('omits the year, authors and cave label from other documents while protecting inherited links', () => {
+  renderDocuments(
+    [
+      {
+        id: 58,
+        title: 'Water levels',
+        type: 'Dataset',
+        datePublication: '2019-03-01',
+        description: 'Readings at the cave entrance.',
+        authors: [{ nickname: 'Survey team' }],
+        isLinkedToCave: true,
+        files: [{ fileName: 'levels.csv', completePath: '/levels.csv' }]
+      }
+    ],
+    vi.fn()
+  );
+  expect(
+    screen.queryByText(/Survey team|Linked to the cave/)
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/2019/)).not.toBeInTheDocument();
+  expect(screen.getByText('Readings at the cave entrance.')).toBeVisible();
+  expect(screen.getByText('CSV')).toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Unlink this document' })
+  ).not.toBeInTheDocument();
+});
+
+const article = {
+  id: 8,
+  title: 'Underground rivers',
+  type: 'Article',
+  authors: [{ nickname: 'Ada' }],
+  parent: {
+    datePublication: '2022',
+    parent: { title: 'Caving Review' },
+    issue: 'n°42',
+    files: [scan.files[1]]
+  },
+  pages: '5-8',
+  description: 'A short abstract.'
+};
+
+it('shows only direct availability and keeps the summary independent of navigation', () => {
+  renderDocuments([
+    article,
+    {
+      id: 9,
+      type: 'Book',
+      title: 'Book',
+      identifierType: 'URL',
+      identifier: 'https://example.org/book.pdf',
+      files: [scan.files[1]]
+    },
+    {
+      id: 10,
+      type: 'Text',
+      title: 'Draft',
+      identifierType: 'DOI',
+      identifier: 'https://example.org/doi',
+      files: [{ ...scan.files[1], isValidated: false }]
+    }
+  ]);
+  expect(screen.getAllByRole('img', { name: 'File available' })).toHaveLength(
+    1
+  );
+  expect(screen.getAllByRole('img', { name: 'Identifier URL' })).toHaveLength(
+    1
+  );
+  const [row] = screen.getAllByRole('article');
+  expect(row).toHaveTextContent('Ada. Caving Review, n°42, p. 5–8.');
+  expect(within(row).getByRole('img', { name: 'Article' })).toBeVisible();
+  expect(within(row).getByRole('link')).toHaveTextContent(article.title);
+  expect(screen.getAllByRole('link')).toHaveLength(3);
+  const summary = within(row).getByRole('button');
+  expect(summary).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(summary);
+  expect(screen.getByText(article.description)).toBeVisible();
+  fireEvent.click(summary);
+  expect(screen.queryByText(article.description)).not.toBeInTheDocument();
+});
+
+it('copies the complete sorted bibliography including hidden and title-only entries', async () => {
+  const documents = Array.from({ length: 10 }, (_, i) => ({
+    id: 20 + i,
+    title: `Survey ${i}`,
+    type: 'Report',
+    datePublication: String(2000 + i)
+  }));
+  renderDocuments([{ id: 99, type: 'Text', title: 'Notes' }, ...documents]);
+  expect(
+    screen.getByRole('heading', { name: /Bibliography/ })
+  ).toHaveTextContent('11');
+  expect(
+    screen.getByRole('link', { name: 'Notes', hidden: true })
+  ).not.toBeVisible();
+  expect(
+    screen.queryByRole('button', { name: 'Copy reference' })
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy bibliography' }));
+  expect(copyToClipboard).toHaveBeenCalledWith(
+    [
+      ...documents
+        .reverse()
+        .map(doc => `${doc.title}. ${doc.datePublication}.`),
+      'Notes'
+    ].join('\n')
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Bibliography copied' })
+  ).toBeVisible();
+});
+
+it('allows copying even a single bare reference', async () => {
+  renderDocuments([{ id: 3, type: 'Text', title: 'Field notes' }]);
+  expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy bibliography' }));
+  expect(copyToClipboard).toHaveBeenCalledWith('Field notes');
+  expect(
+    await screen.findByRole('button', { name: 'Bibliography copied' })
+  ).toBeVisible();
+});
+
+it('asks for confirmation before unlinking a publication and protects inherited ones', async () => {
+  const onUnlink = vi.fn();
+  renderDocuments(
+    [article, { ...article, id: 9, isLinkedToCave: true }],
+    onUnlink
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink this document' }));
+  expect(onUnlink).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
+  expect(onUnlink).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ id: 8 })
+  );
+});
