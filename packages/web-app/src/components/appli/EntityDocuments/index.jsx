@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button, Menu, MenuItem } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import AppLink from '@/components/common/AppLink';
+import { Box } from '@mui/material';
+import LinkIcon from '@mui/icons-material/Link';
 import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableContent';
 import Alert from '@/components/common/Alert';
+import EntityCreationIcon from '@/components/common/EntityCreationIcon';
+import NewEntityButton from '@/components/common/NewEntityButton';
+import SectionCreateButton from '@/components/common/SectionCreateButton';
 import SearchDocumentForm from '@/components/appli/SearchDocumentForm';
 import { usePermissions } from '@/hooks';
 import { DocumentChildPropTypes } from '@/types/document.type';
@@ -25,7 +27,6 @@ const EntityDocuments = ({
   const { formatMessage } = useIntl();
   const permissions = usePermissions();
   const [isDocumentSearchVisible, setIsDocumentSearchVisible] = useState(false);
-  const [menu, setMenu] = useState(null);
   const canAssociateDocuments = permissions.isAuth && isEditAllowed;
   const isDocumentSearchOpen = canAssociateDocuments && isDocumentSearchVisible;
 
@@ -37,52 +38,31 @@ const EntityDocuments = ({
       title={formatMessage({ id: 'Documents' })}
       icon={
         canAssociateDocuments ? (
-          <Box data-testid={`${entityType}-document-actions`}>
-            <Button
-              data-testid={`add-${entityType}-document`}
-              variant="outlined"
-              aria-label={formatMessage({ id: 'Add a document' })}
-              sx={{
-                textTransform: 'none',
-                minHeight: 44,
-                minWidth: 44,
-                gap: 0.75,
-                px: { xs: 1, sm: 1.5 }
-              }}
-              aria-haspopup={createUrl ? 'menu' : undefined}
-              aria-expanded={createUrl ? Boolean(menu) : isDocumentSearchOpen}
-              onClick={event => {
-                if (createUrl) setMenu(event.currentTarget);
-                else setIsDocumentSearchVisible(visible => !visible);
-              }}>
-              <AddIcon fontSize="small" />
-              <Box
-                component="span"
-                sx={{ display: { xs: 'none', sm: 'inline' } }}>
-                {formatMessage({ id: 'Add a document' })}
-              </Box>
-            </Button>
+          <Box
+            data-testid={`${entityType}-document-actions`}
+            sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            <SectionCreateButton
+              isOpen={isDocumentSearchOpen}
+              onToggle={() => setIsDocumentSearchVisible(visible => !visible)}
+              label={formatMessage({ id: 'Associate' })}
+              tooltip={formatMessage({ id: 'Assign an existing document' })}
+              openTooltip={formatMessage({ id: 'Cancel this search' })}
+              icon={
+                <EntityCreationIcon
+                  iconType="bibliography"
+                  size={20}
+                  BadgeIcon={LinkIcon}
+                />
+              }
+              testId="associate-documents-button"
+            />
             {createUrl && (
-              <Menu
-                anchorEl={menu}
-                open={Boolean(menu)}
-                onClose={() => setMenu(null)}>
-                <MenuItem
-                  data-testid="associate-documents-button"
-                  onClick={() => {
-                    setMenu(null);
-                    setIsDocumentSearchVisible(!isDocumentSearchVisible);
-                  }}>
-                  {formatMessage({
-                    id: isDocumentSearchOpen
-                      ? 'Cancel this search'
-                      : 'Assign an existing document'
-                  })}
-                </MenuItem>
-                <MenuItem component={AppLink} to={createUrl}>
-                  {formatMessage({ id: 'Create a new document' })}
-                </MenuItem>
-              </Menu>
+              <NewEntityButton
+                to={createUrl}
+                size="small"
+                tooltip={formatMessage({ id: 'Create a new document' })}
+                icon={<EntityCreationIcon iconType="bibliography" size={20} />}
+              />
             )}
           </Box>
         ) : undefined

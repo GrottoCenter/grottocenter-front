@@ -124,10 +124,12 @@ Les limites d’écran ne doivent jamais tronquer l’impression ou l’export.
 **Tri et gestion.** Ordre des sections fixe. Trier les topographies et lectures
 par publication décroissante, dates absentes en dernier, puis titre localisé.
 Conserver les tris pertinents par titre, publication et ajout dans les sections
-à plusieurs notices. Regrouper « Associer » et « Nouveau » sous « Ajouter un
-document » pour les contributeurs autorisés. Déplacer « Dissocier de cette
-entrée » dans le menu de la notice, une fois par document, avec confirmation,
-droits de modération et blocage hors connexion identiques à l’existant.
+à plusieurs notices. Dans l’en-tête, « Associer » ouvre la recherche sur les
+entrées, massifs et réseaux. Sur les entrées, « Nouveau » ouvre le formulaire
+avec l’entrée préremplie. Sur mobile, ces boutons affichent leurs icônes.
+Déplacer « Dissocier de cette entrée » dans le menu de la notice, une fois
+par document, avec confirmation, droits de modération et blocage hors
+connexion identiques à l’existant.
 
 ## 4. Visionneuse de topographies
 
