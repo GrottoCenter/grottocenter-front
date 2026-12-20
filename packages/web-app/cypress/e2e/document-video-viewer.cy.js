@@ -44,10 +44,6 @@ describe('Entrance mixed media gallery', () => {
         }
       }
     );
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/documents/1' },
-      { body: mediaDocument }
-    );
     cy.intercept('/video-tests/plan.png', {
       headers: { 'content-type': 'image/svg+xml' },
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="white"/></svg>'
@@ -91,14 +87,6 @@ describe('Entrance mixed media gallery', () => {
       cy.get('[aria-label="Close"]').type('{esc}');
       cy.get('[role="dialog"][aria-label="plan.png"]').should('not.exist');
       cy.get('[aria-label="Open video: cave.mp4"]').should('have.focus');
-      cy.get('[aria-label="Open video: cave.mp4"]').click();
-      cy.contains('[data-testid="lightbox-caption"] a', mediaDocument.title)
-        .should('have.attr', 'href', '/ui/documents/1')
-        .click();
-      cy.location('pathname').should('eq', '/ui/documents/1');
-      archiveFiles.forEach(({ fileName, completePath }) => {
-        cy.contains('a', fileName).should('have.attr', 'href', completePath);
-      });
     });
 
     it(`plays supported media and stops it on navigation at ${width}px`, () => {
@@ -178,6 +166,24 @@ describe('Entrance mixed media gallery', () => {
       });
       cy.get('[aria-label="Close"]').click();
       cy.get('[aria-label="Open video: playable.webm"]').should('have.focus');
+    });
+  });
+
+  it('links to unsupported videos from the media document', () => {
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/1' },
+      { body: mediaDocument }
+    );
+    cy.visit('/entrances/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('[aria-label="Open video: cave.mp4"]', { timeout: 30000 }).click();
+    cy.contains('[data-testid="lightbox-caption"] a', mediaDocument.title)
+      .should('have.attr', 'href', '/ui/documents/1')
+      .click();
+    cy.location('pathname').should('eq', '/ui/documents/1');
+    archiveFiles.forEach(({ fileName, completePath }) => {
+      cy.contains('a', fileName).should('have.attr', 'href', completePath);
     });
   });
 });
