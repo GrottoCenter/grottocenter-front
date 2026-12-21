@@ -51,7 +51,7 @@ describe('Document galleries on networks and massifs', () => {
       cy.get('[data-testid="lightbox-caption"] a')
         .should('have.text', 'Document 0')
         .and('have.attr', 'href', '/ui/documents/10');
-      cy.get('button[aria-label="Next image"]').filter(':visible').click();
+      cy.swipeLightbox('next');
       cy.get('[data-testid="lightbox-caption"] a')
         .should('have.text', 'Document 1')
         .click();

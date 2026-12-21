@@ -6,12 +6,13 @@ import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import FitScreenIcon from '@mui/icons-material/FitScreen';
 import { CRS, imageOverlay, latLngBounds, map as createMap } from 'leaflet';
+import LoadingIndicator from '@/components/common/LoadingIndicator';
 import {
   PreviewControls,
   PreviewControlButton
 } from '@/components/common/MediaPreviewControls';
 import { getDrawingBounds } from '@/utils/topography';
-import { addSvgDrawing } from './svgDrawingLayer';
+import { addDrawing } from './drawingLayer';
 
 const clampToSheet = value => Math.max(0, Math.min(1, value));
 
@@ -21,6 +22,9 @@ const TopographyMap = ({
   width,
   height,
   svgImage,
+  pdfPage,
+  pageControls,
+  onError,
   views,
   viewKey
 }) => {
@@ -32,10 +36,14 @@ const TopographyMap = ({
   const mapRef = useRef(null);
   const fitRef = useRef(null);
   const previewRef = useRef(null);
+  const minimapRef = useRef(null);
+  const [isRendering, setIsRendering] = useState(Boolean(pdfPage));
+  const hasCanvas = Boolean(svgImage || pdfPage);
   const [overview, setOverview] = useState(null);
 
-  // Rasterizing the full SVG again when the minimap appears stalls the first zoom.
+  // Reuse the overview bitmap instead of rendering a second time.
   const drawMinimap = useCallback(canvas => {
+    minimapRef.current = canvas;
     const preview = previewRef.current;
     if (!canvas || !preview) return;
     const scale =
@@ -94,7 +102,7 @@ const TopographyMap = ({
       fitCenter = bounds.getCenter();
       fitCenter.lat += shiftDown - shiftUp;
       map.setMinZoom(minimumZoom);
-      const zoomLevels = svgImage ? 4 : 2;
+      const zoomLevels = hasCanvas ? 4 : 2;
       map.setMaxZoom(Math.max(0, minimumZoom) + zoomLevels);
       // Leave space around the plan so an edge can be inspected at the centre.
       const limits = bounds.pad(0.35);
@@ -113,8 +121,22 @@ const TopographyMap = ({
     updateLimits();
     if (atOverview) fit();
     else map.setView(savedView.center, savedView.zoom, { animate: false });
-    if (svgImage) previewRef.current = addSvgDrawing(map, svgImage, alt);
-    else imageOverlay(src, bounds, { alt }).addTo(map);
+    if (hasCanvas) {
+      setIsRendering(Boolean(pdfPage));
+      addDrawing(map, {
+        svgImage,
+        pdfPage,
+        width,
+        height,
+        alt,
+        onError,
+        onReady: preview => {
+          previewRef.current = preview;
+          drawMinimap(minimapRef.current);
+          setIsRendering(false);
+        }
+      });
+    } else imageOverlay(src, bounds, { alt }).addTo(map);
 
     const markView = () => {
       setZoom(map.getZoom());
@@ -163,7 +185,19 @@ const TopographyMap = ({
       mapRef.current = null;
       fitRef.current = null;
     };
-  }, [src, alt, width, height, svgImage, views, viewKey]);
+  }, [
+    src,
+    alt,
+    width,
+    height,
+    svgImage,
+    pdfPage,
+    onError,
+    hasCanvas,
+    drawMinimap,
+    views,
+    viewKey
+  ]);
 
   const handleOverviewClick = event => {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -182,6 +216,7 @@ const TopographyMap = ({
         ref={hostRef}
         role="region"
         aria-label={alt}
+        aria-busy={isRendering}
         data-testid="topography-map"
         sx={{
           position: 'absolute',
@@ -205,7 +240,20 @@ const TopographyMap = ({
           pointerEvents: 'none',
           '& > *': { pointerEvents: 'auto' }
         }}>
-        {overview && (
+        {isRendering && (
+          <Box
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              display: 'grid',
+              placeItems: 'center',
+              color: 'common.white',
+              '&&': { pointerEvents: 'none' }
+            }}>
+            <LoadingIndicator />
+          </Box>
+        )}
+        {overview && !isRendering && (
           <Box
             data-testid="topography-minimap"
             component="button"
@@ -215,8 +263,13 @@ const TopographyMap = ({
             sx={{
               position: 'absolute',
               insetInlineEnd: theme => theme.spacing(1.5),
-              top: theme => ({ xs: theme.spacing(1.5), sm: 'auto' }),
-              bottom: theme => ({ sm: theme.spacing(1.5) }),
+              top: theme => ({
+                xs: theme.spacing(1.5),
+                [pageControls ? 'md' : 'sm']: 'auto'
+              }),
+              bottom: theme => ({
+                [pageControls ? 'md' : 'sm']: theme.spacing(1.5)
+              }),
               boxShadow: 2,
               cursor: 'crosshair',
               touchAction: 'manipulation',
@@ -233,10 +286,10 @@ const TopographyMap = ({
               maxWidth: { xs: 84, sm: 128 }
             }}>
             <Box
-              component={svgImage ? 'canvas' : 'img'}
-              ref={svgImage ? drawMinimap : undefined}
-              src={svgImage ? undefined : src}
-              alt={svgImage ? undefined : ''}
+              component={hasCanvas ? 'canvas' : 'img'}
+              ref={hasCanvas ? drawMinimap : undefined}
+              src={hasCanvas ? undefined : src}
+              alt={hasCanvas ? undefined : ''}
               sx={{
                 width: 'auto',
                 height: 'auto',
@@ -258,50 +311,70 @@ const TopographyMap = ({
             />
           </Box>
         )}
-        <PreviewControls
+        <Box
           ref={controlsRef}
           sx={{
+            position: 'absolute',
+            insetInline: theme => theme.spacing(1.5),
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 1,
+            '&&': { pointerEvents: 'none' },
+            '&& > *': {
+              position: 'static',
+              transform: 'none',
+              pointerEvents: 'auto',
+              maxWidth: '100%'
+            },
+            '& .MuiIconButton-root.Mui-disabled': {
+              color: 'rgba(255,255,255,0.45)'
+            },
             bottom: theme =>
               `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`
           }}>
-          <PreviewControlButton
-            label={formatMessage({ id: 'Zoom out' })}
-            testId="topography-zoom-out"
-            onClick={() => mapRef.current?.zoomOut()}>
-            <RemoveIcon />
-          </PreviewControlButton>
-          <Typography
-            variant="body2"
-            component="span"
-            sx={{
-              fontVariantNumeric: 'tabular-nums',
-              minWidth: '6ch',
-              textAlign: 'center'
-            }}>
-            {formatNumber(2 ** zoom, {
-              style: 'percent',
-              maximumFractionDigits: zoom < -6 ? 1 : 0
-            })}
-          </Typography>
-          <PreviewControlButton
-            label={formatMessage({ id: 'Zoom in' })}
-            testId="topography-zoom-in"
-            onClick={() => mapRef.current?.zoomIn()}>
-            <AddIcon />
-          </PreviewControlButton>
-          <Divider
-            orientation="vertical"
-            variant="middle"
-            flexItem
-            sx={{ borderColor: 'currentColor', opacity: 0.5 }}
-          />
-          <PreviewControlButton
-            label={formatMessage({ id: 'topography.fit' })}
-            testId="topography-fit"
-            onClick={() => fitRef.current?.()}>
-            <FitScreenIcon />
-          </PreviewControlButton>
-        </PreviewControls>
+          {pageControls && <PreviewControls>{pageControls}</PreviewControls>}
+          <PreviewControls>
+            <PreviewControlButton
+              label={formatMessage({ id: 'Zoom out' })}
+              testId="topography-zoom-out"
+              onClick={() => mapRef.current?.zoomOut()}>
+              <RemoveIcon />
+            </PreviewControlButton>
+            <Typography
+              variant="body2"
+              component="span"
+              sx={{
+                fontVariantNumeric: 'tabular-nums',
+                minWidth: '6ch',
+                textAlign: 'center'
+              }}>
+              {formatNumber(2 ** zoom, {
+                style: 'percent',
+                maximumFractionDigits: zoom < -6 ? 1 : 0
+              })}
+            </Typography>
+            <PreviewControlButton
+              label={formatMessage({ id: 'Zoom in' })}
+              testId="topography-zoom-in"
+              onClick={() => mapRef.current?.zoomIn()}>
+              <AddIcon />
+            </PreviewControlButton>
+            <Divider
+              orientation="vertical"
+              variant="middle"
+              flexItem
+              sx={{ borderColor: 'currentColor', opacity: 0.5 }}
+            />
+            <PreviewControlButton
+              label={formatMessage({ id: 'topography.fit' })}
+              testId="topography-fit"
+              onClick={() => fitRef.current?.()}>
+              <FitScreenIcon />
+            </PreviewControlButton>
+          </PreviewControls>
+        </Box>
       </Box>
     </>
   );
@@ -313,6 +386,12 @@ TopographyMap.propTypes = {
   width: PropTypes.number.isRequired,
   height: PropTypes.number.isRequired,
   svgImage: PropTypes.instanceOf(HTMLImageElement),
+  pdfPage: PropTypes.shape({
+    getViewport: PropTypes.func.isRequired,
+    render: PropTypes.func.isRequired
+  }),
+  pageControls: PropTypes.node,
+  onError: PropTypes.func,
   views: PropTypes.instanceOf(Map).isRequired,
   viewKey: PropTypes.string.isRequired
 };

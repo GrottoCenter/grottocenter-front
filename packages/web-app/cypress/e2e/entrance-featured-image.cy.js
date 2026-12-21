@@ -386,7 +386,8 @@ describe('Entrance featured image', () => {
         'src',
         files[1].completePath
       );
-      cy.get('[aria-label="Previous image"]').click();
+      if (width < 600) cy.swipeLightbox('previous');
+      else cy.get('[aria-label="Previous image"]').click();
       cy.get('[data-testid="lightbox-image"]').should(
         'have.attr',
         'src',

@@ -103,6 +103,46 @@ describe('Document image viewer', () => {
     cy.get('@original.all').should('have.length', 2);
   });
 
+  it('keeps the incoming thumbnail visible after a swipe until the original is ready', () => {
+    cy.viewport(390, 844);
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/234422' },
+      { body: document }
+    );
+    const response = {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: imageBody
+    };
+    cy.intercept('https://images.example.org/thumbnails/**', response);
+    cy.intercept(files[0].completePath, response);
+    let releaseOriginal;
+    cy.intercept(
+      files[1].completePath,
+      request =>
+        new Promise(resolve => {
+          releaseOriginal = () => {
+            request.reply(response);
+            resolve();
+          };
+        })
+    );
+    cy.visit('/documents/234422');
+    cy.get('img[alt="plan.png"]', { timeout: 30000 }).click();
+    cy.get('[data-testid="lightbox-image"]').should('be.visible');
+    cy.swipeLightbox('next');
+    cy.wrap(null).should(() => expect(releaseOriginal).to.be.a('function'));
+    cy.get(
+      '[data-testid="lightbox-image-stage"] [data-testid="loading-indicator"]'
+    ).should('be.visible');
+    cy.get('[data-testid="lightbox-loading-preview"]')
+      .should('be.visible')
+      .and('have.attr', 'src', files[1].thumbnails.large);
+    cy.get('[data-testid="lightbox-image"]').should('not.be.visible');
+    cy.then(() => releaseOriginal());
+    cy.get('[data-testid="lightbox-image"]').should('be.visible');
+    cy.get('[data-testid="lightbox-loading-preview"]').should('not.exist');
+  });
+
   it('shows an uncropped SVG without a thumbnail and opens it in the image viewer', () => {
     const drawing = {
       fileName: 'Profile.SVG',

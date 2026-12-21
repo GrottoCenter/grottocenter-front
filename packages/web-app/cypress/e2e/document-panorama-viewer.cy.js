@@ -346,7 +346,8 @@ describe('Document panorama viewer', () => {
       cy.get('[aria-label="Next image"]').click();
       cy.get('[data-testid="panorama-preview"]').should('not.exist');
       cy.get('[data-testid="lightbox-image"]').should('be.visible');
-      cy.get('[aria-label="Previous image"]').click();
+      if (width < 600) cy.swipeLightbox('previous');
+      else cy.get('[aria-label="Previous image"]').click();
       cy.get('[data-testid="panorama-preview"]').should(
         'have.attr',
         'data-status',

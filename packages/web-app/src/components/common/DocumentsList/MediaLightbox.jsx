@@ -1,6 +1,14 @@
 import { useState, useEffect, useCallback, useId } from 'react';
 import PropTypes from 'prop-types';
-import { Box, Chip, Dialog, Tooltip, Typography } from '@mui/material';
+import {
+  Box,
+  Chip,
+  Dialog,
+  Tooltip,
+  Typography,
+  useMediaQuery,
+  useTheme
+} from '@mui/material';
 import { styled } from '@mui/material/styles';
 import Info from '@mui/icons-material/Info';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
@@ -18,6 +26,7 @@ import PanoramaPreview from '@/components/common/PanoramaPreview';
 import { getVideoPoster, isVideoFile, isModelFile } from '@/utils/mediaUtils';
 import AppLink from '@/components/common/AppLink';
 import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 import FlatImagePreview from './FlatImagePreview';
 import { decodeFileName, downloadFile } from './utils/imageUtils';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
@@ -162,6 +171,13 @@ const MediaLightbox = ({
   const captionTitleId = useId();
 
   const { formatMessage } = useIntl();
+  const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
+  const isTouch = useMediaQuery('(pointer: coarse)');
+  const isTouchLayout = isMobile || isTouch;
+  const toggleCaption = useCallback(
+    () => setIsCaptionVisible(visible => !visible),
+    []
+  );
 
   useEffect(() => {
     if (open) setIsCaptionVisible(true);
@@ -176,6 +192,8 @@ const MediaLightbox = ({
     file => isVideoFile(file.fileName) || isModelFile(file.fileName)
   );
   const hasMultipleMedia = media.length > 1;
+  const hasFooterNavigation =
+    isTouchLayout && (isStacked || isPanorama) && hasMultipleMedia;
 
   const navigate = useCallback(
     step => {
@@ -243,6 +261,12 @@ const MediaLightbox = ({
       )
     : null;
 
+  const previousLabel = formatMessage({
+    id: hasNonImages ? 'media.previous' : 'Previous image'
+  });
+  const nextLabel = formatMessage({
+    id: hasNonImages ? 'media.next' : 'Next image'
+  });
   const footer = (
     <>
       <BottomBar
@@ -293,7 +317,7 @@ const MediaLightbox = ({
             {captionDescription}
           </Typography>
         )}
-        {hasMultipleMedia && (
+        {hasMultipleMedia && !hasFooterNavigation && (
           <Typography
             variant="caption"
             sx={{ color: 'rgba(255,255,255,0.75)' }}>
@@ -301,7 +325,40 @@ const MediaLightbox = ({
           </Typography>
         )}
       </BottomBar>
-      {!isCaptionVisible && hasMultipleMedia && (
+      {hasFooterNavigation && (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 1,
+            px: 1,
+            pb: 1,
+            flexShrink: 0,
+            pointerEvents: 'auto',
+            maxWidth: '100%',
+            ...(isPanorama &&
+              isCaptionVisible && {
+                width: '100%',
+                bgcolor: 'rgba(0, 0, 0, 0.85)'
+              })
+          }}>
+          <OverlayButton
+            aria-label={previousLabel}
+            onClick={() => navigate(-1)}>
+            <NavigateBefore />
+          </OverlayButton>
+          <MediaCounter
+            size="small"
+            label={mediaCounterLabel}
+            sx={{ position: 'static', transform: 'none' }}
+          />
+          <OverlayButton aria-label={nextLabel} onClick={() => navigate(1)}>
+            <NavigateNext />
+          </OverlayButton>
+        </Box>
+      )}
+      {!isCaptionVisible && hasMultipleMedia && !hasFooterNavigation && (
         <MediaCounter
           size="small"
           label={mediaCounterLabel}
@@ -355,7 +412,7 @@ const MediaLightbox = ({
               width: '100%',
               flex: '1 1 0',
               minHeight: 0,
-              px: { xs: 7, sm: 10 },
+              px: isTouchLayout ? 1 : 10,
               pt: 9,
               pb: 1,
               display: 'flex',
@@ -387,17 +444,26 @@ const MediaLightbox = ({
 
         {!isStacked && !isPanorama && (
           <FlatImagePreview
-            key={`${currentIndex}:${currentMedia.completePath}`}
+            imageKey={`${currentIndex}:${currentMedia.completePath}`}
             src={currentMedia.completePath}
+            previewSrc={getVideoPoster(currentMedia)}
             alt={decodedFileName}
             isActive={open}
+            onTap={toggleCaption}
+            onSwipe={hasMultipleMedia ? navigate : undefined}
+            previousPreview={getVideoPoster(
+              media[(currentIndex + media.length - 1) % media.length]
+            )}
+            nextPreview={getVideoPoster(
+              media[(currentIndex + 1) % media.length]
+            )}
           />
         )}
 
         <TopBar>
           <Tooltip title={captionToggleLabel}>
             <OverlayButton
-              onClick={() => setIsCaptionVisible(visible => !visible)}
+              onClick={toggleCaption}
               data-testid="lightbox-caption-toggle"
               aria-label={captionToggleLabel}
               aria-expanded={isCaptionVisible}
@@ -413,27 +479,28 @@ const MediaLightbox = ({
           />
         </TopBar>
 
-        {hasMultipleMedia && (
-          <>
+        {hasMultipleMedia && !hasFooterNavigation && (
+          <Box
+            sx={
+              isTouchLayout
+                ? { '& button:not(:focus-visible)': VISUALLY_HIDDEN }
+                : undefined
+            }>
             <NavButton
               className="previous"
               onClick={() => navigate(-1)}
-              aria-label={formatMessage({
-                id: hasNonImages ? 'media.previous' : 'Previous image'
-              })}
+              aria-label={previousLabel}
               size="large">
               <NavigateBefore fontSize="large" />
             </NavButton>
             <NavButton
               className="next"
               onClick={() => navigate(1)}
-              aria-label={formatMessage({
-                id: hasNonImages ? 'media.next' : 'Next image'
-              })}
+              aria-label={nextLabel}
               size="large">
               <NavigateNext fontSize="large" />
             </NavButton>
-          </>
+          </Box>
         )}
 
         {!isPanorama && footer}

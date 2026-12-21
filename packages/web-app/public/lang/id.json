@@ -3167,6 +3167,8 @@
   "topography.fit": "Tampilkan seluruh gambar",
   "topography.minimap": "Klik pratinjau untuk berpindah di dalam gambar",
   "topography.open": "Buka gambar topografi",
+  "topography.sheetCount": "{count, number} lembar",
+  "topography.showAll": "Lihat semua gambar topografi ({count, number})",
   "Total": "Total",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Total area ({area} km²) melebihi batas {limit} km². Kurangi ukuran poligon.",
   "Tour - Back": "Tur - Kembali",

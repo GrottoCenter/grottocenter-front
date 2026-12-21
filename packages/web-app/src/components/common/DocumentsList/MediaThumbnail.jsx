@@ -6,6 +6,7 @@ import { Description, PlayArrow, ThreeSixty } from '@mui/icons-material';
 import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import { useIntl } from 'react-intl';
 import ViewInAr from '@mui/icons-material/ViewInAr';
+import AppLink from '@/components/common/AppLink';
 
 // Preview count at which tiles stop sharing one card and get a tiling of their
 // own. DocumentsList imports it to give those documents the full row, so the
@@ -122,6 +123,8 @@ const DEFAULT_MAX_HEIGHT = 340;
 const MediaThumbnail = ({
   src,
   srcSet,
+  href,
+  fallback,
   sizes = DEFAULT_SIZES,
   maxHeight = DEFAULT_MAX_HEIGHT,
   objectFit = 'cover',
@@ -129,6 +132,7 @@ const MediaThumbnail = ({
   alt,
   onClick,
   action = null,
+  badge = null,
   isSvg = false,
   isModel = false,
   isVideo = false,
@@ -136,7 +140,22 @@ const MediaThumbnail = ({
 }) => {
   const { formatMessage } = useIntl();
   const badgeDescriptionId = useId();
-  const hasBadge = isModel || (isPanorama && !isVideo);
+  let thumbnailBadge = badge;
+  if (isModel) {
+    thumbnailBadge = {
+      icon: <ViewInAr fontSize="small" />,
+      label: '3D',
+      description: formatMessage({ id: 'View in 3D' }),
+      testId: 'model-thumbnail-badge'
+    };
+  } else if (isPanorama && !isVideo) {
+    thumbnailBadge = {
+      icon: <ThreeSixty fontSize="small" />,
+      label: '360°',
+      description: formatMessage({ id: 'panorama.view' }),
+      testId: 'panorama-thumbnail-badge'
+    };
+  }
   const FallbackIcon = isModel ? ViewInAr : Description;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -164,30 +183,65 @@ const MediaThumbnail = ({
     setError(true);
   };
 
+  const handleLinkClick = event => {
+    // Keep modified clicks and the context menu available for the source file.
+    if (
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    onClick();
+  };
+
   return (
     <ThumbnailCard
       $maxHeight={maxHeight}
       $aspectRatio={useNaturalRatio ? (aspectRatio ?? 4 / 3) : undefined}>
       <CardActionArea
-        component="button"
-        onClick={onClick}
-        aria-describedby={hasBadge ? badgeDescriptionId : undefined}
+        component={href ? AppLink : 'button'}
+        href={href}
+        target={href ? '_blank' : undefined}
+        title={href ? alt : undefined}
+        aria-haspopup={href ? 'dialog' : undefined}
+        onClick={href ? handleLinkClick : onClick}
+        aria-describedby={thumbnailBadge ? badgeDescriptionId : undefined}
         aria-label={
           isVideo
             ? formatMessage({ id: 'media.openVideo' }, { name: alt })
             : alt
         }
-        sx={{ height: '100%' }}>
+        sx={{
+          height: '100%',
+          '&:focus-visible': {
+            outline: '3px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: -3,
+            '&::after': {
+              content: '""',
+              position: 'absolute',
+              inset: 3,
+              border: '2px solid',
+              borderColor: 'common.white',
+              pointerEvents: 'none'
+            }
+          }
+        }}>
         {error || !src ? (
-          <Fallback>
-            {isVideo ? (
-              <VideoPlayControl>
-                <PlayArrow sx={{ fontSize: 40 }} />
-              </VideoPlayControl>
-            ) : (
-              <FallbackIcon color="action" fontSize="large" />
-            )}
-          </Fallback>
+          (fallback ?? (
+            <Fallback>
+              {isVideo ? (
+                <VideoPlayControl>
+                  <PlayArrow sx={{ fontSize: 40 }} />
+                </VideoPlayControl>
+              ) : (
+                <FallbackIcon color="action" fontSize="large" />
+              )}
+            </Fallback>
+          ))
         ) : (
           <>
             {loading && (
@@ -234,16 +288,14 @@ const MediaThumbnail = ({
             />
           </>
         )}
-        {hasBadge && (
+        {thumbnailBadge && (
           <>
             <Box component="span" id={badgeDescriptionId} hidden>
-              {formatMessage({ id: isModel ? 'View in 3D' : 'panorama.view' })}
+              {thumbnailBadge.description ?? thumbnailBadge.label}
             </Box>
             <Box
               component="span"
-              data-testid={
-                isModel ? 'model-thumbnail-badge' : 'panorama-thumbnail-badge'
-              }
+              data-testid={thumbnailBadge.testId}
               aria-hidden="true"
               sx={{
                 position: 'absolute',
@@ -258,15 +310,13 @@ const MediaThumbnail = ({
                 borderRadius: 1,
                 bgcolor: 'rgba(0, 0, 0, 0.75)',
                 color: 'common.white',
-                pointerEvents: 'none'
+                pointerEvents: 'none',
+                maxWidth: 'calc(100% - 1rem)',
+                ...(badge && { '@media print': { display: 'none' } })
               }}>
-              {isModel ? (
-                <ViewInAr fontSize="small" />
-              ) : (
-                <ThreeSixty fontSize="small" />
-              )}
+              {thumbnailBadge.icon}
               <Typography component="span" variant="caption">
-                {isModel ? '3D' : '360°'}
+                {thumbnailBadge.label}
               </Typography>
             </Box>
           </>
@@ -294,6 +344,8 @@ const MediaThumbnail = ({
 MediaThumbnail.propTypes = {
   src: PropTypes.string,
   srcSet: PropTypes.string,
+  href: PropTypes.string,
+  fallback: PropTypes.node,
   sizes: PropTypes.string,
   maxHeight: PropTypes.number,
   useNaturalRatio: PropTypes.bool,
@@ -301,6 +353,12 @@ MediaThumbnail.propTypes = {
   alt: PropTypes.string.isRequired,
   onClick: PropTypes.func.isRequired,
   action: PropTypes.node,
+  badge: PropTypes.shape({
+    icon: PropTypes.node.isRequired,
+    label: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    testId: PropTypes.string
+  }),
   isSvg: PropTypes.bool,
   isModel: PropTypes.bool,
   isVideo: PropTypes.bool,

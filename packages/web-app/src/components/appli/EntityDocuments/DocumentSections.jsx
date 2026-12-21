@@ -9,7 +9,9 @@ import {
   MenuItem,
   Stack,
   Tooltip,
-  Typography
+  Typography,
+  useMediaQuery,
+  useTheme
 } from '@mui/material';
 import OpenInNew from '@mui/icons-material/OpenInNew';
 import ExpandMore from '@mui/icons-material/ExpandMore';
@@ -22,6 +24,7 @@ import CopyToClipboardIconButton from '@/components/common/CopyToClipboardIconBu
 import { CountBadge } from '@/components/common/Layouts/Fixed/ScrollableContent';
 import DocumentSortSelect from '@/components/common/DocumentSortSelect';
 import Files from '@/components/common/DocumentsList/Files';
+import { useExpandableList } from '@/components/common/DocumentsList/useExpandableList';
 import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
 import TopographyFiles from '@/components/common/Maps/TopographyFiles';
 import {
@@ -44,7 +47,12 @@ import {
 } from '@/utils/mediaUtils';
 import { getEntityDocumentSections } from '@/utils/entityGallery';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
-import { getDocumentWebUrl } from '@/utils/topography';
+import {
+  getDocumentWebUrl,
+  getTopographyPreview,
+  isTopographyPdf,
+  isTopographySheet
+} from '@/utils/topography';
 import linkifyOptions from '@/helpers/linkifyOptions';
 import DocumentTitle from './DocumentTitle';
 import Publication from './Publication';
@@ -147,16 +155,40 @@ DocumentHeader.propTypes = {
   metadata: PropTypes.string
 };
 
-const Section = ({ title, items, limit, renderItems, control, sectionRef }) => {
+const Section = ({
+  title,
+  items,
+  limit,
+  renderItems,
+  getListSx,
+  listTestId,
+  control,
+  sectionRef,
+  showAllLabel
+}) => {
   const { formatMessage, formatNumber } = useIntl();
-  const [expanded, setExpanded] = useState(false);
+  const { expanded, listId, listRef, handleToggle } = useExpandableList(limit);
   if (!items.length) return null;
   const hasMore = items.length > limit;
+  const visible = expanded || !hasMore ? items : items.slice(0, limit);
+  const label = expanded
+    ? formatMessage({ id: 'Show less' })
+    : (showAllLabel ??
+      `${formatMessage({ id: 'Show more' })} (+${formatNumber(items.length - limit)})`);
   return (
     <Box
       component="section"
       ref={sectionRef}
-      sx={{ minWidth: 0, containerType: 'inline-size' }}>
+      sx={{
+        minWidth: 0,
+        containerType: 'inline-size',
+        '& :is(a, button)': { scrollMarginBlock: theme => theme.spacing(9) },
+        '& h4 a:focus-visible, & > button:focus-visible': {
+          outline: '2px solid',
+          outlineColor: 'primary.main',
+          outlineOffset: 2
+        }
+      }}>
       <Stack
         direction="row"
         sx={{
@@ -179,16 +211,31 @@ const Section = ({ title, items, limit, renderItems, control, sectionRef }) => {
         </Typography>
         {control}
       </Stack>
-      {renderItems(expanded || !hasMore ? items : items.slice(0, limit))}
-      {!expanded && hasMore && (
+      <Box
+        ref={listRef}
+        id={listId}
+        data-testid={listTestId}
+        sx={getListSx?.(visible.length)}>
+        {renderItems(visible)}
+      </Box>
+      {hasMore && (
         <>
           <Button
             variant="outlined"
             fullWidth
-            endIcon={<ExpandMore />}
+            aria-label={
+              showAllLabel && !expanded ? label : `${label} — ${title}`
+            }
+            aria-expanded={expanded}
+            aria-controls={listId}
+            endIcon={
+              <ExpandMore
+                sx={{ transform: expanded ? 'rotate(180deg)' : undefined }}
+              />
+            }
             sx={{
               display: 'flex',
-              maxWidth: '18rem',
+              maxWidth: { sm: '18rem' },
               mx: 'auto',
               mt: 1.5,
               minHeight: 44,
@@ -198,13 +245,16 @@ const Section = ({ title, items, limit, renderItems, control, sectionRef }) => {
               '&:hover': { bgcolor: 'action.selected' },
               '@media print': { display: 'none' }
             }}
-            onClick={() => setExpanded(true)}>
-            {formatMessage({ id: 'Show more' })} (+
-            {formatNumber(items.length - limit)})
+            onClick={handleToggle}>
+            {label}
           </Button>
-          <Box sx={{ display: 'none', '@media print': { display: 'block' } }}>
-            {renderItems(items.slice(limit))}
-          </Box>
+          {!expanded && (
+            <Box sx={{ display: 'none', '@media print': { display: 'block' } }}>
+              <Box sx={getListSx?.(items.length - limit)}>
+                {renderItems(items.slice(limit))}
+              </Box>
+            </Box>
+          )}
         </>
       )}
     </Box>
@@ -217,7 +267,10 @@ Section.propTypes = {
   ).isRequired,
   limit: PropTypes.number.isRequired,
   sectionRef: PropTypes.func,
+  showAllLabel: PropTypes.string,
   renderItems: PropTypes.func.isRequired,
+  getListSx: PropTypes.func,
+  listTestId: PropTypes.string,
   control: PropTypes.node
 };
 
@@ -326,6 +379,9 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
   );
   const [topographyRef, topographyWidth] = useMeasuredWidth();
   const wideTopographies = topographyWidth >= 720;
+  const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
+  const hasPairedTopographies = wideTopographies && topographies.length > 1;
+  const previewLimit = topographies.length === 1 && !isMobile ? 2 : 1;
   const publications = sortDocuments(
     referencesToSort.map(document => ({
       ...document,
@@ -356,51 +412,47 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       items={topographies}
       sectionRef={topographyRef}
       limit={wideTopographies ? 4 : 2}
-      renderItems={items => (
-        <Box
-          sx={{
-            display: 'grid',
-            mt: 1,
-            gap: 2,
-            gridTemplateColumns:
-              wideTopographies && items.length > 1
-                ? 'repeat(2, minmax(0, 1fr))'
-                : 'minmax(0, 1fr)'
-          }}>
-          {items.map(document => {
-            const { files } = document;
-            const pdfUrl = findDocumentPdfUrl(document);
-            const displayFiles =
-              pdfUrl && !files.some(file => file.completePath === pdfUrl)
-                ? [
-                    ...files,
-                    {
-                      fileName: new URL(pdfUrl).pathname.split('/').pop(),
-                      completePath: pdfUrl
-                    }
-                  ]
-                : files;
-            return (
-              <Stack
-                key={document.id}
-                spacing={1}
-                sx={{
-                  minWidth: 0,
-                  gridColumn: displayFiles.length > 1 ? '1 / -1' : 'auto'
-                }}>
-                <Box>
-                  <DocumentHeader document={document} onUnlink={onUnlink} />
-                  {document.description?.trim() &&
-                    normalizeText(document.description) !==
-                      normalizeText(document.title) && (
-                      <SummaryPreview
-                        description={document.description.trim()}
-                      />
-                    )}
-                </Box>
-                {displayFiles.length > 0 && (
+      showAllLabel={formatMessage(
+        { id: 'topography.showAll' },
+        { count: topographies.length }
+      )}
+      getListSx={() => ({
+        display: 'grid',
+        mt: 1,
+        gap: 2,
+        gridTemplateColumns: hasPairedTopographies
+          ? 'repeat(2, minmax(0, 1fr))'
+          : 'minmax(0, 1fr)'
+      })}
+      renderItems={items =>
+        items.map(document => {
+          const { files } = document;
+          const pdfUrl = findDocumentPdfUrl(document);
+          return (
+            <Box
+              key={document.id}
+              sx={{
+                minWidth: 0,
+                display: 'grid',
+                gridRow: 'span 2',
+                gridTemplateRows: 'subgrid',
+                rowGap: 1,
+                alignItems: 'start'
+              }}>
+              <Box>
+                <DocumentHeader document={document} onUnlink={onUnlink} />
+                {document.description?.trim() &&
+                  normalizeText(document.description) !==
+                    normalizeText(document.title) && (
+                    <SummaryPreview description={document.description.trim()} />
+                  )}
+              </Box>
+              <Stack spacing={1} sx={{ minWidth: 0 }}>
+                {files.length > 0 && (
                   <TopographyFiles
-                    files={displayFiles}
+                    files={files}
+                    previewLimit={previewLimit}
+                    maxHeight={hasPairedTopographies ? 240 : 300}
                     onExplore={file => onExplore(topographies, file)}
                   />
                 )}
@@ -410,10 +462,10 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                   </AppLink>
                 )}
               </Stack>
-            );
-          })}
-        </Box>
-      )}
+            </Box>
+          );
+        })
+      }
     />
   );
 
@@ -422,68 +474,81 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       title={formatMessage({ id: 'documents.gallery' })}
       items={gallery}
       limit={GALLERY_LIMIT}
-      renderItems={items => (
-        <Box
-          data-testid="document-gallery"
-          sx={{
-            mt: 1,
-            display: items.length === 2 ? 'flex' : 'grid',
-            gap: 1,
-            gridTemplateColumns: galleryColumns(items.length, 2),
-            '@container (min-width: 27rem)': {
-              gridTemplateColumns: galleryColumns(items.length, 3)
-            },
-            '@container (min-width: 40rem)': {
-              gridTemplateColumns: galleryColumns(items.length, 4)
-            },
-            '@container (min-width: 54rem)': {
-              gridTemplateColumns: galleryColumns(items.length, 5)
-            },
-            '@container (min-width: 68rem)': {
-              gridTemplateColumns: galleryColumns(items.length, 6)
-            },
-            '@container (min-width: 90rem)': {
-              gridTemplateColumns: galleryColumns(items.length, 8)
+      listTestId="document-gallery"
+      getListSx={count => ({
+        ...(count === 1 && { maxWidth: '28rem' }),
+        mt: 1,
+        display: count === 2 ? 'flex' : 'grid',
+        gap: 1,
+        gridTemplateColumns: galleryColumns(count, 2),
+        ...(count !== 3 && {
+          '@container (min-width: 27rem)': {
+            gridTemplateColumns: galleryColumns(count, 3)
+          }
+        }),
+        '@container (min-width: 40rem)': {
+          gridTemplateColumns: galleryColumns(count, 4)
+        },
+        '@container (min-width: 54rem)': {
+          gridTemplateColumns: galleryColumns(count, 5)
+        },
+        '@container (min-width: 68rem)': {
+          gridTemplateColumns: galleryColumns(count, 6)
+        },
+        '@container (min-width: 90rem)': {
+          gridTemplateColumns: galleryColumns(count, 8)
+        },
+        // A narrow three-photo gallery reads left to right without an empty cell.
+        ...(count === 3 && {
+          '@container (width < 40rem)': {
+            gridTemplateColumns: 'minmax(0, 1fr) minmax(0, min(50%, 13.75rem))',
+            '& > :first-child': {
+              gridRow: 'span 2',
+              aspectRatio: 'auto',
+              contain: 'size',
+              height: '100%'
             }
-          }}>
-          {items.map((file, index) => {
-            const { src, srcSet } = getMediaThumbnailSources(file);
-            const isModel = isModelFile(file.fileName);
-            const modelDocument = isModel && documentsById.get(file.documentId);
-            return (
-              <MediaThumbnail
-                key={JSON.stringify([
-                  file.documentId,
-                  file.id,
-                  file.completePath
-                ])}
-                src={src}
-                srcSet={srcSet}
-                useNaturalRatio={items.length === 2}
-                maxHeight={items.length > 6 ? 220 : 340}
-                alt={
-                  decodeFileName(file.fileName) ||
-                  file.documentTitle ||
-                  formatMessage({ id: 'Image' })
-                }
-                isPanorama={file.isPanorama === true}
-                isSvg={isSvgFile(file.fileName)}
-                isVideo={isVideoFile(file.fileName)}
-                isModel={isModel}
-                action={
-                  onUnlink && modelDocument && !modelDocument.isLinkedToCave ? (
-                    <DocumentUnlink
-                      document={modelDocument}
-                      onUnlink={onUnlink}
-                    />
-                  ) : null
-                }
-                onClick={() => onMediaClick(gallery, index)}
-              />
-            );
-          })}
-        </Box>
-      )}
+          }
+        })
+      })}
+      renderItems={items =>
+        items.map((file, index) => {
+          const { src, srcSet } = getMediaThumbnailSources(file);
+          const isModel = isModelFile(file.fileName);
+          const modelDocument = isModel && documentsById.get(file.documentId);
+          return (
+            <MediaThumbnail
+              key={JSON.stringify([
+                file.documentId,
+                file.id,
+                file.completePath
+              ])}
+              src={src}
+              srcSet={srcSet}
+              useNaturalRatio={items.length === 2}
+              maxHeight={items.length > 6 ? 220 : 340}
+              alt={
+                decodeFileName(file.fileName) ||
+                file.documentTitle ||
+                formatMessage({ id: 'Image' })
+              }
+              isPanorama={file.isPanorama === true}
+              isSvg={isSvgFile(file.fileName)}
+              isVideo={isVideoFile(file.fileName)}
+              isModel={isModel}
+              action={
+                onUnlink && modelDocument && !modelDocument.isLinkedToCave ? (
+                  <DocumentUnlink
+                    document={modelDocument}
+                    onUnlink={onUnlink}
+                  />
+                ) : null
+              }
+              onClick={() => onMediaClick(gallery, index)}
+            />
+          );
+        })
+      }
     />
   );
 
@@ -537,34 +602,54 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     />
   );
 
-  const hasVisuals = topographies.length > 0 || gallery.length > 0;
-  const hasBoth = topographies.length > 0 && gallery.length > 0;
-  const isGalleryBesideBibliography =
-    !topographies.length &&
+  // PDF placeholders occupy the same space as illustrated sheets.
+  const illustratedRows = [
+    topographies.slice(0, 2),
+    topographies.slice(2, 4)
+  ].filter(row =>
+    row.some(({ files }) =>
+      files
+        .filter(isTopographySheet)
+        .slice(0, previewLimit)
+        .some(file => isTopographyPdf(file) || getTopographyPreview(file).src)
+    )
+  ).length;
+  const isGalleryBesideDrawings =
     gallery.length > 0 &&
-    gallery.length <= 2 &&
-    publications.length > 0;
+    ((illustratedRows === 1 && gallery.length <= 6) ||
+      (illustratedRows === 2 && gallery.length >= 5));
+  const isGalleryBesideBibliography =
+    !isGalleryBesideDrawings &&
+    gallery.length > 0 &&
+    publications.length > 0 &&
+    (gallery.length <= 2 || (gallery.length <= 4 && publications.length >= 2));
+  // Two drawings need 720px together. Reserve a third of the row for photos.
+  const needsWidePair = isGalleryBesideDrawings && topographies.length > 1;
   return (
     <Stack spacing={2} sx={{ containerType: 'inline-size' }}>
-      {hasVisuals && (
+      {!isGalleryBesideDrawings && topographySection}
+      {gallery.length > 0 && (
         <Box
           sx={{
             display: 'grid',
             gap: 2,
             alignItems: 'start',
             gridTemplateColumns: 'minmax(0, 1fr)',
-            '@container (min-width: 720px)': {
-              ...(hasBoth && {
-                gridTemplateColumns: 'minmax(0, 3fr) minmax(0, 2fr)'
-              }),
-              ...(isGalleryBesideBibliography && {
-                gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
-                // Align the gallery with the bibliography toolbar.
-                '--document-heading-height': '44px'
-              })
+            [`@container (min-width: ${needsWidePair ? 1096 : 720}px)`]: {
+              '&:not(:has(> section > button[aria-expanded="true"]))': {
+                ...(isGalleryBesideDrawings && {
+                  gridTemplateColumns: needsWidePair
+                    ? 'minmax(0, 2fr) minmax(0, 1fr)'
+                    : 'minmax(0, 3fr) minmax(0, 2fr)'
+                }),
+                ...(isGalleryBesideBibliography && {
+                  gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
+                  '--document-heading-height': '44px'
+                })
+              }
             }
           }}>
-          {topographySection}
+          {isGalleryBesideDrawings && topographySection}
           {gallerySection}
           {isGalleryBesideBibliography && bibliography}
         </Box>

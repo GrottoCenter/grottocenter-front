@@ -5,7 +5,7 @@ import {
   isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 import { DOCUMENT_SORT_ORDERS, sortDocuments } from './documentSort';
-import { isPdfUrl } from './pdfUrl';
+import { findDocumentPdfUrl, isPdfUrl } from './pdfUrl';
 
 export const getDocumentFiles = document =>
   (document?.files ?? []).filter(
@@ -35,6 +35,16 @@ export const getTopographyPreview = file =>
 export const isTopographyPdf = file =>
   getFileExtension(file.fileName) === '.pdf' || isPdfUrl(file.completePath);
 
+export const isTopographySheet = file =>
+  isTopographyImage(file) || isTopographyPdf(file);
+
+// Keep the same file objects for the rows and the viewer's sheet selector.
+export const withLinkedPdf = (files, url) => {
+  if (!url || files.some(file => file.completePath === url)) return files;
+  const fileName = new URL(url).pathname.split('/').pop();
+  return [...files, { fileName, completePath: url }];
+};
+
 export const getDrawingBounds = (width, height) => [
   [-height, 0],
   [0, width]
@@ -44,5 +54,11 @@ export const getDrawingBounds = (width, height) => [
 // Document details supply their own files, including those pending moderation.
 export const prepareEntityTopographies = (documents, locale) =>
   sortDocuments(documents, DOCUMENT_SORT_ORDERS.PUBLICATION_DESC, locale).map(
-    document => ({ ...document, files: getDocumentFiles(document) })
+    document => ({
+      ...document,
+      files: withLinkedPdf(
+        getDocumentFiles(document),
+        findDocumentPdfUrl(document)
+      )
+    })
   );

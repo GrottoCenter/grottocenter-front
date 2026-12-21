@@ -125,6 +125,10 @@ describe('Topographies on the entrance documents tab', () => {
             id: index + 1,
             type: 'Topographic Drawing',
             title: `Survey ${index + 1}`,
+            description:
+              index === 0
+                ? 'Plan and profile of the lower passage.'
+                : undefined,
             files: [
               {
                 id: index + 10,
@@ -154,8 +158,13 @@ describe('Topographies on the entrance documents tab', () => {
           buttons[1].getBoundingClientRect().top
         )
       );
-    cy.contains('#documents button', 'Show more (+1)').scrollIntoView();
-    cy.contains('#documents button', 'Show more (+1)').should('be.visible');
+    cy.contains(
+      '#documents button',
+      'View all 5 topographies'
+    ).scrollIntoView();
+    cy.contains('#documents button', 'View all 5 topographies').should(
+      'be.visible'
+    );
     cy.get('#documents button[aria-label="Sheet 2.jpg"]').click();
     const drawing = '[data-testid="topography-map"] .leaflet-image-layer';
     cy.get(viewer).find('[role="combobox"]').should('not.exist');
@@ -200,12 +209,167 @@ describe('Topographies on the entrance documents tab', () => {
       });
     cy.get('[data-topography-viewer] button[aria-label="Close"]').click();
     cy.viewport(390, 700);
-    cy.contains('#documents button', 'Show more (+3)').click();
+    cy.contains('#documents button', 'View all 5 topographies').focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.focused().should('have.text', 'Survey 3');
+    cy.press(Cypress.Keyboard.Keys.TAB);
+    cy.focused().should('have.attr', 'aria-label', 'Sheet 3.jpg');
     cy.get('#documents button[aria-label^="Sheet"]:visible').should(
       'have.length',
       5
     );
-    cy.contains('#documents button', 'Show more').should('not.exist');
+    cy.contains('#documents button', 'Show less').focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.focused().should('have.attr', 'aria-expanded', 'false');
+    cy.get('#documents button[aria-label^="Sheet"]:visible').should(
+      'have.length',
+      2
+    );
+  });
+
+  it('limits a single survey to two sheets on desktop and one on mobile', () => {
+    const sheets = '#documents button[aria-label^="Plan"]:visible';
+    const badge = '[data-testid="topography-thumbnail-badge"]';
+    cy.intercept('GET', '**/api/v1/entrances/42', {
+      body: {
+        id: 42,
+        name: 'Test entrance',
+        documents: [
+          {
+            id: 91,
+            title: 'Survey',
+            type: 'Topographic Drawing',
+            files: [
+              ...[1, 2, 3].map(id => ({
+                id,
+                fileName: `Plan ${id}.jpg`,
+                completePath: `/images/caves/topo.jpg?sheet=${id}`,
+                thumbnails: { medium: '/images/caves/topo.jpg' }
+              })),
+              { id: 4, fileName: 'notes.pdf', completePath: '/notes.pdf' }
+            ]
+          }
+        ],
+        massifs: [],
+        locations: [],
+        descriptions: [],
+        riggings: [],
+        histories: [],
+        comments: []
+      }
+    });
+    cy.viewport(1366, 768);
+    cy.visit('/entrances/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get(sheets).should('have.length', 2);
+    cy.get(sheets).first().find(badge).should('not.exist');
+    cy.get(sheets).last().find(badge).should('have.text', '4 sheets');
+    cy.get(sheets).last().click();
+    cy.get(selector).should('have.text', '2/4 · Survey');
+    cy.get(`${viewer} button[aria-label="Close"]`).click();
+    cy.viewport(390, 844);
+    cy.get(sheets)
+      .should('have.length', 1)
+      .find(badge)
+      .should('have.text', '4 sheets');
+    cy.get('#documents a[href="/notes.pdf"]').should('not.be.visible');
+  });
+
+  it('loads survey PDFs on demand and keeps a separate view per page', () => {
+    cy.viewport(320, 720);
+    cy.intercept('GET', '**/api/v1/entrances/42', {
+      body: {
+        id: 42,
+        name: 'Test entrance',
+        documents: [
+          {
+            id: 91,
+            type: 'Topographic Drawing',
+            title: 'Survey',
+            files: [
+              { id: 1, fileName: 'survey.pdf', completePath: '/survey.pdf' },
+              {
+                id: 2,
+                fileName: 'plan.jpg',
+                completePath: '/images/caves/topo.jpg'
+              }
+            ],
+            identifierType: 'url',
+            identifier: 'https://example.org/missing.pdf'
+          }
+        ],
+        massifs: [],
+        locations: [],
+        descriptions: [],
+        riggings: [],
+        histories: [],
+        comments: []
+      }
+    });
+    cy.intercept('/survey.pdf', {
+      fixture: 'article-pages.pdf,null',
+      headers: { 'content-type': 'application/pdf' }
+    }).as('survey');
+    cy.intercept('https://example.org/missing.pdf', {
+      statusCode: 404,
+      body: ''
+    });
+    cy.visit('/entrances/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    const page = number =>
+      `[data-testid="topography-map"][aria-busy="false"] canvas[aria-label="survey.pdf · Page ${number} of 3"]`;
+    const next = `${viewer} button[aria-label="Next page"]`;
+    const previous = `${viewer} button[aria-label="Previous page"]`;
+    const zoom = '[data-testid="topography-zoom-in"]';
+    const minimap = '[data-testid="topography-minimap"]';
+    cy.contains('#documents a', 'survey.pdf')
+      .should('be.visible')
+      .and('have.attr', 'aria-haspopup', 'dialog');
+    cy.get('#documents button[aria-label^="Download"]').should('not.exist');
+    cy.get('#documents [data-testid="topography-thumbnail-badge"]').should(
+      'have.text',
+      '3 sheets'
+    );
+    cy.get('@survey.all').should('have.length', 0);
+    cy.contains('#documents a', 'survey.pdf').focus();
+    cy.press(Cypress.Keyboard.Keys.ENTER);
+    cy.wait('@survey');
+    cy.get(page(1), { timeout: 30000 }).should('be.visible');
+    cy.get(previous).should('be.disabled');
+    cy.get(selector).should('have.text', '1/3 · Survey');
+    cy.get(next).click();
+    cy.get(page(2)).should('be.visible');
+    cy.get(zoom).click();
+    cy.get(minimap).should('be.visible');
+    cy.get('[data-testid="topography-map"] canvas[aria-hidden="true"]').should(
+      'be.visible'
+    );
+    cy.get(next).click();
+    cy.get(page(3)).should('be.visible');
+    cy.get(next).should('be.disabled');
+    cy.get(minimap).should('not.exist');
+    cy.get(previous).click();
+    cy.get(page(2)).should('be.visible');
+    cy.get(minimap).should('be.visible');
+    cy.get(selector).click();
+    cy.contains(option, 'plan.jpg').click();
+    cy.get(next).should('not.exist');
+    cy.get(selector).click();
+    cy.contains(option, 'survey.pdf').click();
+    cy.get(page(2)).should('be.visible');
+    cy.get(minimap).should('be.visible');
+    cy.get(selector).click();
+    cy.contains(option, 'missing.pdf').click();
+    cy.contains(viewer, 'PDF preview unavailable.').should('be.visible');
+    cy.contains(`${viewer} a`, 'Open PDF').should(
+      'have.attr',
+      'href',
+      'https://example.org/missing.pdf'
+    );
+    cy.get(`${viewer} button[aria-label="Close"]`).click();
+    cy.contains('#documents a', 'survey.pdf').should('have.focus');
   });
 
   it('switches across documents by filename, including hidden sheets on mobile', () => {
@@ -267,6 +431,13 @@ describe('Topographies on the entrance documents tab', () => {
     });
     cy.contains('#documents', 'Lower level').should('be.visible');
     cy.contains('#documents a', 'earlier.pdf').should('be.visible');
+    cy.get('#documents button[aria-label="Survey - gours.jpg"]').should(
+      'not.be.visible'
+    );
+    cy.get('#documents [data-testid="topography-thumbnail-badge"]').should(
+      'have.text',
+      '2 sheets'
+    );
     cy.get('#documents button[aria-label="Survey - topo.jpg"]').click();
     const checkToolbar = () => {
       cy.get('[data-testid="topography-toolbar"]').should(([toolbar]) => {
@@ -287,8 +458,8 @@ describe('Topographies on the entrance documents tab', () => {
     };
     cy.get(viewer).should('not.contain.text', 'Lower level');
     checkToolbar();
-    cy.get(selector).should('have.text', '1/3 · Survey').click();
-    cy.get(option).should('have.length', 3);
+    cy.get(selector).should('have.text', '1/4 · Survey').click();
+    cy.get(option).should('have.length', 4);
     cy.contains(option, 'Survey - topo.jpg').should(
       'have.attr',
       'aria-checked',
@@ -303,9 +474,9 @@ describe('Topographies on the entrance documents tab', () => {
     cy.get(
       '[data-testid="topography-map"] img[alt="Survey - gours.jpg"]'
     ).should('be.visible');
-    cy.get(selector).should('have.text', '2/3 · Survey').click();
+    cy.get(selector).should('have.text', '2/4 · Survey').click();
     cy.contains(option, 'Original survey.png').click();
-    cy.get(selector).should('have.text', '3/3 · Historical survey');
+    cy.get(selector).should('have.text', '4/4 · Historical survey');
     checkToolbar();
     cy.viewport(844, 390);
     checkToolbar();

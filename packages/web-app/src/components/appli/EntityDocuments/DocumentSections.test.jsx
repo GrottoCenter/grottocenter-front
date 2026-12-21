@@ -30,6 +30,96 @@ const renderDocuments = (documents, onUnlink) =>
     { messages }
   );
 
+const drawing = {
+  id: 11,
+  title: 'Cave survey',
+  type: 'Topographic Drawing',
+  files: [
+    { fileName: 'plan.svg', completePath: '/plan.svg' },
+    { fileName: 'section.svg', completePath: '/section.svg' }
+  ]
+};
+
+it('shows a single plan and section together without a badge', () => {
+  renderDocuments([drawing]);
+  expect(screen.getByRole('button', { name: 'plan.svg' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'section.svg' })).toBeVisible();
+  expect(screen.queryByTestId('topography-thumbnail-badge')).toBeNull();
+});
+
+it.each([
+  ['Report', 'Bibliography'],
+  ['Dataset', 'Other documents']
+])(
+  'keeps focus in the %s list when showing and hiding more entries',
+  (type, title) => {
+    const documents = Array.from({ length: 12 }, (_, i) => ({
+      id: 20 + i,
+      title: `Survey ${i + 1}`,
+      type,
+      datePublication: String(2024 - i),
+      files: []
+    }));
+    renderDocuments(documents);
+    const toggle = screen.getByRole('button', {
+      name: `Show more (+2) — ${title}`
+    });
+    const list = document.getElementById(toggle.getAttribute('aria-controls'));
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(list).getAllByRole('link')).toHaveLength(10);
+    fireEvent.click(toggle);
+    expect(within(list).getAllByRole('link')[10]).toHaveFocus();
+    expect(toggle).toHaveAccessibleName(`Show less — ${title}`);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveFocus();
+    expect(within(list).getAllByRole('link')).toHaveLength(10);
+  }
+);
+
+it('counts only viewable sheets per survey and keeps attachments available', () => {
+  renderDocuments([
+    {
+      ...drawing,
+      files: [
+        { fileName: 'notes.pdf', completePath: '/notes.pdf' },
+        { fileName: 'survey.tro', completePath: '/survey.tro' },
+        ...drawing.files,
+        {
+          fileName: 'draft.svg',
+          completePath: '/draft.svg',
+          isValidated: false
+        }
+      ]
+    },
+    {
+      ...drawing,
+      id: 12,
+      title: 'Older survey',
+      files: [{ fileName: 'old.svg', completePath: '/old.svg' }]
+    }
+  ]);
+  const pdf = screen.getByRole('link', { name: 'notes.pdf' });
+  expect(pdf).toHaveAccessibleDescription('3 sheets');
+  expect(within(pdf).getByTestId('PictureAsPdfIcon')).toBeVisible();
+  expect(within(pdf).queryByRole('img')).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /Download.*notes.pdf/ })
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'plan.svg' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'section.svg' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'old.svg' })).not.toHaveAttribute(
+    'aria-describedby'
+  );
+  expect(screen.getByTestId('topography-thumbnail-badge')).toHaveTextContent(
+    '3 sheets'
+  );
+  expect(screen.getByRole('link', { name: 'survey.tro' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: /Download.*survey.tro/ })
+  ).toBeVisible();
+});
+
 it('lets moderators unlink a mixed model document from the gallery alone', async () => {
   const onUnlink = vi.fn();
   renderDocuments([scan], onUnlink);

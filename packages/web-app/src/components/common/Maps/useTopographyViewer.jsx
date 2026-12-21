@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { isTopographyImage } from '@/utils/topography';
+import { isTopographySheet } from '@/utils/topography';
 import TopographyViewer from './TopographyViewer';
 
 export const useTopographyViewer = () => {
@@ -9,7 +9,7 @@ export const useTopographyViewer = () => {
   const openTopography = (documents, selectedFile) => {
     const sheets = documents.flatMap(document =>
       document.files
-        .filter(isTopographyImage)
+        .filter(isTopographySheet)
         .map(file => ({ file, documentId: document.id, title: document.title }))
     );
     const initialIndex = sheets.findIndex(sheet => sheet.file === selectedFile);

@@ -8,7 +8,11 @@ import Linkify from 'linkify-react';
 
 import TopographyFiles from '@/components/common/Maps/TopographyFiles';
 import { useTopographyViewer } from '@/components/common/Maps/useTopographyViewer';
-import { isTopographyImage } from '@/utils/topography';
+import {
+  isTopographyImage,
+  isTopographySheet,
+  withLinkedPdf
+} from '@/utils/topography';
 import PdfPreview from '@/components/common/PdfPreview';
 import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
@@ -217,7 +221,9 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
   const fileList = useMemo(() => files ?? [], [files]);
 
   const isTopography = topographyTitle != null;
-  const topographies = isTopography ? fileList.filter(isTopographyImage) : [];
+  const topographies = isTopography
+    ? withLinkedPdf(fileList.filter(isTopographySheet), externalPdfUrl)
+    : [];
   const images = useMemo(
     () =>
       fileList.filter(
@@ -228,8 +234,11 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
     [fileList, isTopography]
   );
   const pdfs = useMemo(
-    () => fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
-    [fileList]
+    () =>
+      isTopography
+        ? []
+        : fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
+    [fileList, isTopography]
   );
   const videos = useMemo(
     () => fileList.filter(f => isVideoFile(f.fileName)),
@@ -246,9 +255,10 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
           !isPreviewableImageFile(f.fileName) &&
           !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
+          !(isTopography && isTopographySheet(f)) &&
           !['.pdf', '.glb'].includes(getFileExtension(f.fileName))
       ),
-    [fileList]
+    [fileList, isTopography]
   );
 
   const models = useMemo(
@@ -256,7 +266,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
     [fileList]
   );
 
-  if (fileList.length === 0) {
+  if (fileList.length === 0 && topographies.length === 0) {
     if (externalPdfUrl) {
       return <PdfPreview src={externalPdfUrl} isExternal />;
     }

@@ -59,6 +59,45 @@ vi.mock('@/components/common/Maps/TopographyViewer', () => ({
   )
 }));
 
+it('opens an attached survey PDF alongside images without embedding it twice', () => {
+  const url = 'https://example.org/Plan.PDF';
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="Survey"
+          externalPdfUrl={url}
+          files={[
+            { fileName: 'Profile.svg', completePath: '/profile.svg' },
+            { fileName: 'Plan.PDF', completePath: url }
+          ]}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  const link = screen.getByRole('link', { name: 'Plan.PDF' });
+  expect(link).toHaveAttribute('href', url);
+  expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(document.querySelector('object, canvas')).toBeNull();
+  fireEvent.click(link);
+  expect(screen.getByText('Survey · Plan.PDF · 2/2')).toBeVisible();
+});
+
+it('opens a linked PDF on a survey without attached files', () => {
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="External"
+          externalPdfUrl="https://example.org/Plan.pdf#page=2"
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Plan.pdf' }));
+  expect(screen.getByText('External · Plan.pdf · 1/1')).toBeVisible();
+});
+
 it('opens a drawing without a thumbnail alongside the other sheets on its document', async () => {
   render(
     <IntlProvider locale="en" messages={messages}>

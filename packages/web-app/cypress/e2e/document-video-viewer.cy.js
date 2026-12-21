@@ -108,7 +108,26 @@ describe('Entrance mixed media gallery', () => {
           expect(element.autoplay).to.equal(false);
           expect(element.controls).to.equal(true);
         });
+      if (width === 390) {
+        cy.get('[aria-label="Previous media"]').should(([button]) => {
+          const player = button.ownerDocument.querySelector(
+            '[data-testid="video-preview"]'
+          );
+          expect(button.getBoundingClientRect().top).to.be.at.least(
+            player.getBoundingClientRect().bottom
+          );
+        });
+      }
       cy.viewport(900, 390);
+      // Wait for the wide layout before measuring the caption and player.
+      cy.get('[aria-label="Previous media"]').should(([button]) => {
+        const player = button.ownerDocument.querySelector(
+          '[data-testid="video-preview"]'
+        );
+        expect(button.getBoundingClientRect().right).to.be.at.most(
+          player.getBoundingClientRect().left
+        );
+      });
       let captionHeight;
       let stageHeight;
       let playerHeight;

@@ -3167,6 +3167,8 @@
   "topography.fit": "Tout afficher",
   "topography.minimap": "Cliquer dans la vue d’ensemble pour se déplacer sur le dessin",
   "topography.open": "Ouvrir la topographie",
+  "topography.sheetCount": "{count, number} planches",
+  "topography.showAll": "Voir les {count, number} topographies",
   "Total": "Total",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "La superficie totale ({area} km²) dépasse la limite de {limit} km². Réduisez la taille du polygone.",
   "Tour - Back": "Précédent",

@@ -114,9 +114,16 @@ describe('entrance document previews', () => {
       if (count > 10) {
         expect(expand).toHaveTextContent(`Show more (+${count - 10})`);
         fireEvent.click(expand);
-        expect(expand).not.toBeInTheDocument();
+        expect(expand).toHaveAttribute('aria-expanded', 'true');
+        expect(expand).toHaveAccessibleName(/^Show less/);
         fireEvent.click(screen.getByRole('button', { name: 'Photo-10.jpg' }));
         expect(onMediaClick).toHaveBeenLastCalledWith(gallery, 10);
+        fireEvent.click(expand);
+        expect(expand).toHaveAttribute('aria-expanded', 'false');
+        expect(expand).toHaveFocus();
+        expect(screen.getAllByRole('button', { name: /Photo-/ })).toHaveLength(
+          10
+        );
       } else expect(expand).not.toBeInTheDocument();
     }
   );

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Box, Button, ListItem } from '@mui/material';
@@ -14,6 +14,7 @@ import {
 } from '@/utils/mediaUtils';
 import MediaThumbnail, { ThumbnailsGrid } from './MediaThumbnail';
 import MediaLightbox from './MediaLightbox';
+import { useExpandableList } from './useExpandableList';
 import { decodeFileName, isSvgFile } from './utils/imageUtils';
 import { getFileMarker } from './utils/fileIcons';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
@@ -30,14 +31,14 @@ const NARROW_LIMIT = 4;
 const WIDE_LIMIT = 12;
 const WIDE_CONTAINER = '@container (min-width: 48rem)';
 
-const AttachmentGrid = ({ children, count }) => {
+const AttachmentGrid = ({ children, count, documentTitle }) => {
   const { formatMessage } = useIntl();
-  const [expanded, setExpanded] = useState(false);
-  const id = useId();
+  const { expanded, listId, listRef, handleToggle } = useExpandableList();
   return (
     <Box sx={{ containerType: 'inline-size', mt: 0.75 }}>
       <Box
-        id={id}
+        id={listId}
+        ref={listRef}
         sx={{
           display: 'grid',
           gridTemplateColumns:
@@ -58,9 +59,10 @@ const AttachmentGrid = ({ children, count }) => {
         <Button
           variant="text"
           size="small"
-          aria-controls={id}
+          aria-controls={listId}
           aria-expanded={expanded}
-          onClick={() => setExpanded(open => !open)}
+          aria-describedby={documentTitle ? `${listId}-title` : undefined}
+          onClick={handleToggle}
           endIcon={
             <ExpandMore
               sx={{ transform: expanded ? 'rotate(180deg)' : undefined }}
@@ -69,6 +71,7 @@ const AttachmentGrid = ({ children, count }) => {
           sx={{
             textTransform: 'none',
             mt: 0.5,
+            width: { xs: '100%', sm: 'auto' },
             minHeight: 40,
             [WIDE_CONTAINER]: {
               display: count > WIDE_LIMIT ? 'inline-flex' : 'none'
@@ -99,12 +102,18 @@ const AttachmentGrid = ({ children, count }) => {
           )}
         </Button>
       )}
+      {count > NARROW_LIMIT && documentTitle && (
+        <span hidden id={`${listId}-title`}>
+          {documentTitle}
+        </span>
+      )}
     </Box>
   );
 };
 
 AttachmentGrid.propTypes = {
   children: PropTypes.node.isRequired,
+  documentTitle: PropTypes.string,
   count: PropTypes.number.isRequired
 };
 
@@ -239,7 +248,9 @@ const Files = ({
         </ThumbnailsGrid>
       )}
       {compact && links.length > 0 ? (
-        <AttachmentGrid count={links.length}>{links}</AttachmentGrid>
+        <AttachmentGrid count={links.length} documentTitle={documentTitle}>
+          {links}
+        </AttachmentGrid>
       ) : (
         links
       )}

@@ -3167,6 +3167,8 @@
   "topography.fit": "Показване на целия чертеж",
   "topography.minimap": "Щракнете върху миниатюрата, за да се придвижите по чертежа",
   "topography.open": "Отваряне на топографския чертеж",
+  "topography.sheetCount": "{count, number} листа",
+  "topography.showAll": "Вижте всички топографски чертежи ({count, number})",
   "Total": "Общо",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Общата площ ({area} km²) надвишава лимита от {limit} km². Намалете размера на полигона.",
   "Tour - Back": "Обиколка - Назад",

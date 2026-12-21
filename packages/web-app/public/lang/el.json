@@ -3167,6 +3167,8 @@
   "topography.fit": "Προβολή ολόκληρου του σχεδίου",
   "topography.minimap": "Κάντε κλικ στην επισκόπηση για να μετακινηθείτε στο σχέδιο",
   "topography.open": "Άνοιγμα τοπογραφικού σχεδίου",
+  "topography.sheetCount": "{count, number} φύλλα",
+  "topography.showAll": "Προβολή και των {count, number} τοπογραφικών σχεδίων",
   "Total": "Σύνολο",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Η συνολική έκταση ({area} km²) υπερβαίνει το όριο των {limit} km². Μειώστε το μέγεθος του πολυγώνου.",
   "Tour - Back": "Περιήγηση - Πίσω",

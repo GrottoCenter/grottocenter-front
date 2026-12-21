@@ -2,9 +2,7 @@ import PropTypes from 'prop-types';
 import { Typography, Box } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useIntl } from 'react-intl';
-import AnchorCopyButton, {
-  AnchorHeadingWrapper
-} from '../../common/AnchorCopyButton';
+import AnchorHeading from '@/components/common/AnchorHeading';
 import { useAnchorScroll } from '../../../hooks';
 
 const AnchorBox = styled(Box)`
@@ -20,14 +18,7 @@ const SectionTitle = ({
   const { formatMessage } = useIntl();
   useAnchorScroll(anchorId);
 
-  const heading = anchorId ? (
-    <AnchorHeadingWrapper>
-      {title}
-      <AnchorCopyButton anchorId={anchorId} />
-    </AnchorHeadingWrapper>
-  ) : (
-    title
-  );
+  const heading = <AnchorHeading anchorId={anchorId}>{title}</AnchorHeading>;
 
   if (!isDeleted)
     return title ? (

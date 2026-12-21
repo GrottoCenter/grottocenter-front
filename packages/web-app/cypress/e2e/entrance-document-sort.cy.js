@@ -58,6 +58,52 @@ describe('Entrance documents', () => {
     );
   });
 
+  it('gives a gallery the full row after a PDF and continues keyboard navigation on expansion', () => {
+    cy.viewport(1440, 900);
+    mockEntrance([
+      {
+        id: 21,
+        type: 'Topographic Drawing',
+        title: 'Survey',
+        files: [{ fileName: 'survey.pdf', completePath: '/survey.pdf' }]
+      },
+      {
+        id: 22,
+        type: 'Image',
+        title: 'Gallery',
+        files: Array.from({ length: 12 }, (_, i) => ({
+          id: i + 1,
+          fileName: `Cave-${i + 1}.jpg`,
+          completePath: `/images/caves/gours.jpg?v=${i}`
+        }))
+      },
+      ...documents
+    ]);
+    cy.visit('/entrances/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('#documents').should(([panel]) => {
+      const gallery = panel
+        .querySelector('[data-testid="document-gallery"]')
+        .getBoundingClientRect();
+      const pdf = panel
+        .querySelector('a[href="/survey.pdf"]')
+        .getBoundingClientRect();
+      expect(gallery.top).to.be.greaterThan(pdf.bottom);
+      expect(gallery.width).to.be.greaterThan(panel.clientWidth * 0.9);
+    });
+    cy.contains('#documents button', 'Show more').focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.focused().should('have.attr', 'aria-label', 'Cave-11.jpg');
+    cy.press(Cypress.Keyboard.Keys.TAB);
+    cy.focused().should('have.attr', 'aria-label', 'Cave-12.jpg');
+    cy.press(Cypress.Keyboard.Keys.TAB);
+    cy.focused().should('have.attr', 'aria-expanded', 'true');
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.focused().should('have.attr', 'aria-expanded', 'false');
+    cy.get('[data-testid="document-gallery"] button').should('have.length', 10);
+  });
+
   it('fits a collection of PDFs in a grid and limits the initial list on phones', () => {
     cy.viewport(1480, 900);
     mockEntrance([
@@ -96,7 +142,9 @@ describe('Entrance documents', () => {
     cy.get(pdfLinks).should('have.length', 4);
     cy.contains('#documents button', 'Show more')
       .should('contain', '+8')
-      .click();
+      .focus();
+    cy.press(Cypress.Keyboard.Keys.SPACE);
+    cy.focused().should('have.attr', 'href', '/sheet-5.pdf');
     cy.get(pdfLinks).should('have.length', 12);
     cy.contains('#documents button', 'Show less').click();
     cy.get(pdfLinks).should('have.length', 4);
@@ -150,13 +198,11 @@ describe('Entrance documents', () => {
         id: 3,
         type: 'Image',
         title: 'Entrance',
-        files: [
-          {
-            id: 5,
-            fileName: 'entrance.jpg',
-            completePath: '/images/caves/gours.jpg'
-          }
-        ]
+        files: Array.from({ length: 3 }, (_, i) => ({
+          id: i + 5,
+          fileName: `entrance-${i}.jpg`,
+          completePath: `/images/caves/gours.jpg?v=${i}`
+        }))
       },
       documents[0],
       { ...documents[1], isLinkedToCave: true }

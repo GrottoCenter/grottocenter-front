@@ -117,3 +117,19 @@ Cypress.Commands.add('mockApiCatchAll', () => {
     { statusCode: 200, body: '' }
   );
 });
+
+Cypress.Commands.add('swipeLightbox', direction => {
+  const stage = '[data-testid="lightbox-image-stage"]';
+  const start = direction === 'next' ? 250 : 60;
+  const end = direction === 'next' ? 60 : 250;
+  cy.get(stage).trigger('touchstart', {
+    touches: [{ clientX: start, clientY: 250 }]
+  });
+  cy.get(stage).trigger('touchmove', {
+    touches: [{ clientX: end, clientY: 250 }]
+  });
+  cy.get(stage).trigger('touchend', {
+    touches: [],
+    changedTouches: [{ clientX: end, clientY: 250 }]
+  });
+});

@@ -3167,6 +3167,8 @@
   "topography.fit": "הצגת השרטוט המלא",
   "topography.minimap": "לחצו על התצוגה הממוזערת כדי לנוע בתוך השרטוט",
   "topography.open": "פתיחת המפה הטופוגרפית",
+  "topography.sheetCount": "{count, number} גיליונות",
+  "topography.showAll": "הצגת כל המפות הטופוגרפיות ({count, number})",
   "Total": "סך הכל",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "השטח הכולל ({area} km²) חורג מהמגבלה של {limit} km². הקטינו את גודל הפוליגון.",
   "Tour - Back": "סיור - חזרה",

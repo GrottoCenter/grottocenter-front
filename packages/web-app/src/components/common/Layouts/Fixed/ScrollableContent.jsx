@@ -12,7 +12,7 @@ import {
   Typography
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import AnchorCopyButton, { AnchorHeadingWrapper } from '../../AnchorCopyButton';
+import AnchorHeading from '@/components/common/AnchorHeading';
 import { useAnchorScroll } from '../../../../hooks';
 
 // No self-margin: spacing between sections is owned by the parent stack
@@ -112,25 +112,10 @@ const ScrollableContent = ({
                 variant="h2"
                 color="secondary"
                 sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                {anchorId ? (
-                  <AnchorHeadingWrapper>
-                    {title}
-                    {!isNil(count) && <CountBadge count={count} />}
-                    {/* Presentational wrapper: it only keeps the click from
-                        reaching the collapsible header. The button inside
-                        stays the real, focusable control. */}
-                    <span
-                      role="presentation"
-                      onClick={e => e.stopPropagation()}>
-                      <AnchorCopyButton anchorId={anchorId} />
-                    </span>
-                  </AnchorHeadingWrapper>
-                ) : (
-                  <>
-                    {title}
-                    {!isNil(count) && <CountBadge count={count} />}
-                  </>
-                )}
+                <AnchorHeading anchorId={anchorId}>
+                  {title}
+                  {!isNil(count) && <CountBadge count={count} />}
+                </AnchorHeading>
               </Typography>
               <div
                 style={{

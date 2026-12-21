@@ -1,15 +1,7 @@
-import { lazy, Suspense, useEffect, useId, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Menu,
-  MenuItem,
-  Typography
-} from '@mui/material';
+import { Alert, Box, Button, Menu, MenuItem, Typography } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import ArrowOutward from '@mui/icons-material/ArrowOutward';
 import ArrowDropDown from '@mui/icons-material/ArrowDropDown';
@@ -19,6 +11,8 @@ import {
   PreviewActions
 } from '@/components/common/MediaPreviewControls';
 import StandardDialog from '@/components/common/StandardDialog';
+import LoadingIndicator from '@/components/common/LoadingIndicator';
+import { isTopographyPdf } from '@/utils/topography';
 import AppLink from '@/components/common/AppLink';
 import { FilePropTypes } from '@/types/document.type';
 import {
@@ -28,6 +22,7 @@ import {
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
 const TopographyMap = lazy(() => import('./TopographyMap'));
+const TopographyPdf = lazy(() => import('./TopographyPdf'));
 
 const toolbarPill = theme => ({
   ...overlaySurface(theme),
@@ -107,13 +102,16 @@ SheetMenu.propTypes = {
   children: PropTypes.node.isRequired
 };
 
-const TopographyImage = ({ file, name, views, viewKey }) => {
+const TopographySheet = ({ file, name, views, viewKey }) => {
   const { formatMessage } = useIntl();
   const [drawing, setDrawing] = useState(null);
   const [hasError, setHasError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const isPdf = isTopographyPdf(file);
+  const handleError = useCallback(() => setHasError(true), []);
 
   useEffect(() => {
+    if (isPdf) return undefined;
     const image = new Image();
     image.onload = () => {
       if (image.naturalWidth && image.naturalHeight) {
@@ -127,7 +125,7 @@ const TopographyImage = ({ file, name, views, viewKey }) => {
       image.onload = null;
       image.onerror = null;
     };
-  }, [file.completePath, attempt]);
+  }, [file.completePath, attempt, isPdf]);
 
   if (hasError) {
     return (
@@ -142,8 +140,12 @@ const TopographyImage = ({ file, name, views, viewKey }) => {
             {formatMessage({ id: 'location.acquisition.retry' })}
           </Button>
         }>
-        {formatMessage({ id: 'genericError' })}{' '}
-        <AppLink href={file.completePath}>{name}</AppLink>
+        {formatMessage({
+          id: isPdf ? 'PDF preview unavailable.' : 'genericError'
+        })}{' '}
+        <AppLink href={file.completePath} target="_blank">
+          {isPdf ? formatMessage({ id: 'Open PDF' }) : name}
+        </AppLink>
       </Alert>
     );
   }
@@ -155,12 +157,23 @@ const TopographyImage = ({ file, name, views, viewKey }) => {
         placeItems: 'center',
         color: 'common.white'
       }}>
-      <CircularProgress
-        color="inherit"
-        aria-label={formatMessage({ id: 'Loading ...' })}
-      />
+      <LoadingIndicator />
     </Box>
   );
+  if (isPdf) {
+    return (
+      <Suspense fallback={loading}>
+        <TopographyPdf
+          src={file.completePath}
+          name={name}
+          views={views}
+          viewKey={viewKey}
+          onError={handleError}
+          loading={loading}
+        />
+      </Suspense>
+    );
+  }
   if (!drawing) return loading;
   return (
     <Suspense fallback={loading}>
@@ -177,7 +190,7 @@ const TopographyImage = ({ file, name, views, viewKey }) => {
   );
 };
 
-TopographyImage.propTypes = {
+TopographySheet.propTypes = {
   file: FilePropTypes.isRequired,
   name: PropTypes.string.isRequired,
   views: PropTypes.instanceOf(Map).isRequired,
@@ -383,7 +396,7 @@ const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
           }
         }
       }}>
-      <TopographyImage
+      <TopographySheet
         key={key}
         file={file}
         name={name}

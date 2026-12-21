@@ -626,7 +626,7 @@ const Document = ({
   let bodySection = (
     <FilesSection
       files={allFiles}
-      externalPdfUrl={externalPdfUrl}
+      externalPdfUrl={allFiles.length ? ownPdfUrl : externalPdfUrl}
       topographyTitle={
         documentTypeHelpers.isTopographicDrawing(docType)
           ? (documentData.title ?? '')

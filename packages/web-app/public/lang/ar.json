@@ -3167,6 +3167,8 @@
   "topography.fit": "عرض الرسم بالكامل",
   "topography.minimap": "انقر على المصغّر للتنقل داخل الرسم",
   "topography.open": "فتح الرسم الطبوغرافي",
+  "topography.sheetCount": "{count, plural, two {لوحتان} few {# لوحات} other {# لوحة}}",
+  "topography.showAll": "عرض الرسوم الطبوغرافية كلها ({count, number})",
   "Total": "المجموع",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "المساحة الإجمالية ({area} كم²) تتجاوز الحد الأقصى البالغ {limit} كم². قلّل حجم المضلع.",
   "Tour - Back": "الجولة - رجوع",

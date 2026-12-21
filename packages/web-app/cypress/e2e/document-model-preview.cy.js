@@ -202,7 +202,8 @@ describe('Document 3D preview', () => {
       cy.get('@modelFile.all').should('have.length', 0);
       cy.get('@modelRuntime.all').should('have.length', 0);
       cy.get('button[aria-label="photo.jpg"]').click();
-      cy.get('button[aria-label="Previous media"]').click();
+      if (width < 600) cy.swipeLightbox('previous');
+      else cy.get('button[aria-label="Previous media"]').click();
       cy.get('[data-testid="model-preview-start"]').should('be.visible');
       cy.get('@modelFile.all').should('have.length', 0);
       cy.get('@modelRuntime.all').should('have.length', 0);
@@ -223,7 +224,8 @@ describe('Document 3D preview', () => {
       cy.get('[data-testid="model-preview-zoom-in"]').should('be.visible');
       cy.get('button[aria-label="Next media"]').click();
       cy.get(viewerSelector).should('not.exist');
-      cy.get('button[aria-label="Previous media"]').click();
+      if (width < 600) cy.swipeLightbox('previous');
+      else cy.get('button[aria-label="Previous media"]').click();
       cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
         'have.attr',
         'data-status',

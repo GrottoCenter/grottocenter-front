@@ -3167,6 +3167,8 @@
   "topography.fit": "Mostra l’intero disegno",
   "topography.minimap": "Fai clic sulla panoramica per spostarti nel disegno",
   "topography.open": "Apri il rilievo topografico",
+  "topography.sheetCount": "{count, number} tavole",
+  "topography.showAll": "Mostra tutti i rilievi topografici ({count, number})",
   "Total": "Totale",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "L'area totale ({area} km²) supera il limite di {limit} km². Riduci la dimensione del poligono.",
   "Tour - Back": "Tour - Indietro",
