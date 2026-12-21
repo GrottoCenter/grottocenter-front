@@ -13,25 +13,38 @@ import {
   Typography,
   useMediaQuery
 } from '@mui/material';
-import {
-  ContentCopy,
-  OpenInNew,
-  Place,
-  TravelExplore,
-  Tune
-} from '@mui/icons-material';
+import { ContentCopy, OpenInNew, Tune } from '@mui/icons-material';
+import AppLink from '@/components/common/AppLink';
 import copyToClipboard from '@/utils/clipboard';
+import CRSMenu from '../CRSMenu';
+import {
+  CartesGouvIcon,
+  GoogleMapsIcon,
+  OpenStreetMapIcon
+} from './MapLinkIcons';
 import {
   formatCoordinatesForCopy,
   formatWGS84
 } from '../../../helpers/coordinateConvert';
-import CRSMenu from '../CRSMenu';
-
 import {
   useNotification,
   useCoordinatePreference,
   useProjections
 } from '../../../hooks';
+
+// IGN base map coverage includes metropolitan France, the five overseas
+// departments, Saint-Barthélemy, Saint-Martin and Saint-Pierre-et-Miquelon.
+const CARTES_GOUV_COUNTRIES = [
+  'FR',
+  'GF',
+  'GP',
+  'MQ',
+  'RE',
+  'YT',
+  'BL',
+  'MF',
+  'PM'
+];
 
 // Precision is expressed in meters (lower = more accurate).
 // error   : unknown (null/undefined), invalid (0), or imprecise (>= 100 m)
@@ -44,6 +57,7 @@ const computePrecisionSeverity = precision => {
 };
 
 const CoordinateDisplay = ({
+  country,
   latitude,
   longitude,
   precision,
@@ -85,18 +99,6 @@ const CoordinateDisplay = ({
     if (!isTouch) onSuccess(formatMessage({ id: 'Coordinates copied' }));
   }, [displayValue, isTouch, onSuccess, formatMessage]);
 
-  const openOSM = () =>
-    window.open(
-      `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
-  const openGM = () =>
-    window.open(
-      `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
   const precisionSeverity = computePrecisionSeverity(precision);
   // A precision of exactly 0 marks a restricted entrance, not a perfect fix.
   let precisionText = null;
@@ -145,6 +147,28 @@ const CoordinateDisplay = ({
     );
   }
 
+  const mapLinks = [
+    {
+      label: 'OpenStreetMap',
+      icon: <OpenStreetMapIcon />,
+      href: `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}`
+    },
+    {
+      label: 'Google Maps',
+      icon: <GoogleMapsIcon />,
+      href: `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`
+    }
+  ];
+  if (CARTES_GOUV_COUNTRIES.includes(country)) {
+    // IGN expects longitude first for both the map centre and the marker.
+    const lonLat = `${longitude},${latitude}`;
+    mapLinks.push({
+      label: 'cartes.gouv.fr',
+      icon: <CartesGouvIcon />,
+      href: `https://cartes.gouv.fr/explorer-les-cartes/?c=${lonLat}&z=17&p=${lonLat}&permalink=yes`
+    });
+  }
+
   return (
     <Box
       sx={{
@@ -187,6 +211,7 @@ const CoordinateDisplay = ({
               size="small"
               onClick={e => setMapLinksMenuAnchor(e.currentTarget)}
               aria-label={formatMessage({ id: 'Open on map' })}
+              data-testid="open-on-map"
               sx={{ color: 'text.secondary' }}>
               <OpenInNew fontSize="small" />
             </IconButton>
@@ -195,26 +220,18 @@ const CoordinateDisplay = ({
             anchorEl={mapLinksMenuAnchor}
             open={Boolean(mapLinksMenuAnchor)}
             onClose={() => setMapLinksMenuAnchor(null)}>
-            <MenuItem
-              onClick={() => {
-                openOSM();
-                setMapLinksMenuAnchor(null);
-              }}>
-              <ListItemIcon>
-                <TravelExplore />
-              </ListItemIcon>
-              <ListItemText primary="OpenStreetMap" />
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                openGM();
-                setMapLinksMenuAnchor(null);
-              }}>
-              <ListItemIcon>
-                <Place />
-              </ListItemIcon>
-              <ListItemText primary="Google Maps" />
-            </MenuItem>
+            {mapLinks.map(({ label, icon, href }) => (
+              <MenuItem
+                key={label}
+                component={AppLink}
+                href={href}
+                color="inherit"
+                underline="none"
+                onClick={() => setMapLinksMenuAnchor(null)}>
+                <ListItemIcon>{icon}</ListItemIcon>
+                <ListItemText primary={label} />
+              </MenuItem>
+            ))}
           </Menu>
         </>
       )}
@@ -230,6 +247,7 @@ const CoordinateDisplay = ({
 };
 
 CoordinateDisplay.propTypes = {
+  country: PropTypes.string,
   latitude: PropTypes.number.isRequired,
   longitude: PropTypes.number.isRequired,
   precision: PropTypes.number,

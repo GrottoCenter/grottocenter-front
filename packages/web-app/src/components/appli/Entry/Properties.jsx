@@ -147,6 +147,7 @@ const Properties = ({
       {hasVisibleCoordinates && (
         <CoordinatesProperty
           loading={isLoading}
+          country={entrance.country}
           latitude={latitude}
           longitude={longitude}
           precision={entrance.precision}
