@@ -318,6 +318,50 @@ describe('Caving practice', () => {
     cy.get('.leaflet-marker-icon').should('have.length', 1);
   });
 
+  it('refreshes goals and visits when the browser restores the general map', () => {
+    cy.loginAs();
+    const profile = mockProfile({ goals: [], visits: [] });
+    visit('/map/45.5,6.5,13');
+    cy.get('[data-tour="data-control-toggle"]', { timeout: 20000 }).click();
+    cy.get('input[name="goals"]').check();
+    cy.get('input[name="visitedEntrances"]').check();
+    cy.press(Cypress.Keyboard.Keys.ESC);
+    cy.wait('@profile');
+
+    // Simulate updates made on the entrance page while the map was suspended.
+    const showPage = persisted =>
+      cy.window().then(win => {
+        win.dispatchEvent(
+          new win.PageTransitionEvent('pageshow', { persisted })
+        );
+      });
+    showPage(false);
+    cy.then(() => {
+      profile.goalEntrances = [goal];
+    });
+    showPage(true);
+    cy.wait('@profile');
+    markers('goal').should('be.visible');
+    markers('visited').should('not.exist');
+
+    cy.then(() => {
+      profile.goalEntrances = [];
+      profile.exploredEntrances = [goal];
+    });
+    showPage(true);
+    cy.wait('@profile');
+    markers('visited').should('be.visible');
+    markers('goal').should('not.exist');
+
+    cy.then(() => {
+      profile.exploredEntrances = [];
+    });
+    showPage(true);
+    cy.wait('@profile');
+    markers('visited').should('not.exist');
+    cy.get('@profile.all').should('have.length', 4);
+  });
+
   it('independently toggles both personal layers on the general map', () => {
     cy.loginAs();
     mockProfile();
