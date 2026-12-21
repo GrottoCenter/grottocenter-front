@@ -1,10 +1,17 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen
+} from '@testing-library/react';
+import L from 'leaflet';
 import { useController, useForm } from 'react-hook-form';
 import { IntlProvider } from 'react-intl';
 import messages from '@/../public/lang/en.json';
 import MapMarkerSelector from './MapMarkerSelector';
 
-const { map, mapHandlers, browser } = vi.hoisted(() => ({
+const { map, mapHandlers, browser, markers } = vi.hoisted(() => ({
   map: {
     setView: vi.fn(),
     getCenter: vi.fn(),
@@ -12,7 +19,9 @@ const { map, mapHandlers, browser } = vi.hoisted(() => ({
     getZoom: vi.fn(() => 18)
   },
   mapHandlers: {},
-  browser: { isMobile: false, isAndroid: false, isFirefox: false }
+  browser: { isMobile: false, isAndroid: false, isFirefox: false },
+  // Options handed to useMarkers, and a real Leaflet map to replay them on.
+  markers: { options: [], map: null }
 }));
 
 vi.mock('react-device-detect', () => browser);
@@ -32,7 +41,7 @@ vi.mock('react-leaflet', () => ({
     />
   ),
   ScaleControl: () => null,
-  useMap: () => map,
+  useMap: () => markers.map ?? map,
   useMapEvents: handlers => {
     Object.assign(mapHandlers, handlers);
     return map;
@@ -43,7 +52,13 @@ vi.mock('react-leaflet', () => ({
 }));
 
 vi.mock('@/components/common/Maps/common/Markers/useMarkers', () => ({
-  default: () => vi.fn()
+  default: options => {
+    markers.options.push(options);
+    return vi.fn();
+  }
+}));
+vi.mock('@/components/common/Maps/common/Markers/useRenderPopup', () => ({
+  default: () => () => ''
 }));
 vi.mock('@/components/common/Maps/common/Markers/Components', () => ({
   EntrancePopup: () => null
@@ -85,7 +100,8 @@ vi.mock('@/components/common/Maps/common/TileReloader', () => ({
 const MapHarness = ({
   latitude = 45,
   longitude = 5,
-  hasAccuracyField = true
+  hasAccuracyField = true,
+  additionalPositions
 }) => {
   const { control, register, setValue, watch } = useForm({
     defaultValues: { entrance: { latitude, longitude, precision: 12 } }
@@ -120,6 +136,7 @@ const MapHarness = ({
         onLatitudeChange={latitudeField.onChange}
         onLongitudeChange={longitudeField.onChange}
         formAccuracyKey={hasAccuracyField ? 'entrance.precision' : undefined}
+        additionalPositions={additionalPositions}
         onLocationAccuracyChange={
           hasAccuracyField
             ? accuracy =>
@@ -546,5 +563,46 @@ describe('MapMarkerSelector entrance accuracy', () => {
       'data-radius',
       '5'
     );
+  });
+});
+
+describe('MapMarkerSelector nearby entrances', () => {
+  let element;
+
+  beforeEach(() => {
+    markers.options = [];
+    element = document.createElement('div');
+    document.body.appendChild(element);
+  });
+
+  afterEach(() => {
+    markers.map?.remove();
+    markers.map = null;
+    element.remove();
+  });
+
+  it('shows the nearby entrance name as text in its marker tooltip', async () => {
+    const name = '<img src="x"><b>Gouffre</b> & "co"';
+    const nearby = { id: 3, name, latitude: 45.001, longitude: 5.001 };
+    render(<MapHarness additionalPositions={[nearby]} />);
+    const options = markers.options.at(-1);
+    expect(options.circleMarkerStyle).toBeDefined();
+
+    const { default: useMarkers } = await vi.importActual(
+      '@/components/common/Maps/common/Markers/useMarkers'
+    );
+    markers.map = L.map(element).setView([45, 5], 16);
+    const { result } = renderHook(() => useMarkers(options));
+    act(() => result.current([nearby]));
+    const circles = [];
+    markers.map.eachLayer(layer => {
+      if (layer instanceof L.CircleMarker) circles.push(layer);
+    });
+    expect(circles).toHaveLength(1);
+    act(() => circles[0].openTooltip());
+
+    const tooltip = element.querySelector('.leaflet-tooltip');
+    expect(tooltip.textContent).toBe(name);
+    expect(tooltip.querySelector('img, b')).toBeNull();
   });
 });

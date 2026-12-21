@@ -4,6 +4,7 @@ import { useMap } from 'react-leaflet';
 import { isMobile } from 'react-device-detect';
 import CustomMapContainer from '../common/MapContainer';
 import useMarkers from '../common/Markers/useMarkers';
+import { toTooltipHtml } from '../common/Markers/tooltipHelpers';
 import { EntrancePinMarker } from '../common/Markers/Components/LocalEntranceMarker';
 import MeasureControl from '../common/MeasureControl';
 import WaypointControl from '../common/Waypoint/WaypointControl';
@@ -20,7 +21,8 @@ const MultipleMarkers = ({ validPositions, markerIcon, tooltipContent }) => {
     (previous, next) =>
       previous.latitude !== next.latitude ||
       previous.longitude !== next.longitude ||
-      tooltipContent(previous) !== tooltipContent(next) ||
+      toTooltipHtml(tooltipContent(previous)) !==
+        toTooltipHtml(tooltipContent(next)) ||
       (typeof markerIcon === 'function' &&
         markerIcon(previous) !== markerIcon(next)),
     [markerIcon, tooltipContent]

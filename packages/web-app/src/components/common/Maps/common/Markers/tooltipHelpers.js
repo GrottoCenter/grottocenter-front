@@ -7,5 +7,34 @@ const HTML_ESCAPES = {
 };
 const escapeHtml = str => str.replace(/[&<>"']/g, c => HTML_ESCAPES[c]);
 
+// Leaflet renders string tooltip content as HTML. Map tooltips therefore take
+// either plain text, which is escaped before Leaflet sees it, or markup built
+// here from escaped parts. Only this module creates TooltipHtml values, so a
+// caller cannot hand raw record data to Leaflet as markup by mistake.
+class TooltipHtml {
+  constructor(html) {
+    this.html = html;
+    Object.freeze(this);
+  }
+
+  toString() {
+    return this.html;
+  }
+}
+
 export const makeIconTooltip = (iconSrc, name) =>
-  `<span style="display:flex;align-items:center;gap:6px"><img src="${escapeHtml(iconSrc ?? '')}" width="16" height="16">${escapeHtml(name ?? '—')}</span>`;
+  new TooltipHtml(
+    `<span style="display:flex;align-items:center;gap:6px"><img src="${escapeHtml(iconSrc ?? '')}" width="16" height="16">${escapeHtml(name ?? '—')}</span>`
+  );
+
+/**
+ * Converts tooltip content to the HTML string Leaflet renders: markup from
+ * makeIconTooltip is kept, anything else is shown as text.
+ */
+export const toTooltipHtml = content =>
+  content instanceof TooltipHtml
+    ? content.html
+    : escapeHtml(String(content ?? ''));
+
+export const bindMapTooltip = (layer, content, options) =>
+  layer.bindTooltip(toTooltipHtml(content), options);
