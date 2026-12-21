@@ -1,3 +1,4 @@
+import { active } from '@/utils/active';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import { formatDocumentReference } from '@/utils/documentReference';
 import { getDocumentAuthorName } from '@/utils/documentAuthor';
@@ -11,7 +12,6 @@ import {
   isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
-export const active = items => (items ?? []).filter(item => !item.isDeleted);
 export const isMarkdownPdfSection = key =>
   ['descriptions', 'locations', 'histories', 'comments'].includes(key);
 export const entityUrl = (

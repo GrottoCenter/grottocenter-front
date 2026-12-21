@@ -1,6 +1,6 @@
 import getLocalizedCountryName from '@/helpers/countryName';
+import { active } from '@/utils/active';
 import {
-  active,
   entityUrl,
   getGuidelines,
   makePdfBlock,

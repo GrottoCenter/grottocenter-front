@@ -14,6 +14,7 @@ import PageBreadcrumbs, {
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import { useUserProperties } from '@/hooks/useUserProperties';
+import { active } from '@/utils/active';
 import AppLink from '../../common/AppLink';
 
 import {
@@ -190,6 +191,7 @@ export const Network = ({
       </PageBreadcrumbs>
     ) : null;
 
+  const documents = active(cave?.documents);
   const tabs = [
     {
       id: 'information'
@@ -198,8 +200,8 @@ export const Network = ({
       ? [
           {
             id: 'documents',
-            count: cave?.documents?.length,
-            disabled: !!cave && !isAuth && !cave.documents?.length
+            count: documents.length,
+            disabled: !!cave && !isAuth && documents.length === 0
           }
         ]
       : []),
@@ -350,7 +352,13 @@ export const Network = ({
                 )}
               </SectionStack>
             ),
-            documents: cave && <Documents cave={cave} />,
+            documents: cave && (
+              <Documents
+                caveId={cave.id}
+                documents={documents}
+                isEditAllowed={!cave.isDeleted}
+              />
+            ),
             science: cave && (
               <SectionStack>
                 <Science

@@ -15,7 +15,10 @@ import {
   associateDocumentToMassifUrl
 } from '@/conf/apiRoutes';
 import { createTestQueryClient } from '@/test/renderWithProviders';
-import { useCaveDocumentLinks } from './useCaveDocumentLinks';
+import {
+  useLinkDocumentsToCave,
+  useUnlinkDocumentToCave
+} from './useLinkDocumentToCave';
 import {
   useLinkDocumentToEntrance,
   useLinkDocumentToEntrances,
@@ -227,19 +230,47 @@ describe('document association mutations', () => {
     });
   });
 
-  it('refreshes the network and the inherited entrance documents after each change', async () => {
-    const cave = { id: 66, entrances: [1, { id: 2 }] };
-    const { result } = renderHook(() => useCaveDocumentLinks(cave), {
+  it('refreshes the network, documents and entrances after a partial link failure', async () => {
+    queryClient.setQueryData(caveKeys.detail('66'), {
+      entrances: [1, { id: 2 }]
+    });
+    const { result } = renderHook(() => useLinkDocumentsToCave(), {
       wrapper: makeWrapper(queryClient)
     });
-    apiPut.mockResolvedValue(null);
-    apiDelete.mockResolvedValue(null);
+    const failure = new Error('second document failed');
+    apiPut.mockResolvedValueOnce(null).mockRejectedValueOnce(failure);
     await act(async () => {
-      await result.current.link.mutateAsync([{ id: 9 }]);
+      await expect(
+        result.current.mutateAsync({
+          caveId: 66,
+          documents: [{ id: 9 }, { id: 10 }]
+        })
+      ).rejects.toBe(failure);
     });
     expect(apiPut).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 9));
+    expect(apiPut).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 10));
+    [
+      caveKeys.detail(66),
+      documentKeys.detail(9),
+      documentKeys.detail(10),
+      entranceKeys.detail(1),
+      entranceKeys.detail(2)
+    ].forEach(queryKey => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
+    });
+    expect(invalidateQueries).toHaveBeenCalledTimes(5);
+  });
+
+  it('refreshes the network, document and entrances after unlinking', async () => {
+    queryClient.setQueryData(caveKeys.detail(66), {
+      entrances: [1, { id: 2 }]
+    });
+    const { result } = renderHook(() => useUnlinkDocumentToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiDelete.mockResolvedValue(null);
     await act(async () => {
-      await result.current.unlink.mutateAsync({ id: 9 });
+      await result.current.mutateAsync({ caveId: 66, documentId: 9 });
     });
     expect(apiDelete).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 9));
     [
@@ -250,7 +281,7 @@ describe('document association mutations', () => {
     ].forEach(queryKey => {
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
     });
-    expect(invalidateQueries).toHaveBeenCalledTimes(8);
+    expect(invalidateQueries).toHaveBeenCalledTimes(4);
   });
 
   it('links several massif documents and invalidates once after the batch', async () => {

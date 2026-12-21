@@ -184,6 +184,29 @@ it('shows full author names and shared attributions without changing profile lin
   expect(screen.queryByText('Unknown Unknown', { exact: false })).toBeNull();
 });
 
+it.each(['Report', 'Text'])(
+  'shows a copyable bibliographic reference for a %s',
+  type => {
+    useDocument.mockReturnValue({
+      data: {
+        ...document,
+        type,
+        datePublication: '2024-06-01',
+        authorsOrganization: [{ id: 42, name: 'Caving Club' }]
+      }
+    });
+    renderPage();
+
+    expect(screen.getByText('Bibliographic reference')).toBeVisible();
+    expect(
+      screen.getByText('Cave survey', { selector: 'cite' }).parentElement
+    ).toHaveTextContent('Caving Club, 2024. Cave survey.');
+    expect(
+      screen.getByRole('button', { name: 'Copy reference' })
+    ).toBeVisible();
+  }
+);
+
 it('describes the granted license on an authorization without attachments', () => {
   useDocument.mockReturnValue({
     data: {

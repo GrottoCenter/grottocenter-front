@@ -1,5 +1,5 @@
+import { active } from '@/utils/active';
 import {
-  active,
   entityUrl,
   getGuidelines,
   makePdfBlock,

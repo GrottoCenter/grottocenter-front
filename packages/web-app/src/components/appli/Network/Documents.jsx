@@ -1,24 +1,28 @@
+import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import EntityDocuments from '@/components/appli/EntityDocuments';
 import { useDocumentViewers } from '@/components/appli/EntityDocuments/useDocumentViewers';
-import { useCaveDocumentLinks } from '@/hooks/mutations/useCaveDocumentLinks';
-import { CavePropTypes } from '@/types/cave.type';
+import { useLinkDocumentsToCave, useUnlinkDocumentToCave } from '@/hooks';
+import { DocumentChildPropTypes } from '@/types/document.type';
 
-const Documents = ({ cave }) => {
+const Documents = ({ caveId, documents, isEditAllowed }) => {
   const { formatMessage } = useIntl();
   const { openGallery, openTopography, viewers } = useDocumentViewers();
-  const { link, unlink } = useCaveDocumentLinks(cave);
+  const link = useLinkDocumentsToCave();
+  const unlink = useUnlinkDocumentToCave();
   return (
     <>
       <EntityDocuments
         entityType="network"
-        documents={cave.documents ?? []}
+        documents={documents}
         emptyMessage={formatMessage({
           id: 'There is currently no document for this network.'
         })}
-        isEditAllowed={!cave.isDeleted}
-        onLink={link.mutateAsync}
-        onUnlink={unlink.mutate}
+        isEditAllowed={isEditAllowed}
+        onLink={items => link.mutateAsync({ caveId, documents: items })}
+        onUnlink={document =>
+          unlink.mutate({ caveId, documentId: document.id })
+        }
         onMediaClick={openGallery}
         onExplore={openTopography}
       />
@@ -26,5 +30,9 @@ const Documents = ({ cave }) => {
     </>
   );
 };
-Documents.propTypes = { cave: CavePropTypes.isRequired };
+Documents.propTypes = {
+  caveId: PropTypes.number.isRequired,
+  documents: PropTypes.arrayOf(DocumentChildPropTypes).isRequired,
+  isEditAllowed: PropTypes.bool.isRequired
+};
 export default Documents;

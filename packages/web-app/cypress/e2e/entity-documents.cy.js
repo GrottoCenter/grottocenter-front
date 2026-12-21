@@ -1,8 +1,31 @@
+const deletedArticle = {
+  id: 13,
+  type: 'Article',
+  title: 'Deleted article',
+  isDeleted: true
+};
+
+const mockEntity = (route, documents) => {
+  cy.disableServiceWorker();
+  cy.mockApiCatchAll();
+  cy.intercept(
+    { method: 'GET', pathname: `/api/v1/${route}/42` },
+    {
+      body: {
+        id: 42,
+        name: 'Test',
+        entrances: [],
+        massifs: [],
+        descriptions: [],
+        documents
+      }
+    }
+  );
+};
+
 describe('Document galleries on networks and massifs', () => {
   ['caves', 'massifs'].forEach(route => {
     it(`links the caption to the media document on ${route}`, () => {
-      cy.disableServiceWorker();
-      cy.mockApiCatchAll();
       const documents = ['Image', 'Still Image', 'Article'].map(
         (type, index) => ({
           id: index + 10,
@@ -17,23 +40,16 @@ describe('Document galleries on networks and massifs', () => {
           ]
         })
       );
-      cy.intercept(
-        { method: 'GET', pathname: `/api/v1/${route}/42` },
-        {
-          body: {
-            id: 42,
-            name: 'Test',
-            entrances: [],
-            massifs: [],
-            descriptions: [],
-            documents
-          }
-        }
-      );
+      mockEntity(route, [...documents, deletedArticle]);
       cy.viewport(390, 844);
       cy.visit(`/${route}/42?tab=documents`, {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
+      cy.get('[data-testid="page-tab-badge-documents"]').should(
+        'have.text',
+        '3'
+      );
+      cy.contains('#documents article', 'Deleted article').should('not.exist');
       cy.get('[data-testid="document-gallery"] button').should(
         'have.length',
         2
@@ -56,6 +72,12 @@ describe('Document galleries on networks and massifs', () => {
         .should('have.text', 'Document 1')
         .click();
       cy.location('pathname').should('eq', '/ui/documents/11');
+    });
+
+    it(`disables the anonymous documents tab on ${route} with only deleted documents`, () => {
+      mockEntity(route, [deletedArticle]);
+      cy.visit(`/${route}/42`);
+      cy.get('[data-testid="page-tab-documents"]').should('be.disabled');
     });
   });
 });

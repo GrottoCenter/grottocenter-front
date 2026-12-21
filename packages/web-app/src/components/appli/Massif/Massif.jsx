@@ -17,6 +17,7 @@ import { useRecentChangesTabs } from '@/hooks/useRecentChangesTabs';
 
 import PermMediaOutlinedIcon from '@mui/icons-material/PermMediaOutlined';
 import GuidelinesGrouped from '@/components/appli/Guidelines/GuidelinesGrouped';
+import { active } from '@/utils/active';
 import {
   useDeleteMassif,
   useRestoreMassif,
@@ -174,14 +175,14 @@ const Massif = ({
     />
   ) : null;
 
+  const documents = active(massif?.documents);
   const tabs = useRecentChangesTabs([
     {
       id: 'documents',
       label: formatMessage({ id: 'Documents' }),
       icon: <PermMediaOutlinedIcon fontSize="small" />,
-      count: massif?.documents?.length,
-      disabled:
-        !!massif && !permissions.isAuth && (massif.documents?.length ?? 0) === 0
+      count: documents.length,
+      disabled: !!massif && !permissions.isAuth && documents.length === 0
     }
   ]);
 
@@ -387,7 +388,7 @@ const Massif = ({
             {massif && (
               <SectionStack>
                 <Documents
-                  documents={massif.documents ?? []}
+                  documents={documents}
                   massifId={String(massifId)}
                   isEditAllowed={!isPreview && !massif.isDeleted}
                 />

@@ -1,4 +1,3 @@
-import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { useEffect, useId, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
@@ -24,6 +23,8 @@ import DocumentTypeChip from '@/components/common/DocumentTypeChip';
 import { downloadBlob } from '@/components/common/DocumentsList/utils/imageUtils';
 import { usePdfExport } from '@/hooks/usePdfExport';
 import { usePdfExportDocuments } from '@/hooks/usePdfExportDocuments';
+import { active } from '@/utils/active';
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { PDF_ADAPTERS } from '@/pdf/adapters';
 
 const PdfExport = ({
@@ -59,7 +60,7 @@ const PdfExport = ({
     () =>
       entityType === 'entrance'
         ? getEntranceDocuments(entity)
-        : (entity.documents ?? []).filter(document => !document.isDeleted),
+        : active(entity.documents),
     [entity, entityType]
   );
   const {

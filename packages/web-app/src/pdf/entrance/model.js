@@ -1,6 +1,7 @@
-import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { sortByRelevance } from '@/helpers/sortByRelevance';
+import { active } from '@/utils/active';
 import { OBSTACLE_LEGEND, ANCHOR_LEGEND } from '@/utils/riggingLegends';
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { getEntranceInterest } from '@/utils/entranceInterest';
 import {
   durationStringToMinutes,
@@ -16,7 +17,6 @@ import {
   getDataQualityLevel
 } from '@/utils/dataQuality';
 import {
-  active,
   contribution,
   makeEntityPdfModel,
   getWgs84Coordinates,

@@ -674,7 +674,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 <DocumentHeader
                   document={document}
                   onUnlink={onUnlink}
-                  /*  */ metadata={document.editor?.name}
+                  metadata={document.editor?.name}
                 />
                 {document.description?.trim() && (
                   <SummaryPreview description={document.description.trim()} />
