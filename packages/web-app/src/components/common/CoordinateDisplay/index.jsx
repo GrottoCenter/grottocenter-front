@@ -32,8 +32,19 @@ import {
   useProjections
 } from '../../../hooks';
 
-// Grottocenter lists the five overseas departments separately from France.
-const CARTES_GOUV_COUNTRIES = ['FR', 'GF', 'GP', 'MQ', 'RE', 'YT'];
+// IGN base map coverage includes metropolitan France, the five overseas
+// departments, Saint-Barthélemy, Saint-Martin and Saint-Pierre-et-Miquelon.
+const CARTES_GOUV_COUNTRIES = [
+  'FR',
+  'GF',
+  'GP',
+  'MQ',
+  'RE',
+  'YT',
+  'BL',
+  'MF',
+  'PM'
+];
 
 // Precision is expressed in meters (lower = more accurate).
 // error   : unknown (null/undefined), invalid (0), or imprecise (>= 100 m)
@@ -200,6 +211,7 @@ const CoordinateDisplay = ({
               size="small"
               onClick={e => setMapLinksMenuAnchor(e.currentTarget)}
               aria-label={formatMessage({ id: 'Open on map' })}
+              data-testid="open-on-map"
               sx={{ color: 'text.secondary' }}>
               <OpenInNew fontSize="small" />
             </IconButton>

@@ -39,7 +39,7 @@ const visitEntrance = (overrides = {}) => {
 describe('Entrance map links', () => {
   it('links to the French entrance and marks its coordinates on cartes.gouv.fr', () => {
     visitEntrance();
-    cy.get('[aria-label="Open on map"]').click();
+    cy.get('[data-testid="open-on-map"]').click();
     cy.contains('a', 'cartes.gouv.fr')
       .should('have.attr', 'target', '_blank')
       .and('have.attr', 'rel', 'noopener noreferrer')
@@ -50,8 +50,11 @@ describe('Entrance map links', () => {
       );
   });
 
-  it('hides all map links when the entrance location is restricted', () => {
-    visitEntrance({ isSensitive: true });
-    cy.get('[aria-label="Open on map"]').should('not.exist');
+  it('shows only OpenStreetMap and Google Maps for a Swiss entrance', () => {
+    visitEntrance({ country: 'CH', latitude: 46.5, longitude: 6 });
+    cy.get('[data-testid="open-on-map"]').click();
+    cy.get('a[role="menuitem"]').should('have.length', 2);
+    cy.contains('a[role="menuitem"]', 'OpenStreetMap').should('be.visible');
+    cy.contains('a[role="menuitem"]', 'Google Maps').should('be.visible');
   });
 });

@@ -56,7 +56,7 @@ it('keeps the label and copied value in the preferred coordinate system', async 
   expect(copyToClipboard.mock.calls[0][0]).not.toContain('45.5000');
 });
 
-it.each(['FR', 'GF', 'GP', 'MQ', 'RE', 'YT'])(
+it.each(['FR', 'GF', 'GP', 'MQ', 'RE', 'YT', 'BL', 'MF', 'PM'])(
   'uses WGS84 longitude first for the IGN centre and marker in %s',
   country => {
     localStorage.setItem('preferredCoordinateSystem', 'DMS');
