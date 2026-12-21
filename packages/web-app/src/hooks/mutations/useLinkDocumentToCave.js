@@ -1,7 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import associateAll from '@/api/associateAll';
 import { apiDelete } from '@/api/client';
-import { caveKeys, documentKeys, entranceKeys } from '@/api/queryKeys';
+import {
+  caveKeys,
+  documentKeys,
+  entranceKeys,
+  isEntranceDetailQuery
+} from '@/api/queryKeys';
 import { associateDocumentToCaveUrl } from '@/conf/apiRoutes';
 
 const invalidateCaveDocuments = (queryClient, caveId, documentIds) => {
@@ -22,11 +27,12 @@ const invalidateCaveDocuments = (queryClient, caveId, documentIds) => {
   // cave even when the cave detail is absent.
   if (!cave?.entrances) {
     const cachedEntrances = queryClient.getQueriesData({
-      queryKey: entranceKeys.all
+      queryKey: entranceKeys.all,
+      predicate: isEntranceDetailQuery
     });
-    cachedEntrances.forEach(([, entrance]) => {
-      if (entrance?.id && String(entrance.cave?.id) === String(caveId)) {
-        entranceIds.add(String(entrance.id));
+    cachedEntrances.forEach(([key, entrance]) => {
+      if (String(entrance?.cave?.id) === String(caveId)) {
+        entranceIds.add(key[2]);
       }
     });
   }

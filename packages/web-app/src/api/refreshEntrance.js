@@ -1,4 +1,4 @@
-import { entranceKeys } from './queryKeys';
+import { entranceKeys, isEntranceDetailQuery } from './queryKeys';
 
 export const refreshEntrance = (queryClient, entrance) => {
   // Only seed full detail responses, never list or legacy update payloads.
@@ -15,8 +15,7 @@ export const refreshEntrance = (queryClient, entrance) => {
     queryKey: entranceKeys.all,
     predicate: query =>
       !hasDetail ||
-      query.queryKey.length !== 3 ||
-      query.queryKey[1] !== 'detail' ||
+      !isEntranceDetailQuery(query) ||
       query.queryKey[2] !== String(entrance.id)
   });
 };

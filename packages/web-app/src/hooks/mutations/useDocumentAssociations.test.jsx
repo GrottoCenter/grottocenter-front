@@ -287,12 +287,20 @@ describe('document association mutations', () => {
   it('refreshes only cached entrances of the linked cave when its detail is absent', async () => {
     invalidateQueries.mockRestore();
     queryClient.setQueryData(entranceKeys.detail(1), {
-      id: 1,
       cave: { id: 66 }
     });
     queryClient.setQueryData(entranceKeys.detail(2), {
       id: 2,
       cave: { id: 77 }
+    });
+    // Even entrance-shaped payloads under other keys must not select a detail.
+    queryClient.setQueryData(entranceKeys.featuredImage(2), {
+      id: 2,
+      cave: { id: 66 }
+    });
+    queryClient.setQueryData(entranceKeys.list({ page: 1 }), {
+      id: 2,
+      cave: { id: 66 }
     });
     const { result } = renderHook(() => useLinkDocumentsToCave(), {
       wrapper: makeWrapper(queryClient)
