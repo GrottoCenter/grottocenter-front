@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useMap, useMapEvent } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
-import { isCancelledError } from '@tanstack/react-query';
+import { isCancelledError, useQueryClient } from '@tanstack/react-query';
 import { v4 as createMarkerId } from 'uuid';
 import L from 'leaflet';
 
@@ -29,6 +29,7 @@ import {
 } from '@mui/icons-material';
 import { useDispatch, useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
+import { personKeys } from '@/api/queryKeys';
 import copyToClipboard from '@/utils/clipboard';
 import { matchesEntranceMarker } from '@/utils/entranceMapFilters';
 import useEntranceClusters from '@/hooks/useEntranceClusters';
@@ -154,6 +155,19 @@ const HydratedMap = ({
   const { data: practice } = usePerson(
     isAuth && (showGoals || showVisited) ? userId : undefined
   );
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!isAuth || !userId) return undefined;
+    // A map suspended in the back/forward cache can miss the entrance page's
+    // BroadcastChannel message. Hidden layers refetch only when enabled.
+    const handlePageShow = event => {
+      if (event.persisted) {
+        queryClient.invalidateQueries({ queryKey: personKeys.detail(userId) });
+      }
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, [isAuth, userId, queryClient]);
 
   const [zoom, setZoom] = useState(() => map.getZoom());
   const isMarkersMode = zoom >= MARKERS_LIMIT;
