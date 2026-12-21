@@ -4,6 +4,7 @@ import * as L from 'leaflet';
 import { useMediaQuery } from '@mui/material';
 import { createMapPopup } from '@/utils/mapPopup';
 import useRenderPopup from './useRenderPopup';
+import { bindMapTooltip } from './tooltipHelpers';
 
 const useMarkers = ({
   icon,
@@ -72,8 +73,10 @@ const useMarkers = ({
       // `pointer-events: none`, passing through to the map which closes it.
       // Binding them only where a pointer can hover removes the conflict at the
       // source; on touch the first tap now opens the popup directly.
+      // tooltipContent returns plain text, shown as text, or makeIconTooltip
+      // markup (see bindMapTooltip).
       if (tooltipContent && !isTouch) {
-        markerEl.bindTooltip(`${tooltipContent(marker)}`, { opacity: 1 });
+        bindMapTooltip(markerEl, tooltipContent(marker), { opacity: 1 });
       }
 
       // Registered on its own rather than alongside the tooltip: PracticeOverlay

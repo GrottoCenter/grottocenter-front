@@ -5,7 +5,10 @@ import PropTypes from 'prop-types';
 import { areaCoordinatesPropType } from '@/types/geojson.type';
 import { MassifPopup } from '../common/Markers/Components';
 import useRenderPopup from '../common/Markers/useRenderPopup';
-import { makeIconTooltip } from '../common/Markers/tooltipHelpers';
+import {
+  bindMapTooltip,
+  makeIconTooltip
+} from '../common/Markers/tooltipHelpers';
 import { massifIcon } from '../../../../assets/icons';
 import { MASSIF_POLYGON_STYLE, MASSIF_POLYGON_HOVER_STYLE } from './constants';
 
@@ -66,7 +69,8 @@ const MassifPolygons = ({ massifs = [] }) => {
           renderPopup(<MassifPopup massif={feature.properties} />)
         );
         if (feature.properties.name) {
-          layer.bindTooltip(
+          bindMapTooltip(
+            layer,
             makeIconTooltip(massifIcon, feature.properties.name),
             { sticky: true }
           );

@@ -11,6 +11,7 @@ import {
   shouldReplacePointMarker
 } from './Components/PointMarker';
 import { PointPopup } from './Components/PointPopup';
+import { makeIconTooltip } from './tooltipHelpers';
 
 const state = vi.hoisted(() => ({ map: null }));
 vi.mock('react-leaflet', () => ({ useMap: () => state.map }));
@@ -138,6 +139,40 @@ it('exposes an accessible marker name and activates the link from the keyboard',
     )
   );
   expect(onMarkerClick).toHaveBeenCalledExactlyOnceWith(record);
+});
+
+const NAME_WITH_MARKUP = '<img src="x"><b>Gouffre</b> & "co"';
+
+const hoverTooltip = (tooltipContent, name = NAME_WITH_MARKUP) => {
+  const { result, unmount } = renderHook(() =>
+    useMarkers({
+      icon: L.divIcon({ className: 'practice-pin' }),
+      tooltipContent
+    })
+  );
+  act(() => result.current([{ ...record, name }]));
+  const pin = element.querySelector('.practice-pin');
+  act(() => pin.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
+  const tooltip = element.querySelector('.leaflet-tooltip');
+  unmount();
+  return tooltip;
+};
+
+it('renders a plain-text tooltip as text, markup characters included', () => {
+  const tooltip = hoverTooltip(marker => marker.name);
+  expect(tooltip.textContent).toBe(NAME_WITH_MARKUP);
+  expect(tooltip.querySelector('img, b')).toBeNull();
+});
+
+it('renders an icon tooltip with its icon and the name as text', () => {
+  const tooltip = hoverTooltip(marker =>
+    makeIconTooltip('/icons/entrance.svg', marker.name)
+  );
+  const icons = tooltip.querySelectorAll('img');
+  expect(icons).toHaveLength(1);
+  expect(icons[0]).toHaveAttribute('src', '/icons/entrance.svg');
+  expect(tooltip.textContent).toBe(NAME_WITH_MARKUP);
+  expect(tooltip.querySelector('b')).toBeNull();
 });
 
 it('retains repeated point tiles but updates a moved or renamed point and its popup', () => {
