@@ -120,17 +120,15 @@ it('counts only viewable sheets per survey and keeps attachments available', () 
   ).toBeVisible();
 });
 
-it('lets moderators unlink a mixed model document from the gallery alone', async () => {
-  const onUnlink = vi.fn();
-  renderDocuments([scan], onUnlink);
+it('keeps mixed model documents in the gallery without unlink controls', () => {
+  renderDocuments([scan], vi.fn());
   expect(screen.queryByText('Other documents')).not.toBeInTheDocument();
   expect(screen.queryByText('notes.pdf')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Manage documents' }));
-  fireEvent.click(
-    await screen.findByRole('menuitem', { name: 'Unlink this document' })
-  );
-  fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
-  expect(onUnlink).toHaveBeenCalledExactlyOnceWith(scan);
+  expect(screen.getByRole('button', { name: 'scan.glb' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Manage documents' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Unlink this document' })
+  ).toBeNull();
 });
 
 it('keeps unrelated documents and protects inherited models', () => {

@@ -142,6 +142,11 @@ export const DocumentPropTypes = PropTypes.shape({
   ),
   authorizationDocument: DocumentSimplePropTypes,
   cave: idNameType,
+  attachedTo: PropTypes.shape({
+    type: PropTypes.oneOf(['cave', 'entrance']).isRequired,
+    id: PropTypes.number.isRequired,
+    name: PropTypes.string
+  }),
   point: pointType,
   entrances: PropTypes.arrayOf(idNameType),
   massifs: PropTypes.arrayOf(idNameType),

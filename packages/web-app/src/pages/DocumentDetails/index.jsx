@@ -10,7 +10,6 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 import NewspaperIcon from '@mui/icons-material/Newspaper';
 import ShareIcon from '@mui/icons-material/Share';
-import LinkIcon from '@mui/icons-material/Link';
 import EntityId from '@/components/common/EntityId';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
 import {
@@ -20,8 +19,11 @@ import {
   useDocumentChildren,
   useDeleteDocument,
   useRestoreDocument,
+  useLinkDocumentsToCave,
+  useUnlinkDocumentToCave,
   useLinkDocumentToEntrances,
   useUnlinkDocumentToEntrance,
+  useLinkDocumentToMassif,
   useUnlinkDocumentToMassif,
   useLanguages,
   useLicenses,
@@ -57,7 +59,8 @@ import LinkedEntityCards from '@/components/common/entitiesList/LinkedEntityCard
 import SearchEntranceForm from '@/components/appli/SearchEntranceForm';
 import PointAssociationForm from '@/components/appli/Point/PointAssociationForm';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
-import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
+import AssociationButton from './AssociationButton';
+import LocationAssociationForm from './LocationAssociationForm';
 import AppLink from '../../components/common/AppLink';
 import BibliographicReference from './BibliographicReference';
 import DocumentModerationNotice from './DocumentModerationNotice';
@@ -214,8 +217,11 @@ const Document = ({
   const permissions = usePermissions();
   const deleteMutation = useDeleteDocument();
   const restoreMutation = useRestoreDocument();
+  const linkCaveMutation = useLinkDocumentsToCave();
+  const unlinkCaveMutation = useUnlinkDocumentToCave();
   const linkEntranceMutation = useLinkDocumentToEntrances();
   const unlinkEntranceMutation = useUnlinkDocumentToEntrance();
+  const linkMassifMutation = useLinkDocumentToMassif();
   const unlinkMassifMutation = useUnlinkDocumentToMassif();
   const unlinkPointMutation = useUnlinkDocumentFromPoint();
   const linkPointMutation = useLinkDocumentsToPoint({
@@ -259,14 +265,25 @@ const Document = ({
     !documentData.isDeleted &&
     !deleteMutation.isPending &&
     !hideActions;
-  // Entrance, massif and point unlink-document.js controllers in
-  // grottocenter-api require a moderator to unlink a document.
   const canUnlinkLinkedEntities = permissions.isModerator && canAssociate;
+  const caveTarget = documentData?.attachedTo ?? documentData?.cave;
+  const canAssociateNetwork = canAssociate && !caveTarget;
+  const isNetworkSearchOpen =
+    canAssociateNetwork && associationSearch === 'network';
   const canAssociatePoint = canAssociate && !documentData.point;
   const isEntranceSearchOpen = canAssociate && associationSearch === 'entrance';
+  const isMassifSearchOpen = canAssociate && associationSearch === 'massif';
   const isPointSearchOpen = canAssociatePoint && associationSearch === 'point';
+  const isSearchOpen =
+    isEntranceSearchOpen ||
+    isNetworkSearchOpen ||
+    isMassifSearchOpen ||
+    isPointSearchOpen;
   const isAssociating =
-    linkEntranceMutation.isPending || linkPointMutation.isPending;
+    linkEntranceMutation.isPending ||
+    linkCaveMutation.isPending ||
+    linkMassifMutation.isPending ||
+    linkPointMutation.isPending;
 
   let onEdit = null;
   let onDelete = null;
@@ -453,6 +470,15 @@ const Document = ({
 
   const linkedEntities = useMemo(() => {
     if (!documentData) return [];
+    // attachedTo selects the page to visit. The association still belongs to the cave.
+    const isSingleEntrance = caveTarget?.type === 'entrance';
+    const caveId =
+      documentData.cave?.id ?? (isSingleEntrance ? null : caveTarget?.id);
+    const hasDirectEntranceLink =
+      isSingleEntrance &&
+      documentData.entrances?.some(entrance => entrance.id === caveTarget.id);
+    const targetName =
+      caveTarget?.name || documentData.cave?.name || `#${caveTarget?.id}`;
     return [
       ...(documentData.massifs ?? []).map(entity => ({
         id: entity.id,
@@ -463,16 +489,23 @@ const Document = ({
         url: `/ui/massifs/${entity.id}`,
         canUnlink: true
       })),
-      ...(documentData.cave
+      ...(caveTarget
         ? [
             {
-              id: documentData.cave.id,
+              id: caveTarget.id,
+              caveId,
               type: 'cave',
-              iconType: 'network',
-              label: documentData.cave.name,
-              typeLabel: formatMessage({ id: 'Cave' }),
-              url: `/ui/caves/${documentData.cave.id}`,
-              canUnlink: false
+              iconType: isSingleEntrance ? 'entrance' : 'network',
+              label: hasDirectEntranceLink
+                ? `${targetName} (${formatMessage({ id: 'Cave' })})`
+                : targetName,
+              typeLabel: formatMessage({
+                id: isSingleEntrance ? 'Entrance' : 'Network'
+              }),
+              url: isSingleEntrance
+                ? `/ui/entrances/${caveTarget.id}`
+                : `/ui/caves/${caveTarget.id}`,
+              canUnlink: Boolean(caveId)
             }
           ]
         : []),
@@ -499,7 +532,7 @@ const Document = ({
           ]
         : [])
     ];
-  }, [documentData, formatMessage]);
+  }, [documentData, caveTarget, formatMessage]);
 
   const { isCollection, isIssue, isEvent, isAuthorizationToPublish } =
     documentTypeHelpers;
@@ -1067,99 +1100,84 @@ const Document = ({
                 title={formatMessage({ id: 'Linked entities' })}
                 icon={
                   canAssociate ? (
-                    <Stack direction="row" sx={{ gap: 0.5, flexWrap: 'wrap' }}>
-                      <SectionCreateButton
-                        isOpen={isEntranceSearchOpen}
-                        onToggle={() =>
-                          setAssociationSearch(
-                            isEntranceSearchOpen ? null : 'entrance'
-                          )
-                        }
-                        disabled={isAssociating}
-                        label={formatMessage({
-                          id: 'Associate to an entrance'
-                        })}
-                        openTooltip={formatMessage({
-                          id: 'Cancel this search'
-                        })}
-                        testId="associate-entrances-button"
-                        icon={
-                          <EntityIcon
-                            iconType="entrance"
-                            size={24}
-                            BadgeIcon={LinkIcon}
-                          />
-                        }
-                      />
-                      {canAssociatePoint && (
-                        <SectionCreateButton
-                          isOpen={isPointSearchOpen}
-                          onToggle={() =>
-                            setAssociationSearch(
-                              isPointSearchOpen ? null : 'point'
-                            )
-                          }
-                          disabled={isAssociating}
-                          label={formatMessage({ id: 'Associate to a point' })}
-                          openTooltip={formatMessage({
-                            id: 'Cancel this search'
-                          })}
-                          testId="associate-point-button"
-                          icon={
-                            <EntityIcon
-                              iconType="point"
-                              size={24}
-                              BadgeIcon={LinkIcon}
-                            />
-                          }
-                        />
-                      )}
-                    </Stack>
+                    <AssociationButton
+                      canAssociateNetwork={canAssociateNetwork}
+                      canAssociatePoint={canAssociatePoint}
+                      isOpen={isSearchOpen}
+                      disabled={isAssociating}
+                      onSelect={setAssociationSearch}
+                    />
                   ) : undefined
                 }
                 content={
                   <>
                     {isEntranceSearchOpen && (
-                      <>
-                        <SearchEntranceForm
-                          onSubmit={entrances =>
-                            linkEntranceMutation.mutateAsync({
-                              documentId: documentData.id,
-                              entrances
-                            })
-                          }
-                          onSuccess={() => setAssociationSearch(null)}
-                        />
-                        {hasLinkedEntities && <Divider />}
-                      </>
+                      <SearchEntranceForm
+                        onSubmit={entrances =>
+                          linkEntranceMutation.mutateAsync({
+                            documentId: documentData.id,
+                            entrances
+                          })
+                        }
+                        onSuccess={() => setAssociationSearch(null)}
+                      />
+                    )}
+                    {isNetworkSearchOpen && (
+                      <LocationAssociationForm
+                        type="network"
+                        isPending={linkCaveMutation.isPending}
+                        onSubmit={caveId =>
+                          linkCaveMutation.mutate(
+                            { caveId, documents: [documentData] },
+                            { onSuccess: () => setAssociationSearch(null) }
+                          )
+                        }
+                      />
+                    )}
+                    {isMassifSearchOpen && (
+                      <LocationAssociationForm
+                        type="massif"
+                        linkedMassifs={documentData.massifs}
+                        isPending={linkMassifMutation.isPending}
+                        onSubmit={massifId =>
+                          linkMassifMutation.mutate(
+                            { massifId, document: documentData },
+                            { onSuccess: () => setAssociationSearch(null) }
+                          )
+                        }
+                      />
                     )}
                     {isPointSearchOpen && (
-                      <>
-                        <PointAssociationForm
-                          target={{
-                            type: 'document',
-                            id: documentData.id,
-                            name: documentData.title
-                          }}
-                          isPending={linkPointMutation.isPending}
-                          error={linkPointMutation.error}
-                          onDismiss={linkPointMutation.reset}
-                          onSubmit={pointId =>
-                            linkPointMutation.mutate(
-                              { pointId, documents: [documentData] },
-                              { onSuccess: () => setAssociationSearch(null) }
-                            )
-                          }
-                        />
-                        {hasLinkedEntities && <Divider />}
-                      </>
+                      <PointAssociationForm
+                        target={{
+                          type: 'document',
+                          id: documentData.id,
+                          name: documentData.title
+                        }}
+                        isPending={linkPointMutation.isPending}
+                        error={linkPointMutation.error}
+                        onDismiss={linkPointMutation.reset}
+                        onSubmit={pointId =>
+                          linkPointMutation.mutate(
+                            { pointId, documents: [documentData] },
+                            { onSuccess: () => setAssociationSearch(null) }
+                          )
+                        }
+                      />
                     )}
+                    {isSearchOpen && hasLinkedEntities && <Divider />}
                     {hasLinkedEntities ? (
                       <LinkedEntityCards
                         entities={linkedEntities}
                         onUnlink={
                           canUnlinkLinkedEntities
                             ? entity => {
+                                if (entity.type === 'cave') {
+                                  return unlinkCaveMutation.mutateAsync({
+                                    caveId: entity.caveId,
+                                    documentId: documentData.id
+                                  });
+                                }
                                 if (entity.type === 'entrance') {
                                   return unlinkEntranceMutation.mutateAsync({
                                     entranceId: entity.id,
@@ -1185,14 +1203,14 @@ const Document = ({
                             : undefined
                         }
                         isUnlinking={
+                          unlinkCaveMutation.isPending ||
                           unlinkEntranceMutation.isPending ||
                           unlinkMassifMutation.isPending ||
                           unlinkPointMutation.isPending
                         }
                       />
                     ) : (
-                      !isEntranceSearchOpen &&
-                      !isPointSearchOpen && (
+                      !isSearchOpen && (
                         <Alert
                           severity="info"
                           content={formatMessage({ id: 'No linked entities.' })}

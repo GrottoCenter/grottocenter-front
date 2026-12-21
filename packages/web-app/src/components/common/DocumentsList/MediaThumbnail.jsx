@@ -131,7 +131,6 @@ const MediaThumbnail = ({
   useNaturalRatio = false,
   alt,
   onClick,
-  action = null,
   badge = null,
   isSvg = false,
   isModel = false,
@@ -322,21 +321,6 @@ const MediaThumbnail = ({
           </>
         )}
       </CardActionArea>
-      {action && (
-        <Box
-          sx={{
-            position: 'absolute',
-            top: 1,
-            right: 1,
-            bgcolor: 'background.paper',
-            borderRadius: '50%',
-            boxShadow: 1,
-            '& .MuiIconButton-root': { width: 44, height: 44 },
-            '@media print': { display: 'none' }
-          }}>
-          {action}
-        </Box>
-      )}
     </ThumbnailCard>
   );
 };
@@ -352,7 +336,6 @@ MediaThumbnail.propTypes = {
   objectFit: PropTypes.oneOf(['cover', 'contain']),
   alt: PropTypes.string.isRequired,
   onClick: PropTypes.func.isRequired,
-  action: PropTypes.node,
   badge: PropTypes.shape({
     icon: PropTypes.node.isRequired,
     label: PropTypes.string.isRequired,

@@ -5,8 +5,6 @@ import {
   Box,
   Button,
   IconButton,
-  Menu,
-  MenuItem,
   Stack,
   Tooltip,
   Typography,
@@ -16,7 +14,6 @@ import {
 import OpenInNew from '@mui/icons-material/OpenInNew';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import LinkOff from '@mui/icons-material/LinkOff';
-import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import Linkify from 'linkify-react';
 import AppLink from '@/components/common/AppLink';
 import ConfirmationDialog from '@/components/common/ConfirmationDialog';
@@ -59,56 +56,28 @@ import Publication from './Publication';
 
 const GALLERY_LIMIT = 10;
 
-const DocumentUnlink = ({ document, onUnlink, direct = false }) => {
+const DocumentUnlink = ({ document, onUnlink }) => {
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
-  const [menu, setMenu] = useState(null);
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      {direct ? (
-        <Tooltip title={formatMessage({ id: 'Unlink this document' })}>
-          <IconButton
-            color="error"
-            size="small"
-            disabled={!isOnline}
-            aria-label={formatMessage({ id: 'Unlink this document' })}
-            onClick={() => setConfirm(true)}
-            sx={{
-              width: 44,
-              height: 44,
-              my: -1,
-              '@media print': { display: 'none' }
-            }}>
-            <LinkOff fontSize="small" />
-          </IconButton>
-        </Tooltip>
-      ) : (
-        <>
-          <IconButton
-            aria-label={formatMessage({
-              id: 'Document management description'
-            })}
-            onClick={event => setMenu(event.currentTarget)}
-            aria-haspopup="menu"
-            aria-expanded={Boolean(menu)}>
-            <MoreHoriz fontSize="small" />
-          </IconButton>
-          <Menu
-            anchorEl={menu}
-            open={Boolean(menu)}
-            onClose={() => setMenu(null)}>
-            <MenuItem
-              disabled={!isOnline}
-              onClick={() => {
-                setMenu(null);
-                setConfirm(true);
-              }}>
-              {formatMessage({ id: 'Unlink this document' })}
-            </MenuItem>
-          </Menu>
-        </>
-      )}
+      <Tooltip title={formatMessage({ id: 'Unlink this document' })}>
+        <IconButton
+          color="error"
+          size="small"
+          disabled={!isOnline}
+          aria-label={formatMessage({ id: 'Unlink this document' })}
+          onClick={() => setConfirm(true)}
+          sx={{
+            width: 44,
+            height: 44,
+            my: -1,
+            '@media print': { display: 'none' }
+          }}>
+          <LinkOff fontSize="small" />
+        </IconButton>
+      </Tooltip>
       <ConfirmationDialog
         open={confirm}
         onClose={() => setConfirm(false)}
@@ -129,7 +98,6 @@ const DocumentUnlink = ({ document, onUnlink, direct = false }) => {
 };
 
 DocumentUnlink.propTypes = {
-  direct: PropTypes.bool,
   document: DocumentChildPropTypes.isRequired,
   onUnlink: PropTypes.func.isRequired
 };
@@ -145,7 +113,7 @@ const DocumentHeader = ({ document, onUnlink, metadata }) => (
       )}
     </Box>
     {onUnlink && !document.isLinkedToCave && (
-      <DocumentUnlink direct document={document} onUnlink={onUnlink} />
+      <DocumentUnlink document={document} onUnlink={onUnlink} />
     )}
   </Stack>
 );
@@ -374,9 +342,6 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     publications: referencesToSort,
     otherDocuments
   } = getEntityDocumentSections(documents, locale);
-  const documentsById = new Map(
-    documents.map(document => [document.id, document])
-  );
   const [topographyRef, topographyWidth] = useMeasuredWidth();
   const wideTopographies = topographyWidth >= 720;
   const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
@@ -514,8 +479,6 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       renderItems={items =>
         items.map((file, index) => {
           const { src, srcSet } = getMediaThumbnailSources(file);
-          const isModel = isModelFile(file.fileName);
-          const modelDocument = isModel && documentsById.get(file.documentId);
           return (
             <MediaThumbnail
               key={JSON.stringify([
@@ -535,15 +498,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
               isPanorama={file.isPanorama === true}
               isSvg={isSvgFile(file.fileName)}
               isVideo={isVideoFile(file.fileName)}
-              isModel={isModel}
-              action={
-                onUnlink && modelDocument && !modelDocument.isLinkedToCave ? (
-                  <DocumentUnlink
-                    document={modelDocument}
-                    onUnlink={onUnlink}
-                  />
-                ) : null
-              }
+              isModel={isModelFile(file.fileName)}
               onClick={() => onMediaClick(gallery, index)}
             />
           );
@@ -589,11 +544,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
             unlinkAction={
               onUnlink &&
               !document.isLinkedToCave && (
-                <DocumentUnlink
-                  direct
-                  document={document}
-                  onUnlink={onUnlink}
-                />
+                <DocumentUnlink document={document} onUnlink={onUnlink} />
               )
             }
           />

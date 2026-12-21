@@ -298,9 +298,8 @@ describe('Previewing a document before association', () => {
       cy.visit('/documents/7', {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
-      cy.get('[data-testid="associate-point-button"]', {
-        timeout: 30000
-      }).click();
+      cy.get('[data-testid="association-options"]', { timeout: 30000 }).click();
+      cy.get('[data-testid="associate-point-option"]').click();
       cy.wait('@points');
       cy.get('[data-testid="points-search"] input').type('Station');
       cy.contains('button', 'Advanced filters').click();
@@ -331,10 +330,149 @@ describe('Previewing a document before association', () => {
       cy.wait('@linkPoint');
       cy.get('[data-testid="points-search"]').should('not.exist');
       cy.get('a[href="/ui/points/12"]').should('contain.text', 'Station');
-      cy.get('[data-testid="associate-point-button"]').should('not.exist');
+      cy.get('[data-testid="association-options"]').click();
+      cy.get('[data-testid="associate-point-option"]').should(
+        'have.attr',
+        'aria-disabled',
+        'true'
+      );
       cy.get('[data-testid="associate-entrances-button"]').should('be.visible');
     });
   }
+
+  it('adds a second massif without offering the existing link', () => {
+    const first = { id: 21, name: 'Alpine massif' };
+    const second = { id: 22, name: 'Alpine foothills' };
+    const massifs = [first];
+    cy.intercept({ method: 'GET', pathname: '/api/v1/documents/7' }, request =>
+      request.reply({
+        id: 7,
+        title: 'Regional survey',
+        type: 'Dataset',
+        files: [],
+        authors: [],
+        authorsOrganization: [],
+        isValidated: true,
+        massifs
+      })
+    );
+    cy.intercept(
+      { method: 'POST', pathname: '/api/v1/search' },
+      {
+        results: [first, second].map(massif => ({
+          ...massif,
+          _type: 'massifs'
+        }))
+      }
+    ).as('massifSearch');
+    cy.intercept(
+      { method: 'PUT', pathname: '/api/v1/massifs/22/documents/7' },
+      request => {
+        massifs.push(second);
+        request.reply({ statusCode: 204 });
+      }
+    ).as('linkMassif');
+    cy.loginAs({ groups: ['User'] });
+    cy.visit('/documents/7', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('[data-testid="association-options"]', { timeout: 30000 }).click();
+    cy.get('[data-testid="associate-massif-option"]').click();
+    cy.get('input[placeholder="Search for a massif..."]').type('Alpine');
+    cy.wait('@massifSearch')
+      .its('request.body.entities')
+      .should('deep.equal', ['massifs']);
+    cy.get('[role="option"]')
+      .should('have.length', 1)
+      .and('contain', second.name)
+      .click();
+    cy.get('[data-testid="confirm-massif-association"]').click();
+    cy.wait('@linkMassif');
+    cy.get('[data-testid="confirm-massif-association"]').should('not.exist');
+    cy.get('a[href="/ui/massifs/21"]').should('contain.text', first.name);
+    cy.get('a[href="/ui/massifs/22"]').should('contain.text', second.name);
+    cy.get('[data-testid="association-options"]').click();
+    cy.get('[data-testid="associate-massif-option"]').should(
+      'not.have.attr',
+      'aria-disabled',
+      'true'
+    );
+  });
+
+  it('links and unlinks a network from the document card', () => {
+    const network = {
+      id: 21,
+      name: 'Alpine network',
+      nbEntrances: 2,
+      _type: 'caves'
+    };
+    let cave = null;
+    cy.intercept({ method: 'GET', pathname: '/api/v1/documents/7' }, request =>
+      request.reply({
+        id: 7,
+        title: 'Network survey',
+        type: 'Dataset',
+        files: [],
+        authors: [],
+        authorsOrganization: [],
+        isValidated: true,
+        cave,
+        attachedTo: cave && { type: 'cave', id: cave.id, name: cave.name }
+      })
+    );
+    cy.intercept(
+      { method: 'POST', pathname: '/api/v1/search' },
+      {
+        results: [
+          network,
+          { ...network, id: 22, name: 'Alpine entrance', nbEntrances: 1 }
+        ]
+      }
+    ).as('networkSearch');
+    const pathname = '/api/v1/caves/21/documents/7';
+    cy.intercept({ method: 'PUT', pathname }, request => {
+      cave = network;
+      request.reply({ statusCode: 204 });
+    }).as('linkNetwork');
+    cy.intercept({ method: 'DELETE', pathname }, request => {
+      cave = null;
+      request.reply({ statusCode: 204 });
+    }).as('unlinkNetwork');
+    cy.loginAs({ groups: ['User', 'Moderator'] });
+    cy.visit('/documents/7', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('[data-testid="association-options"]', { timeout: 30000 }).click();
+    cy.get('[data-testid="associate-network-option"]').click();
+    cy.get('input[placeholder="Search for a network"]').type('Alpine');
+    cy.wait('@networkSearch')
+      .its('request.body.entities')
+      .should('deep.equal', ['caves']);
+    cy.get('[role="option"]')
+      .should('have.length', 1)
+      .and('contain', network.name)
+      .click();
+    cy.get('[data-testid="confirm-network-association"]').click();
+    cy.wait('@linkNetwork');
+    cy.get('a[href="/ui/caves/21"]').should('contain.text', network.name);
+    cy.get('[data-testid="association-options"]').click();
+    cy.get('[data-testid="associate-network-option"]').should(
+      'have.attr',
+      'aria-disabled',
+      'true'
+    );
+    cy.get('body').type('{esc}');
+    cy.get('button[aria-label="unlink Alpine network"]').click();
+    cy.get('[role="dialog"]').contains('button', 'Unlink').click();
+    cy.wait('@unlinkNetwork');
+    cy.get('a[href="/ui/caves/21"]').should('not.exist');
+    cy.get('[data-testid="association-options"]').click();
+    cy.get('[data-testid="associate-network-option"]').should(
+      'not.have.attr',
+      'aria-disabled',
+      'true'
+    );
+  });
 
   it('closes entrance association when a document is soft-deleted', () => {
     let isDeleted = false;
