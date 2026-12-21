@@ -7,16 +7,36 @@ import { associateDocumentToCaveUrl } from '@/conf/apiRoutes';
 const invalidateCaveDocuments = (queryClient, caveId, documentIds) => {
   const queryKey = caveKeys.detail(caveId);
   const cave = queryClient.getQueryData(queryKey);
+  const entranceIds = new Set(
+    (cave?.entrances ?? []).map(entrance => String(entrance.id ?? entrance))
+  );
+  // Read the previous display target before refetching the document. Unlinking
+  // a single-entrance cave clears attachedTo, even if its page was never opened.
+  documentIds.forEach(id => {
+    const target = queryClient.getQueryData(
+      documentKeys.detail(id)
+    )?.attachedTo;
+    if (target?.type === 'entrance') entranceIds.add(String(target.id));
+  });
+  // A new link has no previous target. The cached entrance can identify its
+  // cave even when the cave detail is absent.
+  if (!cave?.entrances) {
+    const cachedEntrances = queryClient.getQueriesData({
+      queryKey: entranceKeys.all
+    });
+    cachedEntrances.forEach(([, entrance]) => {
+      if (entrance?.id && String(entrance.cave?.id) === String(caveId)) {
+        entranceIds.add(String(entrance.id));
+      }
+    });
+  }
   return Promise.all([
     queryClient.invalidateQueries({ queryKey }),
     ...documentIds.map(id =>
       queryClient.invalidateQueries({ queryKey: documentKeys.detail(id) })
     ),
-    // Entrance responses include documents inherited from their cave.
-    ...(cave?.entrances ?? []).map(entrance =>
-      queryClient.invalidateQueries({
-        queryKey: entranceKeys.detail(entrance.id ?? entrance)
-      })
+    ...Array.from(entranceIds, id =>
+      queryClient.invalidateQueries({ queryKey: entranceKeys.detail(id) })
     )
   ]);
 };

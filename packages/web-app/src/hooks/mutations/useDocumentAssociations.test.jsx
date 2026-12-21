@@ -284,6 +284,60 @@ describe('document association mutations', () => {
     expect(invalidateQueries).toHaveBeenCalledTimes(4);
   });
 
+  it('refreshes only cached entrances of the linked cave when its detail is absent', async () => {
+    invalidateQueries.mockRestore();
+    queryClient.setQueryData(entranceKeys.detail(1), {
+      id: 1,
+      cave: { id: 66 }
+    });
+    queryClient.setQueryData(entranceKeys.detail(2), {
+      id: 2,
+      cave: { id: 77 }
+    });
+    const { result } = renderHook(() => useLinkDocumentsToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiPut.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.mutateAsync({
+        caveId: '66',
+        documents: [{ id: 9 }]
+      });
+    });
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(1)).isInvalidated
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(2)).isInvalidated
+    ).toBe(false);
+  });
+
+  it('refreshes the previous entrance target when unlinking without a cached cave', async () => {
+    invalidateQueries.mockRestore();
+    queryClient.setQueryData(documentKeys.detail(9), {
+      cave: { id: 66 },
+      attachedTo: { type: 'entrance', id: 1 }
+    });
+    queryClient.setQueryData(entranceKeys.detail(1), {
+      id: 1,
+      caveDocuments: [{ id: 9 }]
+    });
+    queryClient.setQueryData(entranceKeys.detail(66), { id: 66 });
+    const { result } = renderHook(() => useUnlinkDocumentToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiDelete.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.mutateAsync({ caveId: 66, documentId: '9' });
+    });
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(1)).isInvalidated
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(66)).isInvalidated
+    ).toBe(false);
+  });
+
   it('links several massif documents and invalidates once after the batch', async () => {
     apiPut.mockResolvedValue(null);
     const { result } = renderHook(() => useLinkDocumentsToMassif(), {

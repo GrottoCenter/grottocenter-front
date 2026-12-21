@@ -866,6 +866,24 @@ it('shows the resolved network even without an expanded cave', () => {
   );
 });
 
+it('keeps the entrance link but hides cave unlinking if the cave ID is missing', () => {
+  useDocument.mockReturnValue({
+    data: {
+      ...document,
+      cave: null,
+      attachedTo: { type: 'entrance', id: 19, name: 'Single entrance' }
+    }
+  });
+  renderPage();
+  expect(screen.getByRole('link', { name: /Single entrance/ })).toHaveAttribute(
+    'href',
+    '/ui/entrances/19'
+  );
+  expect(
+    screen.queryByRole('button', { name: 'unlink Single entrance' })
+  ).toBeNull();
+});
+
 it('links to the single entrance but removes the cave association by cave ID', async () => {
   const user = userEvent.setup();
   useDocument.mockReturnValue({

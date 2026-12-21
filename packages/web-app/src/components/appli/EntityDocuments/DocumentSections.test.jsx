@@ -17,13 +17,13 @@ const scan = {
   ]
 };
 
-const renderDocuments = (documents, onUnlink) =>
+const renderDocuments = (documents, onUnlink, onMediaClick = vi.fn()) =>
   renderWithProviders(
     <MemoryRouter>
       <DocumentSections
         documents={documents}
         onUnlink={onUnlink}
-        onMediaClick={vi.fn()}
+        onMediaClick={onMediaClick}
         onExplore={vi.fn()}
       />
     </MemoryRouter>,
@@ -129,6 +129,26 @@ it('keeps mixed model documents in the gallery without unlink controls', () => {
   expect(
     screen.queryByRole('button', { name: 'Unlink this document' })
   ).toBeNull();
+});
+
+it('opens an image with its source document ID for moderator actions', () => {
+  const onMediaClick = vi.fn();
+  const photo = {
+    id: 33,
+    type: 'Image',
+    title: 'Entrance',
+    files: [{ fileName: 'entrance.jpg', completePath: '/entrance.jpg' }]
+  };
+  renderDocuments([photo], vi.fn(), onMediaClick);
+  expect(screen.queryByRole('button', { name: 'Manage documents' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Unlink this document' })
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'entrance.jpg' }));
+  expect(onMediaClick).toHaveBeenCalledWith(
+    [expect.objectContaining({ documentId: photo.id })],
+    0
+  );
 });
 
 it('keeps unrelated documents and protects inherited models', () => {
