@@ -6,6 +6,7 @@ import { useCoordinatePreference, getCRSLabel } from '@/hooks';
 import Property from './Property';
 
 const CoordinatesProperty = ({
+  country,
   latitude,
   longitude,
   precision,
@@ -22,6 +23,7 @@ const CoordinatesProperty = ({
       label={`${formatMessage({ id: 'Coordinates' })} (${getCRSLabel(preferredCRS)})`}
       value={
         <CoordinateDisplay
+          country={country}
           latitude={latitude}
           longitude={longitude}
           precision={precision}
@@ -34,6 +36,7 @@ const CoordinatesProperty = ({
 };
 
 CoordinatesProperty.propTypes = {
+  country: PropTypes.string,
   latitude: PropTypes.number,
   longitude: PropTypes.number,
   precision: PropTypes.number,
