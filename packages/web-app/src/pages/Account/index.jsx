@@ -642,7 +642,11 @@ export const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isEmailLoading, setIsEmailLoading] = useState(false);
   const [isPasswordLoading, setIsPasswordLoading] = useState(false);
-  const updateAccountMutation = useUpdateAccount();
+  // Both forms show their errors inline: a wrong current password is an
+  // expected answer, not one for the global error toast.
+  const updateAccountMutation = useUpdateAccount({
+    errorPresentation: 'inline'
+  });
   const [emailError, setEmailError] = useState(null);
   const [passwordError, setPasswordError] = useState(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
@@ -679,8 +683,22 @@ export const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
       resetEmail({ email: account.mail ?? '', currentPassword: '' });
   }, [account, resetEmail, isEditingEmail]);
 
+  // Shared by the email and password forms, which both send the current
+  // password.
+  const resolveCredentialError = error => {
+    if (error?.status === 403)
+      return formatMessage({ id: 'currentPasswordIncorrect' });
+    if (error?.status === 429)
+      return formatMessage({ id: 'Too many requests' });
+    if (error?.status === 400 && error?.body?.message)
+      return error.body.message;
+    return formatMessage({ id: 'genericError' });
+  };
+
   const handleEditEmail = () => {
     setEmailError(null);
+    // Never reopen the form with the password shown in clear text.
+    setIsEmailPasswordVisible(false);
     setIsEditingEmail(true);
   };
   const handleCancelEmail = () => {
@@ -700,12 +718,7 @@ export const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
       setIsEditingEmail(false);
       onSaved();
     } catch (error) {
-      setEmailError(
-        formatMessage({
-          id:
-            error?.status === 403 ? 'currentPasswordIncorrect' : 'genericError'
-        })
-      );
+      setEmailError(resolveCredentialError(error));
     } finally {
       setIsEmailLoading(false);
     }
@@ -719,14 +732,6 @@ export const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
     });
     setIsChangingPassword(false);
     setPasswordError(null);
-  };
-
-  const resolvePasswordError = error => {
-    if (error?.status === 403)
-      return formatMessage({ id: 'currentPasswordIncorrect' });
-    if (error?.status === 400 && error?.body?.message)
-      return error.body.message;
-    return formatMessage({ id: 'genericError' });
   };
 
   const onPasswordSubmit = async data => {
@@ -744,7 +749,7 @@ export const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
         passwordConfirmation: ''
       });
     } catch (error) {
-      setPasswordError(resolvePasswordError(error));
+      setPasswordError(resolveCredentialError(error));
     } finally {
       setIsPasswordLoading(false);
     }

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import PropTypes from 'prop-types';
 import { Controller } from 'react-hook-form';
 import { useIntl } from 'react-intl';
@@ -26,6 +27,8 @@ const InputPassword = ({
   autoComplete
 }) => {
   const { formatMessage } = useIntl();
+  // Ties the label to the input, so assistive technology announces it.
+  const inputId = useId();
 
   return (
     <Controller
@@ -42,8 +45,11 @@ const InputPassword = ({
           fullWidth
           required={isRequired}
           error={(isRequired && value === '') || isError}>
-          <InputLabel>{formatMessage({ id: labelName })}</InputLabel>
+          <InputLabel htmlFor={inputId}>
+            {formatMessage({ id: labelName })}
+          </InputLabel>
           <FilledInput
+            id={inputId}
             inputRef={ref}
             name={formKey}
             autoComplete={autoComplete}
