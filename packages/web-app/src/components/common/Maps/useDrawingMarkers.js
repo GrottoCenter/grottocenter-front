@@ -85,6 +85,8 @@ export const panDrawingBy = (map, offset, animate = false) => {
 // geometry, never to map movement: users must stay free to pan away.
 const keepMarkerVisible = (map, element, panel) => {
   const observer = new ResizeObserver(() => {
+    // Documents can finish loading while the placement menu hides the panel.
+    if (window.getComputedStyle(panel).visibility === 'hidden') return;
     const pin = element.querySelector('svg').getBoundingClientRect();
     const card = panel.getBoundingClientRect();
     if (

@@ -12,6 +12,7 @@ import PropTypes from 'prop-types';
 import { Map as LeafletMap } from 'leaflet';
 import {
   Alert,
+  Box,
   Button,
   Divider,
   IconButton,
@@ -69,6 +70,8 @@ import {
 
 const EMPTY = [];
 const PLACEMENT_ACTIONS = ['associate', 'new'];
+const CROSSHAIR_PATH = 'M10 2V7 M10 13V18 M2 10H7 M13 10H18';
+const MENU_OFFSET = 12; // Clear the 10px radius of the crosshair.
 const placementIcon = mode => (
   <EntityIcon
     iconType="point"
@@ -245,6 +248,11 @@ const DrawingPoints = ({
       </DrawingMove>
     );
   const pointsLabel = `${t({ id: 'Points' })} (${points.length})`;
+  const isMenuOpen = Boolean(menu && canPlace);
+  const isPanelVisible =
+    open && (isDesktop || (!isMenuOpen && !PLACEMENT_ACTIONS.includes(action)));
+  const opensLeft = menu?.left > window.innerWidth / 2;
+  const opensUp = menu?.top > window.innerHeight / 2;
   return (
     <>
       {zoomControls &&
@@ -256,8 +264,8 @@ const DrawingPoints = ({
                 variant="text"
                 data-testid="drawing-points"
                 aria-label={pointsLabel}
-                aria-expanded={open}
-                aria-controls={open ? panelId : undefined}
+                aria-expanded={isPanelVisible}
+                aria-controls={isPanelVisible ? panelId : undefined}
                 onClick={toggle}
                 sx={theme => ({
                   minWidth: 44,
@@ -267,11 +275,13 @@ const DrawingPoints = ({
                   whiteSpace: 'nowrap',
                   textTransform: 'none',
                   borderRadius: theme.spacing(3),
-                  color: open ? 'common.black' : 'inherit',
-                  bgcolor: open ? 'common.white' : 'transparent',
+                  color: isPanelVisible ? 'common.black' : 'inherit',
+                  bgcolor: isPanelVisible ? 'common.white' : 'transparent',
                   fontVariantNumeric: 'tabular-nums',
                   '&:focus-visible': { outline: '2px solid white' },
-                  '&:hover': { bgcolor: open ? 'grey.200' : 'grey.800' }
+                  '&:hover': {
+                    bgcolor: isPanelVisible ? 'grey.200' : 'grey.800'
+                  }
                 })}>
                 <PlaceOutlined fontSize="small" />
                 {isDesktop ? pointsLabel : points.length}
@@ -288,6 +298,8 @@ const DrawingPoints = ({
           data-testid="drawing-point-panel"
           elevation={5}
           sx={{
+            // Keep the scroll position and panel geometry intact on dismissal.
+            visibility: isPanelVisible ? 'visible' : 'hidden',
             position: 'absolute',
             zIndex: 1,
             left: theme => theme.spacing(1.5),
@@ -475,22 +487,49 @@ const DrawingPoints = ({
           )}
         </Paper>
       )}
-      {menu && canPlace && (
-        <Menu
-          open
-          anchorReference="anchorPosition"
-          anchorPosition={{ top: menu.top, left: menu.left }}
-          onClose={() => setMenu(null)}>
-          {PLACEMENT_ACTIONS.map(mode => (
-            <MenuItem
-              key={mode}
-              data-testid={`drawing-${mode}`}
-              onClick={() => start(mode, menu.position)}>
-              <ListItemIcon>{placementIcon(mode)}</ListItemIcon>
-              {choices(mode)}
-            </MenuItem>
-          ))}
-        </Menu>
+      {isMenuOpen && (
+        <>
+          <Box
+            component="svg"
+            aria-hidden="true"
+            data-testid="drawing-crosshair"
+            width={20}
+            height={20}
+            strokeLinecap="square"
+            style={{ top: menu.top, left: menu.left }}
+            sx={{
+              position: 'fixed',
+              transform: 'translate(-50%, -50%)',
+              color: 'secondary.main',
+              zIndex: 2,
+              '&&': { pointerEvents: 'none' }
+            }}>
+            <path d={CROSSHAIR_PATH} stroke="white" strokeWidth={4} />
+            <path d={CROSSHAIR_PATH} stroke="currentColor" strokeWidth={2} />
+          </Box>
+          <Menu
+            open
+            anchorReference="anchorPosition"
+            anchorPosition={{
+              top: menu.top + (opensUp ? -MENU_OFFSET : MENU_OFFSET),
+              left: menu.left + (opensLeft ? -MENU_OFFSET : MENU_OFFSET)
+            }}
+            transformOrigin={{
+              vertical: opensUp ? 'bottom' : 'top',
+              horizontal: opensLeft ? 'right' : 'left'
+            }}
+            onClose={() => setMenu(null)}>
+            {PLACEMENT_ACTIONS.map(mode => (
+              <MenuItem
+                key={mode}
+                data-testid={`drawing-${mode}`}
+                onClick={() => start(mode, menu.position)}>
+                <ListItemIcon>{placementIcon(mode)}</ListItemIcon>
+                {choices(mode)}
+              </MenuItem>
+            ))}
+          </Menu>
+        </>
       )}
       {canEdit &&
         (action === 'new' ||
