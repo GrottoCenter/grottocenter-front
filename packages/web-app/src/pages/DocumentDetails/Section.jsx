@@ -25,6 +25,7 @@ import MediaThumbnail, {
   ThumbnailsGrid
 } from '@/components/common/DocumentsList/MediaThumbnail';
 import { getFileMarker } from '@/components/common/DocumentsList/utils/fileIcons';
+import { FilePropTypes } from '@/types/document.type';
 import AppLink from '../../components/common/AppLink';
 import linkifyOptions from '../../helpers/linkifyOptions';
 import Property from '../../components/common/Properties/Property';
@@ -35,7 +36,6 @@ import {
   isPreviewableImageFile,
   isSvgFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
-import { FilePropTypes } from '@/types/document.type';
 
 // Takes the raw text and linkifies it itself. Callers used to pass
 // `<Linkify>{description}</Linkify>`, which made `children` a truthy element

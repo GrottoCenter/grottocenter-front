@@ -232,7 +232,9 @@ describe('Document 3D preview', () => {
         '/ui/documents/1'
       );
       cy.get('[data-testid="model-preview-zoom-in"]').should('be.visible');
-      cy.get('[data-testid="model-preview-original"]').should('be.visible');
+      cy.get('[data-testid="lightbox-actions"]')
+        .find('[data-testid="model-preview-original"]')
+        .should('be.visible');
       cy.get('button[aria-label="Next media"]').click();
       cy.get(viewerSelector).should('not.exist');
       if (width < 600) cy.swipeLightbox('previous');
@@ -455,6 +457,17 @@ describe('Document 3D preview', () => {
     cy.get(viewerSelector).should(([viewer]) => {
       expect(viewer.src).to.equal(modelUrl);
     });
+    cy.get('[data-testid="model-preview-original"]')
+      .should('have.attr', 'aria-pressed', 'true')
+      .click();
+    cy.get(viewerSelector).should(([viewer]) => {
+      expect(viewer.src).to.equal(previewUrl);
+    });
+    cy.get('[data-testid="model-preview-original"]').should(
+      'have.attr',
+      'aria-pressed',
+      'false'
+    );
     cy.get('[data-testid="model-preview-close"]').click();
     cy.get(viewerSelector).should('not.exist');
     cy.get('[data-testid="model-preview-poster"]').should('be.visible');
@@ -474,6 +487,7 @@ describe('Document 3D preview', () => {
             {
               fileName: 'second-scan.GLB',
               completePath: secondModelUrl,
+              modelPreviewUrl: secondModelUrl,
               thumbnails: null
             }
           ]
@@ -554,8 +568,8 @@ describe('Document 3D preview', () => {
     cy.contains('a', 'cave-scan.glb')
       .should('have.attr', 'href', modelUrl)
       .and('have.attr', 'target', '_blank');
-    cy.get('[data-testid="model-preview-start"]')
-      .should('have.text', 'View original in 3D')
+    cy.get('[data-testid="model-preview-original"]')
+      .should('have.attr', 'aria-label', 'View original in 3D')
       .click();
     cy.wait('@modelFile', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(

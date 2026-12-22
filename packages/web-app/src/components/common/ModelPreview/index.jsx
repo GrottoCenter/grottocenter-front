@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, Button, Portal, Tooltip, Typography } from '@mui/material';
 import { alpha, styled } from '@mui/material/styles';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import CloseIcon from '@mui/icons-material/Close';
+import HdOutlinedIcon from '@mui/icons-material/HdOutlined';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
@@ -13,8 +14,10 @@ import ZoomOutIcon from '@mui/icons-material/ZoomOut';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 
 import {
+  OverlayButton,
   PreviewControls as Controls,
   PreviewControlButton as ControlButton
 } from '@/components/common/MediaPreviewControls';
@@ -32,13 +35,7 @@ const Frame = styled('div')(({ theme }) => ({
   overflow: 'hidden',
   [theme.breakpoints.up('sm')]: { height: 480 },
   [theme.breakpoints.up('md')]: { height: 600 },
-  '&[data-lightbox="true"]': {
-    flex: '1 1 0',
-    height: 'auto',
-    minHeight: 0,
-    border: 0,
-    borderRadius: 0
-  },
+  '&[data-lightbox="true"]': { height: '100%', border: 0, borderRadius: 0 },
   '&[data-background="dark"]': {
     '--model-background': theme.palette.grey[900],
     '--model-overlay-start': alpha(theme.palette.grey[900], 0.25),
@@ -85,7 +82,8 @@ const ModelPreviewSession = ({
   poster,
   onActivate,
   isLightbox,
-  autoStart
+  autoStart,
+  actionsContainer
 }) => {
   const { formatMessage } = useIntl();
   const warningId = useId();
@@ -108,14 +106,15 @@ const ModelPreviewSession = ({
   const [failedPoster, setFailedPoster] = useState(null);
   const isLoaded = status === 'ready';
   const isLoading = status === 'loading';
-  const primarySource = src || originalSrc;
-  const showOriginalOption = src && originalSrc && src !== originalSrc;
   const contextLostSource = failure?.contextLost ? failure.source : null;
+  const isOriginalActive =
+    !!viewerAttempt && viewerAttempt.source === originalSrc;
+  const showQualityControl =
+    originalSrc && src !== originalSrc && contextLostSource !== originalSrc;
   const originalLabel = formatMessage({ id: 'modelPreview.viewOriginal' });
   const originalWarning = formatMessage({ id: 'modelPreview.originalWarning' });
-  const primaryLabel = src
-    ? formatMessage({ id: 'View in 3D' })
-    : originalLabel;
+  const previewLabel = formatMessage({ id: 'View in 3D' });
+  const closeLabel = formatMessage({ id: 'Close' });
 
   const releaseAttempt = useCallback(() => {
     const attempt = activeAttempt.current;
@@ -216,6 +215,7 @@ const ModelPreviewSession = ({
       if (viewerAttempt.source === src) {
         lastLoadedPreview = { source: src, url: viewerAttempt.url };
       }
+      setFailure(null);
       setStatus('ready');
     };
     const handleError = event =>
@@ -277,15 +277,35 @@ const ModelPreviewSession = ({
     }
   };
 
+  const qualityControl = showQualityControl && (
+    <Tooltip
+      title={isOriginalActive && src ? previewLabel : originalWarning}
+      describeChild
+      enterTouchDelay={500}>
+      <Box component="span" sx={{ display: 'inline-flex' }}>
+        <OverlayButton
+          aria-label={originalLabel}
+          aria-describedby={isOriginalActive ? undefined : warningId}
+          aria-pressed={isOriginalActive}
+          disabled={isLoading || (isOriginalActive && !src)}
+          data-testid="model-preview-original"
+          onClick={() => handleStart(isOriginalActive ? src : originalSrc)}
+          sx={isOriginalActive ? { color: 'primary.light' } : undefined}>
+          <HdOutlinedIcon fontSize="large" />
+        </OverlayButton>
+        <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
+          {originalWarning}
+        </Box>
+      </Box>
+    </Tooltip>
+  );
+  const canClose = isLoading || isLoaded;
+
   return (
     <Box
       data-testid="model-preview"
       data-status={status}
-      sx={
-        isLightbox
-          ? { height: '100%', display: 'flex', flexDirection: 'column' }
-          : undefined
-      }>
+      sx={isLightbox ? { height: '100%' } : undefined}>
       <Frame
         ref={frameRef}
         data-lightbox={isLightbox}
@@ -318,7 +338,7 @@ const ModelPreviewSession = ({
             <span slot="progress-bar" />
           </Viewer>
         )}
-        {!isLoaded && (
+        {!isLoaded && (isLoading || status === 'error' || src) && (
           <Centered
             data-testid="model-preview-overlay"
             sx={
@@ -347,17 +367,11 @@ const ModelPreviewSession = ({
                         })}
                   </Typography>
                 )}
-                {!src && originalSrc && !contextLostSource && (
-                  <Typography variant="body2" id={warningId}>
-                    {originalWarning}
-                  </Typography>
-                )}
-                {primarySource && contextLostSource !== primarySource && (
+                {src && contextLostSource !== src && (
                   <Button
                     variant="contained"
                     startIcon={<ViewInArIcon />}
                     data-testid="model-preview-start"
-                    aria-describedby={src ? undefined : warningId}
                     sx={{
                       width: 'fit-content',
                       borderRadius: 8,
@@ -366,31 +380,36 @@ const ModelPreviewSession = ({
                       textTransform: 'none',
                       boxShadow: 4
                     }}
-                    onClick={() => handleStart(primarySource)}>
-                    {failure?.source === primarySource
+                    onClick={() => handleStart(src)}>
+                    {failure?.source === src
                       ? formatMessage({ id: 'Retry' })
-                      : primaryLabel}
+                      : previewLabel}
                   </Button>
                 )}
               </>
             )}
           </Centered>
         )}
-        {!isLightbox && (isLoading || isLoaded) && (
+        {!isLightbox && (qualityControl || canClose) && (
           <Box
             sx={{
               position: 'absolute',
               top: 1,
               right: 1,
-              bgcolor: 'background.paper',
-              borderRadius: '50%'
+              display: 'flex',
+              gap: 1
             }}>
-            <ControlButton
-              label={formatMessage({ id: 'Close' })}
-              testId="model-preview-close"
-              onClick={handleClose}>
-              <CloseIcon />
-            </ControlButton>
+            {qualityControl}
+            {canClose && (
+              <Tooltip title={closeLabel} enterTouchDelay={500}>
+                <OverlayButton
+                  aria-label={closeLabel}
+                  data-testid="model-preview-close"
+                  onClick={handleClose}>
+                  <CloseIcon />
+                </OverlayButton>
+              </Tooltip>
+            )}
           </Box>
         )}
         {isLoaded && (
@@ -439,30 +458,9 @@ const ModelPreviewSession = ({
           </Controls>
         )}
       </Frame>
-      {showOriginalOption &&
-        contextLostSource !== originalSrc &&
-        viewerAttempt?.source !== originalSrc && (
-          <Box
-            sx={{
-              mt: 1,
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              gap: 1,
-              px: isLightbox ? 1 : 0
-            }}>
-            <Button
-              data-testid="model-preview-original"
-              aria-describedby={warningId}
-              disabled={isLoading}
-              onClick={() => handleStart(originalSrc)}>
-              {originalLabel}
-            </Button>
-            <Typography variant="body2" color="text.secondary" id={warningId}>
-              {originalWarning}
-            </Typography>
-          </Box>
-        )}
+      {isLightbox && actionsContainer && (
+        <Portal container={actionsContainer}>{qualityControl}</Portal>
+      )}
     </Box>
   );
 };
@@ -474,7 +472,8 @@ const modelPreviewPropTypes = {
   poster: PropTypes.string,
   onActivate: PropTypes.func,
   isLightbox: PropTypes.bool,
-  autoStart: PropTypes.bool
+  autoStart: PropTypes.bool,
+  actionsContainer: PropTypes.instanceOf(Element)
 };
 
 ModelPreviewSession.propTypes = modelPreviewPropTypes;
@@ -488,7 +487,8 @@ const ModelPreview = ({
   poster = null,
   onActivate,
   isLightbox = false,
-  autoStart = false
+  autoStart = false,
+  actionsContainer = null
 }) => (
   <ModelPreviewSession
     key={JSON.stringify([src, originalSrc])}
@@ -499,6 +499,7 @@ const ModelPreview = ({
     onActivate={onActivate}
     isLightbox={isLightbox}
     autoStart={autoStart}
+    actionsContainer={actionsContainer}
   />
 );
 

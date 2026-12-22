@@ -167,6 +167,7 @@ const MediaLightbox = ({
   }
   const currentIndex = navigation.index ?? initialIndex;
   const [isCaptionVisible, setIsCaptionVisible] = useState(true);
+  const [modelActionsContainer, setModelActionsContainer] = useState(null);
   const captionId = useId();
   const captionTitleId = useId();
 
@@ -403,6 +404,7 @@ const MediaLightbox = ({
               poster={getVideoPoster(currentMedia)}
               isLightbox
               autoStart={navigation.index === null}
+              actionsContainer={modelActionsContainer}
             />
           </Box>
         )}
@@ -461,7 +463,10 @@ const MediaLightbox = ({
           />
         )}
 
-        <TopBar>
+        <TopBar data-testid="lightbox-actions">
+          {isModel && (
+            <Box ref={setModelActionsContainer} sx={{ display: 'contents' }} />
+          )}
           <Tooltip title={captionToggleLabel}>
             <OverlayButton
               onClick={toggleCaption}
