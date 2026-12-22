@@ -227,7 +227,7 @@ describe('GLB attachment thumbnails', () => {
       ).not.toHaveAttribute('download');
       expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: 'View original in 3D' })
+        screen.getByRole('button', { name: 'View in 3D' })
       ).toHaveAccessibleDescription(
         'The original uses more memory and may cause your browser to reload the page.'
       );
@@ -235,15 +235,11 @@ describe('GLB attachment thumbnails', () => {
   );
 
   it.each([
-    ['the original fits the preview budget', source, false],
-    [
-      'a lighter version is available',
-      'https://models.example.org/light.glb',
-      true
-    ]
+    ['the original fits the preview budget', source],
+    ['a lighter version is available', 'https://models.example.org/light.glb']
   ])(
-    'offers the API preview when %s',
-    (_name, modelPreviewUrl, hasOriginalOption) => {
+    'offers the API preview with no HD control before display when %s',
+    (_name, modelPreviewUrl) => {
       render(
         <IntlProvider locale="en" messages={messages}>
           <MemoryRouter>
@@ -261,9 +257,7 @@ describe('GLB attachment thumbnails', () => {
         source
       );
       expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
-      expect(
-        Boolean(screen.queryByRole('button', { name: 'View original in 3D' }))
-      ).toBe(hasOriginalOption);
+      expect(screen.queryByTestId('model-preview-original')).toBeNull();
     }
   );
 });

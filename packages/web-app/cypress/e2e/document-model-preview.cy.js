@@ -215,6 +215,7 @@ describe('Document 3D preview', () => {
       if (width < 600) cy.swipeLightbox('previous');
       else cy.get('button[aria-label="Previous media"]').click();
       cy.get('[data-testid="model-preview-start"]').should('be.visible');
+      cy.get('[data-testid="model-preview-original"]').should('not.exist');
       cy.get('@modelFile.all').should('have.length', 0);
       cy.get('@modelRuntime.all').should('have.length', 0);
       cy.get('[role="dialog"] button[aria-label="Close"]').click();
@@ -428,11 +429,13 @@ describe('Document 3D preview', () => {
     visitDocument();
     cy.get('@original.all').should('have.length', 0);
     cy.get('@previewFailure.all').should('have.length', 0);
+    cy.get('[data-testid="model-preview-original"]').should('not.exist');
     cy.get('[data-testid="model-preview-start"]').click();
     cy.wait('@previewFailure', { requestTimeout: 30000 })
       .its('request.url')
       .should('eq', previewUrl);
     cy.get(viewerSelector).should('not.exist');
+    cy.get('[data-testid="model-preview-original"]').should('not.exist');
     cy.get('@original.all').should('have.length', 0);
     cy.contains('a', 'cave-scan.glb').should('have.attr', 'href', modelUrl);
     cy.intercept(previewRequest, modelResponse).as('previewRetry');
@@ -450,6 +453,14 @@ describe('Document 3D preview', () => {
     );
     cy.get('@original.all').should('have.length', 0);
 
+    cy.get('[data-testid="model-preview-close"]').should(([button]) => {
+      const bounds = button.getBoundingClientRect();
+      const frame = button
+        .closest('[data-testid="model-preview-frame"]')
+        .getBoundingClientRect();
+      expect(bounds.top - frame.top).to.be.at.least(16);
+      expect(frame.right - bounds.right).to.be.at.least(16);
+    });
     cy.get('[data-testid="model-preview-original"]').click();
     cy.wait('@original').its('request.url').should('eq', modelUrl);
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
@@ -481,6 +492,7 @@ describe('Document 3D preview', () => {
     cy.get('[data-testid="model-preview-close"]').click();
     cy.get(viewerSelector).should('not.exist');
     cy.get('[data-testid="model-preview-poster"]').should('be.visible');
+    cy.get('[data-testid="model-preview-original"]').should('not.exist');
   });
 
   it('releases the previous viewer when another GLB is opened', () => {
@@ -578,8 +590,9 @@ describe('Document 3D preview', () => {
     cy.contains('a', 'cave-scan.glb')
       .should('have.attr', 'href', modelUrl)
       .and('have.attr', 'target', '_blank');
-    cy.get('[data-testid="model-preview-original"]')
-      .should('have.attr', 'aria-label', 'View original in 3D')
+    cy.get('[data-testid="model-preview-original"]').should('not.exist');
+    cy.get('[data-testid="model-preview-start"]')
+      .should('have.text', 'View in 3D')
       .click();
     cy.wait('@modelFile', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(

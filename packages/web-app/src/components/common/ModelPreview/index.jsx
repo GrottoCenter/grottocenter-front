@@ -108,10 +108,13 @@ const ModelPreviewSession = ({
   const isLoaded = status === 'ready';
   const isLoading = status === 'loading';
   const contextLostSource = failure?.contextLost ? failure.source : null;
+  const primarySource = src || originalSrc;
+  const canStart = primarySource && contextLostSource !== primarySource;
+  const isOriginalOnly = !src && !!originalSrc;
   const isOriginalActive =
     !!viewerAttempt && viewerAttempt.source === originalSrc;
   const showQualityControl =
-    originalSrc && src !== originalSrc && contextLostSource !== originalSrc;
+    isLoaded && src && originalSrc && src !== originalSrc;
   const originalLabel = formatMessage({ id: 'modelPreview.viewOriginal' });
   const originalWarning = formatMessage({ id: 'modelPreview.originalWarning' });
   const previewLabel = formatMessage({ id: 'View in 3D' });
@@ -284,7 +287,7 @@ const ModelPreviewSession = ({
 
   const qualityControl = showQualityControl && (
     <Tooltip
-      title={isOriginalActive && src ? previewLabel : originalWarning}
+      title={isOriginalActive ? previewLabel : originalWarning}
       describeChild
       enterTouchDelay={500}>
       <Box component="span" sx={{ display: 'inline-flex' }}>
@@ -292,7 +295,6 @@ const ModelPreviewSession = ({
           aria-label={originalLabel}
           aria-describedby={isOriginalActive ? undefined : warningId}
           aria-pressed={isOriginalActive}
-          disabled={isLoading || (isOriginalActive && !src)}
           data-testid="model-preview-original"
           onClick={() => handleStart(isOriginalActive ? src : originalSrc)}
           sx={isOriginalActive ? { color: 'primary.light' } : undefined}>
@@ -343,7 +345,7 @@ const ModelPreviewSession = ({
             <span slot="progress-bar" />
           </Viewer>
         )}
-        {!isLoaded && (isLoading || status === 'error' || src) && (
+        {!isLoaded && (isLoading || status === 'error' || canStart) && (
           <Centered
             data-testid="model-preview-overlay"
             sx={
@@ -372,11 +374,12 @@ const ModelPreviewSession = ({
                         })}
                   </Typography>
                 )}
-                {src && contextLostSource !== src && (
+                {canStart && (
                   <Button
                     variant="contained"
                     startIcon={<ViewInArIcon />}
                     data-testid="model-preview-start"
+                    aria-describedby={isOriginalOnly ? warningId : undefined}
                     sx={{
                       width: 'fit-content',
                       borderRadius: 8,
@@ -385,11 +388,16 @@ const ModelPreviewSession = ({
                       textTransform: 'none',
                       boxShadow: 4
                     }}
-                    onClick={() => handleStart(src)}>
-                    {failure?.source === src
+                    onClick={() => handleStart(primarySource)}>
+                    {failure?.source === primarySource
                       ? formatMessage({ id: 'Retry' })
                       : previewLabel}
                   </Button>
+                )}
+                {canStart && isOriginalOnly && (
+                  <Typography id={warningId} variant="body2">
+                    {originalWarning}
+                  </Typography>
                 )}
               </>
             )}
@@ -397,13 +405,13 @@ const ModelPreviewSession = ({
         )}
         {!isLightbox && (qualityControl || canClose) && (
           <Box
-            sx={{
+            sx={theme => ({
               position: 'absolute',
-              top: 1,
-              right: 1,
+              top: theme.spacing(2),
+              right: theme.spacing(2),
               display: 'flex',
               gap: 1
-            }}>
+            })}>
             {qualityControl}
             {canClose && (
               <Tooltip title={closeLabel} enterTouchDelay={500}>

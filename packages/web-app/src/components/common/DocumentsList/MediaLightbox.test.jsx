@@ -120,9 +120,8 @@ describe('Mixed media lightbox', () => {
     expect(screen.queryByTestId('model-viewer')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     expect(download).toHaveBeenCalledWith(model.completePath, model.fileName);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'View original in 3D' })
-    );
+    expect(screen.queryByTestId('model-preview-original')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
     await waitFor(() =>
       expect(screen.getByTestId('model-viewer').src).toBe(
         new URL(model.completePath, window.location.href).href
