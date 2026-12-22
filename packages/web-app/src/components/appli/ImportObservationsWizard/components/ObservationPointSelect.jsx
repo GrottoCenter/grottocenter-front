@@ -14,9 +14,14 @@ import EntityAutocompleteInput from '@/components/common/AutoCompleteSearch/Enti
 import EntityId, { EntityNameWithId } from '@/components/common/EntityId';
 import Map from '@/components/common/Maps/MapMultipleMarkers';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
+import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
+import { pointIcon } from '@/assets/icons';
 import { useCave, useDebounce, usePointSuggestions, usePoint } from '@/hooks';
 import { isSurfaceMapPoint } from '@/utils/points';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
+
+// Points carry their name in `label`, not in the `name` the map reads by default.
+const pointTooltip = point => makeIconTooltip(pointIcon, point.label);
 
 const pointTypeLabel = point => {
   if (point.underground === true) return 'points.underground';
@@ -204,6 +209,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
           <Map
             positions={[point]}
             markerIcon={PointMarker}
+            tooltipContent={pointTooltip}
             sx={{ height: '32dvh' }}
           />
         )}

@@ -82,3 +82,9 @@ it('keeps icon tooltips and their markers across equal position updates', () => 
   expect(tooltip.textContent).toBe(NAME_WITH_MARKUP);
   expect(tooltip.querySelector('b')).toBeNull();
 });
+
+it('opens no tooltip for an entrance without a name', () => {
+  render(<MapMultipleMarkers positions={[{ ...entrance, name: null }]} />);
+  expect(markers()[0].getTooltip()).toBeUndefined();
+  expect(hoverFirstMarker()).toBeNull();
+});

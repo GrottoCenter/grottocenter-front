@@ -36,5 +36,11 @@ export const toTooltipHtml = content =>
     ? content.html
     : escapeHtml(String(content ?? ''));
 
-export const bindMapTooltip = (layer, content, options) =>
-  layer.bindTooltip(toTooltipHtml(content), options);
+/**
+ * Binds the content as the layer's tooltip. Nothing is bound when there is
+ * nothing to show (no name), as Leaflet would otherwise open an empty box.
+ */
+export const bindMapTooltip = (layer, content, options) => {
+  const html = toTooltipHtml(content);
+  return html ? layer.bindTooltip(html, options) : layer;
+};

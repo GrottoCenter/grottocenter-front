@@ -78,4 +78,13 @@ describe('bindMapTooltip', () => {
     expect(layer.getTooltip().getContent()).toBe('&lt;b&gt;Gouffre&lt;/b&gt;');
     expect(layer.getTooltip().options.sticky).toBe(true);
   });
+
+  it.each([null, undefined, ''])(
+    'binds no tooltip when the content is %j',
+    content => {
+      const layer = L.circleMarker([45, 6]);
+      expect(bindMapTooltip(layer, content)).toBe(layer);
+      expect(layer.getTooltip()).toBeUndefined();
+    }
+  );
 });
