@@ -636,7 +636,7 @@ const MfaSection = () => {
 
 // ─── Email & security section ─────────────────────────────────────────────────
 
-const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
+export const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
   const { formatMessage } = useIntl();
   const [isEditingEmail, setIsEditingEmail] = useState(false);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
@@ -646,13 +646,14 @@ const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
   const [emailError, setEmailError] = useState(null);
   const [passwordError, setPasswordError] = useState(null);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
+  const [isEmailPasswordVisible, setIsEmailPasswordVisible] = useState(false);
 
   const {
     control: emailControl,
     handleSubmit: handleEmailSubmit,
     reset: resetEmail,
     formState: { errors: emailErrors }
-  } = useForm({ defaultValues: { email: '' } });
+  } = useForm({ defaultValues: { email: '', currentPassword: '' } });
   const {
     control: passwordControl,
     handleSubmit: handlePasswordSubmit,
@@ -674,7 +675,8 @@ const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
   });
 
   useEffect(() => {
-    if (account && !isEditingEmail) resetEmail({ email: account.mail ?? '' });
+    if (account && !isEditingEmail)
+      resetEmail({ email: account.mail ?? '', currentPassword: '' });
   }, [account, resetEmail, isEditingEmail]);
 
   const handleEditEmail = () => {
@@ -682,7 +684,7 @@ const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
     setIsEditingEmail(true);
   };
   const handleCancelEmail = () => {
-    if (account) resetEmail({ email: account.mail ?? '' });
+    if (account) resetEmail({ email: account.mail ?? '', currentPassword: '' });
     setIsEditingEmail(false);
     setEmailError(null);
   };
@@ -691,11 +693,19 @@ const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
     setIsEmailLoading(true);
     setEmailError(null);
     try {
-      await updateAccountMutation.mutateAsync({ email: data.email });
+      await updateAccountMutation.mutateAsync({
+        email: data.email,
+        currentPassword: data.currentPassword
+      });
       setIsEditingEmail(false);
       onSaved();
-    } catch {
-      setEmailError(true);
+    } catch (error) {
+      setEmailError(
+        formatMessage({
+          id:
+            error?.status === 403 ? 'currentPasswordIncorrect' : 'genericError'
+        })
+      );
     } finally {
       setIsEmailLoading(false);
     }
@@ -786,12 +796,19 @@ const EmailSecuritySection = ({ account, onSaved, isAdmin = false }) => {
           type="email"
         />
       </FormRow>
-      {emailError && (
-        <Alert
-          severity="error"
-          content={formatMessage({ id: 'genericError' })}
+      <FormRow>
+        <InputPassword
+          formKey="currentPassword"
+          labelName="Current password"
+          isPasswordVisible={isEmailPasswordVisible}
+          onShowPassword={() => setIsEmailPasswordVisible(v => !v)}
+          control={emailControl}
+          isError={!!emailErrors.currentPassword}
+          isRequired
+          autoComplete="current-password"
         />
-      )}
+      </FormRow>
+      {emailError && <Alert severity="error" content={emailError} />}
       <EditActions isLoading={isEmailLoading} onCancel={handleCancelEmail} />
     </form>
   );
