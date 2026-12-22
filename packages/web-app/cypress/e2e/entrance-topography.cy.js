@@ -104,7 +104,7 @@ describe('Topographies on the entrance documents tab', () => {
       cy.get(crosshair).should('not.exist');
     });
 
-    it('preserves panel scroll and restores access when placement closes or goes offline', () => {
+    it('preserves panel scroll and cancels an open placement form when going offline', () => {
       const points = [
         point,
         ...Array.from({ length: 12 }, (_, i) => ({
@@ -140,11 +140,18 @@ describe('Topographies on the entrance documents tab', () => {
       cy.get(map).rightclick(70, 330, { force: true });
       cy.get('[data-testid="drawing-new"]').click();
       cy.get('[data-testid="drawing-point-label"]').should('be.visible');
+      const draftPin = `${map} [aria-label="New point"]`;
+      cy.get(draftPin).should('exist');
       cy.get(panel).should('not.be.visible');
       cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
       cy.get('[data-testid="drawing-point-label"]').should('not.exist');
+      cy.get(draftPin).should('not.exist');
       cy.get(panel).should('be.visible');
       cy.get(pointsButton).should('have.attr', 'aria-expanded', 'true');
+      cy.window().then(win => win.dispatchEvent(new win.Event('online')));
+      cy.get('[data-testid="drawing-place-new"]').should('be.visible');
+      cy.get('[data-testid="drawing-point-label"]').should('not.exist');
+      cy.get(draftPin).should('not.exist');
       cy.get(`${panel} button[aria-label="Close"]`).click();
       cy.get(panel).should('not.exist');
     });

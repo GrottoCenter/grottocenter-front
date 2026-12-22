@@ -113,11 +113,18 @@ const DrawingPoints = ({
   const selected = points.find(p => p.pointId === selectedId);
   const positioning = action === 'move' || isPlacing;
   const isMenuOpen = Boolean(menu && canPlace);
-  const isPlacementFormOpen = canEdit && PLACEMENT_ACTIONS.includes(action);
+  const isPlacementAction = PLACEMENT_ACTIONS.includes(action);
+  const isPlacementFormOpen = canEdit && isPlacementAction;
+  const isPlacementInterrupted = !canEdit && !isPlacing && isPlacementAction;
   const isPanelVisible =
     open &&
     !positioning &&
     (isDesktop || (!isMenuOpen && !isPlacementFormOpen));
+  useEffect(() => {
+    if (!isPlacementInterrupted) return;
+    setAction(null);
+    setTarget(null);
+  }, [isPlacementInterrupted]);
   const select = useCallback(id => {
     setSelected(id);
     setOpen(true);
