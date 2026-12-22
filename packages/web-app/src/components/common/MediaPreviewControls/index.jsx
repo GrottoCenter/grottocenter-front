@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { IconButton, Tooltip } from '@mui/material';
+import { Divider, IconButton, Tooltip } from '@mui/material';
 import Close from '@mui/icons-material/Close';
 import Download from '@mui/icons-material/Download';
 import { useIntl } from 'react-intl';
@@ -69,6 +69,15 @@ export const PreviewControls = styled('div')(({ theme }) => ({
     color: 'inherit'
   }
 }));
+
+export const PreviewControlDivider = () => (
+  <Divider
+    orientation="vertical"
+    variant="middle"
+    flexItem
+    sx={{ borderColor: 'currentColor', opacity: 0.5 }}
+  />
+);
 
 export const PreviewControlButton = ({ label, onClick, testId, children }) => (
   <Tooltip

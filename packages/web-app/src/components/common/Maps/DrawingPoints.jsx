@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState
+} from 'react';
+import { createPortal } from 'react-dom';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Map as LeafletMap } from 'leaflet';
@@ -31,10 +39,7 @@ import ConfirmationDialog from '@/components/common/ConfirmationDialog';
 import ContributionMarkdown from '@/components/common/Contribution/ContributionMarkdown';
 import CustomIcon from '@/components/common/CustomIcon';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
-import {
-  overlaySurface,
-  overlayInteraction
-} from '@/components/common/MediaPreviewControls';
+import { PreviewControlDivider } from '@/components/common/MediaPreviewControls';
 import EntityIcon from '@/components/common/EntityCreationIcon';
 import { TitleIcon } from '@/components/common/Layouts/PageTitle';
 import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
@@ -71,12 +76,21 @@ const placementIcon = mode => (
     BadgeIcon={mode === 'associate' ? LinkIcon : undefined}
   />
 );
-const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
+const DrawingPoints = ({
+  map,
+  zoomControls,
+  width,
+  height,
+  fileId,
+  initialPointId
+}) => {
   const { formatMessage: t, locale } = useIntl();
+  const isDesktop = useIsDesktopLayout();
+  const panelId = useId();
   const permissions = usePermissions();
   const poc = useTopoPoc();
   const isAuth = permissions.isAuth || Boolean(poc);
-  const panelWidth = useIsDesktopLayout() ? 416 : 360;
+  const panelWidth = isDesktop ? 416 : 360;
   const online = useOnlineStatus();
   const query = useFilePoints(fileId);
   const { points = EMPTY, associations = EMPTY } = query.data ?? {};
@@ -230,28 +244,45 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
         <FormSubmissionError error={mutation.error} />
       </DrawingMove>
     );
+  const pointsLabel = `${t({ id: 'Points' })} (${points.length})`;
   return (
     <>
-      {!open && (
-        <Button
-          data-testid="drawing-points"
-          startIcon={<PlaceOutlined />}
-          onClick={toggle}
-          sx={theme => ({
-            ...overlaySurface(theme),
-            ...overlayInteraction,
-            position: 'absolute',
-            top: 1,
-            insetInlineStart: theme.spacing(1.5),
-            px: 2,
-            borderRadius: theme.spacing(4),
-            minHeight: 44
-          })}>
-          {t({ id: 'Points' })} ({points.length})
-        </Button>
-      )}
+      {zoomControls &&
+        createPortal(
+          <>
+            <PreviewControlDivider />
+            <Tooltip title={isDesktop ? '' : pointsLabel} placement="top">
+              <Button
+                variant="text"
+                data-testid="drawing-points"
+                aria-label={pointsLabel}
+                aria-expanded={open}
+                aria-controls={open ? panelId : undefined}
+                onClick={toggle}
+                sx={theme => ({
+                  minWidth: 44,
+                  minHeight: 44,
+                  px: 1,
+                  gap: 0.5,
+                  whiteSpace: 'nowrap',
+                  textTransform: 'none',
+                  borderRadius: theme.spacing(3),
+                  color: open ? 'common.black' : 'inherit',
+                  bgcolor: open ? 'common.white' : 'transparent',
+                  fontVariantNumeric: 'tabular-nums',
+                  '&:focus-visible': { outline: '2px solid white' },
+                  '&:hover': { bgcolor: open ? 'grey.200' : 'grey.800' }
+                })}>
+                <PlaceOutlined fontSize="small" />
+                {isDesktop ? pointsLabel : points.length}
+              </Button>
+            </Tooltip>
+          </>,
+          zoomControls
+        )}
       {open && (
         <Paper
+          id={panelId}
           key={selectedId ?? 'list'}
           ref={panelRef}
           data-testid="drawing-point-panel"
@@ -261,12 +292,18 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
             zIndex: 1,
             left: theme => theme.spacing(1.5),
             top: { sm: 8 },
-            bottom: { xs: 76, sm: 'auto' },
+            bottom: theme => ({
+              xs: `calc(var(--controls-bottom) + ${theme.spacing(7.5)})`,
+              sm: 'auto'
+            }),
             width: theme => ({
               xs: `calc(100% - ${theme.spacing(3)})`,
               sm: panelWidth
             }),
-            maxHeight: { xs: '48%', sm: 'calc(100% - 88px)' },
+            maxHeight: theme => ({
+              xs: '48%',
+              sm: `calc(100% - var(--controls-bottom) - ${theme.spacing(9)})`
+            }),
             overflowY: 'auto',
             overscrollBehavior: 'contain',
             borderRadius: 2,
@@ -345,7 +382,7 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
             ) : (
               <>
                 <Typography variant="h4" component="h2" sx={{ flex: 1 }}>
-                  {t({ id: 'Points' })} ({points.length})
+                  {pointsLabel}
                 </Typography>
                 {canPlace &&
                   PLACEMENT_ACTIONS.map(mode => (
@@ -498,6 +535,7 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
 };
 DrawingPoints.propTypes = {
   map: PropTypes.instanceOf(LeafletMap).isRequired,
+  zoomControls: PropTypes.instanceOf(HTMLElement),
   width: PropTypes.number.isRequired,
   height: PropTypes.number.isRequired,
   fileId: PropTypes.number.isRequired,

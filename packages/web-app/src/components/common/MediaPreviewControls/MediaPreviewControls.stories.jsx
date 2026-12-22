@@ -3,7 +3,12 @@ import ZoomIn from '@mui/icons-material/ZoomIn';
 import ZoomOut from '@mui/icons-material/ZoomOut';
 import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
 import { useIntl } from 'react-intl';
-import { PreviewControls, PreviewControlButton, PreviewActions } from './index';
+import {
+  PreviewControls,
+  PreviewControlButton,
+  PreviewControlDivider,
+  PreviewActions
+} from './index';
 
 const ControlsStory = () => {
   const { formatMessage } = useIntl();
@@ -25,6 +30,7 @@ const ControlsStory = () => {
           onClick={() => {}}>
           <ZoomOut />
         </PreviewControlButton>
+        <PreviewControlDivider />
         <PreviewControlButton
           label={formatMessage({ id: 'Reset' })}
           testId="preview-reset"

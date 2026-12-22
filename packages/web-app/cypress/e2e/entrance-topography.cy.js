@@ -1,6 +1,8 @@
 const association = { type: 'network', id: 9, name: 'Network' };
 describe('Topographies on the entrance documents tab', () => {
   const viewer = '[data-topography-viewer]';
+  const pointsButton = '[data-testid="drawing-points"]';
+  const fit = '[data-testid="topography-fit"]';
   const selector = `${viewer} button[aria-haspopup="menu"]`;
   const option = '[role="menuitemradio"]';
 
@@ -117,7 +119,7 @@ describe('Topographies on the entrance documents tab', () => {
     });
     cy.get('#documents img[alt="Survey.svg"]').click();
     cy.wait('@markers');
-    cy.get('[data-testid="drawing-points"]').should('be.visible');
+    cy.get(pointsButton).should('be.visible').and('have.text', 'Points (1)');
     cy.get(`${drawing} [aria-label="Siphon"]`).should(
       'have.attr',
       'data-document-count',
@@ -139,6 +141,9 @@ describe('Topographies on the entrance documents tab', () => {
     cy.get(`${pin} [data-testid="point-map-marker"]`).should('be.visible');
     cy.get(pin).should('not.have.attr', 'data-document-count');
     cy.get(`${viewer} a[href$="/points/7"]`).should('have.text', 'P25');
+    cy.get(pointsButton)
+      .should('have.text', 'Points (2)')
+      .and('have.attr', 'aria-expanded', 'true');
     cy.contains(`${viewer} button`, 'Read more').click();
     cy.contains(`${viewer} button`, 'Show less').click();
     const actions =
@@ -164,7 +169,7 @@ describe('Topographies on the entrance documents tab', () => {
   ['new', 'associate'].forEach(mode => {
     it(`previews the position before opening the ${mode} form from the panel`, () => {
       const mobile = mode === 'associate';
-      if (mobile) cy.viewport(390, 844);
+      cy.viewport(mobile ? 390 : 900, 844);
       cy.loginAs();
       const point = { id: 7, label: 'P25', association, underground: true };
       const place = `[data-testid="drawing-place-${mode}"]`;
@@ -209,7 +214,9 @@ describe('Topographies on the entrance documents tab', () => {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
       cy.get('#documents img[alt="Survey.svg"]').click();
-      cy.get('[data-testid="drawing-points"]').click();
+      cy.get(pointsButton)
+        .should('have.text', mobile ? '0' : 'Points (0)')
+        .click();
       cy.get(place).should(([button]) => {
         const title = button
           .closest('[data-testid="drawing-point-panel"]')
@@ -224,6 +231,7 @@ describe('Topographies on the entrance documents tab', () => {
       });
       cy.get(place).click();
       cy.get(handle).should('be.visible');
+      cy.get(pointsButton).should('not.exist');
       cy.get(save).should('not.exist');
       cy.contains(`${movePanel} button`, 'Cancel').click();
       cy.get(handle).should('not.exist');
@@ -315,6 +323,30 @@ describe('Topographies on the entrance documents tab', () => {
       });
       cy.get('#documents img[alt="Survey.svg"]').click();
       cy.get(`${pin('Siphon')} text`).should('have.text', '12');
+      cy.get(pointsButton)
+        .should('have.text', '2')
+        .and('have.attr', 'aria-label', 'Points (2)');
+      cy.get(fit).then(([button]) => {
+        const before = button.getBoundingClientRect();
+        cy.get(pointsButton).click();
+        cy.get(pointsButton).should('have.attr', 'aria-expanded', 'true');
+        cy.get(panel).should(([card]) => {
+          expect(card.getBoundingClientRect().bottom).to.be.lessThan(
+            before.top
+          );
+        });
+        cy.get(fit).should(([active]) => {
+          expect(active.getBoundingClientRect().left).to.equal(before.left);
+        });
+        cy.get(pointsButton)
+          .should(([toggle]) => {
+            const rect = toggle.getBoundingClientRect();
+            expect(rect.top).to.equal(before.top);
+            expect(rect.right).to.be.lessThan(width);
+          })
+          .click();
+        cy.get(panel).should('not.exist');
+      });
       cy.get(pin('Siphon')).then(([marker]) => {
         const before = marker.getBoundingClientRect();
         cy.get(pin('Siphon')).click();
@@ -339,7 +371,7 @@ describe('Topographies on the entrance documents tab', () => {
         expect(rect.bottom).to.be.closeTo(844 * (mobile ? 0.31 : 0.5), 2);
       });
       cy.get(`${panel} button[aria-label="Close"]`).click();
-      cy.get('[data-testid="topography-fit"]').click();
+      cy.get(fit).click();
       cy.get(pin(points[1].label)).click();
       cy.get(`${panel} a[href$="/points/2"]`).should(([link]) => {
         const lines = link.getClientRects();

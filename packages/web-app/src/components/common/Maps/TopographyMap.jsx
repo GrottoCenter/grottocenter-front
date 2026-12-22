@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
-import { Box, Divider, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import FitScreenIcon from '@mui/icons-material/FitScreen';
@@ -16,6 +16,7 @@ import { CRS, imageOverlay, latLngBounds, map as createMap } from 'leaflet';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
 import {
   PreviewControls,
+  PreviewControlDivider,
   PreviewControlButton
 } from '@/components/common/MediaPreviewControls';
 import { getDrawingBounds } from '@/utils/topography';
@@ -41,6 +42,7 @@ const TopographyMap = ({
 }) => {
   const { formatMessage, formatNumber } = useIntl();
   const [activeMap, setActiveMap] = useState(null);
+  const [zoomControls, setZoomControls] = useState(null);
   const hostRef = useRef(null);
   const viewportRef = useRef(null);
   const controlsRef = useRef(null);
@@ -266,6 +268,8 @@ const TopographyMap = ({
       <Box
         ref={viewportRef}
         sx={{
+          '--controls-bottom': theme =>
+            `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`,
           flex: 1,
           minHeight: 0,
           position: 'relative',
@@ -276,6 +280,7 @@ const TopographyMap = ({
           <Suspense fallback={null}>
             <DrawingPoints
               map={activeMap}
+              zoomControls={zoomControls}
               width={width}
               height={height}
               fileId={fileId}
@@ -374,11 +379,10 @@ const TopographyMap = ({
             '& .MuiIconButton-root.Mui-disabled': {
               color: 'rgba(255,255,255,0.45)'
             },
-            bottom: theme =>
-              `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`
+            bottom: 'var(--controls-bottom)'
           }}>
           {pageControls && <PreviewControls>{pageControls}</PreviewControls>}
-          <PreviewControls>
+          <PreviewControls ref={setZoomControls}>
             <PreviewControlButton
               label={formatMessage({ id: 'Zoom out' })}
               testId="topography-zoom-out"
@@ -404,12 +408,7 @@ const TopographyMap = ({
               onClick={() => mapRef.current?.zoomIn()}>
               <AddIcon />
             </PreviewControlButton>
-            <Divider
-              orientation="vertical"
-              variant="middle"
-              flexItem
-              sx={{ borderColor: 'currentColor', opacity: 0.5 }}
-            />
+            <PreviewControlDivider />
             <PreviewControlButton
               label={formatMessage({ id: 'topography.fit' })}
               testId="topography-fit"
