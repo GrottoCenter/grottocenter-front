@@ -5,6 +5,7 @@ import {
 } from '@tanstack/react-query';
 
 import { apiGet } from '@/api/client';
+import { useTopoPoc } from '@/pages/TopoPoc/context';
 import { pointKeys } from '@/api/queryKeys';
 import {
   pointsUrl,
@@ -48,10 +49,12 @@ export const usePoints = ({
     page,
     size
   };
+  const poc = useTopoPoc();
   return useQuery({
     enabled,
     queryKey: pointKeys.list(criteria),
-    queryFn: () => apiGet(makePointsSearchUrl(criteria)),
+    queryFn: () =>
+      poc ? poc.list(criteria) : apiGet(makePointsSearchUrl(criteria)),
     staleTime: STALE.VOLATILE,
     meta: { errorPresentation: 'inline' }
   });
@@ -80,23 +83,28 @@ export const usePointSuggestions = ({ query, caveId, enabled }) => {
   });
 };
 
-export const useFilePoints = (fileId, { enabled = true } = {}) =>
-  useQuery({
+export const useFilePoints = (fileId, { enabled = true } = {}) => {
+  const poc = useTopoPoc();
+  return useQuery({
     queryKey: pointKeys.drawing(fileId),
-    queryFn: ({ signal }) => apiGet(filePointsUrl(fileId), { signal }),
+    queryFn: ({ signal }) =>
+      poc ? poc.drawing() : apiGet(filePointsUrl(fileId), { signal }),
     enabled: enabled && Boolean(fileId),
     staleTime: STALE.VOLATILE,
     meta: { errorPresentation: 'inline' }
   });
+};
 
-export const usePoint = id =>
-  useQuery({
+export const usePoint = id => {
+  const poc = useTopoPoc();
+  return useQuery({
     queryKey: pointKeys.detail(id),
-    queryFn: () => apiGet(pointUrl(id)),
+    queryFn: () => (poc ? poc.point(id) : apiGet(pointUrl(id))),
     enabled: id != null && id !== '',
     meta: { errorPresentation: 'inline' },
     staleTime: STALE.STANDARD
   });
+};
 
 const fetchAssociatedPoints = async ({
   entranceId,
@@ -176,9 +184,13 @@ export const usePointDocuments = (
   { page = 1, size = 20, enabled = true } = {}
 ) => {
   const criteria = { page, size };
+  const poc = useTopoPoc();
   return useQuery({
     queryKey: pointKeys.documents(id, criteria),
-    queryFn: () => apiGet(`${pointDocumentsUrl(id)}?page=${page}&size=${size}`),
+    queryFn: () =>
+      poc
+        ? poc.documents(id, criteria)
+        : apiGet(`${pointDocumentsUrl(id)}?page=${page}&size=${size}`),
     placeholderData: keepPreviousData,
     enabled: enabled && id != null && id !== '',
     staleTime: STALE.STANDARD,

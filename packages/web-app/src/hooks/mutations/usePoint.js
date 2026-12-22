@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useTopoPoc } from '@/pages/TopoPoc/context';
 
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from '@/api/client';
 import associateAll from '@/api/associateAll';
@@ -26,12 +27,13 @@ import { isDetachedPoint } from '@/utils/points';
 
 const usePointMutation = mutationFn => {
   const queryClient = useQueryClient();
+  const poc = useTopoPoc();
   return useMutation({
     mutationFn,
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
     onSuccess: () => {
-      invalidateAll('points', { discardData: true });
+      if (!poc) invalidateAll('points', { discardData: true });
       return queryClient.invalidateQueries({ queryKey: pointKeys.all });
     }
   });
@@ -46,7 +48,9 @@ const refreshDrawingCounts = client =>
 
 export const useCreatePoint = () => {
   const client = useQueryClient();
+  const poc = useTopoPoc();
   return usePointMutation(async body => {
+    if (poc) return poc.create(body);
     const point = await apiPost(pointsUrl, body);
     if (body.initialPosition) await refreshDrawingCounts(client);
     return point;
@@ -55,8 +59,10 @@ export const useCreatePoint = () => {
 
 export const useFilePosition = () => {
   const client = useQueryClient();
+  const poc = useTopoPoc();
   return useMutation({
     mutationFn: ({ pointId, fileId, position }) => {
+      if (poc) return poc.position(pointId, position);
       const url = pointFilePositionUrl(pointId, fileId);
       return position
         ? apiPut(url, { pageNumber: 1, ...position })
@@ -72,8 +78,12 @@ export const useFilePosition = () => {
   });
 };
 
-export const useUpdatePoint = () =>
-  usePointMutation(({ id, ...body }) => apiPatch(pointUrl(id), body));
+export const useUpdatePoint = () => {
+  const poc = useTopoPoc();
+  return usePointMutation(({ id, ...body }) =>
+    poc ? poc.update(id, body) : apiPatch(pointUrl(id), body)
+  );
+};
 
 export const useAssociatePointWithCave = () => {
   const queryClient = useQueryClient();
@@ -141,12 +151,15 @@ const invalidateDocuments = (queryClient, pointId, documentIds) =>
 
 export const useLinkDocumentsToPoint = ({ errorPresentation } = {}) => {
   const queryClient = useQueryClient();
+  const poc = useTopoPoc();
   return useMutation({
     meta: { errorPresentation },
     mutationFn: ({ pointId, documents }) =>
-      associateAll(documents, document =>
-        pointDocumentUrl(pointId, document.id)
-      ),
+      poc
+        ? poc.link(pointId, documents)
+        : associateAll(documents, document =>
+            pointDocumentUrl(pointId, document.id)
+          ),
     onSettled: (_data, _error, { pointId, documents }) =>
       invalidateDocuments(
         queryClient,
@@ -158,9 +171,12 @@ export const useLinkDocumentsToPoint = ({ errorPresentation } = {}) => {
 
 export const useUnlinkDocumentFromPoint = () => {
   const queryClient = useQueryClient();
+  const poc = useTopoPoc();
   return useMutation({
     mutationFn: ({ pointId, documentId }) =>
-      apiDelete(pointDocumentUrl(pointId, documentId)),
+      poc
+        ? poc.unlink(pointId, documentId)
+        : apiDelete(pointDocumentUrl(pointId, documentId)),
     onSuccess: (_data, { pointId, documentId }) =>
       invalidateDocuments(queryClient, pointId, [documentId])
   });

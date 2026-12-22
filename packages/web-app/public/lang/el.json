@@ -3187,6 +3187,8 @@
   "topography.open": "Άνοιγμα τοπογραφικού σχεδίου",
   "topography.sheetCount": "{count, number} φύλλα",
   "topography.showAll": "Προβολή και των {count, number} τοπογραφικών σχεδίων",
+  "topoPoc.notice": "Εικονικά δεδομένα. Η ανανέωση διαγράφει τις αλλαγές.",
+  "topoPoc.open": "Doria · Διαδραστικός χάρτης (POC)",
   "Total": "Σύνολο",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Η συνολική έκταση ({area} km²) υπερβαίνει το όριο των {limit} km². Μειώστε το μέγεθος του πολυγώνου.",
   "Tour - Back": "Περιήγηση - Πίσω",

@@ -215,6 +215,7 @@ const TopographyViewer = ({
   sheets,
   initialIndex,
   initialPointId,
+  notice,
   onClose,
   views
 }) => {
@@ -338,8 +339,12 @@ const TopographyViewer = ({
             gap: 1,
             px: 1.5,
             pt: theme => `max(${theme.spacing(1.5)}, env(safe-area-inset-top))`,
-            gridTemplateColumns: 'minmax(0, 1fr) auto'
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr) auto',
+              lg: notice ? 'minmax(0, 1fr) auto minmax(0, 1fr)' : undefined
+            }
           }}>
+          {notice}
           {hasSelector ? (
             <SheetMenu
               titleId={titleId}
@@ -386,6 +391,7 @@ const TopographyViewer = ({
             sx={{
               display: 'flex',
               gap: 1,
+              justifySelf: 'end',
               pointerEvents: 'auto'
             }}>
             <PreviewActions
@@ -432,6 +438,7 @@ const TopographyViewer = ({
 };
 
 TopographyViewer.propTypes = {
+  notice: PropTypes.node,
   initialPointId: PropTypes.number,
   sheets: PropTypes.arrayOf(
     PropTypes.shape({

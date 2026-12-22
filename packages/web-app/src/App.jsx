@@ -102,6 +102,7 @@ const OrganizationsSearchPage = lazy(() => import('./pages/Organizations'));
 const PersonsSearchPage = lazy(() => import('./pages/Persons'));
 const PointsPage = lazy(() => import('./pages/Points'));
 const PointPage = lazy(() => import('./pages/Point'));
+const TopoPoc = lazy(() => import('./pages/TopoPoc'));
 const PointEdit = lazy(() => import('./pages/PointEdit'));
 const VerifyEmail = lazy(() => import('./containers/VerifyEmail'));
 
@@ -125,6 +126,7 @@ const router = createBrowserRouter(
       <Route path="/ui/organizations" element={<OrganizationsSearchPage />} />
       <Route path="/ui/persons" element={<PersonsSearchPage />} />
       <Route path="/ui/points" element={<PointsPage />} />
+      <Route path="/ui/topo" element={<TopoPoc />} />
       <Route path="/ui/points/:pointId" element={<PointPage />} />
       <Route path="/ui/api/:version" element={<ApiDoc />} />
       <Route path="/ui/api" element={<Api />} />

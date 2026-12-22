@@ -3187,6 +3187,8 @@
   "topography.open": "Ouvrir la topographie",
   "topography.sheetCount": "{count, number} planches",
   "topography.showAll": "Voir les {count, number} topographies",
+  "topoPoc.notice": "Données fictives. Les modifications disparaissent au rechargement.",
+  "topoPoc.open": "Doria · Topo interactive (POC)",
   "Total": "Total",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "La superficie totale ({area} km²) dépasse la limite de {limit} km². Réduisez la taille du polygone.",
   "Tour - Back": "Précédent",

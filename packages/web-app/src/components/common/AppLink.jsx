@@ -7,6 +7,7 @@ import {
 } from 'react-router-dom';
 import { isMobile } from 'react-device-detect';
 import MuiLink from '@mui/material/Link';
+import { useTopoPoc } from '@/pages/TopoPoc/context';
 
 // A destination is external when it carries its own scheme (`https:`, `mailto:`,
 // `blob:`, `tel:`, …) or is protocol-relative (`//host/path`). Everything else —
@@ -115,7 +116,24 @@ const AppLink = React.forwardRef(
         );
       }
     }
+    const poc = useTopoPoc();
     const url = href ?? to;
+    if (poc?.isLocalLink(url)) {
+      return (
+        <MuiLink
+          {...rest}
+          ref={ref}
+          component={RouterLink}
+          to="/ui/topo"
+          target="_self"
+          onClick={event => {
+            event.preventDefault();
+            poc.open(url);
+          }}>
+          {children}
+        </MuiLink>
+      );
+    }
 
     // No destination: render inert children rather than a <RouterLink to={null}>,
     // which would navigate to the current page.

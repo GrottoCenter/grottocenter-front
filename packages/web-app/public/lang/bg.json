@@ -3187,6 +3187,8 @@
   "topography.open": "Отваряне на топографския чертеж",
   "topography.sheetCount": "{count, number} листа",
   "topography.showAll": "Вижте всички топографски чертежи ({count, number})",
+  "topoPoc.notice": "Примерни данни. Презареждането изтрива промените.",
+  "topoPoc.open": "Дория · Интерактивна карта (POC)",
   "Total": "Общо",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Общата площ ({area} km²) надвишава лимита от {limit} km². Намалете размера на полигона.",
   "Tour - Back": "Обиколка - Назад",

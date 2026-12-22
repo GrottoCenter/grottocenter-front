@@ -51,6 +51,7 @@ import {
   usePoint
 } from '@/hooks';
 import { toDrawingLatLng, toDrawingPosition } from '@/utils/topography';
+import { useTopoPoc } from '@/pages/TopoPoc/context';
 import DrawingPointDocuments from './DrawingPointDocuments';
 import DrawingMove from './DrawingMove';
 import DrawingPointForm from './DrawingPointForm';
@@ -72,7 +73,9 @@ const placementIcon = mode => (
 );
 const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
   const { formatMessage: t, locale } = useIntl();
-  const { isAuth } = usePermissions();
+  const permissions = usePermissions();
+  const poc = useTopoPoc();
+  const isAuth = permissions.isAuth || Boolean(poc);
   const panelWidth = useIsDesktopLayout() ? 416 : 360;
   const online = useOnlineStatus();
   const query = useFilePoints(fileId);

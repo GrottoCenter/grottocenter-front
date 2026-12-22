@@ -3187,6 +3187,8 @@
   "topography.open": "Deschide planul topografic",
   "topography.sheetCount": "{count, plural, few {# planșe} other {# de planșe}}",
   "topography.showAll": "Vezi toate planurile topografice ({count, number})",
+  "topoPoc.notice": "Date fictive. Reîncărcarea paginii șterge toate modificările.",
+  "topoPoc.open": "Doria · Hartă interactivă (POC)",
   "Total": "Total",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Suprafața totală ({area} km²) depășește limita de {limit} km². Reduceți dimensiunea poligonului.",
   "Tour - Back": "Tur - Înapoi",

@@ -3187,6 +3187,8 @@
   "topography.open": "Open topography",
   "topography.sheetCount": "{count, number} sheets",
   "topography.showAll": "View all {count, number} topographies",
+  "topoPoc.notice": "Fictional data. Reloading clears all changes.",
+  "topoPoc.open": "Doria · Interactive survey (POC)",
   "Total": "Total",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.",
   "Tour - Back": "Back",

@@ -2,6 +2,7 @@ import { Box } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import MapIcon from '@mui/icons-material/Map';
 import SearchIcon from '@mui/icons-material/Search';
+import RouteIcon from '@mui/icons-material/Route';
 import { useIntl } from 'react-intl';
 import AppLink from '@/components/common/AppLink';
 import { withBase } from '@/utils/publicUrl';
@@ -60,7 +61,8 @@ const CTARow = styled(Box)(({ theme }) => ({
     justifyContent: 'center',
     gap: 16
   },
-  // Sizing is a concern of the row (both CTAs must match); the pill shape and
+  flexWrap: 'wrap',
+  // Sizing is a concern of the row (the CTAs must match); the pill shape and
   // the hover lift come from AttractiveButton.
   '& > .MuiButton-root': {
     minWidth: 220,
@@ -125,6 +127,16 @@ const Header = () => {
               startIcon={<SearchIcon />}
               sx={{ fontWeight: 600 }}>
               {formatMessage({ id: 'Find an entrance' })}
+            </AttractiveButton>
+            <AttractiveButton
+              color="primary"
+              variant="contained"
+              component={AppLink}
+              nativeButton={false}
+              to="/ui/topo"
+              startIcon={<RouteIcon />}
+              sx={{ fontWeight: 600 }}>
+              {formatMessage({ id: 'topoPoc.open' })}
             </AttractiveButton>
           </CTARow>
         </BrandRow>

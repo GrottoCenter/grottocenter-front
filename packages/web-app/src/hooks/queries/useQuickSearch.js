@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTopoPoc } from '@/pages/TopoPoc/context';
 
 import { quickSearchUrl } from '../../conf/apiRoutes';
 import { apiPost } from '../../api/client';
@@ -22,6 +23,7 @@ export const useQuickSearch = ({
   minChars = AUTOCOMPLETE_MIN_CHARACTERS
 }) => {
   const trimmed = (query ?? '').trim();
+  const poc = useTopoPoc();
   const effectiveFilter = filter ?? {};
   return useQuery({
     queryKey: quicksearchKeys.results({
@@ -30,11 +32,13 @@ export const useQuickSearch = ({
       filter: effectiveFilter
     }),
     queryFn: () =>
-      apiPost(quickSearchUrl, {
-        query: trimmed,
-        entities,
-        filter: effectiveFilter
-      }),
+      poc
+        ? poc.search(trimmed)
+        : apiPost(quickSearchUrl, {
+            query: trimmed,
+            entities,
+            filter: effectiveFilter
+          }),
     enabled: enabled && trimmed.length >= minChars,
     staleTime: STALE.VOLATILE
   });

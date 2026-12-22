@@ -17,6 +17,7 @@ import {
   usePermissions
 } from '@/hooks';
 import { DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
+import { useTopoPoc } from '@/pages/TopoPoc/context';
 import DrawingDocumentSearch from './DrawingDocumentSearch';
 
 const PAGE_SIZE = 20;
@@ -24,13 +25,14 @@ const PAGE_SIZE = 20;
 const DrawingPointDocuments = ({ pointId, isDeleted }) => {
   const { formatMessage } = useIntl();
   const permissions = usePermissions();
+  const poc = useTopoPoc();
   const linkMutation = useLinkDocumentsToPoint();
   const unlinkMutation = useUnlinkDocumentFromPoint();
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [page, setPage] = useState(1);
   const documentsQuery = usePointDocuments(pointId, { page, size: PAGE_SIZE });
   const { documents = [], total = 0 } = documentsQuery.data ?? {};
-  const canAssociate = permissions.isAuth && !isDeleted;
+  const canAssociate = (permissions.isAuth || poc) && !isDeleted;
 
   useEffect(() => {
     const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -82,7 +84,9 @@ const DrawingPointDocuments = ({ pointId, isDeleted }) => {
           </Alert>
         }
         onUnlink={
-          permissions.isModerator && canAssociate && !unlinkMutation.isPending
+          (permissions.isModerator || poc) &&
+          canAssociate &&
+          !unlinkMutation.isPending
             ? document =>
                 unlinkMutation.mutate({ pointId, documentId: document.id })
             : null

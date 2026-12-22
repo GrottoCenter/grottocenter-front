@@ -3187,6 +3187,8 @@
   "topography.open": "Topografische tekening openen",
   "topography.sheetCount": "{count, number} bladen",
   "topography.showAll": "Alle {count, number} topografische tekeningen bekijken",
+  "topoPoc.notice": "Fictieve gegevens. Bij het herladen gaan alle wijzigingen verloren.",
+  "topoPoc.open": "Doria · Interactieve kaart (POC)",
   "Total": "Totaal",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Het totale oppervlak ({area} km²) overschrijdt de limiet van {limit} km². Verklein de polygoon.",
   "Tour - Back": "Rondleiding - Terug",

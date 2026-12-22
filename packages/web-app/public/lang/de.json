@@ -3187,6 +3187,8 @@
   "topography.open": "Höhlenplan öffnen",
   "topography.sheetCount": "{count, number} Blätter",
   "topography.showAll": "Alle {count, number} Höhlenpläne anzeigen",
+  "topoPoc.notice": "Beispieldaten. Beim Neuladen gehen alle Änderungen verloren.",
+  "topoPoc.open": "Doria · Interaktiver Plan (POC)",
   "Total": "Gesamt",
   "Total area ({area} km²) exceeds the {limit} km² limit. Reduce the polygon size.": "Die Gesamtfläche ({area} km²) überschreitet das Limit von {limit} km². Verkleinern Sie das Polygon.",
   "Tour - Back": "Tour - Zurück",
