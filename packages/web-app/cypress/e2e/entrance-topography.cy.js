@@ -1291,8 +1291,9 @@ describe('Topographies on the entrance documents tab', () => {
     const previous = `${viewer} button[aria-label="Previous page"]`;
     const zoom = '[data-testid="topography-zoom-in"]';
     const minimap = '[data-testid="topography-minimap"]';
-    cy.contains('#documents a', 'survey.pdf').scrollIntoView();
-    cy.contains('#documents a', 'survey.pdf')
+    const surveyLink = '#documents a[aria-label="survey.pdf"]';
+    cy.get(surveyLink).scrollIntoView();
+    cy.get(surveyLink)
       .should('be.visible')
       .and('have.attr', 'aria-haspopup', 'dialog');
     cy.get('#documents button[aria-label="Download survey.pdf"]').should(
@@ -1305,7 +1306,7 @@ describe('Topographies on the entrance documents tab', () => {
     cy.wait('@surveyThumbnail');
     cy.get('#documents img[alt="survey.pdf"]').should('be.visible');
     cy.get('@survey.all').should('have.length', 0);
-    cy.contains('#documents a', 'survey.pdf').focus();
+    cy.get(surveyLink).focus();
     cy.press(Cypress.Keyboard.Keys.ENTER);
     cy.wait('@survey');
     cy.get(page(1), { timeout: 30000 }).should('be.visible');
@@ -1341,7 +1342,7 @@ describe('Topographies on the entrance documents tab', () => {
       'https://example.org/missing.pdf'
     );
     cy.get(`${viewer} button[aria-label="Close"]`).click();
-    cy.contains('#documents a', 'survey.pdf').should('have.focus');
+    cy.get(surveyLink).should('have.focus');
   });
 
   it('switches across documents by filename, including hidden sheets on mobile', () => {
