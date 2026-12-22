@@ -63,9 +63,12 @@ const expectCentered = (element, frame, verticalTolerance = 2) => {
   ).to.be.lessThan(verticalTolerance);
 };
 
-const visitDocument = () => {
+const visitDocument = onBeforeLoad => {
   cy.visit('/documents/1', {
-    onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    onBeforeLoad: win => {
+      win.localStorage.setItem('selectedLanguage', 'en');
+      onBeforeLoad?.(win);
+    }
   });
   cy.contains('h1', 'Cave scan', { timeout: 60000 }).should('be.visible');
 };
@@ -651,8 +654,11 @@ describe('Document 3D preview', () => {
   });
 
   it('restores the poster and keeps the document usable after WebGL context loss', () => {
+    let getContext;
     cy.intercept(modelRequest, modelResponse).as('modelFile');
-    visitDocument();
+    visitDocument(win => {
+      getContext = cy.spy(win.HTMLCanvasElement.prototype, 'getContext');
+    });
     cy.get('[data-testid="model-preview-start"]').click();
     cy.wait('@modelFile', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
@@ -660,21 +666,26 @@ describe('Document 3D preview', () => {
       'data-status',
       'ready'
     );
-    cy.get(viewerSelector)
-      .shadow()
-      .find('#webgl-canvas')
-      .then(([canvas]) => {
-        const extension = canvas
-          .getContext('webgl2')
-          ?.getExtension('WEBGL_lose_context');
-        if (extension) {
-          extension.loseContext();
-        } else {
-          canvas.dispatchEvent(
-            new Event('webglcontextlost', { cancelable: true })
-          );
-        }
-      });
+    cy.then(() => {
+      // Some headless browsers never attach the renderer canvas to the DOM.
+      const request = getContext
+        .getCalls()
+        .find(
+          ({ thisValue, args }) =>
+            thisValue.id === 'webgl-canvas' && args[0] === 'webgl2'
+        );
+      expect(request, 'model-viewer WebGL context request').not.to.equal(
+        undefined
+      );
+      const extension = request.returnValue?.getExtension('WEBGL_lose_context');
+      if (extension) {
+        extension.loseContext();
+      } else {
+        request.thisValue.dispatchEvent(
+          new Event('webglcontextlost', { cancelable: true })
+        );
+      }
+    });
     cy.get(viewerSelector).should('not.exist');
     cy.get('[data-testid="model-preview"]')
       .find('[role="alert"]')
