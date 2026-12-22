@@ -48,6 +48,36 @@ describe('document PDF pagination uploads', () => {
     apiPutForm.mockResolvedValue({ id: 42 });
   });
 
+  it('pairs a replacement with its source by multipart upload index', async () => {
+    const { result } = renderMutation(useUpdateDocument);
+    await act(async () =>
+      result.current.mutateAsync({
+        id: 42,
+        type: DocumentTypes.TOPOGRAPHIC_DRAWING,
+        files: [
+          { id: 3, fileName: 'old.svg', state: IS_DELETED },
+          newFile('other.pdf'),
+          {
+            ...newFile('plan.png', null, 'image/png'),
+            replacesFileId: 3,
+            positionStrategy: 'preserve'
+          },
+          {
+            id: 10,
+            fileName: 'discard.jpg',
+            state: IS_DELETED,
+            positionStrategy: 'remove'
+          }
+        ]
+      })
+    );
+    const body = apiPutForm.mock.calls[0][1];
+    expect(body.get('newFilesMetadata[0][replacesFileId]')).toBeNull();
+    expect(body.get('newFilesMetadata[1][replacesFileId]')).toBe('3');
+    expect(body.get('newFilesMetadata[1][positionStrategy]')).toBe('preserve');
+    expect(body.get('deletedFiles[1][positionStrategy]')).toBe('remove');
+  });
+
   it('keeps the created document and exposes rejected attachments from a partial upload', async () => {
     apiPostForm.mockResolvedValue({
       document: { id: 42 },

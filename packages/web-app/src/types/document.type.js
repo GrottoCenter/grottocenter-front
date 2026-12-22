@@ -22,6 +22,9 @@ export const FilePropTypes = PropTypes.shape({
   fileName: PropTypes.string,
   completePath: PropTypes.string,
   isValidated: PropTypes.bool,
+  pointCount: PropTypes.number,
+  replacesFileId: PropTypes.number,
+  positionStrategy: PropTypes.oneOf(['preserve', 'remove']),
   pdfPageOffset: PropTypes.number,
   isPanorama: PropTypes.bool,
   thumbnails: ThumbnailsPropTypes

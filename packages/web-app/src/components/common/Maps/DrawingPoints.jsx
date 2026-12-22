@@ -1,0 +1,503 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useIntl } from 'react-intl';
+import PropTypes from 'prop-types';
+import { Map as LeafletMap } from 'leaflet';
+import {
+  Alert,
+  Button,
+  Divider,
+  IconButton,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Paper,
+  Stack,
+  Tooltip,
+  Typography
+} from '@mui/material';
+import ArrowBack from '@mui/icons-material/ArrowBack';
+import Close from '@mui/icons-material/Close';
+import Edit from '@mui/icons-material/Edit';
+import LinkIcon from '@mui/icons-material/Link';
+import OpenWith from '@mui/icons-material/OpenWith';
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
+import RemoveCircleOutline from '@mui/icons-material/RemoveCircleOutlined';
+import Visibility from '@mui/icons-material/Visibility';
+import VisibilityOff from '@mui/icons-material/VisibilityOff';
+import AppLink from '@/components/common/AppLink';
+import ConfirmationDialog from '@/components/common/ConfirmationDialog';
+import ContributionMarkdown from '@/components/common/Contribution/ContributionMarkdown';
+import CustomIcon from '@/components/common/CustomIcon';
+import FormSubmissionError from '@/components/common/FormSubmissionError';
+import {
+  overlaySurface,
+  overlayInteraction
+} from '@/components/common/MediaPreviewControls';
+import EntityIcon from '@/components/common/EntityCreationIcon';
+import { TitleIcon } from '@/components/common/Layouts/PageTitle';
+import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
+import SectionCreateButton from '@/components/common/SectionCreateButton';
+import { DRAWING_ACTION_BUTTON_SX } from '@/components/common/sectionActionButtonStyles';
+import SearchInput from '@/components/common/SearchInput';
+import SummaryPreview from '@/components/common/SummaryPreview';
+import {
+  useFilePoints,
+  useFilePosition,
+  useIsDesktopLayout,
+  useOnlineStatus,
+  usePermissions,
+  usePoint
+} from '@/hooks';
+import { toDrawingLatLng, toDrawingPosition } from '@/utils/topography';
+import DrawingPointDocuments from './DrawingPointDocuments';
+import DrawingMove from './DrawingMove';
+import DrawingPointForm from './DrawingPointForm';
+import PointDocumentBadge from './PointDocumentBadge';
+import {
+  panDrawingBy,
+  useDrawingMarkers,
+  useDrawingMenu
+} from './useDrawingMarkers';
+
+const EMPTY = [];
+const PLACEMENT_ACTIONS = ['associate', 'new'];
+const placementIcon = mode => (
+  <EntityIcon
+    iconType="point"
+    size={20}
+    BadgeIcon={mode === 'associate' ? LinkIcon : undefined}
+  />
+);
+const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
+  const { formatMessage: t, locale } = useIntl();
+  const { isAuth } = usePermissions();
+  const panelWidth = useIsDesktopLayout() ? 416 : 360;
+  const online = useOnlineStatus();
+  const query = useFilePoints(fileId);
+  const { points = EMPTY, caves = EMPTY } = query.data ?? {};
+  const canEdit = isAuth && online && query.isSuccess;
+  const canPlace = canEdit && caves.length > 0;
+  const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelected] = useState(null);
+  const panelRef = useRef(null);
+  const [menu, setMenu] = useState(null);
+  const [action, setAction] = useState(null);
+  const [isPlacing, setPlacing] = useState(false);
+  const [target, setTarget] = useState(null);
+  const { data: point, isError } = usePoint(selectedId);
+  const mutation = useFilePosition();
+  const selected = points.find(p => p.pointId === selectedId);
+  const positioning = action === 'move' || isPlacing;
+  const select = useCallback(id => {
+    setSelected(id);
+    setOpen(true);
+    setHidden(false);
+  }, []);
+  const locate = useCallback(
+    item => {
+      select(item.pointId);
+      const coords = toDrawingLatLng(item, width, height);
+      // Leave the selected point in the uncovered part of the drawing.
+      const size = map.getSize();
+      const offset =
+        size.x < 600 ? [0, size.y * 0.19] : [-(panelWidth / 2 + 10), 0];
+      panDrawingBy(
+        map,
+        map
+          .latLngToContainerPoint(coords)
+          .subtract(size.divideBy(2))
+          .add(offset)
+      );
+    },
+    [map, width, height, panelWidth, select]
+  );
+  const initialized = useRef(false);
+  useEffect(() => {
+    if (!initialPointId || initialized.current) return;
+    const item = points.find(p => p.pointId === initialPointId);
+    if (item) {
+      initialized.current = true;
+      locate(item);
+    }
+  }, [initialPointId, points, locate]);
+  const start = (mode, position) => {
+    mutation.reset();
+    setAction(mode);
+    setMenu(null);
+    setTarget(position);
+  };
+  const finish = () => {
+    mutation.reset();
+    setAction(null);
+    setTarget(null);
+    setPlacing(false);
+  };
+  const confirmPosition = () => {
+    if (isPlacing) {
+      // Only the form submission creates a point or associates it with the file.
+      setPlacing(false);
+      return;
+    }
+    mutation.mutate(
+      { pointId: selectedId, fileId, position: target },
+      { onSuccess: finish }
+    );
+  };
+  const saved = id => {
+    finish();
+    select(id);
+  };
+  useDrawingMenu(map, width, height, canPlace && !action ? setMenu : null);
+  const choices = mode =>
+    mode === 'associate'
+      ? t({ id: 'drawing.associatePoint' })
+      : t({ id: 'drawing.newPoint' });
+  const draftLabel = action === 'move' ? selected?.label : choices(action);
+  const draft = useMemo(
+    () =>
+      target
+        ? {
+            ...target,
+            pointId: action === 'move' ? selectedId : undefined,
+            label: draftLabel
+          }
+        : null,
+    [target, action, selectedId, draftLabel]
+  );
+  const movingMarker = useDrawingMarkers({
+    map,
+    width,
+    height,
+    points,
+    selectedId,
+    panelRef,
+    onSelect: positioning ? null : select,
+    hidden,
+    draft,
+    onMove: positioning && !mutation.isPending ? setTarget : null
+  });
+  const center = () => {
+    const { lat, lng } = map.getCenter();
+    return toDrawingPosition(
+      {
+        lat: Math.min(0, Math.max(-height, lat)),
+        lng: Math.min(width, Math.max(0, lng))
+      },
+      width,
+      height
+    );
+  };
+  const toggle = () => {
+    setOpen(!open);
+    setSelected(null);
+  };
+  const filtered = points.filter(item =>
+    item.label
+      .toLocaleLowerCase(locale)
+      .includes(search.trim().toLocaleLowerCase(locale))
+  );
+  if (!query.data && !query.isError) return null;
+  if (!points.length && !isAuth && !query.isError) return null;
+  if (positioning)
+    return (
+      <DrawingMove marker={movingMarker} map={map} busy={mutation.isPending}>
+        <Stack
+          direction="row"
+          sx={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+          <Button
+            variant="text"
+            size="small"
+            disabled={mutation.isPending}
+            onClick={finish}>
+            {t({ id: 'Cancel' })}
+          </Button>
+          <Button
+            variant="contained"
+            size="small"
+            loading={mutation.isPending}
+            disabled={isPlacing ? !canPlace : !canEdit || !selected}
+            onClick={confirmPosition}>
+            {t({ id: 'Confirm' })}
+          </Button>
+        </Stack>
+        <FormSubmissionError error={mutation.error} />
+      </DrawingMove>
+    );
+  return (
+    <>
+      {!open && (
+        <Button
+          data-testid="drawing-points"
+          startIcon={<PlaceOutlined />}
+          onClick={toggle}
+          sx={theme => ({
+            ...overlaySurface(theme),
+            ...overlayInteraction,
+            position: 'absolute',
+            top: 1,
+            insetInlineStart: theme.spacing(1.5),
+            px: 2,
+            borderRadius: theme.spacing(4),
+            minHeight: 44
+          })}>
+          {t({ id: 'Points' })} ({points.length})
+        </Button>
+      )}
+      {open && (
+        <Paper
+          key={selectedId ?? 'list'}
+          ref={panelRef}
+          data-testid="drawing-point-panel"
+          elevation={5}
+          sx={{
+            position: 'absolute',
+            zIndex: 1,
+            left: theme => theme.spacing(1.5),
+            top: { sm: 8 },
+            bottom: { xs: 76, sm: 'auto' },
+            width: theme => ({
+              xs: `calc(100% - ${theme.spacing(3)})`,
+              sm: panelWidth
+            }),
+            maxHeight: { xs: '48%', sm: 'calc(100% - 88px)' },
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+            borderRadius: 2,
+            px: 1.5,
+            pb: 1.5,
+            overflowWrap: 'anywhere'
+          }}>
+          <Stack
+            direction="row"
+            sx={{
+              position: 'sticky',
+              top: 0,
+              zIndex: 1,
+              bgcolor: 'background.paper',
+              alignItems: 'center',
+              gap: 0.5,
+              ...(selectedId
+                ? {
+                    py: 0.5,
+                    mx: -1,
+                    '& > button': { minWidth: 44, minHeight: 44 }
+                  }
+                : { py: 1, mb: 1, borderBottom: 1, borderColor: 'divider' })
+            }}>
+            {selectedId ? (
+              <>
+                <IconButton
+                  color="primary"
+                  aria-label={t({ id: 'Points' })}
+                  onClick={() => setSelected(null)}>
+                  <ArrowBack fontSize="small" />
+                </IconButton>
+                <Typography
+                  variant="h4"
+                  component="h2"
+                  sx={{ flex: 1, minWidth: 0 }}>
+                  <TitleIcon>
+                    <CustomIcon type="point" size={22} alt="" />
+                  </TitleIcon>
+                  <AppLink
+                    to={`/ui/points/${selectedId}`}
+                    target="_blank"
+                    aria-description={t({ id: 'Opens in a new tab' })}
+                    underline="always">
+                    {point?.label || selected?.label}
+                  </AppLink>
+                </Typography>
+                {canEdit && selected && point && (
+                  <ResponsiveActions
+                    menuOnly
+                    items={[
+                      {
+                        key: 'edit',
+                        label: t({ id: 'Edit' }),
+                        icon: <Edit fontSize="small" />,
+                        onClick: () => start('edit')
+                      },
+                      {
+                        key: 'move',
+                        label: t({ id: 'drawing.move' }),
+                        icon: <OpenWith fontSize="small" />,
+                        onClick: () =>
+                          start('move', { u: selected.u, v: selected.v })
+                      },
+                      {
+                        key: 'remove',
+                        label: t({ id: 'Remove' }),
+                        icon: <RemoveCircleOutline fontSize="small" />,
+                        destructive: true,
+                        onClick: () => start('remove')
+                      }
+                    ]}
+                  />
+                )}
+              </>
+            ) : (
+              <>
+                <Typography variant="h4" component="h2" sx={{ flex: 1 }}>
+                  {t({ id: 'Points' })} ({points.length})
+                </Typography>
+                {canPlace &&
+                  PLACEMENT_ACTIONS.map(mode => (
+                    <SectionCreateButton
+                      key={mode}
+                      testId={`drawing-place-${mode}`}
+                      label={t({ id: mode === 'new' ? 'New' : 'Associate' })}
+                      tooltip={choices(mode)}
+                      icon={placementIcon(mode)}
+                      sx={{
+                        ...DRAWING_ACTION_BUTTON_SX,
+                        '& .MuiButton-startIcon': { mr: 0.5 }
+                      }}
+                      onToggle={() => {
+                        start(mode, center());
+                        setPlacing(true);
+                      }}
+                    />
+                  ))}
+                <Tooltip title={t({ id: 'drawing.visibility' })}>
+                  <IconButton
+                    aria-label={t({ id: 'drawing.visibility' })}
+                    aria-pressed={!hidden}
+                    onClick={() => setHidden(!hidden)}>
+                    {hidden ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </Tooltip>
+              </>
+            )}
+            <IconButton aria-label={t({ id: 'Close' })} onClick={toggle}>
+              <Close />
+            </IconButton>
+          </Stack>
+          {query.isError && (
+            <Alert
+              severity="warning"
+              action={
+                <Button onClick={() => query.refetch()}>
+                  {t({ id: 'Retry' })}
+                </Button>
+              }>
+              {t({ id: 'points.fetchError' })}
+            </Alert>
+          )}
+          {!selectedId && (
+            <>
+              {canPlace && (
+                <Typography variant="body2" sx={{ my: 1, color: 'grey.700' }}>
+                  {t({ id: 'drawing.placeHint' })}
+                </Typography>
+              )}
+              {canEdit && !caves.length && (
+                <Alert severity="info">{t({ id: 'drawing.noCave' })}</Alert>
+              )}
+              {points.length > 0 && (
+                <SearchInput
+                  value={search}
+                  onChange={setSearch}
+                  placeholder={t({ id: 'Search' })}
+                />
+              )}
+              {filtered.map(item => (
+                <ListItemButton key={item.pointId} onClick={() => locate(item)}>
+                  <ListItemText primary={item.label} />
+                  <PointDocumentBadge count={item.documentCount} />
+                </ListItemButton>
+              ))}
+            </>
+          )}
+          {selectedId && isError && (
+            <Alert severity="warning">{t({ id: 'points.fetchError' })}</Alert>
+          )}
+          {selectedId && point && (
+            <>
+              {point.description?.trim() && (
+                <SummaryPreview lines={2}>
+                  <ContributionMarkdown
+                    body={point.description}
+                    headingLevel={3}
+                  />
+                </SummaryPreview>
+              )}
+              <Divider sx={{ my: 1 }} />
+              <DrawingPointDocuments
+                key={selectedId}
+                pointId={selectedId}
+                isDeleted={Boolean(point.isDeleted)}
+              />
+            </>
+          )}
+        </Paper>
+      )}
+      {menu && canPlace && (
+        <Menu
+          open
+          anchorReference="anchorPosition"
+          anchorPosition={{ top: menu.top, left: menu.left }}
+          onClose={() => setMenu(null)}>
+          {PLACEMENT_ACTIONS.map(mode => (
+            <MenuItem
+              key={mode}
+              data-testid={`drawing-${mode}`}
+              onClick={() => start(mode, menu.position)}>
+              <ListItemIcon>{placementIcon(mode)}</ListItemIcon>
+              {choices(mode)}
+            </MenuItem>
+          ))}
+        </Menu>
+      )}
+      {canEdit &&
+        (action === 'new' ||
+          action === 'associate' ||
+          (action === 'edit' && point)) && (
+          <DrawingPointForm
+            point={action === 'edit' ? point : null}
+            associate={action === 'associate'}
+            caves={caves}
+            placedPoints={points}
+            fileId={fileId}
+            position={target}
+            onClose={finish}
+            onSaved={saved}
+          />
+        )}
+      {action === 'remove' && canEdit && (
+        <ConfirmationDialog
+          open
+          title={selected?.label}
+          color="error"
+          confirmLabel={t({ id: 'Remove' })}
+          isBusy={mutation.isPending}
+          onClose={finish}
+          onConfirm={() =>
+            mutation.mutate(
+              { pointId: selectedId, fileId },
+              {
+                onSuccess: () => {
+                  finish();
+                  setSelected(null);
+                }
+              }
+            )
+          }>
+          {t({ id: 'drawing.removeHint' })}
+          <FormSubmissionError error={mutation.error} />
+        </ConfirmationDialog>
+      )}
+    </>
+  );
+};
+DrawingPoints.propTypes = {
+  map: PropTypes.instanceOf(LeafletMap).isRequired,
+  width: PropTypes.number.isRequired,
+  height: PropTypes.number.isRequired,
+  fileId: PropTypes.number.isRequired,
+  initialPointId: PropTypes.number
+};
+export default DrawingPoints;

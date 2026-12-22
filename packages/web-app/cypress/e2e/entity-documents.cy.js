@@ -14,6 +14,7 @@ const mockEntity = (route, documents) => {
       body: {
         id: 42,
         name: 'Test',
+        label: 'Test',
         entrances: [],
         massifs: [],
         descriptions: [],
@@ -23,8 +24,8 @@ const mockEntity = (route, documents) => {
   );
 };
 
-describe('Document galleries on networks and massifs', () => {
-  ['caves', 'massifs'].forEach(route => {
+describe('Document galleries on networks, massifs and points', () => {
+  ['caves', 'massifs', 'points'].forEach(route => {
     it(`links the caption to the media document on ${route}`, () => {
       const documents = ['Image', 'Still Image', 'Article'].map(
         (type, index) => ({

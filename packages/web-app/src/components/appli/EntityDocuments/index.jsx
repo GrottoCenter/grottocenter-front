@@ -19,6 +19,8 @@ const EntityDocuments = ({
   emptyMessage,
   createUrl,
   onLink,
+  linkWarning,
+  onSearchOpen,
   onUnlink,
   isEditAllowed,
   onMediaClick,
@@ -44,7 +46,10 @@ const EntityDocuments = ({
             sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
             <SectionCreateButton
               isOpen={isDocumentSearchOpen}
-              onToggle={() => setIsDocumentSearchVisible(visible => !visible)}
+              onToggle={() => {
+                if (!isDocumentSearchVisible) onSearchOpen?.();
+                setIsDocumentSearchVisible(visible => !visible);
+              }}
               label={formatMessage({ id: 'Associate' })}
               tooltip={formatMessage({ id: 'Assign an existing document' })}
               openTooltip={formatMessage({ id: 'Cancel this search' })}
@@ -70,6 +75,9 @@ const EntityDocuments = ({
       }
       content={
         <>
+          {isDocumentSearchOpen && linkWarning && (
+            <Alert severity="warning" content={linkWarning} />
+          )}
           {isDocumentSearchOpen && (
             <SearchDocumentForm
               onSubmit={onLink}
@@ -96,11 +104,14 @@ const EntityDocuments = ({
 
 EntityDocuments.propTypes = {
   documents: PropTypes.arrayOf(DocumentChildPropTypes),
-  entityType: PropTypes.oneOf(['entrance', 'massif', 'network']).isRequired,
+  entityType: PropTypes.oneOf(['entrance', 'massif', 'network', 'point'])
+    .isRequired,
   emptyMessage: PropTypes.string.isRequired,
   createUrl: PropTypes.string,
   onLink: PropTypes.func.isRequired,
-  onUnlink: PropTypes.func.isRequired,
+  linkWarning: PropTypes.string,
+  onSearchOpen: PropTypes.func,
+  onUnlink: PropTypes.func,
   isEditAllowed: PropTypes.bool,
   onMediaClick: PropTypes.func,
   onExplore: PropTypes.func

@@ -1,3 +1,6 @@
+import { Button, Tooltip, Typography } from '@mui/material';
+import DriveFileRenameOutline from '@mui/icons-material/DriveFileRenameOutline';
+import FindReplace from '@mui/icons-material/FindReplace';
 import { useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
@@ -5,6 +8,7 @@ import { MAX_SIZE_OF_UPLOADED_FILES } from '@/conf/config';
 import { canSetPanorama } from '@/utils/documentPanorama';
 import { DocumentFileErrorPropTypes } from '@/types/document.type';
 import { useFileFormats } from '@/hooks';
+import FileChangeDialog from './FileChangeDialog';
 import ErrorsList from './ErrorsList';
 import {
   getFileSizeError,
@@ -32,6 +36,7 @@ const AddFileForm = ({
   fileError
 }) => {
   const { formatMessage } = useIntl();
+  const [change, setChange] = useState(null);
   const [errors, setErrors] = useState([]);
   const {
     mimeTypes,
@@ -110,7 +115,18 @@ const AddFileForm = ({
 
   const removeFile = (_fileName, target) => {
     if (target.state === IS_NEW) {
-      setFiles(files.filter(file => file !== target));
+      // Removing an unsubmitted replacement cancels the replacement.
+      setFiles(
+        files
+          .filter(file => file !== target)
+          .map(file =>
+            target.replacesFileId && file.id === target.replacesFileId
+              ? { ...file, state: target.previousState }
+              : file
+          )
+      );
+    } else if (target.pointCount > 0) {
+      setChange({ mode: 'remove', file: target });
     } else {
       setFiles(
         files.map(file =>
@@ -121,6 +137,14 @@ const AddFileForm = ({
   };
 
   const renderFileDetails = (file, url) => {
+    if (file.pointCount > 0 || file.positionStrategy === 'preserve')
+      return (
+        <Typography variant="caption" sx={{ px: 1.5, pb: 1, display: 'block' }}>
+          {file.pointCount > 0
+            ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
+            : formatMessage({ id: 'drawing.preserve' })}
+        </Typography>
+      );
     if (canSetPanorama(file.fileName)) {
       return (
         <PanoramaDisplayEditor
@@ -168,17 +192,84 @@ const AddFileForm = ({
   };
 
   const renderFileActions = file => {
-    if (
-      !allowAiAnalysis ||
-      (!(file.file instanceof File) && !file.completePath) ||
-      !/\.pdf$/i.test(file.fileName)
-    )
-      return null;
+    const analyze =
+      allowAiAnalysis &&
+      (file.file instanceof File || file.completePath) &&
+      /\.pdf$/i.test(file.fileName);
+    const editable = file.id && canAddFiles && file.isValidated !== false;
+    if (!analyze && !editable) return null;
+    const rename = formatMessage({ id: 'drawing.rename' });
+    const replace = formatMessage({ id: 'drawing.replace' });
+    const style = {
+      minWidth: { xs: 44, sm: 32 },
+      height: { xs: 44, sm: 32 },
+      p: 0.5
+    };
     return (
-      <DocumentPdfAnalysis
-        file={file.file instanceof File ? file.file : file}
-        disabled={disabled}
-      />
+      <>
+        {analyze && (
+          <DocumentPdfAnalysis
+            file={file.file instanceof File ? file.file : file}
+            disabled={disabled}
+          />
+        )}
+        {editable && (
+          <>
+            <Tooltip title={rename}>
+              <Button
+                type="button"
+                variant="text"
+                disabled={disabled}
+                sx={style}
+                aria-label={`${rename} ${file.fileName}`}
+                data-testid="rename-selected-file"
+                onClick={() => setChange({ mode: 'rename', file })}>
+                <DriveFileRenameOutline fontSize="small" />
+              </Button>
+            </Tooltip>
+            <Tooltip title={replace}>
+              <Button
+                component="label"
+                variant="text"
+                nativeButton={false}
+                disabled={disabled}
+                sx={style}
+                aria-label={`${replace} ${file.fileName}`}>
+                <FindReplace fontSize="small" />
+                <input
+                  hidden
+                  disabled={disabled}
+                  type="file"
+                  accept={accept}
+                  data-testid="replace-selected-file"
+                  onChange={event => {
+                    const upload = event.target.files?.[0];
+                    const input = event.target;
+                    input.value = '';
+                    if (!upload) return;
+                    const result = validateAndBuildFileEntries(
+                      [upload],
+                      files.filter(item => item !== file),
+                      formatMessage,
+                      extensions
+                    );
+                    setErrors(result.errors);
+                    if (result.entries.length)
+                      setChange({
+                        mode: 'replace',
+                        file,
+                        replacement: {
+                          ...result.entries[0],
+                          previousState: file.state
+                        }
+                      });
+                  }}
+                />
+              </Button>
+            </Tooltip>
+          </>
+        )}
+      </>
     );
   };
 
@@ -198,6 +289,16 @@ const AddFileForm = ({
         renderFileActions={renderFileActions}
       />
       <ErrorsList errors={errors} />
+      {change && (
+        <FileChangeDialog
+          mode={change.mode}
+          file={change.file}
+          replacement={change.replacement}
+          files={files}
+          onClose={() => setChange(null)}
+          onApply={setFiles}
+        />
+      )}
     </>
   );
 };

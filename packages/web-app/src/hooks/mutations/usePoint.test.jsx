@@ -13,6 +13,7 @@ import {
 import { createTestQueryClient } from '@/test/renderWithProviders';
 import { invalidateAll } from '@/utils/mapTileCache';
 import {
+  useFilePosition,
   useAssociatePointWithCave,
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint,
@@ -43,6 +44,25 @@ beforeEach(() => {
   invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue();
 });
 afterEach(() => queryClient.clear());
+
+it('moves and removes only the position on the requested file', async () => {
+  const { result } = renderHook(() => useFilePosition(), { wrapper: Wrapper });
+  const target = { pointId: 7, fileId: 42 };
+  await act(async () =>
+    result.current.mutateAsync({ ...target, position: { u: 0, v: 1 } })
+  );
+  expect(apiPut).toHaveBeenCalledWith(`${pointUrl(7)}/file-positions/42`, {
+    u: 0,
+    v: 1,
+    pageNumber: 1
+  });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.drawing(42) });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.detail(7) });
+  await act(async () => result.current.mutateAsync(target));
+  expect(apiDelete).toHaveBeenCalledWith(
+    `${pointUrl(7)}/file-positions/42?pageNumber=1`
+  );
+});
 
 it('rechecks the selected point and sends only the cave ID', async () => {
   apiGet.mockResolvedValue({

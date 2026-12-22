@@ -10,6 +10,10 @@ export const deletePointUrl = (id, isPermanent = false) =>
 export const restorePointUrl = id => `${pointUrl(id)}/restore`;
 export const pointDocumentsUrl = id => `${pointUrl(id)}/documents`;
 export const pointPositionsUrl = id => `${pointUrl(id)}/positions`;
+export const filePointsUrl = fileId =>
+  `${API_BASE_PATH}/files/${fileId}/points?pageNumber=1`;
+export const pointFilePositionUrl = (pointId, fileId) =>
+  `${pointUrl(pointId)}/file-positions/${fileId}`;
 export const pointDocumentUrl = (pointId, documentId) =>
   `${pointUrl(pointId)}/documents/${documentId}`;
 

@@ -234,6 +234,26 @@ export const getDocumentChanges = (current, proposed) => {
         item => String(item.id) === String(file.id)
       );
       const fileName = file.fileName ?? old?.fileName;
+      if (file.replacesFileId) {
+        const source = current.files?.find(
+          item => item.id === file.replacesFileId
+        );
+        changes.push({
+          field: `replacement-${file.id}`,
+          label: 'drawing.replace',
+          oldText: source?.fileName ?? String(file.replacesFileId),
+          newText: fileName
+        });
+      }
+      if (file.positionStrategy) {
+        changes.push({
+          field: `positionStrategy-${file.id}`,
+          label: 'Points',
+          fileName,
+          oldText: '',
+          newText: file.positionStrategy
+        });
+      }
       changes.push({
         field: `${field}-${file.id}`,
         label: 'Files',

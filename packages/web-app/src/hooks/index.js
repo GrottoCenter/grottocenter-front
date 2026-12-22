@@ -257,6 +257,7 @@ export { useNotification } from './useNotification';
 export {
   usePoints,
   usePointSuggestions,
+  useFilePoints,
   useAssociatedPoints,
   usePoint,
   usePointDocuments,
@@ -265,6 +266,7 @@ export {
 } from './queries/usePoints';
 export {
   useCreatePoint,
+  useFilePosition,
   useAssociatePointWithCave,
   useUpdatePoint,
   useDeletePoint,

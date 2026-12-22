@@ -51,13 +51,34 @@ it('shows extension badges beside filenames without a dedicated icon', () => {
 });
 
 vi.mock('@/components/common/Maps/TopographyViewer', () => ({
-  default: ({ sheets, initialIndex }) => (
-    <output>
+  default: ({ sheets, initialIndex, initialPointId }) => (
+    <output data-point={initialPointId}>
       {sheets[initialIndex].title} · {sheets[initialIndex].file.fileName} ·{' '}
       {initialIndex + 1}/{sheets.length}
     </output>
   )
 }));
+
+it('opens the exact drawing and point requested by a link from the point page', () => {
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter initialEntries={['/ui/documents/35?file=7&point=12']}>
+        <FilesSection
+          documentId={35}
+          topographyTitle="Survey"
+          files={[
+            { id: 2, fileName: 'Plan.jpg', completePath: '/plan.jpg' },
+            { id: 7, fileName: 'Section.svg', completePath: '/section.svg' }
+          ]}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  expect(screen.getByText('Survey · Section.svg · 2/2')).toHaveAttribute(
+    'data-point',
+    '12'
+  );
+});
 
 it('opens an attached survey PDF alongside images without embedding it twice', () => {
   const url = 'https://example.org/Plan.PDF';

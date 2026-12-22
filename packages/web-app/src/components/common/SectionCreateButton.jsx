@@ -37,6 +37,7 @@ const SectionCreateButton = ({
   isOpen = false,
   onToggle,
   to,
+  target,
   label,
   'aria-label': ariaLabel,
   tooltip,
@@ -75,6 +76,7 @@ const SectionCreateButton = ({
         <Button
           component={to ? AppLink : undefined}
           to={to}
+          target={target}
           color={currentColor}
           size={size}
           variant={variant}
@@ -104,6 +106,7 @@ SectionCreateButton.propTypes = {
   isOpen: PropTypes.bool,
   onToggle: PropTypes.func,
   to: PropTypes.string,
+  target: PropTypes.oneOf(['_blank', '_self']),
   // Already translated: the id differs per section (New / Add / Associate /
   // Join), while the closed state's label is always 'Cancel' and is handled
   // here.

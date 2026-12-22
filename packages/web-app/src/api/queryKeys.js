@@ -96,6 +96,8 @@ export const pointKeys = {
   ],
   coordinates: () => [...pointKeys.all, 'coordinates', { underground: false }],
   documents: (id, criteria) => [...pointKeys.detail(id), 'documents', criteria],
+  drawings: ['point', 'drawing'],
+  drawing: id => [...pointKeys.drawings, normalizeId(id)],
   positions: id => [...pointKeys.detail(id), 'positions'],
   detail: detailKey('point')
 };

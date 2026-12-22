@@ -105,7 +105,9 @@ const appendNewFiles = (formData, files) => {
     formData,
     files.map(file => ({
       fileName: file.fileName,
-      pdfPageOffset: file.pdfPageOffset ?? ''
+      pdfPageOffset: file.pdfPageOffset ?? '',
+      replacesFileId: file.replacesFileId,
+      positionStrategy: file.positionStrategy
     })),
     'newFilesMetadata'
   );

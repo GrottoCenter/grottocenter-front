@@ -20,3 +20,20 @@ export const SECTION_TITLE_ACTION_BUTTON_SX = {
     outlineOffset: 2
   }
 };
+
+// Keep the outlined controls in the drawing panel compact. The extra hit
+// area fits inside the header's vertical spacing on touch screens.
+export const DRAWING_ACTION_BUTTON_SX = {
+  ...SECTION_TITLE_ACTION_BUTTON_SX,
+  '@media (pointer: coarse)': {
+    minHeight: SECTION_TITLE_ACTION_BUTTON_SX.minHeight,
+    '&::after': {
+      content: '""',
+      position: 'absolute',
+      insetInline: 0,
+      top: '50%',
+      transform: 'translateY(-50%)',
+      height: 44
+    }
+  }
+};

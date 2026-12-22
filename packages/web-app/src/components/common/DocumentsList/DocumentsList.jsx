@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import {
   List,
+  LinearProgress,
   Typography,
   Pagination,
   Box,
@@ -134,6 +135,7 @@ const DocumentSkeleton = () => (
 
 const DocumentsList = ({
   documents,
+  compact = false,
   isLoading = false,
   title,
   emptyMessageComponent,
@@ -215,6 +217,8 @@ const DocumentsList = ({
   );
 
   if (isLoading) {
+    // Full-size placeholders make the map pan away from the selected pin.
+    if (compact) return <LinearProgress sx={{ my: 1 }} />;
     return (
       <DocumentsGrid dense disablePadding>
         {[0, 1, 2].map(i => (
@@ -282,6 +286,7 @@ const DocumentsList = ({
               isWide={isWide[i]}>
               <Document
                 document={document}
+                compact={compact}
                 hasSnapshotButton={hasSnapshotButton}
                 onUnlink={onUnlink}
                 onMediaClick={isOnPage ? handleMediaClick : undefined}
@@ -328,6 +333,7 @@ DocumentsList.propTypes = {
   // Not `shape(Document.propTypes)`: that describes the component's prop table,
   // not a document, so it validated nothing.
   documents: PropTypes.arrayOf(DocumentChildPropTypes),
+  compact: PropTypes.bool,
   isLoading: PropTypes.bool,
   title: PropTypes.node,
   emptyMessageComponent: PropTypes.node,

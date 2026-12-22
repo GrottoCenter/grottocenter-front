@@ -24,6 +24,10 @@ const pointType = PropTypes.shape({
   positions: PropTypes.arrayOf(
     PropTypes.shape({
       documentId: PropTypes.number.isRequired,
+      fileId: PropTypes.number,
+      pageNumber: PropTypes.number,
+      u: PropTypes.number,
+      v: PropTypes.number,
       document: PropTypes.shape({ title: PropTypes.string })
     })
   ),

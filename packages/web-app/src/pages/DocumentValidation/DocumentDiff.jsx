@@ -13,6 +13,10 @@ const DocumentDiff = ({ current, proposed }) => {
   const changes = getDocumentChanges(current, proposed);
   const formatChange = (field, text) => {
     if (!text) return text;
+    if (field.startsWith('positionStrategy-'))
+      return formatMessage({
+        id: text === 'preserve' ? 'drawing.preserve' : 'drawing.discard'
+      });
     if (field.startsWith('isPanorama-'))
       return formatMessage({ id: text === 'true' ? 'Yes' : 'No' });
     if (field === 'type') return formatMessage({ id: text });

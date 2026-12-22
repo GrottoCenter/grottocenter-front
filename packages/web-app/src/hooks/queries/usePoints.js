@@ -8,6 +8,7 @@ import { apiGet } from '@/api/client';
 import { pointKeys } from '@/api/queryKeys';
 import {
   pointsUrl,
+  filePointsUrl,
   pointUrl,
   pointDocumentsUrl,
   pointPositionsUrl,
@@ -78,6 +79,15 @@ export const usePointSuggestions = ({ query, caveId, enabled }) => {
     meta: { errorPresentation: 'inline' }
   });
 };
+
+export const useFilePoints = (fileId, { enabled = true } = {}) =>
+  useQuery({
+    queryKey: pointKeys.drawing(fileId),
+    queryFn: ({ signal }) => apiGet(filePointsUrl(fileId), { signal }),
+    enabled: enabled && Boolean(fileId),
+    staleTime: STALE.VOLATILE,
+    meta: { errorPresentation: 'inline' }
+  });
 
 export const usePoint = id =>
   useQuery({

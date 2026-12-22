@@ -1,4 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Box, Divider, Typography } from '@mui/material';
@@ -14,6 +21,8 @@ import {
 import { getDrawingBounds } from '@/utils/topography';
 import { addDrawing } from './drawingLayer';
 
+const DrawingPoints = lazy(() => import('./DrawingPoints'));
+
 const clampToSheet = value => Math.max(0, Math.min(1, value));
 
 const TopographyMap = ({
@@ -23,12 +32,15 @@ const TopographyMap = ({
   height,
   svgImage,
   pdfPage,
+  fileId,
+  initialPointId,
   pageControls,
   onError,
   views,
   viewKey
 }) => {
   const { formatMessage, formatNumber } = useIntl();
+  const [activeMap, setActiveMap] = useState(null);
   const hostRef = useRef(null);
   const viewportRef = useRef(null);
   const controlsRef = useRef(null);
@@ -79,6 +91,7 @@ const TopographyMap = ({
       maxBoundsViscosity: 1
     });
     mapRef.current = map;
+    setActiveMap(map);
     const savedView = views.get(viewKey);
     let atOverview = !savedView || savedView.atOverview;
 
@@ -223,6 +236,25 @@ const TopographyMap = ({
           inset: 0,
           '&&': { bgcolor: 'transparent' },
           zIndex: 0,
+          WebkitTouchCallout: 'none',
+          '& .drawing-pin > svg': {
+            display: 'block',
+            filter: 'drop-shadow(0 1px 2px rgb(0 0 0 / 40%))',
+            transformOrigin: 'bottom center'
+          },
+          // Keep the tip on the drawing coordinate, even when selected.
+          '& .drawing-pin:is(.active, :focus-visible)': {
+            '& > svg': { transform: 'scale(1.25)' },
+            '&[data-document-count] > svg': { transform: 'scale(1.18)' }
+          },
+          '& .drawing-pin.active > svg > path': {
+            fill: theme => theme.palette.secondary.main
+          },
+          '& .drawing-pin::before': {
+            content: '""',
+            position: 'absolute',
+            inset: theme => theme.spacing(-0.5, -0.75)
+          },
           '& img.leaflet-image-layer': { bgcolor: 'white', boxShadow: 1 },
           '& canvas': {
             transformOrigin: 'top left',
@@ -240,6 +272,17 @@ const TopographyMap = ({
           pointerEvents: 'none',
           '& > *': { pointerEvents: 'auto' }
         }}>
+        {fileId && activeMap && !isRendering && (
+          <Suspense fallback={null}>
+            <DrawingPoints
+              map={activeMap}
+              width={width}
+              height={height}
+              fileId={fileId}
+              initialPointId={initialPointId}
+            />
+          </Suspense>
+        )}
         {isRendering && (
           <Box
             sx={{
@@ -381,6 +424,8 @@ const TopographyMap = ({
 };
 
 TopographyMap.propTypes = {
+  fileId: PropTypes.number,
+  initialPointId: PropTypes.number,
   src: PropTypes.string.isRequired,
   alt: PropTypes.string.isRequired,
   width: PropTypes.number.isRequired,

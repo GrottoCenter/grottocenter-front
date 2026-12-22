@@ -1,3 +1,4 @@
+import LinkIcon from '@mui/icons-material/Link';
 import EntityCreationIcon from './EntityCreationIcon';
 
 const meta = {
@@ -8,4 +9,5 @@ const meta = {
 export default meta;
 
 export const Organization = {};
+export const Association = { args: { BadgeIcon: LinkIcon } };
 export const Author = { args: { iconType: 'author' } };

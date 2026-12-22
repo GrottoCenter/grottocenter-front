@@ -107,7 +107,7 @@ describe('Point management', () => {
     ).as('surfacePoint');
     cy.intercept('GET', '**/api/v1/points/*/documents*', {
       body: { documents: [], total: 0, page: 1, size: 20 }
-    });
+    }).as('pointDocuments');
   });
 
   it('uses the entrance column proportions with location left of the description', () => {
@@ -1142,27 +1142,17 @@ describe('Point management', () => {
     cy.get('a[href="/ui/points/5"]').should('not.exist');
   });
 
-  it('prints embedded documents before first visit and preserves the selected page', () => {
+  it('prints before opening the tab and expands the full embedded bibliography', () => {
     const documents = Array.from({ length: 21 }, (_, index) => ({
       ...document,
       id: index + 20,
-      title: `Report ${index + 1}`
+      type: 'Report',
+      title: `Report ${index + 1}`,
+      datePublication: `${2025 - index}-01-01`
     }));
     cy.intercept('GET', '**/api/v1/points/5', {
-      body: { ...undergroundPoint, documents: documents.slice(0, 1) }
+      body: { ...undergroundPoint, documents }
     });
-    cy.intercept('GET', '**/api/v1/points/5/documents*', req => {
-      const page = Number(req.query.page);
-      req.reply({
-        delay: page === 2 ? 300 : 0,
-        body: {
-          documents: documents.slice((page - 1) * 20, page * 20),
-          total: documents.length,
-          page,
-          size: 20
-        }
-      });
-    }).as('pointDocuments');
 
     visit('/points/5');
     cy.get('[data-testid="point-overview"]').should('be.visible');
@@ -1170,36 +1160,27 @@ describe('Point management', () => {
     cy.window().then(win => {
       win.dispatchEvent(new win.Event('beforeprint'));
     });
-    cy.get('#documents').should('contain.text', 'Report 1');
+    cy.get('#documents article').should('have.length', 21);
     cy.window().then(win => {
       win.dispatchEvent(new win.Event('afterprint'));
     });
     cy.get('#documents').should('not.exist');
-    cy.get('@pointDocuments.all').should('have.length', 0);
     cy.get('[data-testid="page-tab-documents"]').click();
-    cy.wait('@pointDocuments').its('request.query.page').should('eq', '1');
-    cy.contains('a', /^Report 1$/).should('be.visible');
-    cy.get('#documents [aria-label="Sort by"]').should('not.exist');
-    cy.get('button[aria-label="Go to page 2"]').click();
-    cy.wait('@pointDocuments').its('request.query.page').should('eq', '2');
-    cy.contains('a', 'Report 21').should('be.visible');
-    cy.contains('a', /^Report 1$/).should('not.exist');
+    cy.contains('#documents h3', 'Bibliography').should('contain.text', '21');
+    cy.get('#documents article:visible').should('have.length', 10);
+    cy.contains('#documents button', 'Show more').click();
+    cy.contains('#documents article a', 'Report 21').should('be.visible');
     cy.get('[data-testid="page-tab-information"]').click();
     cy.get('[data-testid="page-tab-documents"]').click();
-    cy.contains('a', 'Report 21').should('be.visible');
-    cy.get('@pointDocuments.all').should('have.length', 2);
+    cy.get('#documents article:visible').should('have.length', 21);
+    cy.get('@pointDocuments.all').should('have.length', 0);
   });
 
   it('associates documents and refreshes the point, then unlinks as moderator', () => {
     cy.loginAs({ groups: ['Moderator'] });
     let documents = [];
-    cy.intercept('GET', '**/api/v1/points/5/documents*', req =>
-      req.reply({
-        documents,
-        total: documents.length,
-        page: 1,
-        size: 20
-      })
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points/5' }, req =>
+      req.reply({ ...undergroundPoint, documents })
     );
     cy.intercept(
       { method: 'POST', pathname: '/api/v1/advanced-search' },
@@ -1229,7 +1210,8 @@ describe('Point management', () => {
     cy.contains('button', 'Associate 1 document').click();
     cy.wait('@link');
     cy.contains('a', 'Point survey').should('be.visible');
-    cy.get('[aria-label="unlink"]').click();
+    cy.get('[data-testid="page-tab-documents"]').should('contain.text', '1');
+    cy.get('#documents [aria-label="Unlink this document"]').click();
     cy.get('[role="dialog"]').contains('button', 'Yes').click();
     cy.wait('@unlink');
     cy.contains('There are no documents associated with this point.').should(

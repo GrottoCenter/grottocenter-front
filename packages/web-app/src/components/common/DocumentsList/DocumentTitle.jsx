@@ -1,10 +1,10 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Tooltip, Typography } from '@mui/material';
-import AppLink from '@/components/common/AppLink';
-import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
 import { DocumentChildPropTypes } from '@/types/document.type';
+import AppLink from '../AppLink';
+import DocumentValidationBadge from '../DocumentValidationBadge';
 
 const DocumentTitle = ({ document, year, children }) => {
   const { formatMessage } = useIntl();

@@ -29,6 +29,12 @@ const PointCharacteristics = ({ point, association, showMap }) => {
   const documentPositions = hasPartialPositions
     ? (positionsQuery.data?.positions ?? embeddedPositions)
     : embeddedPositions;
+  const drawingGroups = new Map();
+  documentPositions.forEach(position => {
+    const { documentId } = position;
+    if (!drawingGroups.has(documentId)) drawingGroups.set(documentId, []);
+    drawingGroups.get(documentId).push(position);
+  });
   const hasPositionDocuments =
     documentPositions.length > 0 || hasPartialPositions;
   const isUnderground = point?.underground === true;
@@ -95,14 +101,38 @@ const PointCharacteristics = ({ point, association, showMap }) => {
                     flexDirection: 'column',
                     gap: 0.5
                   }}>
-                  {documentPositions.map(position => (
-                    <AppLink
-                      key={position.documentId}
-                      to={`/ui/documents/${position.documentId}`}>
-                      {position.document?.title?.trim() ||
-                        String(position.documentId)}
-                    </AppLink>
-                  ))}
+                  {Array.from(drawingGroups).map(([documentId, positions]) => {
+                    const doc = positions[0].document;
+                    const title = doc?.title?.trim() || String(documentId);
+                    const multiple = positions.length > 1;
+                    return (
+                      <Box key={documentId}>
+                        {multiple && title}
+                        {positions.map(({ fileId }) => {
+                          const file = doc?.files?.find(
+                            item => item.id === fileId
+                          );
+                          const url = `/ui/documents/${documentId}`;
+                          return (
+                            <Box
+                              key={fileId ?? documentId}
+                              sx={{ paddingInlineStart: multiple ? 1 : 0 }}>
+                              <AppLink
+                                to={
+                                  fileId
+                                    ? `${url}?file=${fileId}&point=${point.id}`
+                                    : url
+                                }>
+                                {multiple
+                                  ? file?.fileName || String(fileId)
+                                  : title}
+                              </AppLink>
+                            </Box>
+                          );
+                        })}
+                      </Box>
+                    );
+                  })}
                   {hasPartialPositions && positionsQuery.isFetching && (
                     <CircularProgress
                       size={20}

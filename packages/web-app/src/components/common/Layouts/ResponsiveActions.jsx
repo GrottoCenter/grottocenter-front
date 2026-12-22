@@ -7,6 +7,7 @@ import {
   CircularProgress,
   ClickAwayListener,
   Divider,
+  IconButton,
   ListItemIcon,
   ListItemText,
   MenuItem,
@@ -20,7 +21,13 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import AppLink from '../AppLink';
 
-const ResponsiveActions = ({ items, loading = false, loadingLabel, size }) => {
+const ResponsiveActions = ({
+  items,
+  loading = false,
+  loadingLabel,
+  size,
+  menuOnly = false
+}) => {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const [anchorEl, setAnchorEl] = useState(null);
@@ -99,7 +106,7 @@ const ResponsiveActions = ({ items, loading = false, loadingLabel, size }) => {
     (Boolean(previous.destructive) !== Boolean(item.destructive) ||
       Boolean(item.startsGroup));
 
-  if (isDesktop) {
+  if (isDesktop && !menuOnly) {
     // Grouping runs on visibleItems, so a group's first item is a rendered one
     // and its key is stable — never a hidden item that would silently move.
     const groups = [[]];
@@ -127,7 +134,7 @@ const ResponsiveActions = ({ items, loading = false, loadingLabel, size }) => {
   // One visible action doesn't warrant a burger — a menu with a single entry
   // costs an extra tap for no navigation payoff. Render it inline exactly like
   // desktop does.
-  if (visibleItems.length === 1) {
+  if (visibleItems.length === 1 && !menuOnly) {
     return (
       <ButtonGroup color="primary" size={size}>
         {renderButton(visibleItems[0])}
@@ -186,17 +193,26 @@ const ResponsiveActions = ({ items, loading = false, loadingLabel, size }) => {
     );
   });
 
+  const Trigger = menuOnly ? IconButton : Button;
+  const trigger = (
+    <Trigger
+      color="primary"
+      aria-label="actions"
+      aria-haspopup="true"
+      aria-expanded={Boolean(anchorEl)}
+      onClick={e => setAnchorEl(anchorEl ? null : e.currentTarget)}>
+      <MoreVertIcon />
+    </Trigger>
+  );
   return (
     <>
-      <ButtonGroup color="primary" size={size}>
-        <Button
-          aria-label="actions"
-          aria-haspopup="true"
-          aria-expanded={Boolean(anchorEl)}
-          onClick={e => setAnchorEl(anchorEl ? null : e.currentTarget)}>
-          <MoreVertIcon />
-        </Button>
-      </ButtonGroup>
+      {menuOnly ? (
+        trigger
+      ) : (
+        <ButtonGroup color="primary" size={size}>
+          {trigger}
+        </ButtonGroup>
+      )}
       <Popper
         open={Boolean(anchorEl)}
         anchorEl={anchorEl}
@@ -219,6 +235,8 @@ const ResponsiveActions = ({ items, loading = false, loadingLabel, size }) => {
 };
 
 ResponsiveActions.propTypes = {
+  // Narrow panels may need a single menu even on wide screens.
+  menuOnly: PropTypes.bool,
   items: PropTypes.arrayOf(
     PropTypes.shape({
       key: PropTypes.string.isRequired,

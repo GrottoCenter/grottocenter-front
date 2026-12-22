@@ -6,11 +6,11 @@ import AttachFile from '@mui/icons-material/AttachFile';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import LinkIcon from '@mui/icons-material/Link';
 import Linkify from 'linkify-react';
+import DocumentTitle from '@/components/common/DocumentsList/DocumentTitle';
 import linkifyOptions from '@/helpers/linkifyOptions';
 import { getReferenceMetadata } from '@/utils/documentReference';
 import { getDocumentFiles, getDocumentWebUrl } from '@/utils/topography';
 import { DocumentChildPropTypes } from '@/types/document.type';
-import DocumentTitle from './DocumentTitle';
 
 const Publication = ({ document, year, unlinkAction }) => {
   const { formatMessage } = useIntl();

@@ -38,6 +38,313 @@ describe('Topographies on the entrance documents tab', () => {
     );
   });
 
+  it('creates an underground point, moves it explicitly and removes only its position', () => {
+    cy.loginAs();
+    const drawing = '[data-testid="topography-map"]';
+    const positions = '/api/v1/points/7/file-positions/92';
+    const existing = {
+      pointId: 6,
+      caveId: 9,
+      label: 'Siphon',
+      documentCount: 2,
+      u: 0.75,
+      v: 0.25
+    };
+    let markers = [];
+    cy.intercept('GET', '/images/caves/survey.svg', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="white"/></svg>'
+    });
+    cy.intercept({ method: 'GET', pathname: '/api/v1/files/92/points' }, req =>
+      req.reply({
+        body: {
+          fileId: 92,
+          caves: [{ id: 9, name: 'Network' }],
+          points: [existing, ...markers]
+        }
+      })
+    ).as('markers');
+    cy.intercept({ method: 'POST', pathname: '/api/v1/points' }, req => {
+      const { label, caveId, underground, initialPosition } = req.body;
+      expect(label).to.equal('P25');
+      expect(caveId).to.equal(9);
+      expect(underground).to.equal(true);
+      expect(initialPosition.fileId).to.equal(92);
+      expect(initialPosition.u).to.be.closeTo(0.5, 0.05);
+      markers = [
+        { pointId: 7, label, caveId, documentCount: 0, ...initialPosition }
+      ];
+      req.reply({ body: { id: 7, label, caveId, underground } });
+    }).as('create');
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/points/7' },
+      {
+        body: {
+          id: 7,
+          label: 'P25',
+          caveId: 9,
+          underground: true,
+          description:
+            'Climb above the **shaft** to reach the gallery. '.repeat(5)
+        }
+      }
+    );
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/points/7/documents' },
+      { body: { documents: [], total: 0 } }
+    );
+    cy.intercept({ method: 'PUT', pathname: positions }, req => {
+      expect(req.body.u).to.be.lessThan(0.5);
+      markers = [{ ...markers[0], ...req.body }];
+      req.reply({ body: markers[0] });
+    }).as('move');
+    cy.intercept({ method: 'DELETE', pathname: positions }, req => {
+      markers = [];
+      req.reply({ statusCode: 204 });
+    }).as('removePosition');
+    cy.visit('/entrances/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('#documents img[alt="Survey.svg"]').click();
+    cy.wait('@markers');
+    cy.get('[data-testid="drawing-points"]').should('be.visible');
+    cy.get(`${drawing} [aria-label="Siphon"]`).should(
+      'have.attr',
+      'data-document-count',
+      '2'
+    );
+    cy.get(`${drawing} [aria-label="Siphon"] text`).should('have.text', '2');
+    cy.get(`${drawing} [aria-label="Siphon"] svg svg`).should(([icon]) => {
+      expect(icon.getBoundingClientRect().width).to.be.closeTo(12, 0.1);
+    });
+    cy.get(drawing).rightclick('center', { force: true });
+    cy.get('[data-testid="drawing-new"]').click();
+    cy.get('[data-testid="drawing-point-label"]').type('P25');
+    cy.get('[data-testid="save-drawing-point"]').click();
+    cy.wait('@create');
+    const pin = `${drawing} [aria-label="P25"]`;
+    cy.get(`${pin} [data-testid="point-map-marker"]`).should('be.visible');
+    cy.get(pin).should('not.have.attr', 'data-document-count');
+    cy.get(`${viewer} a[href$="/points/7"]`).should('have.text', 'P25');
+    cy.contains(`${viewer} button`, 'Read more').click();
+    cy.contains(`${viewer} button`, 'Show less').click();
+    const actions =
+      '[data-testid="drawing-point-panel"] button[aria-label="actions"]';
+    cy.get(actions).click();
+    cy.get('[data-testid="action-move"]').click();
+    cy.get('[data-testid="drawing-move-handle"]').should('be.visible');
+    cy.get('[data-testid="drawing-move-panel"]').should('be.visible');
+    cy.get(drawing).click(350, 330, { force: true });
+    cy.get('[data-testid="drawing-move-handle"]').should(([handle]) => {
+      const rect = handle.getBoundingClientRect();
+      expect(rect.left + rect.width / 2).to.be.closeTo(350, 2);
+    });
+    cy.contains(`${viewer} button`, 'Confirm').click();
+    cy.wait('@move');
+    cy.get(actions).click();
+    cy.get('[data-testid="action-remove"]').click();
+    cy.get('[role="dialog"]').last().contains('button', 'Remove').click();
+    cy.wait('@removePosition');
+    cy.get(pin).should('not.exist');
+  });
+
+  ['new', 'associate'].forEach(mode => {
+    it(`previews the position before opening the ${mode} form from the panel`, () => {
+      const mobile = mode === 'associate';
+      if (mobile) cy.viewport(390, 844);
+      cy.loginAs();
+      const point = { id: 7, label: 'P25', caveId: 9, underground: true };
+      const place = `[data-testid="drawing-place-${mode}"]`;
+      const handle = '[data-testid="drawing-move-handle"]';
+      const movePanel = '[data-testid="drawing-move-panel"]';
+      const save = '[data-testid="save-drawing-point"]';
+      const writes = [];
+      cy.intercept('GET', '/images/caves/survey.svg', {
+        headers: { 'content-type': 'image/svg+xml' },
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"/>'
+      });
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/files/92/points' },
+        {
+          body: { fileId: 92, caves: [{ id: 9, name: 'Network' }], points: [] }
+        }
+      );
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/points' },
+        {
+          body: { points: [point], total: 1 }
+        }
+      );
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/points/7/documents' },
+        { body: { documents: [{ id: 12, title: 'Survey' }], total: 1 } }
+      );
+      cy.intercept({ method: 'POST', pathname: '/api/v1/points' }, req => {
+        writes.push(req.body.initialPosition);
+        req.reply({ body: point });
+      }).as('new');
+      cy.intercept('PUT', '/api/v1/points/7/file-positions/92', req => {
+        writes.push(req.body);
+        req.reply({ body: req.body });
+      }).as('associate');
+      cy.visit('/entrances/42?tab=documents', {
+        onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+      });
+      cy.get('#documents img[alt="Survey.svg"]').click();
+      cy.get('[data-testid="drawing-points"]').click();
+      cy.get(place).should(([button]) => {
+        const title = button
+          .closest('[data-testid="drawing-point-panel"]')
+          .querySelector('h2');
+        const header = title.getBoundingClientRect();
+        const rect = button.getBoundingClientRect();
+        expect(rect.top + rect.height / 2).to.be.closeTo(
+          header.top + header.height / 2,
+          1
+        );
+        expect(button.textContent.trim()).to.equal(mobile ? '' : 'New');
+      });
+      cy.get(place).click();
+      cy.get(handle).should('be.visible');
+      cy.get(save).should('not.exist');
+      cy.contains(`${movePanel} button`, 'Cancel').click();
+      cy.get(handle).should('not.exist');
+      cy.get(place).click();
+      cy.get(handle).should('be.visible');
+      cy.get('[data-testid="topography-map"]').click(
+        mobile ? 115 : 350,
+        mobile ? 442 : 330,
+        { force: true }
+      );
+      cy.contains(`${movePanel} button`, 'Confirm').click();
+      cy.get(handle).should('not.exist');
+      if (mode === 'new') {
+        cy.get('[data-testid="drawing-point-label"]').type('P25');
+      } else {
+        cy.contains('[role="button"]', 'P25')
+          .should('contain.text', 'P25 #7')
+          .find('[aria-label="Documents (1)"]')
+          .should('be.visible');
+        cy.contains('[role="button"]', 'P25').click();
+      }
+      cy.get(save)
+        .should('be.enabled')
+        .then(() => expect(writes).to.be.empty);
+      cy.get(save).click();
+      cy.wait(`@${mode}`).then(() => {
+        expect(writes).to.have.length(1);
+        expect(writes[0].u).to.be.lessThan(0.5);
+      });
+    });
+  });
+
+  [390, 760].forEach(width => {
+    it(`keeps visible pins still, reveals covered pins and locates list selections at ${width}px`, () => {
+      const mobile = width === 390;
+      const panel = '[data-testid="drawing-point-panel"]';
+      const pin = name =>
+        `[data-testid="topography-map"] [aria-label="${name}"]`;
+      const points = [
+        { pointId: 1, label: 'Siphon', u: 0.8, v: 0.2, documentCount: 12 },
+        {
+          pointId: 2,
+          label: 'Gallery at the far end of the underground river',
+          u: 0.18,
+          v: mobile ? 0.91 : 0.2,
+          documentCount: 0
+        }
+      ];
+      cy.viewport(width, 844);
+      cy.intercept('GET', '/images/caves/survey.svg', {
+        headers: { 'content-type': 'image/svg+xml' },
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"><rect width="400" height="800" fill="white"/></svg>'
+      });
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/files/92/points' },
+        {
+          body: { fileId: 92, points }
+        }
+      );
+      points.forEach(({ pointId, label }) => {
+        const documents =
+          pointId === 1
+            ? [
+                {
+                  id: 12,
+                  type: 'Report',
+                  title: 'Siphon survey',
+                  datePublication: '2026-09-05',
+                  description: 'Low water level.'
+                }
+              ]
+            : [];
+        cy.intercept(
+          { method: 'GET', pathname: `/api/v1/points/${pointId}` },
+          {
+            body: { id: pointId, label, underground: true }
+          }
+        );
+        cy.intercept(
+          { method: 'GET', pathname: `/api/v1/points/${pointId}/documents` },
+          {
+            delay: 300,
+            body: { documents, total: documents.length }
+          }
+        );
+      });
+      cy.visit('/entrances/42?tab=documents', {
+        onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+      });
+      cy.get('#documents img[alt="Survey.svg"]').click();
+      cy.get(`${pin('Siphon')} text`).should('have.text', '12');
+      cy.get(pin('Siphon')).then(([marker]) => {
+        const before = marker.getBoundingClientRect();
+        cy.get(pin('Siphon')).click();
+        cy.get(`${panel} a[href$="/points/1"]`).should('be.visible');
+        cy.get(`${panel} time`)
+          .parent()
+          .should('have.text', '09/05/2026 — Low water level.');
+        cy.get(pin('Siphon')).should(([active]) => {
+          const after = active.getBoundingClientRect();
+          expect(after.left).to.be.closeTo(before.left, 1);
+          expect(after.bottom).to.be.closeTo(before.bottom, 1);
+        });
+      });
+      cy.get(`${panel} button[aria-label="Points"]`).click();
+      cy.contains(`${panel} [role="button"]`, 'Siphon').click();
+      cy.get(pin('Siphon')).should(([marker]) => {
+        const rect = marker.getBoundingClientRect();
+        expect(rect.left + rect.width / 2).to.be.closeTo(
+          mobile ? width / 2 : width / 2 + 190,
+          2
+        );
+        expect(rect.bottom).to.be.closeTo(844 * (mobile ? 0.31 : 0.5), 2);
+      });
+      cy.get(`${panel} button[aria-label="Close"]`).click();
+      cy.get('[data-testid="topography-fit"]').click();
+      cy.get(pin(points[1].label)).click();
+      cy.get(`${panel} a[href$="/points/2"]`).should(([link]) => {
+        const lines = link.getClientRects();
+        const icon = link
+          .closest('h2')
+          .querySelector('img')
+          .getBoundingClientRect();
+        expect(lines.length).to.be.greaterThan(1);
+        expect(lines[0].left).to.be.greaterThan(icon.right);
+        expect(lines[1].left).to.be.closeTo(icon.left, 1);
+      });
+      cy.get(`${panel} [role="alert"]`).should('be.visible');
+      cy.get(pin(points[1].label)).should(([marker]) => {
+        const card = marker.ownerDocument
+          .querySelector(panel)
+          .getBoundingClientRect();
+        const rect = marker.querySelector('svg').getBoundingClientRect();
+        const gap = mobile ? card.top - rect.bottom : rect.left - card.right;
+        expect(gap).to.be.closeTo(12, 1);
+      });
+    });
+  });
+
   it('previews an SVG without thumbnails and restores its zoom on mobile', () => {
     cy.intercept('GET', '/images/caves/survey.svg', {
       headers: { 'content-type': 'image/svg+xml' },
