@@ -22,6 +22,7 @@ export const FilePropTypes = PropTypes.shape({
   fileName: PropTypes.string,
   completePath: PropTypes.string,
   isValidated: PropTypes.bool,
+  modelPreviewUrl: PropTypes.string,
   pointCount: PropTypes.number,
   replacesFileId: PropTypes.number,
   positionStrategy: PropTypes.oneOf(['preserve', 'remove']),

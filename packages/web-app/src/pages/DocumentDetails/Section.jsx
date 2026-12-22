@@ -35,7 +35,7 @@ import {
   isPreviewableImageFile,
   isSvgFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
-import { ThumbnailsPropTypes } from '../../types/document.type';
+import { FilePropTypes } from '@/types/document.type';
 
 // Takes the raw text and linkifies it itself. Callers used to pass
 // `<Linkify>{description}</Linkify>`, which made `children` a truthy element
@@ -223,6 +223,14 @@ export const FilesSection = ({
   const { openTopography, topographyViewer } = useTopographyViewer();
   const { formatMessage } = useIntl();
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  const closeActiveModel = useRef(null);
+  const activateModel = close => {
+    closeActiveModel.current?.();
+    closeActiveModel.current = close;
+    return () => {
+      if (closeActiveModel.current === close) closeActiveModel.current = null;
+    };
+  };
 
   const fileList = useMemo(() => files ?? [], [files]);
 
@@ -417,7 +425,9 @@ export const FilesSection = ({
             </AppLink>
           </FileRow>
           <ModelPreview
-            src={file.completePath}
+            src={file.modelPreviewUrl}
+            originalSrc={file.completePath}
+            onActivate={activateModel}
             title={decodeFileName(file.fileName)}
             poster={
               file.thumbnails?.large ||
@@ -441,14 +451,6 @@ export const FilesSection = ({
 FilesSection.propTypes = {
   documentId: PropTypes.number,
   topographyTitle: PropTypes.string,
-  files: PropTypes.arrayOf(
-    PropTypes.shape({
-      fileName: PropTypes.string,
-      completePath: PropTypes.string,
-      description: PropTypes.string,
-      isPanorama: PropTypes.bool,
-      thumbnails: ThumbnailsPropTypes
-    })
-  ),
+  files: PropTypes.arrayOf(FilePropTypes),
   externalPdfUrl: PropTypes.string
 };

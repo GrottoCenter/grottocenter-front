@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 
 import messages from '@/../public/lang/en.json';
@@ -139,6 +145,7 @@ describe('ModelPreview sessions', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Unable to display this 3D model.'
     );
+    expect(firstViewer).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => {
       const retryViewer = screen.getByTestId('model-viewer');
@@ -158,5 +165,52 @@ describe('ModelPreview sessions', () => {
       'ready'
     );
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
+  });
+
+  it.each(['loading', 'ready'])(
+    'releases the %s viewer on WebGL context loss even if load follows immediately',
+    async status => {
+      renderPreview();
+      const viewer = await startPreview();
+      if (status === 'ready') fireEvent.load(viewer);
+
+      act(() => {
+        viewer.dispatchEvent(
+          new CustomEvent('error', { detail: { type: 'webglcontextlost' } })
+        );
+        viewer.dispatchEvent(
+          new CustomEvent('progress', { detail: { totalProgress: 1 } })
+        );
+        viewer.dispatchEvent(new Event('load'));
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Your browser lost access to 3D graphics.'
+      );
+      expect(viewer).not.toBeInTheDocument();
+      expect(viewer.src).toBeNull();
+      expect(screen.queryByTestId('model-preview-controls')).toBeNull();
+      expect(screen.getByTestId('model-preview-poster')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    }
+  );
+
+  it('discards a pending camera operation when the viewer closes', async () => {
+    renderPreview();
+    const viewer = await startPreview();
+    let finishUpdate;
+    viewer.updateComplete = new Promise(resolve => {
+      finishUpdate = resolve;
+    });
+    viewer.jumpCameraToGoal = vi.fn();
+    fireEvent.load(viewer);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await act(async () => finishUpdate());
+
+    expect(viewer.jumpCameraToGoal).not.toHaveBeenCalled();
+    expect(viewer).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'View in 3D' })).toBeEnabled();
+    expect(screen.getByTestId('model-preview-poster')).toBeVisible();
   });
 });

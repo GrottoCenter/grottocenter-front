@@ -397,7 +397,8 @@ const MediaLightbox = ({
         {isModel && open && (
           <Box sx={{ width: '100%', flex: '1 1 0', minHeight: 0, pt: 9 }}>
             <ModelPreview
-              src={currentMedia.completePath}
+              src={currentMedia.modelPreviewUrl}
+              originalSrc={currentMedia.completePath}
               title={decodedFileName}
               poster={getVideoPoster(currentMedia)}
               isLightbox
@@ -516,6 +517,7 @@ MediaLightbox.propTypes = {
     PropTypes.shape({
       fileName: PropTypes.string.isRequired,
       completePath: PropTypes.string.isRequired,
+      modelPreviewUrl: PropTypes.string,
       isPanorama: PropTypes.bool,
       thumbnails: ThumbnailsPropTypes,
       description: PropTypes.string,

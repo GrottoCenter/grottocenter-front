@@ -46,10 +46,18 @@ afterEach(() => {
 });
 
 describe('Mixed media lightbox', () => {
-  it('starts on a direct click, defers adjacent scans and reuses only successful cached models', async () => {
+  it('starts a lightweight preview on a direct click and only reopens the last successful preview on navigation', async () => {
     const models = [
-      { fileName: 'first.glb', completePath: '/first.glb' },
-      { fileName: 'second.GLB', completePath: '/second.GLB' }
+      {
+        fileName: 'first.glb',
+        completePath: '/first.glb',
+        modelPreviewUrl: '/previews/first.glb'
+      },
+      {
+        fileName: 'second.GLB',
+        completePath: '/second.GLB',
+        modelPreviewUrl: '/previews/second.GLB'
+      }
     ];
     const gallery = (open, initialIndex) => (
       <IntlProvider locale="en" messages={messages}>
@@ -66,7 +74,8 @@ describe('Mixed media lightbox', () => {
     // ModelPreview assigns src and attaches its load listener in an effect
     // after the custom element has mounted.
     const waitForModel = async model => {
-      const expected = new URL(model.completePath, window.location.href).href;
+      const expected = new URL(model.modelPreviewUrl, window.location.href)
+        .href;
       await waitFor(() =>
         expect(screen.getByTestId('model-viewer').src).toBe(expected)
       );
@@ -92,6 +101,33 @@ describe('Mixed media lightbox', () => {
     rerender(gallery(false, 0));
     rerender(gallery(true, 1));
     await waitForModel(models[1]);
+  });
+
+  it('keeps the original downloadable and asks before opening it when the preview is missing', async () => {
+    const download = vi.spyOn(imageUtils, 'downloadFile').mockResolvedValue();
+    const model = {
+      fileName: 'without-preview.glb',
+      completePath: '/original.glb'
+    };
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <MemoryRouter>
+          <MediaLightbox media={[model]} open onClose={() => {}} />
+        </MemoryRouter>
+      </IntlProvider>
+    );
+
+    expect(screen.queryByTestId('model-viewer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(download).toHaveBeenCalledWith(model.completePath, model.fileName);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'View original in 3D' })
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('model-viewer').src).toBe(
+        new URL(model.completePath, window.location.href).href
+      )
+    );
   });
 
   it('restores the video source after StrictMode replays its cleanup', () => {
