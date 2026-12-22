@@ -156,6 +156,50 @@ describe('Topographies on the entrance documents tab', () => {
       cy.get(panel).should('not.exist');
     });
 
+    it('keeps the placement menu closed after reconnecting', () => {
+      openSurvey();
+      cy.get(pointsButton).click();
+      cy.get(map).rightclick(70, 330, { force: true });
+      cy.get(crosshair).should('be.visible');
+      cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
+      cy.get(crosshair).should('not.exist');
+      cy.get(panel).should('be.visible');
+      cy.window().then(win => win.dispatchEvent(new win.Event('online')));
+      cy.get('[data-testid="drawing-place-new"]').should('be.visible');
+      cy.get(crosshair).should('not.exist');
+    });
+
+    ['edit', 'remove'].forEach(action => {
+      it(`keeps the ${action} dialog closed after changing points offline`, () => {
+        const otherPoint = { ...point, pointId: 2, label: 'Gallery', v: 0.3 };
+        const points = [point, otherPoint];
+        points.forEach(({ pointId, label }) => {
+          cy.intercept('GET', `/api/v1/points/${pointId}`, {
+            body: { id: pointId, label, underground: true, association }
+          });
+        });
+        cy.intercept(
+          { method: 'GET', pathname: '/api/v1/points/*/documents' },
+          { body: { documents: [], total: 0 } }
+        );
+        openSurvey(points);
+        const actions = `${panel} button[aria-label="actions"]`;
+        cy.get(pointsButton).click();
+        cy.contains(`${panel} [role="button"]`, point.label).click();
+        cy.get(actions).click();
+        cy.get(`[data-testid="action-${action}"]`).click();
+        cy.contains('[role="dialog"] button', /^Cancel$/).should('be.visible');
+        cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
+        cy.contains('[role="dialog"] button', /^Cancel$/).should('not.exist');
+        cy.get(`${panel} button[aria-label="Points"]`).click();
+        cy.contains(`${panel} [role="button"]`, otherPoint.label).click();
+        cy.get(`${panel} a[href$="/points/2"]`).should('be.visible');
+        cy.window().then(win => win.dispatchEvent(new win.Event('online')));
+        cy.get(actions).should('be.visible');
+        cy.contains('[role="dialog"] button', /^Cancel$/).should('not.exist');
+      });
+    });
+
     it('reveals a selected pin when the hidden panel grows as its reports load', () => {
       const documents = Array.from({ length: 12 }, (_, i) => ({
         id: i + 10,
