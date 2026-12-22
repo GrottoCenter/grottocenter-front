@@ -255,6 +255,7 @@ export const getDocumentChanges = (current, proposed) => {
         });
       }
       changes.push({
+        ...(old?.pointCount != null && { pointCount: old.pointCount }),
         field: `${field}-${file.id}`,
         label: 'Files',
         oldText:

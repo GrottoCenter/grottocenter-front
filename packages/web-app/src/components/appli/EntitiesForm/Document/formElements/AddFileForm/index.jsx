@@ -1,4 +1,4 @@
-import { Button, Tooltip, Typography } from '@mui/material';
+import { Alert, Button, Tooltip, Typography } from '@mui/material';
 import DriveFileRenameOutline from '@mui/icons-material/DriveFileRenameOutline';
 import FindReplace from '@mui/icons-material/FindReplace';
 import { useState, useRef } from 'react';
@@ -8,6 +8,7 @@ import { MAX_SIZE_OF_UPLOADED_FILES } from '@/conf/config';
 import { canSetPanorama } from '@/utils/documentPanorama';
 import { DocumentFileErrorPropTypes } from '@/types/document.type';
 import { useFileFormats } from '@/hooks';
+import { supportsDrawingPoints } from '@/utils/topography';
 import FileChangeDialog from './FileChangeDialog';
 import ErrorsList from './ErrorsList';
 import {
@@ -33,6 +34,8 @@ const AddFileForm = ({
   allowAiAnalysis = false,
   showUploader = true,
   disabled = false,
+  isDrawing = false,
+  reviewFileId,
   fileError
 }) => {
   const { formatMessage } = useIntl();
@@ -58,6 +61,17 @@ const AddFileForm = ({
   ]
     .filter(Boolean)
     .join(',');
+  const conflictId =
+    fileError?.code === 'POSITION_STRATEGY_REQUIRED'
+      ? fileError.file?.id
+      : reviewFileId;
+  const original = conflictId && files.find(file => file.id === conflictId);
+  const proposed =
+    original && files.find(file => file.replacesFileId === original.id);
+  const needsDecision = file =>
+    file.pointCount > 0 ||
+    (file.id && file.id === conflictId) ||
+    (isDrawing && supportsDrawingPoints(file));
   const visibleFiles = files.filter(isRetainedFile);
   const canAddFiles = allowFileAdd && showUploader;
 
@@ -125,7 +139,7 @@ const AddFileForm = ({
               : file
           )
       );
-    } else if (target.pointCount > 0) {
+    } else if (needsDecision(target)) {
       setChange({ mode: 'remove', file: target });
     } else {
       setFiles(
@@ -137,39 +151,47 @@ const AddFileForm = ({
   };
 
   const renderFileDetails = (file, url) => {
-    if (file.pointCount > 0 || file.positionStrategy === 'preserve')
-      return (
-        <Typography variant="caption" sx={{ px: 1.5, pb: 1, display: 'block' }}>
-          {file.pointCount > 0
-            ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
-            : formatMessage({ id: 'drawing.preserve' })}
-        </Typography>
-      );
+    const hasPositions =
+      file.pointCount > 0 || file.positionStrategy === 'preserve';
+    const count = (hasPositions ||
+      (isDrawing && file.pointCount === 0 && supportsDrawingPoints(file))) && (
+      <Typography variant="caption" sx={{ px: 1.5, pb: 1, display: 'block' }}>
+        {file.pointCount != null
+          ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
+          : formatMessage({ id: 'drawing.preserve' })}
+      </Typography>
+    );
+    if (hasPositions) return count;
     if (canSetPanorama(file.fileName)) {
       return (
-        <PanoramaDisplayEditor
-          isNew={file.state === IS_NEW}
-          value={
-            file.state === IS_NEW ? file.isPanorama : (file.isPanorama ?? false)
-          }
-          error={fileError?.file === file ? fileError.code : undefined}
-          onChange={isPanorama =>
-            setFiles(
-              files.map(item =>
-                item === file
-                  ? {
-                      ...item,
-                      isPanorama,
-                      state: item.state === IS_NEW ? IS_NEW : IS_MODIFIED
-                    }
-                  : item
+        <>
+          {count}
+          <PanoramaDisplayEditor
+            isNew={file.state === IS_NEW}
+            value={
+              file.state === IS_NEW
+                ? file.isPanorama
+                : (file.isPanorama ?? false)
+            }
+            error={fileError?.file === file ? fileError.code : undefined}
+            onChange={isPanorama =>
+              setFiles(
+                files.map(item =>
+                  item === file
+                    ? {
+                        ...item,
+                        isPanorama,
+                        state: item.state === IS_NEW ? IS_NEW : IS_MODIFIED
+                      }
+                    : item
+                )
               )
-            )
-          }
-        />
+            }
+          />
+        </>
       );
     }
-    if (!/\.pdf$/i.test(file.fileName)) return null;
+    if (!/\.pdf$/i.test(file.fileName)) return count || null;
     return (
       <PdfPageOffsetEditor
         src={url}
@@ -275,6 +297,29 @@ const AddFileForm = ({
 
   return (
     <>
+      {Boolean(original) &&
+        !original.positionStrategy &&
+        !proposed?.positionStrategy && (
+          <Alert
+            severity="warning"
+            action={
+              original.state === IS_DELETED && (
+                <Button
+                  onClick={() =>
+                    setChange({
+                      mode: proposed ? 'replace' : 'remove',
+                      file: original,
+                      replacement: proposed
+                    })
+                  }>
+                  {formatMessage({ id: 'Edit' })}
+                </Button>
+              )
+            }>
+            {formatMessage({ id: 'POSITION_STRATEGY_REQUIRED' })}{' '}
+            {original.fileName} #{original.id}
+          </Alert>
+        )}
       <FileSelectorInput
         files={visibleFiles}
         onFilesAdd={updateFiles}
@@ -294,7 +339,12 @@ const AddFileForm = ({
           mode={change.mode}
           file={change.file}
           replacement={change.replacement}
-          files={files}
+          needsDecision={Boolean(needsDecision(change.file))}
+          files={
+            change.replacement
+              ? files.filter(item => item !== change.replacement)
+              : files
+          }
           onClose={() => setChange(null)}
           onApply={setFiles}
         />
@@ -308,6 +358,8 @@ AddFileForm.propTypes = {
   allowFileAdd: PropTypes.bool,
   showUploader: PropTypes.bool,
   disabled: PropTypes.bool,
+  isDrawing: PropTypes.bool,
+  reviewFileId: PropTypes.number,
   fileError: DocumentFileErrorPropTypes,
   acceptConfig: PropTypes.shape({
     extensions: PropTypes.arrayOf(PropTypes.string).isRequired,

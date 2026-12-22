@@ -72,8 +72,7 @@ const defaultWizardState = {
   validationResult: null,
   samplingIntervalSeconds: null,
   context: {
-    caveId: null,
-    caveIdLocked: false,
+    association: null,
     pointLabel: '',
     authorIds: [],
     licenseId: null,

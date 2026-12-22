@@ -223,12 +223,13 @@ const pageOf = (items, { page, size }) =>
   items.slice((page - 1) * size, page * size);
 
 export const createDemo = () => {
+  const association = { ...cave, type: 'network' };
   const points = stations.map(([label, x, y, description], index) => ({
     id: index + 1,
     label,
     description,
     underground: true,
-    caveId: cave.id,
+    association,
     position: { u: x / 2560, v: y / 1607 }
   }));
   // A candidate for the association dialog, not a marker on the initial sheet.
@@ -236,7 +237,7 @@ export const createDemo = () => {
     id: 11,
     label: 'Galerie du Shunt',
     underground: true,
-    caveId: cave.id
+    association
   });
   const documents = [];
   const addDocument = (pointId, datePublication, title, description, photo) => {
@@ -281,13 +282,13 @@ export const createDemo = () => {
     point,
     document,
     drawing: () => ({
-      caves: [cave],
+      associations: [association],
       points: points
         .filter(item => item.position)
         .map(item => ({
           pointId: item.id,
           label: item.label,
-          caveId: cave.id,
+          association,
           ...item.position,
           documentCount: linked(item.id).length
         }))
@@ -310,10 +311,11 @@ export const createDemo = () => {
         doc => !doc.pointId && normalize(doc.title).includes(normalize(query))
       )
     }),
-    create: ({ initialPosition, ...fields }) => {
+    create: ({ initialPosition, networkId: _networkId, ...fields }) => {
       const created = {
         id: points.length + 1,
         ...fields,
+        association,
         position: initialPosition
       };
       points.push(created);

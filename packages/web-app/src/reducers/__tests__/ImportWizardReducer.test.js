@@ -41,17 +41,16 @@ describe('ImportWizardReducer', () => {
       context: {
         locationMode: 'existingPoint',
         pointId: null,
-        pointCaveId: null,
         selectedPoint: null,
         legacyLabel: '',
-        caveId: null,
+        association: null,
         newPoint: {
           label: '',
           description: '',
           underground: null,
           latitude: '',
           longitude: '',
-          caveId: null
+          association: null
         },
         authorIds: [],
         licenseId: null,

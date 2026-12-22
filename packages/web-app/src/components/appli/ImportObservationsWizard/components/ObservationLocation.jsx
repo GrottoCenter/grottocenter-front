@@ -1,14 +1,15 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useIntl } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import { Alert, Box, FormControlLabel, Radio, RadioGroup } from '@mui/material';
 import { SET_CONTEXT } from '@/actions/Observations/importWizard';
-import { useCave } from '@/hooks';
+import { sameTarget } from '@/components/appli/Point/association';
+import { associationType } from '@/types/point.type';
 import CaveAutoCompleteSearch from '@/components/common/AutoCompleteSearch/CaveAutoCompleteSearch';
+import { pointFormValues } from '@/components/appli/EntitiesForm/Point/pointValues';
 import PointFields from '@/components/appli/EntitiesForm/Point/PointFields';
-import { pointDraft } from '@/components/appli/EntitiesForm/Point/pointValues';
 import ObservationPointSelect from './ObservationPointSelect';
 
 const formType = PropTypes.shape({
@@ -16,13 +17,12 @@ const formType = PropTypes.shape({
   setValue: PropTypes.func.isRequired
 }).isRequired;
 
-const NewPoint = ({ caveIdLocked, form: { control, setValue } }) => {
+const NewPoint = ({ lockedTarget, form: { control, setValue } }) => {
   const dispatch = useDispatch();
   const draft = useSelector(state => state.importWizard.context.newPoint);
   const values = useWatch({
     control,
-    compute: ({ label, underground, cave, latitude, longitude, description }) =>
-      pointDraft({ label, underground, cave, latitude, longitude, description })
+    compute: pointFormValues
   });
   const { includeUndergroundCoordinates } = draft;
   useEffect(() => {
@@ -37,64 +37,37 @@ const NewPoint = ({ caveIdLocked, form: { control, setValue } }) => {
     <PointFields
       control={control}
       setValue={setValue}
-      initialCaveId={draft.caveId}
-      caveIdLocked={caveIdLocked}
+      lockedTarget={lockedTarget}
       requireClassification
       includeUndergroundCoordinates={includeUndergroundCoordinates}
     />
   );
 };
-NewPoint.propTypes = { form: formType, caveIdLocked: PropTypes.bool };
+NewPoint.propTypes = { form: formType, lockedTarget: associationType };
 
-const ObservationLocation = ({ initialCaveId, caveIdLocked, form }) => {
+const ObservationLocation = ({ lockedTarget, form }) => {
   const { formatMessage } = useIntl();
   const dispatch = useDispatch();
-  const { locationMode, caveId, pointCaveId, newPoint, legacyLabel, pointId } =
+  const { locationMode, association, newPoint, legacyLabel, pointId } =
     useSelector(state => state.importWizard.context);
-  const isLocked = Boolean(caveIdLocked && initialCaveId);
+  const existing = locationMode === 'existingPoint';
+  const caveOnly = locationMode === 'caveOnly';
   const needsLock =
-    isLocked &&
-    (caveId !== initialCaveId ||
-      pointCaveId !== initialCaveId ||
-      newPoint.caveId !== initialCaveId);
+    lockedTarget &&
+    (!sameTarget(association, lockedTarget) ||
+      !sameTarget(newPoint.association, lockedTarget));
   useEffect(() => {
     if (needsLock)
       dispatch({
         type: SET_CONTEXT,
         context: {
-          caveId: initialCaveId,
-          pointCaveId: initialCaveId,
-          newPoint: { ...newPoint, caveId: initialCaveId },
+          association: lockedTarget,
+          newPoint: { ...newPoint, association: lockedTarget },
           selectedPoint: null
         }
       });
-  }, [dispatch, needsLock, initialCaveId, newPoint]);
-  const existing = locationMode === 'existingPoint';
-  const caveOnly = locationMode === 'caveOnly';
-  const activeCaveId = existing ? pointCaveId : caveId;
-  const { data: cave } = useCave(
-    locationMode === 'newPoint' ? null : activeCaveId
-  );
-  const selection = useMemo(
-    () =>
-      activeCaveId
-        ? {
-            id: activeCaveId,
-            name: cave?.name || cave?.entrances?.[0]?.name || `#${activeCaveId}`
-          }
-        : null,
-    [cave, activeCaveId]
-  );
+  }, [dispatch, needsLock, lockedTarget, newPoint]);
   if (needsLock) return null;
-  const handleCave = value => {
-    const id = value?.id ? Number(value.id) : null;
-    dispatch({
-      type: SET_CONTEXT,
-      context: existing
-        ? { pointCaveId: id, pointId: null, selectedPoint: null }
-        : { caveId: id }
-    });
-  };
   return (
     <>
       <RadioGroup
@@ -127,62 +100,58 @@ const ObservationLocation = ({ initialCaveId, caveIdLocked, form }) => {
           )}
         </Alert>
       )}
-      {existing && (
-        <ObservationPointSelect
-          form={form}
-          caveName={cave?.name || cave?.entrances?.[0]?.name}
-        />
-      )}
-      {caveOnly && (
+      {existing && <ObservationPointSelect form={form} />}
+      {(caveOnly || (existing && !pointId)) && (
         <Controller
           control={form.control}
-          name="caveId"
+          name="locationTarget"
           rules={{
-            required: formatMessage({
-              id: 'ImportObservationsWizard.ContextStep.caveRequired'
-            })
+            validate: value =>
+              !caveOnly ||
+              Boolean(value?.id) ||
+              formatMessage({
+                id: 'ImportObservationsWizard.ContextStep.caveRequired'
+              })
           }}
           render={({ field, fieldState }) => (
             <Box>
               <CaveAutoCompleteSearch
-                value={selection}
+                pointTarget
+                value={field.value}
                 name={field.name}
+                label={
+                  existing
+                    ? formatMessage({
+                        id: 'ImportObservationsWizard.ContextStep.filterCave'
+                      })
+                    : undefined
+                }
                 onSelection={value => {
-                  field.onChange(value?.id ?? null);
-                  handleCave(value);
+                  field.onChange(value);
+                  dispatch({
+                    type: SET_CONTEXT,
+                    context: { association: value }
+                  });
                 }}
                 inputRef={field.ref}
                 onBlur={field.onBlur}
                 error={Boolean(fieldState.error)}
                 helperText={fieldState.error?.message}
-                required
-                disabled={isLocked}
+                required={caveOnly}
+                disabled={Boolean(lockedTarget)}
               />
             </Box>
           )}
         />
       )}
-      {existing && !pointId && (
-        <Box>
-          <CaveAutoCompleteSearch
-            value={selection}
-            onSelection={handleCave}
-            label={formatMessage({
-              id: 'ImportObservationsWizard.ContextStep.filterCave'
-            })}
-            disabled={isLocked}
-          />
-        </Box>
-      )}
       {locationMode === 'newPoint' && (
-        <NewPoint form={form} caveIdLocked={isLocked} />
+        <NewPoint form={form} lockedTarget={lockedTarget} />
       )}
     </>
   );
 };
 ObservationLocation.propTypes = {
   form: formType,
-  initialCaveId: PropTypes.number,
-  caveIdLocked: PropTypes.bool
+  lockedTarget: associationType
 };
 export default ObservationLocation;

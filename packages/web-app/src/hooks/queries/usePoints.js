@@ -28,7 +28,8 @@ const makePointsSearchUrl = criteria => {
 
 export const usePoints = ({
   query,
-  caveId,
+  entranceId,
+  networkId,
   enabled = true,
   underground,
   country,
@@ -39,7 +40,8 @@ export const usePoints = ({
   size = 20
 } = {}) => {
   const criteria = {
-    caveId: caveId ?? undefined,
+    entranceId: entranceId ?? undefined,
+    networkId: networkId ?? undefined,
     query: query?.trim() || undefined,
     underground,
     country: country?.trim() || undefined,
@@ -61,10 +63,16 @@ export const usePoints = ({
 };
 
 // Keep keyboard and scroll navigation in one list, even for many homonyms.
-export const usePointSuggestions = ({ query, caveId, enabled }) => {
+export const usePointSuggestions = ({
+  query,
+  entranceId,
+  networkId,
+  enabled
+}) => {
   const criteria = {
     query: query.trim() || undefined,
-    caveId: caveId ?? undefined,
+    entranceId: entranceId ?? undefined,
+    networkId: networkId ?? undefined,
     size: 20
   };
   return useInfiniteQuery({
@@ -106,42 +114,20 @@ export const usePoint = id => {
   });
 };
 
-const fetchAssociatedPoints = async ({
-  entranceId,
-  networkId,
-  legacyCaveId,
-  page,
-  size
-}) => {
+const fetchAssociatedPoints = async ({ entranceId, networkId, page, size }) => {
   const filter = networkId != null ? 'networkId' : 'entranceId';
   const id = networkId ?? entranceId;
   const pagination = `page=${page}&size=${size}`;
-  // Until grottocenter-api#1978 ships, entranceId/networkId are silently
-  // ignored. Use the known cave directly to avoid downloading a global page.
-  // #1696 / grottocenter-api#1978: delete the entire legacyCaveId block,
-  // both argument declarations and the criteria field in useAssociatedPoints.
-  // Remove the matching key field in queryKeys.js and argument in Science.
-  // Keep the public filter and response check below. Never retry a rejected
-  // entranceId/networkId with caveId. Migrate science-points.cy.js to assert
-  // entranceId for solo entrances and networkId for networks and members.
-  if (legacyCaveId != null) {
-    const legacy = await apiGet(
-      `${pointsUrl}?caveId=${encodeURIComponent(legacyCaveId)}&${pagination}`
-    );
-    if (
-      legacy.points.some(point => String(point.caveId) !== String(legacyCaveId))
-    ) {
-      throw new Error('Unexpected point association');
-    }
-    return legacy;
-  }
-
   const result = await apiGet(
     `${pointsUrl}?${filter}=${encodeURIComponent(id)}&${pagination}`
   );
   const association = networkId != null ? 'network' : 'entrance';
   if (
-    result.points.some(point => String(point[association]?.id) !== String(id))
+    result.points.some(
+      point =>
+        point.association?.type !== association ||
+        String(point.association?.id) !== String(id)
+    )
   ) {
     throw new Error('Unexpected point association');
   }
@@ -151,12 +137,11 @@ const fetchAssociatedPoints = async ({
 export const useAssociatedPoints = ({
   entranceId = null,
   networkId = null,
-  legacyCaveId = null,
   page = 1,
   size = 20,
   enabled = true
 }) => {
-  const criteria = { entranceId, networkId, legacyCaveId, page, size };
+  const criteria = { entranceId, networkId, page, size };
   return useQuery({
     queryKey: pointKeys.associated(criteria),
     queryFn: () => fetchAssociatedPoints(criteria),
@@ -166,14 +151,30 @@ export const useAssociatedPoints = ({
   });
 };
 
-// Product limitation: a point is expected to appear on at most 100 documents.
-// Read only the first API page, capped at 100; deliberately no pagination or
-// requests for subsequent pages. Revisit this limit if that assumption changes.
-// Point details embed only 20 positions, so use this when that preview is partial.
 export const usePointPositions = (id, { enabled = true } = {}) =>
   useQuery({
     queryKey: pointKeys.positions(id),
-    queryFn: () => apiGet(`${pointPositionsUrl(id)}?page=1&size=100`),
+
+    queryFn: async ({ signal }) => {
+      const positions = [];
+      let page = 1;
+      while (true) {
+        // The API total and page length determine whether another page exists.
+        // eslint-disable-next-line no-await-in-loop
+        const result = await apiGet(
+          `${pointPositionsUrl(id)}?page=${page}&size=100`,
+          { signal }
+        );
+        positions.push(...result.positions);
+        if (
+          !result.positions.length ||
+          positions.length >= result.total ||
+          result.total == null
+        )
+          return { ...result, positions };
+        page++;
+      }
+    },
     enabled: enabled && id != null && id !== '',
     staleTime: STALE.STANDARD,
     meta: { errorPresentation: 'inline' }

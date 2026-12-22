@@ -15,20 +15,24 @@ import {
   SearchText,
   countActiveFilters
 } from '@/components/appli/AdvancedSearch/SearchElements';
+import CaveAutoCompleteSearch from '@/components/common/AutoCompleteSearch/CaveAutoCompleteSearch';
 import SearchInput from '@/components/common/SearchInput';
 import getLocalizedCountryName from '@/helpers/countryName';
 import { useOnlineStatus, usePoints } from '@/hooks';
 import useSearchFilter from '@/hooks/useSearchFilter';
+import { targetParams } from './association';
 import PointsTable, { usePointsPagination } from './PointsTable';
 
 const COUNTRY_CODES = countryList().getData();
 const LOCATION_LABELS = { region: 'Region', county: 'County', city: 'City' };
 const FILTER_LABELS = {
+  association: 'Entrance or network',
   country: 'Country',
   ...LOCATION_LABELS,
   underground: 'points.underground'
 };
 const INITIAL_FILTERS = {
+  association: null,
   country: '',
   region: '',
   county: '',
@@ -69,7 +73,9 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
   }, [pointsQuery.isFetching, isNewQuery]);
 
   const applySearch = (query, filters) => {
+    if (filters.association?.pendingEntranceId) return;
     setCriteria({
+      ...targetParams(filters.association),
       ...filters,
       underground: filters.underground ?? undefined,
       query: query.trim()
@@ -103,6 +109,11 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
           filterCount={filterCount}
           expanded={advancedExpanded}
           onExpandedChange={setAdvancedExpanded}>
+          <CaveAutoCompleteSearch
+            pointTarget
+            value={filterState.association}
+            onSelection={value => updateFilter('association', value)}
+          />
           <SearchFieldset title="Localization">
             <SearchSelect
               label="Country"
@@ -142,6 +153,8 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
             onClearAll={clearAll}
             labelMap={FILTER_LABELS}
             valueLabels={{
+              association:
+                filterState.association?.name ?? filterState.association?.id,
               country: getLocalizedCountryName(filterState.country, locale)
             }}
           />

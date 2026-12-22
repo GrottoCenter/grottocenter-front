@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Alert, Box, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 import EntityId from '@/components/common/EntityId';
 import {
@@ -7,7 +7,7 @@ import {
   DOCUMENT_PROCESS_STATUSES
 } from '@/utils/documentProcessResults';
 
-const ProcessResults = ({ batches }) => {
+const ProcessResults = ({ batches, onEdit }) => {
   const { formatMessage } = useIntl();
   const anomalyBatches = batches.filter(batch =>
     batch.results.some(result => ANOMALY_STATUSES.includes(result.status))
@@ -38,9 +38,18 @@ const ProcessResults = ({ batches }) => {
                     { count: 1 }
                   )}
                 </Typography>
-                {result.status === 'error'
-                  ? formatMessage({ id: 'processDocumentsGenericError' })
-                  : result.reason}
+                {result.code === 'POSITION_STRATEGY_REQUIRED' && (
+                  <Typography>
+                    {formatMessage({ id: 'POSITION_STRATEGY_REQUIRED' })}{' '}
+                    <Button size="small" onClick={() => onEdit(result.id)}>
+                      {formatMessage({ id: 'Edit' })} #{result.metadata.fileId}
+                    </Button>
+                  </Typography>
+                )}
+                {!result.code &&
+                  (result.status === 'error'
+                    ? formatMessage({ id: 'processDocumentsGenericError' })
+                    : result.reason)}
                 {['error', 'indeterminate'].includes(result.status) && (
                   <Typography component="p">
                     {formatMessage({ id: 'documentProcess.noAutomaticRetry' })}
@@ -62,6 +71,8 @@ export const processBatchesPropType = PropTypes.arrayOf(
         id: PropTypes.number.isRequired,
         status: PropTypes.oneOf(DOCUMENT_PROCESS_STATUSES).isRequired,
         title: PropTypes.string,
+        code: PropTypes.string,
+        metadata: PropTypes.shape({ fileId: PropTypes.number }),
         reason: PropTypes.string
       })
     ).isRequired
@@ -69,6 +80,7 @@ export const processBatchesPropType = PropTypes.arrayOf(
 );
 
 ProcessResults.propTypes = {
+  onEdit: PropTypes.func.isRequired,
   batches: processBatchesPropType.isRequired
 };
 

@@ -1,3 +1,4 @@
+const association = { type: 'network', id: 9, name: 'Network' };
 describe('Topographies on the entrance documents tab', () => {
   const viewer = '[data-topography-viewer]';
   const selector = `${viewer} button[aria-haspopup="menu"]`;
@@ -44,13 +45,14 @@ describe('Topographies on the entrance documents tab', () => {
     const positions = '/api/v1/points/7/file-positions/92';
     const existing = {
       pointId: 6,
-      caveId: 9,
+      association,
       label: 'Siphon',
       documentCount: 2,
       u: 0.75,
       v: 0.25
     };
     let markers = [];
+    let rejectFirstPlacement = true;
     cy.intercept('GET', '/images/caves/survey.svg', {
       headers: { 'content-type': 'image/svg+xml' },
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="800" height="400" fill="white"/></svg>'
@@ -59,22 +61,30 @@ describe('Topographies on the entrance documents tab', () => {
       req.reply({
         body: {
           fileId: 92,
-          caves: [{ id: 9, name: 'Network' }],
+          associations: [association],
+          pageNumber: 1,
           points: [existing, ...markers]
         }
       })
     ).as('markers');
     cy.intercept({ method: 'POST', pathname: '/api/v1/points' }, req => {
-      const { label, caveId, underground, initialPosition } = req.body;
+      const { label, networkId, underground, initialPosition } = req.body;
       expect(label).to.equal('P25');
-      expect(caveId).to.equal(9);
+      expect(req.body).not.to.have.property('caveId');
+      expect(networkId).to.equal(9);
       expect(underground).to.equal(true);
       expect(initialPosition.fileId).to.equal(92);
       expect(initialPosition.u).to.be.closeTo(0.5, 0.05);
+      expect(initialPosition.pageNumber).to.equal(1);
+      if (rejectFirstPlacement) {
+        rejectFirstPlacement = false;
+        req.reply({ statusCode: 400, body: { message: 'Invalid position' } });
+        return;
+      }
       markers = [
-        { pointId: 7, label, caveId, documentCount: 0, ...initialPosition }
+        { pointId: 7, label, association, documentCount: 0, ...initialPosition }
       ];
-      req.reply({ body: { id: 7, label, caveId, underground } });
+      req.reply({ body: { id: 7, label, association, underground } });
     }).as('create');
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/7' },
@@ -82,7 +92,7 @@ describe('Topographies on the entrance documents tab', () => {
         body: {
           id: 7,
           label: 'P25',
-          caveId: 9,
+          association,
           underground: true,
           description:
             'Climb above the **shaft** to reach the gallery. '.repeat(5)
@@ -121,7 +131,10 @@ describe('Topographies on the entrance documents tab', () => {
     cy.get('[data-testid="drawing-new"]').click();
     cy.get('[data-testid="drawing-point-label"]').type('P25');
     cy.get('[data-testid="save-drawing-point"]').click();
-    cy.wait('@create');
+    cy.wait('@create').its('response.statusCode').should('equal', 400);
+    cy.get('[data-testid="drawing-point-label"]').should('have.value', 'P25');
+    cy.get('[data-testid="save-drawing-point"]').click();
+    cy.wait('@create').its('response.statusCode').should('equal', 200);
     const pin = `${drawing} [aria-label="P25"]`;
     cy.get(`${pin} [data-testid="point-map-marker"]`).should('be.visible');
     cy.get(pin).should('not.have.attr', 'data-document-count');
@@ -153,7 +166,7 @@ describe('Topographies on the entrance documents tab', () => {
       const mobile = mode === 'associate';
       if (mobile) cy.viewport(390, 844);
       cy.loginAs();
-      const point = { id: 7, label: 'P25', caveId: 9, underground: true };
+      const point = { id: 7, label: 'P25', association, underground: true };
       const place = `[data-testid="drawing-place-${mode}"]`;
       const handle = '[data-testid="drawing-move-handle"]';
       const movePanel = '[data-testid="drawing-move-panel"]';
@@ -166,15 +179,20 @@ describe('Topographies on the entrance documents tab', () => {
       cy.intercept(
         { method: 'GET', pathname: '/api/v1/files/92/points' },
         {
-          body: { fileId: 92, caves: [{ id: 9, name: 'Network' }], points: [] }
+          body: {
+            fileId: 92,
+            associations: [association],
+            pageNumber: 1,
+            points: []
+          }
         }
       );
-      cy.intercept(
-        { method: 'GET', pathname: '/api/v1/points' },
-        {
-          body: { points: [point], total: 1 }
-        }
-      );
+      cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
+        expect(req.query.networkId).to.eq('9');
+        expect(req.query.underground).to.eq('true');
+        expect(req.query).not.to.have.property('caveId');
+        req.reply({ points: [point], total: 1 });
+      });
       cy.intercept(
         { method: 'GET', pathname: '/api/v1/points/7/documents' },
         { body: { documents: [{ id: 12, title: 'Survey' }], total: 1 } }

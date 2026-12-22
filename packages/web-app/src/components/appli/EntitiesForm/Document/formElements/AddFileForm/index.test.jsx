@@ -61,6 +61,7 @@ const UploadForm = ({ type, initialFiles = [], fileError }) => {
       <IntlProvider locale="en" messages={messages}>
         <DocumentFormContext.Provider value={formContext}>
           <AddFileForm
+            isDrawing={type === DocumentTypes.TOPOGRAPHIC_DRAWING}
             files={files}
             setFiles={setFiles}
             acceptConfig={DOCUMENT_TYPE_ACCEPT[type] ?? null}
@@ -110,6 +111,20 @@ describe('document uploads', () => {
       positionStrategy: 'remove'
     });
   });
+  it('asks before removing a drawing with no visible positions', async () => {
+    const user = userEvent.setup();
+    render(
+      <UploadForm
+        type={DocumentTypes.TOPOGRAPHIC_DRAWING}
+        initialFiles={[{ ...plan, pointCount: 0 }]}
+      />
+    );
+    await user.click(screen.getByTestId('remove-selected-file'));
+    expect(readFiles()[0].state).toBe('IS_INTACT');
+    await user.click(screen.getByTestId('confirm-file-change'));
+    expect(readFiles()[0].positionStrategy).toBe('remove');
+  });
+
   it('requires an explicit strategy and previews normalized positions before preserving them', async () => {
     const user = userEvent.setup();
     render(

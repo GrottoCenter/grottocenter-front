@@ -1,16 +1,18 @@
 import PropTypes from 'prop-types';
 import authorType from './author.type';
-import idNameType from './idName.type';
 import { NamePropTypes } from './name.type';
+
+export const associationType = PropTypes.shape({
+  type: PropTypes.oneOf(['entrance', 'network']).isRequired,
+  id: PropTypes.number.isRequired,
+  name: PropTypes.string
+});
 
 const pointType = PropTypes.shape({
   id: PropTypes.number.isRequired,
   label: PropTypes.string.isRequired,
-  // #1696 / grottocenter-api#1978: delete only caveId and migrate point
-  // fixtures to entrance/network (both null for an unassociated point).
-  caveId: PropTypes.number,
-  entrance: idNameType,
-  network: idNameType,
+  association: associationType,
+  canAssociate: PropTypes.bool,
   underground: PropTypes.bool,
   latitude: PropTypes.number,
   longitude: PropTypes.number,

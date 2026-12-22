@@ -8,16 +8,9 @@ export const pointFormValues = values => ({
   label: values?.label ?? '',
   description: values?.description ?? '',
   underground: values?.underground ?? null,
-  cave: values?.caveId
-    ? { id: values.caveId, name: String(values.caveId) }
-    : null,
+  association: values?.association ?? null,
   latitude: values?.latitude ?? '',
   longitude: values?.longitude ?? ''
-});
-
-export const pointDraft = ({ cave, ...values }) => ({
-  ...values,
-  caveId: cave?.id != null ? Number(cave.id) : null
 });
 
 export const pointPayload = (draft, includeDescription = true) => {
@@ -25,12 +18,11 @@ export const pointPayload = (draft, includeDescription = true) => {
     label,
     description,
     underground,
-    caveId,
     latitude,
     longitude,
     includeUndergroundCoordinates
   } = draft;
-  const body = { label: label.trim(), underground, caveId };
+  const body = { label: label.trim(), underground };
   if (underground === false || includeUndergroundCoordinates) {
     body.latitude = coordinate(latitude);
     body.longitude = coordinate(longitude);

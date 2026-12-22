@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTopoPoc } from '@/pages/TopoPoc/context';
 
-import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from '@/api/client';
+import { apiPost, apiPut, apiPatch, apiDelete } from '@/api/client';
 import associateAll from '@/api/associateAll';
 import {
   documentKeys,
   pointKeys,
   entranceKeys,
   caveKeys,
-  massifKeys
+  massifKeys,
+  quicksearchKeys
 } from '@/api/queryKeys';
 import {
   pointsUrl,
@@ -23,7 +24,6 @@ import {
   completeEntityRestoration
 } from '@/utils/entityDeletionCache';
 import { invalidateAll } from '@/utils/mapTileCache';
-import { isDetachedPoint } from '@/utils/points';
 
 const usePointMutation = mutationFn => {
   const queryClient = useQueryClient();
@@ -32,6 +32,16 @@ const usePointMutation = mutationFn => {
     mutationFn,
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
+    onError: (error, body) => {
+      if (poc || error.status !== 400 || !(body.entranceId || body.networkId))
+        return undefined;
+      const keys = [quicksearchKeys.all, pointKeys.drawings];
+      if (body.entranceId) keys.push(entranceKeys.detail(body.entranceId));
+      if (body.networkId) keys.push(caveKeys.detail(body.networkId));
+      return Promise.all(
+        keys.map(queryKey => queryClient.invalidateQueries({ queryKey }))
+      );
+    },
     onSuccess: () => {
       if (!poc) invalidateAll('points', { discardData: true });
       return queryClient.invalidateQueries({ queryKey: pointKeys.all });
@@ -39,11 +49,15 @@ const usePointMutation = mutationFn => {
   });
 };
 
+const drawingCountKeys = [
+  documentKeys.all,
+  entranceKeys.all,
+  caveKeys.all,
+  massifKeys.all
+];
 const refreshDrawingCounts = client =>
   Promise.all(
-    [documentKeys.all, entranceKeys.all, caveKeys.all, massifKeys.all].map(
-      queryKey => client.invalidateQueries({ queryKey })
-    )
+    drawingCountKeys.map(queryKey => client.invalidateQueries({ queryKey }))
   );
 
 export const useCreatePoint = () => {
@@ -80,24 +94,34 @@ export const useFilePosition = () => {
 
 export const useUpdatePoint = () => {
   const poc = useTopoPoc();
-  return usePointMutation(({ id, ...body }) =>
-    poc ? poc.update(id, body) : apiPatch(pointUrl(id), body)
-  );
+  const client = useQueryClient();
+  return usePointMutation(async ({ id, ...body }) => {
+    if (poc) return poc.update(id, body);
+    const point = await apiPatch(pointUrl(id), body);
+    if ('underground' in body || 'entranceId' in body || 'networkId' in body)
+      await refreshDrawingCounts(client);
+    return point;
+  });
 };
 
-export const useAssociatePointWithCave = () => {
-  const queryClient = useQueryClient();
-  return usePointMutation(async ({ pointId, caveId }) => {
-    // PATCH can move a point. Recheck the live record, bypassing cached search
-    // results, until the API supports a conditional association.
-    const point = await apiGet(pointUrl(pointId));
-    if (point.id !== pointId || !isDetachedPoint(point)) {
-      await queryClient.invalidateQueries({ queryKey: pointKeys.all });
-      throw Object.assign(new Error('Point unavailable'), {
-        code: 'points.linkUnavailable'
+export const useAssociatePoint = () => {
+  const client = useQueryClient();
+  return usePointMutation(async ({ pointId, ...target }) => {
+    try {
+      const point = await apiPatch(pointUrl(pointId), {
+        ...target,
+        onlyIfDetached: true
+      });
+      await refreshDrawingCounts(client);
+      return point;
+    } catch (error) {
+      if (error.status !== 409) throw error;
+      await client.invalidateQueries({ queryKey: pointKeys.all });
+      throw Object.assign(error, {
+        code: 'points.linkUnavailable',
+        body: { ...error.body, code: 'points.linkUnavailable' }
       });
     }
-    return apiPatch(pointUrl(pointId), { caveId });
   });
 };
 
@@ -115,9 +139,13 @@ export const useDeletePoint = () => {
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
     onSuccess: async (data, variables) => {
-      await completeEntityDeletion(queryClient, pointKeys, data, variables, [
-        documentKeys.all
-      ]);
+      await completeEntityDeletion(
+        queryClient,
+        pointKeys,
+        data,
+        variables,
+        drawingCountKeys
+      );
       invalidateAll('points', { discardData: true });
       return invalidatePointLists(queryClient);
     }
@@ -131,9 +159,13 @@ export const useRestorePoint = () => {
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
     onSuccess: async (data, variables) => {
-      await completeEntityRestoration(queryClient, pointKeys, data, variables, [
-        documentKeys.all
-      ]);
+      await completeEntityRestoration(
+        queryClient,
+        pointKeys,
+        data,
+        variables,
+        drawingCountKeys
+      );
       invalidateAll('points', { discardData: true });
       return invalidatePointLists(queryClient);
     }

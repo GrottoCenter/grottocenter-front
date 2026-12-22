@@ -12,13 +12,12 @@ import PointsTable, {
   usePointsPagination
 } from '@/components/appli/Point/PointsTable';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
-import { useAssociatedPoints, useAssociatePointWithCave } from '@/hooks';
+import { useAssociatedPoints, useAssociatePoint } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import ScrollableContent from '../../common/Layouts/Fixed/ScrollableContent';
 import ScienceIntegrationNotice from './ScienceIntegrationNotice';
 
 const ScienceSection = ({
-  caveId,
   entranceId = null,
   networkId = null,
   targetName,
@@ -28,16 +27,17 @@ const ScienceSection = ({
   const { formatMessage } = useIntl();
   const [searchParams] = useSearchParams();
   const [isSearchVisible, setSearchVisible] = useState(false);
-  const associate = useAssociatePointWithCave();
+  const associate = useAssociatePoint();
   const isAssociating = canEdit && isSearchVisible;
   const name = targetName || String(networkId ?? entranceId);
   const { pagination, onPageChange } = usePointsPagination();
+  const target =
+    networkId != null
+      ? { networkId: Number(networkId) }
+      : { entranceId: Number(entranceId) };
   const pointsQuery = useAssociatedPoints({
     entranceId,
     networkId,
-    // #1696 / grottocenter-api#1978: remove this line at cutover. Keep
-    // entranceId/networkId above and caveId for the observation import URL.
-    legacyCaveId: caveId,
     ...pagination,
     enabled: searchParams.get('tab') === 'science'
   });
@@ -60,10 +60,7 @@ const ScienceSection = ({
           error={associate.error}
           onDismiss={associate.reset}
           onSubmit={pointId =>
-            associate.mutate(
-              { pointId, caveId: Number(caveId) },
-              { onSuccess: closeSearch }
-            )
+            associate.mutate({ pointId, ...target }, { onSuccess: closeSearch })
           }
         />
       );
@@ -87,7 +84,7 @@ const ScienceSection = ({
         title={formatMessage({ id: 'Science' })}
         icon={
           <SectionCreateButton
-            to={`/ui/observations/import?caveId=${caveId}&locked=true`}
+            to={`/ui/observations/import?${new URLSearchParams(target)}&locked=true`}
             label={formatMessage({ id: 'New' })}
             tooltip={formatMessage({ id: 'Import observations' })}
             icon={<EntityIcon iconType="scientific_observation" size={20} />}
@@ -131,7 +128,7 @@ const ScienceSection = ({
                   }
                 />
                 <NewEntityButton
-                  to={`/ui/entity/add/point?caveId=${caveId}`}
+                  to={`/ui/entity/add/point?${new URLSearchParams(target)}`}
                   size="small"
                   tooltip={formatMessage({ id: 'points.create' })}
                   icon={<EntityIcon iconType="point" size={24} />}
@@ -152,7 +149,6 @@ const ScienceSection = ({
 };
 
 ScienceSection.propTypes = {
-  caveId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired,
   entranceId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   networkId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   targetName: PropTypes.string,

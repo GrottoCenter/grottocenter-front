@@ -1,5 +1,6 @@
 {
   "id": 42,
+  "entrances": [{ "id": 101, "name": "Grotte du Chaos" }],
   "name": "Grotte du Chaos",
   "depth": 120,
   "length": 850,

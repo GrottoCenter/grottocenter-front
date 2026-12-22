@@ -26,13 +26,13 @@ const FileChangeDialog = ({
   mode,
   files,
   replacement,
+  needsDecision: annotated,
   onClose,
   onApply
 }) => {
   const { formatMessage: t } = useIntl();
   const rename = mode === 'rename';
   const remove = mode === 'remove';
-  const annotated = file.pointCount > 0;
   const [strategy, setStrategy] = useState('');
   const [url, setUrl] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -146,8 +146,14 @@ const FileChangeDialog = ({
         {!rename && annotated && (
           <>
             <Alert severity="warning">
-              {t({ id: 'drawing.positionsHint' }, { count: file.pointCount })}
+              {t(
+                { id: 'drawing.positionsHint' },
+                { count: file.pointCount ?? 0 }
+              )}
             </Alert>
+            {replacement && (
+              <Typography>{t({ id: 'drawing.framingWarning' })}</Typography>
+            )}
             {preview && url && (
               <Box
                 sx={{
@@ -220,6 +226,7 @@ FileChangeDialog.propTypes = {
     file: PropTypes.instanceOf(File).isRequired,
     fileName: PropTypes.string.isRequired
   }),
+  needsDecision: PropTypes.bool.isRequired,
   mode: PropTypes.oneOf(['rename', 'remove', 'replace']).isRequired,
   onApply: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired

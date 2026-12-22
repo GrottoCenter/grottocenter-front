@@ -16,7 +16,8 @@ import {
 import {
   getTopographyPreview,
   isTopographyPdf,
-  isTopographySheet
+  isTopographySheet,
+  supportsDrawingPoints
 } from '@/utils/topography';
 
 const TopographyFiles = ({
@@ -43,7 +44,7 @@ const TopographyFiles = ({
     const key = JSON.stringify([file.id, file.completePath]);
     const badgeLabel = index === previewLimit - 1 && sheetCount;
     const pointLabel =
-      file.pointCount > 0
+      supportsDrawingPoints(file) && file.pointCount != null
         ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
         : '';
     const label = [pointLabel, badgeLabel].filter(Boolean).join(' · ');

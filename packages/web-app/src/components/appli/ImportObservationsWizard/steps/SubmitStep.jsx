@@ -16,7 +16,7 @@ import {
 import SendIcon from '@mui/icons-material/Send';
 import DownloadIcon from '@mui/icons-material/Download';
 
-import EntityId, { EntityNameWithId } from '@/components/common/EntityId';
+import { EntityNameWithId } from '@/components/common/EntityId';
 import { submitObservationsImport } from '../../../../actions/Observations/importWizard';
 import { exportProfile, deriveProfileFileName } from '../utils/profileManager';
 
@@ -40,7 +40,10 @@ const SubmitStep = () => {
   const creating = context.locationMode === 'newPoint';
   const existing = context.locationMode === 'existingPoint';
   const point = creating ? context.newPoint : context.selectedPoint;
-  const caveId = creating || existing ? point?.caveId : context.caveId;
+  const target = creating ? context.newPoint.association : context.association;
+  const targetLabel =
+    { entrance: 'Entrance', network: 'Network' }[target?.type] ??
+    'Entrance or network';
   const created = creating && submission.status === 'SUCCEEDED';
 
   // Track whether a submission was initiated during this mount
@@ -145,7 +148,7 @@ const SubmitStep = () => {
             </Typography>
           </Box>
 
-          {/* Cave ID */}
+          {/* Explicit entrance or network */}
           <Box sx={{ display: 'flex', gap: 0.5 }}>
             <Typography
               variant="body2"
@@ -154,12 +157,12 @@ const SubmitStep = () => {
                 minWidth: 160
               }}>
               {formatMessage({
-                id: 'ImportObservationsWizard.SubmitStep.summary.caveId'
+                id: targetLabel
               })}
             </Typography>
             <Typography variant="body2" data-testid="summary-cave-id">
-              {caveId != null ? (
-                <EntityId id={caveId} />
+              {target ? (
+                <EntityNameWithId name={target.name} id={target.id} />
               ) : (
                 formatMessage({
                   id: 'ImportObservationsWizard.SubmitStep.notSet'

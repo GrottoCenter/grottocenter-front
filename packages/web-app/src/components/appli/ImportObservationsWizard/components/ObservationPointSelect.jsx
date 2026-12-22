@@ -16,7 +16,8 @@ import Map from '@/components/common/Maps/MapMultipleMarkers';
 import { PointMarker } from '@/components/common/Maps/common/Markers/Components/PointMarker';
 import { makeIconTooltip } from '@/components/common/Maps/common/Markers/tooltipHelpers';
 import { pointIcon } from '@/assets/icons';
-import { useCave, useDebounce, usePointSuggestions, usePoint } from '@/hooks';
+import { sameTarget, targetParams } from '@/components/appli/Point/association';
+import { useDebounce, usePointSuggestions, usePoint } from '@/hooks';
 import { isSurfaceMapPoint } from '@/utils/points';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 
@@ -29,12 +30,15 @@ const pointTypeLabel = point => {
   return 'points.unclassified';
 };
 
-const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
+const ObservationPointSelect = ({ form: { control, setValue } }) => {
   const { formatMessage } = useIntl();
   const dispatch = useDispatch();
-  const { pointId, pointCaveId, legacyLabel, newPoint } = useSelector(
-    state => state.importWizard.context
-  );
+  const {
+    pointId,
+    association: target,
+    legacyLabel,
+    newPoint
+  } = useSelector(state => state.importWizard.context);
   const [search, setSearch] = useState(legacyLabel);
   const [open, setOpen] = useState(false);
   const inputRef = useRef(null);
@@ -53,10 +57,11 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
   const shouldFocus = useRef(false);
   const query = useDebounce(search);
   const isTyping = query !== search;
+  const hasScope = !target?.pendingEntranceId;
   const results = usePointSuggestions({
     query,
-    caveId: pointCaveId,
-    enabled: open && !pointId && !isTyping
+    ...targetParams(target),
+    enabled: hasScope && open && !pointId && !isTyping
   });
   const detail = usePoint(pointId);
   const point = detail.data;
@@ -65,9 +70,8 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
     !point.isDeleted &&
     point.id === pointId &&
     !detail.isError &&
-    (pointCaveId == null || point.caveId === pointCaveId)
+    (!target || sameTarget(point.association, target))
   );
-  const { data: cave } = useCave(isValid && !caveName ? point.caveId : null);
 
   useEffect(() => {
     // A name or an ID from a profile is insufficient until the live point matches.
@@ -78,7 +82,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
     });
     if (pointId == null) return;
     const selectedPoint = isValid
-      ? { id: point.id, label: point.label, caveId: point.caveId ?? null }
+      ? { id: point.id, label: point.label, association: point.association }
       : null;
     dispatch({ type: SET_CONTEXT, context: { selectedPoint } });
   }, [
@@ -88,14 +92,14 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
     isValid,
     point?.id,
     point?.label,
-    point?.caveId
+    point?.association
   ]);
 
   useEffect(() => {
     if (!shouldFocus.current) return;
     shouldFocus.current = false;
-    const target = pointId ? changeRef : inputRef;
-    target.current?.focus();
+    const focusRef = pointId ? changeRef : inputRef;
+    focusRef.current?.focus();
   }, [pointId]);
 
   const select = id => {
@@ -109,10 +113,8 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
   };
 
   const describe = item => {
-    const association = item.network ?? item.entrance;
-    const name =
-      association?.name || caveName || cave?.name || cave?.entrances?.[0]?.name;
-    const locationId = association?.name ? association.id : item.caveId;
+    const name = item.association?.name;
+    const locationId = item.association?.id;
     const region = [item.city, item.countryName].filter(Boolean).join(' · ');
     return (
       <Box sx={{ minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}>
@@ -222,10 +224,10 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
       .flatMap(page => page.points)
       .filter(
         item =>
-          !item.isDeleted &&
-          (pointCaveId == null || item.caveId === pointCaveId)
+          !item.isDeleted && (!target || sameTarget(item.association, target))
       ) ?? [];
   const canCreate =
+    hasScope &&
     !loading &&
     !results.isError &&
     !points.length &&
@@ -246,19 +248,14 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
       select(option.id);
       return;
     }
-    const caveId = newPoint.caveId ?? pointCaveId;
+    const association = newPoint.association ?? target;
     const options = {
       shouldValidate: false,
       shouldDirty: true,
       shouldTouch: false
     };
     setValue('label', query.trim(), options);
-    if (caveId)
-      setValue(
-        'cave',
-        { id: caveId, name: caveName || String(caveId) },
-        options
-      );
+    setValue('association', association, options);
     dispatch({
       type: SET_CONTEXT,
       context: {
@@ -266,7 +263,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
         newPoint: {
           ...newPoint,
           label: query.trim(),
-          caveId
+          association
         }
       }
     });
@@ -284,7 +281,7 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
           if (reason === 'input' || reason === 'clear') setSearch(value);
         }}
         clearOnBlur={false}
-        options={loading ? [] : points}
+        options={loading || !hasScope ? [] : points}
         filterOptions={options =>
           canCreate ? [{ id: null, label: createLabel }] : options
         }
@@ -373,7 +370,6 @@ const ObservationPointSelect = ({ caveName, form: { control, setValue } }) => {
 };
 
 ObservationPointSelect.propTypes = {
-  caveName: PropTypes.string,
   form: PropTypes.shape({
     control: PropTypes.shape({ register: PropTypes.func.isRequired })
       .isRequired,

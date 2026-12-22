@@ -85,10 +85,11 @@ it('keeps the location editable when creating from the points catalogue', () => 
 
 it('does not silently create an unlinked point if the cave fails to load', async () => {
   apiGet.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce({
-    id: 11,
-    entrances: [{ id: 101, name: 'First entrance' }]
+    id: 101,
+    name: 'First entrance',
+    cave: { id: 11, entrances: [{ id: 101, name: 'First entrance' }] }
   });
-  renderCreation('?caveId=11');
+  renderCreation('?entranceId=101');
   const retry = await screen.findByRole('button', { name: 'Retry' });
   expect(screen.queryByTestId('point-form')).not.toBeInTheDocument();
   fireEvent.click(retry);
@@ -97,11 +98,12 @@ it('does not silently create an unlinked point if the cave fails to load', async
 
 it('rejects a deleted cave even when it still has an entrance', async () => {
   apiGet.mockResolvedValueOnce({
-    id: 11,
+    id: 101,
+    name: 'First entrance',
     isDeleted: true,
-    entrances: [{ id: 101, name: 'First entrance' }]
+    cave: { id: 11, entrances: [{ id: 101, name: 'First entrance' }] }
   });
-  renderCreation('?caveId=11');
+  renderCreation('?entranceId=101');
   expect(await screen.findByTestId('fetch-error-state')).toBeInTheDocument();
   expect(screen.queryByTestId('point-form')).not.toBeInTheDocument();
 });

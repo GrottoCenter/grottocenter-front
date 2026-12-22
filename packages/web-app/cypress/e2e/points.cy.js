@@ -1,12 +1,8 @@
-// #1696 / grottocenter-api#1978: remove caveId from point fixtures and
-// request assertions. Use network: { id: 11, ... } for this network, entrance:
-// { id: 101, ... } for solo entrances and two nulls for unassociated points.
-// Keep the cave mock for network coordinates. Assert only entranceId or
-// networkId on writes and neither on unrelated edits.
+const networkTarget = { type: 'network', id: 11, name: 'Test cave' };
 const undergroundPoint = {
   id: 5,
   label: 'Underground station',
-  caveId: 11,
+  association: networkTarget,
   underground: true,
   latitude: 45,
   longitude: 6,
@@ -20,7 +16,7 @@ const surfacePoint = {
   ...undergroundPoint,
   id: 6,
   label: 'Surface station',
-  caveId: null,
+  association: null,
   underground: false,
   latitude: 0,
   longitude: 0
@@ -203,7 +199,7 @@ describe('Point management', () => {
       longitude: surfacePoint.longitude
     };
     cy.intercept('GET', '**/api/v1/points/6', {
-      body: { ...surfacePoint, entrance }
+      body: { ...surfacePoint, association: { ...entrance, type: 'entrance' } }
     });
     cy.intercept('GET', '**/api/v1/entrances/6', { body: entrance });
     visit('/points/6');
@@ -231,7 +227,7 @@ describe('Point management', () => {
       releaseCave = resolve;
     });
     cy.intercept('GET', '**/api/v1/points/6', {
-      body: { ...surfacePoint, caveId: 11 }
+      body: { ...surfacePoint, association: networkTarget }
     });
     cy.intercept('GET', '**/api/v1/caves/11', req =>
       caveReady.then(() =>
@@ -307,11 +303,20 @@ describe('Point management', () => {
     cy.get('[data-testid="point-position-documents"] a').should('be.visible');
   });
 
-  it('expands the embedded preview with one request capped at 100 documents', () => {
-    const positions = Array.from({ length: 100 }, (_, index) => ({
+  it('opens independent plan and section positions across pages in one document', () => {
+    const positions = Array.from({ length: 101 }, (_, index) => ({
       pointId: 5,
-      documentId: index + 20,
-      document: { id: index + 20, title: `Survey ${index + 1}` }
+      pageNumber: 1,
+      fileId: index + 1,
+      documentId: Math.min(index + 20, 119),
+      document: {
+        id: Math.min(index + 20, 119),
+        title: `Survey ${index + 1}`,
+        files: [
+          { id: 100, fileName: 'Plan.svg' },
+          { id: 101, fileName: 'Section.jpg' }
+        ]
+      }
     }));
     cy.intercept('GET', '**/api/v1/points/5', {
       body: {
@@ -322,18 +327,36 @@ describe('Point management', () => {
     });
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/5/positions' },
-      { body: { positions, total: 101, page: 1, size: 100 } }
+      req => {
+        const page = Number(req.query.page);
+        req.reply({
+          positions: positions.slice((page - 1) * 100, page * 100),
+          total: 101,
+          page,
+          size: 100
+        });
+      }
     ).as('positionDocuments');
     visit('/points/5');
     cy.wait('@positionDocuments').its('request.query').should('deep.equal', {
       page: '1',
       size: '100'
     });
-    cy.get('[data-testid="point-position-documents"] a')
-      .should('have.length', 100)
-      .last()
-      .should('have.text', 'Survey 100');
-    cy.get('@positionDocuments.all').should('have.length', 1);
+    cy.wait('@positionDocuments')
+      .its('request.query.page')
+      .should('equal', '2');
+    cy.get('[data-testid="point-position-documents"] a').should(
+      'have.length',
+      101
+    );
+    cy.get('a[href="/ui/documents/119?file=100&point=5"]').should(
+      'have.text',
+      'Plan.svg'
+    );
+    cy.get('a[href="/ui/documents/119?file=101&point=5"]').should(
+      'have.text',
+      'Section.jpg'
+    );
   });
 
   it('keeps the positioning preview visible while a failed full list can be retried', () => {
@@ -423,16 +446,15 @@ describe('Point management', () => {
     cy.get('[aria-label="Copy coordinates"]').should('not.exist');
   });
 
-  it('presents a single-entrance legacy cave as an entrance with its own link and icon', () => {
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/caves/11' },
-      {
-        body: {
-          ...cave,
-          entrances: [{ ...cave.entrances[0], name: 'Single entrance' }]
-        }
+  it('shows a standalone entrance with its own link and icon', () => {
+    const entrance = { ...cave.entrances[0], name: 'Single entrance' };
+    cy.intercept('GET', '**/api/v1/entrances/101', { body: entrance });
+    cy.intercept('GET', '**/api/v1/points/5', {
+      body: {
+        ...undergroundPoint,
+        association: { type: 'entrance', id: 101, name: entrance.name }
       }
-    );
+    });
     visit('/points/5');
     cy.get('[data-testid="point-characteristics"]').within(() => {
       cy.get('a[href="/ui/entrances/101"]').should(
@@ -469,7 +491,11 @@ describe('Point management', () => {
     cy.get('[data-testid="point-properties"]').should('not.contain', 'Cave');
 
     cy.intercept('GET', '**/api/v1/points/5', {
-      body: { ...undergroundPoint, underground: null }
+      body: {
+        ...undergroundPoint,
+        association: { type: 'entrance', id: 101, name: entrance.name },
+        underground: null
+      }
     });
     visit('/points/5');
     cy.get(
@@ -477,7 +503,7 @@ describe('Point management', () => {
     ).should('be.visible');
   });
 
-  it('reads the future entrance and network associations without a caveId fallback', () => {
+  it('reads entrance and network associations directly', () => {
     const entrance = {
       ...cave.entrances[0],
       name: 'Associated entrance'
@@ -491,9 +517,7 @@ describe('Point management', () => {
       {
         body: {
           ...undergroundPoint,
-          caveId: undefined,
-          entrance: { id: 101, name: entrance.name },
-          network: null
+          association: { type: 'entrance', id: 101, name: entrance.name }
         }
       }
     );
@@ -510,9 +534,7 @@ describe('Point management', () => {
       {
         body: {
           ...undergroundPoint,
-          caveId: undefined,
-          entrance: null,
-          network: { id: 11, name: 'Associated network' }
+          association: { type: 'network', id: 11, name: 'Associated network' }
         }
       }
     );
@@ -524,7 +546,7 @@ describe('Point management', () => {
     cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/5' },
-      { body: { ...undergroundPoint, entrance: null, network: null } }
+      { body: { ...undergroundPoint, association: null } }
     );
     visit('/points/5');
     cy.get('[data-testid="point-location"]').should(
@@ -537,7 +559,7 @@ describe('Point management', () => {
 
   it('hides a surface point at a protected entrance unless the viewer is an administrator', () => {
     cy.intercept('GET', '**/api/v1/points/6', {
-      body: { ...surfacePoint, caveId: 11 }
+      body: { ...surfacePoint, association: networkTarget }
     });
     cy.intercept('GET', '**/api/v1/caves/11', {
       body: { ...cave, entrances: [{ id: 101, isSensitive: true }] }
@@ -573,6 +595,15 @@ describe('Point management', () => {
       { method: 'GET', pathname: '/api/v1/caves/11' },
       { body: protectedCave }
     );
+    cy.intercept('GET', '**/api/v1/entrances/101', {
+      body: protectedCave.entrances[0]
+    });
+    cy.intercept('GET', '**/api/v1/points/5', {
+      body: {
+        ...undergroundPoint,
+        association: { type: 'entrance', id: 101, name: 'Protected' }
+      }
+    });
     visit('/points/5');
     cy.get('[data-testid="point-location"]').should(
       'contain',
@@ -606,7 +637,7 @@ describe('Point management', () => {
   it('shows an unknown location without falling back to legacy underground coordinates', () => {
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/points/5' },
-      { body: { ...undergroundPoint, caveId: null } }
+      { body: { ...undergroundPoint, association: null } }
     );
     visit('/points/5');
     cy.get('[data-testid="point-location"]').should(location => {
@@ -743,12 +774,16 @@ describe('Point management', () => {
     cy.contains('Surface station').should('exist');
   });
 
-  it('requires a cave for an underground point and never requests coordinates', () => {
+  it('selects a network for an underground point and never requests coordinates', () => {
     cy.loginAs();
     cy.intercept(
       { method: 'POST', pathname: '/api/v1/search' },
       {
-        body: { results: [{ id: '11', name: 'Test cave', _type: 'caves' }] }
+        body: {
+          results: [
+            { id: '11', name: 'Test cave', _type: 'caves', nbEntrances: 2 }
+          ]
+        }
       }
     ).as('caves');
     cy.intercept(
@@ -769,32 +804,17 @@ describe('Point management', () => {
     setUnderground(true);
     cy.get('[name="latitude"]').should('not.exist');
     cy.get('[name="longitude"]').should('not.exist');
-    cy.get('[data-testid="point-submit"]').click();
-    cy.get('@create.all').should('have.length', 0);
-    cy.contains('Required').should('be.visible');
     cy.get('[data-testid="point-form"] input[role="combobox"]').type(
       'Test cave'
     );
     cy.wait('@caves');
-    cy.contains('[role="option"]', 'Test cave').click();
-    cy.get('[data-testid="point-form"] button[aria-label="Clear"]').click();
-    cy.get('[data-testid="point-submit"]').click();
-    cy.get('@create.all').should('have.length', 0);
-    cy.get('[data-testid="point-form"] input[role="combobox"]').should(
-      'have.attr',
-      'aria-invalid',
-      'true'
-    );
-    cy.get('[data-testid="point-form"] input[role="combobox"]').type(
-      'Test cave'
-    );
     cy.contains('[role="option"]', 'Test cave').click();
     cy.get('[data-testid="point-submit"]').click();
     cy.wait('@create').its('request.body').should('deep.equal', {
       label: 'Underground station',
       description: 'Near the lake',
       underground: true,
-      caveId: 11
+      networkId: 11
     });
     cy.location('pathname').should('eq', '/ui/points/5');
     cy.get('[data-testid="point-map"] .point-marker').should('be.visible');
@@ -827,7 +847,6 @@ describe('Point management', () => {
     cy.wait('@create').its('request.body').should('deep.equal', {
       label: 'Surface station',
       underground: false,
-      caveId: null,
       latitude: 0,
       longitude: 0
     });
@@ -970,40 +989,22 @@ describe('Point management', () => {
     );
   });
 
-  it('blocks editing an underground point when its cave is missing or cleared', () => {
+  it('detaches an underground point only on an explicit clear', () => {
     cy.loginAs();
-    cy.intercept(
-      { method: 'PATCH', pathname: '/api/v1/points/5' },
-      { body: undergroundPoint }
-    ).as('update');
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/points/5' },
-      { body: { ...undergroundPoint, caveId: null } }
-    );
-    visit('/points/5/edit');
-    cy.get('[data-testid="point-submit"]').click();
-    cy.get('[data-testid="point-form"] input[role="combobox"]').should(
-      'have.attr',
-      'aria-invalid',
-      'true'
-    );
-    cy.get('@update.all').should('have.length', 0);
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/points/5' },
-      { body: undergroundPoint }
-    );
+    cy.intercept('PATCH', '**/api/v1/points/5', {
+      body: { ...undergroundPoint, association: null }
+    }).as('update');
     visit('/points/5/edit');
     cy.get('[data-testid="point-form"] input[role="combobox"]')
       .should('have.value', 'Test cave')
       .focus();
     cy.get('[data-testid="point-form"] button[aria-label="Clear"]').click();
     cy.get('[data-testid="point-submit"]').click();
-    cy.get('[data-testid="point-form"] input[role="combobox"]').should(
-      'have.attr',
-      'aria-invalid',
-      'true'
-    );
-    cy.get('@update.all').should('have.length', 0);
+    cy.wait('@update').its('request.body').should('deep.equal', {
+      label: undergroundPoint.label,
+      underground: true,
+      networkId: null
+    });
   });
   it('preserves form values after an API failure and omits underground coordinates on edit', () => {
     cy.loginAs();
@@ -1020,8 +1021,7 @@ describe('Point management', () => {
     cy.get('[data-testid="point-submit"]').click();
     cy.wait('@update').its('request.body').should('deep.equal', {
       label: 'New label',
-      underground: true,
-      caveId: 11
+      underground: true
     });
     cy.contains('Test validation error').should('be.visible');
     cy.get('[data-testid="point-label"] input').should(
@@ -1051,8 +1051,7 @@ describe('Point management', () => {
     cy.get('[data-testid="point-submit"]').click();
     cy.wait('@classify').its('request.body').should('deep.equal', {
       label: undergroundPoint.label,
-      underground: true,
-      caveId: 11
+      underground: true
     });
     cy.location('pathname').should('eq', '/ui/points/5');
     cy.contains('Test cave').should('be.visible');

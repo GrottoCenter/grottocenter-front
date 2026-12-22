@@ -48,6 +48,38 @@ describe('document PDF pagination uploads', () => {
     apiPutForm.mockResolvedValue({ id: 42 });
   });
 
+  it('keeps the original file available for correction on a hidden position conflict', async () => {
+    const file = {
+      id: 3,
+      fileName: 'old.svg',
+      state: IS_DELETED,
+      pointCount: 0
+    };
+    const code = 'POSITION_STRATEGY_REQUIRED';
+    apiPutForm.mockRejectedValueOnce(
+      Object.assign(new Error('Conflict'), {
+        status: 400,
+        body: { code, metadata: { fileId: 3 } }
+      })
+    );
+    const { result, queryClient } = renderMutation(useUpdateDocument);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await act(async () =>
+      expect(
+        result.current.mutateAsync({
+          id: 42,
+          type: DocumentTypes.TOPOGRAPHIC_DRAWING,
+          files: [file]
+        })
+      ).rejects.toMatchObject({
+        fileError: { file, code },
+        errorMessages: [code]
+      })
+    );
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.drawing(3) });
+    expect(file).not.toHaveProperty('positionStrategy');
+  });
+
   it('pairs a replacement with its source by multipart upload index', async () => {
     const { result } = renderMutation(useUpdateDocument);
     await act(async () =>
@@ -56,7 +88,12 @@ describe('document PDF pagination uploads', () => {
         type: DocumentTypes.TOPOGRAPHIC_DRAWING,
         files: [
           { id: 3, fileName: 'old.svg', state: IS_DELETED },
-          newFile('other.pdf'),
+          {
+            ...newFile('section.png', null, 'image/png'),
+            replacesFileId: 12,
+            positionStrategy: 'remove'
+          },
+          { id: 12, fileName: 'old-section.png', state: IS_DELETED },
           {
             ...newFile('plan.png', null, 'image/png'),
             replacesFileId: 3,
@@ -72,10 +109,14 @@ describe('document PDF pagination uploads', () => {
       })
     );
     const body = apiPutForm.mock.calls[0][1];
-    expect(body.get('newFilesMetadata[0][replacesFileId]')).toBeNull();
+    expect(body.get('newFilesMetadata[0][replacesFileId]')).toBe('12');
+    expect(body.getAll('files').map(f => f.name)).toEqual([
+      'section.png',
+      'plan.png'
+    ]);
     expect(body.get('newFilesMetadata[1][replacesFileId]')).toBe('3');
     expect(body.get('newFilesMetadata[1][positionStrategy]')).toBe('preserve');
-    expect(body.get('deletedFiles[1][positionStrategy]')).toBe('remove');
+    expect(body.get('deletedFiles[2][positionStrategy]')).toBe('remove');
   });
 
   it('keeps the created document and exposes rejected attachments from a partial upload', async () => {

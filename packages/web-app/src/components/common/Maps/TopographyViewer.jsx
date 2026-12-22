@@ -207,7 +207,9 @@ const SheetPointCount = ({ file }) => {
   const { formatMessage } = useIntl();
   const { data } = useFilePoints(file.id, { enabled: false });
   const count = data?.points?.length ?? file.pointCount;
-  return count > 0 ? ` · ${formatMessage({ id: 'Points' })} (${count})` : null;
+  return count != null
+    ? ` · ${formatMessage({ id: 'Points' })} (${count})`
+    : null;
 };
 SheetPointCount.propTypes = { file: FilePropTypes.isRequired };
 

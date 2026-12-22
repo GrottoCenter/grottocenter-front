@@ -3,30 +3,35 @@ export const getPointAssociationUrl = association =>
     ? `/ui/entrances/${association.id}`
     : `/ui/caves/${association.id}`;
 
-// DELETE this entire fallback after the coordinated deployment of
-// https://github.com/GrottoCenter/grottocenter-api/issues/1978.
-// Until then, caveId + the cave's displayable entrances reproduce the future
-// entrance/network presentation. No entrance means no displayable association.
-const getLegacyAssociation = cave => {
-  const entrances = (cave?.entrances ?? []).filter(
-    entrance => entrance.id != null && !entrance.isDeleted
+export const targetParams = association =>
+  association?.id && ['entrance', 'network'].includes(association.type)
+    ? { [`${association.type}Id`]: Number(association.id) }
+    : {};
+
+export const sameTarget = (a, b) => a?.type === b?.type && a?.id === b?.id;
+
+// Only resolve a cave for an explicit selection or an import constraint.
+// Point records already carry the API's public association.
+export const caveTarget = cave => {
+  if (!cave?.id || cave.isDeleted || cave.redirectTo) return null;
+  const entrances = cave.entrances?.filter(
+    e => e.id && !e.isDeleted && !e.redirectTo
   );
-  if (entrances.length === 1) {
-    return { ...entrances[0], type: 'entrance' };
-  }
-  if (entrances.length > 1) {
-    return { type: 'network', id: cave.id, name: cave.name };
-  }
-  return null;
+  if (!entrances?.length) return null;
+  const isNetwork = entrances.length > 1;
+  const { id, name } = isNetwork ? cave : entrances[0];
+  return { type: isNetwork ? 'network' : 'entrance', id, name };
 };
 
-export const getPointAssociation = (point, cave) => {
-  if (point?.entrance) return { ...point.entrance, type: 'entrance' };
-  if (point?.network) return { ...point.network, type: 'network' };
-  // #1696 / grottocenter-api#1978: remove getLegacyAssociation, the cave
-  // argument and both returns below. End with "return null" after the two
-  // object checks. Until then, explicit nulls must suppress legacy inference.
-  if (!point || 'entrance' in point || 'network' in point) return null;
-
-  return point.caveId ? getLegacyAssociation(cave) : null;
+export const entranceTarget = entrance => {
+  if (
+    !entrance?.id ||
+    entrance.isDeleted ||
+    entrance.redirectTo ||
+    !entrance.cave?.id ||
+    entrance.cave.isDeleted
+  )
+    return null;
+  if (entrance.cave.entrances?.length) return caveTarget(entrance.cave);
+  return { type: 'entrance', id: entrance.id, name: entrance.name };
 };

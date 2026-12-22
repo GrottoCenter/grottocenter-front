@@ -27,7 +27,7 @@ it.each([
         fileId={8}
         position={{ u: 0.5, v: 0.5 }}
         associate={false}
-        caves={[{ id: 1, name: 'First' }]}
+        associations={[{ type: 'entrance', id: 1, name: 'First' }]}
         placedPoints={[]}
         onClose={vi.fn()}
         onSaved={vi.fn()}
@@ -49,14 +49,34 @@ it('never enables a global query and places only a valid underground point of th
     isSuccess: true,
     data: {
       points: [
-        { id: 2, label: 'South', caveId: 1, underground: true },
-        { id: 3, label: 'Elsewhere', caveId: 4, underground: true },
-        { id: 4, label: 'Outside', caveId: 1, underground: false },
-        { id: 5, label: 'Placed', caveId: 1, underground: true },
+        {
+          id: 2,
+          label: 'South',
+          association: { type: 'entrance', id: 1 },
+          underground: true
+        },
+        {
+          id: 3,
+          label: 'Elsewhere',
+          association: { type: 'network', id: 1 },
+          underground: true
+        },
+        {
+          id: 4,
+          label: 'Outside',
+          association: { type: 'entrance', id: 1 },
+          underground: false
+        },
+        {
+          id: 5,
+          label: 'Placed',
+          association: { type: 'entrance', id: 1 },
+          underground: true
+        },
         {
           id: 6,
           label: 'Empty',
-          caveId: 1,
+          association: { type: 'entrance', id: 1 },
           underground: true,
           documentCount: 0
         }
@@ -70,9 +90,9 @@ it('never enables a global query and places only a valid underground point of th
         fileId={8}
         position={{ u: 0, v: 1 }}
         associate
-        caves={[
-          { id: 1, name: 'First' },
-          { id: 4, name: 'Second' }
+        associations={[
+          { type: 'entrance', id: 1, name: 'First' },
+          { type: 'network', id: 1, name: 'Second' }
         ]}
         placedPoints={[{ pointId: 5, documentCount: 2 }]}
         onClose={vi.fn()}
@@ -84,9 +104,9 @@ it('never enables a global query and places only a valid underground point of th
     expect.objectContaining({ enabled: false })
   );
   fireEvent.mouseDown(screen.getByRole('combobox'));
-  fireEvent.click(await screen.findByRole('option', { name: 'First' }));
+  fireEvent.click(await screen.findByRole('option', { name: /First/ }));
   expect(usePoints).toHaveBeenLastCalledWith(
-    expect.objectContaining({ enabled: true, underground: true, caveId: 1 })
+    expect.objectContaining({ enabled: true, underground: true, entranceId: 1 })
   );
   const dialog = within(screen.getByRole('dialog', { hidden: true }));
   expect(dialog.queryByLabelText('Description')).toBeNull();

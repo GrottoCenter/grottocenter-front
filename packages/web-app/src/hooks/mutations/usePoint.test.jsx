@@ -14,7 +14,7 @@ import { createTestQueryClient } from '@/test/renderWithProviders';
 import { invalidateAll } from '@/utils/mapTileCache';
 import {
   useFilePosition,
-  useAssociatePointWithCave,
+  useAssociatePoint,
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint,
   useDeletePoint,
@@ -64,42 +64,53 @@ it('moves and removes only the position on the requested file', async () => {
   );
 });
 
-it('rechecks the selected point and sends only the cave ID', async () => {
-  apiGet.mockResolvedValue({
-    id: 8,
-    label: 'Station',
-    underground: null,
-    caveId: null
+it.each(['networkId', 'entranceId'])(
+  'attaches conditionally with %s',
+  async key => {
+    const { result } = renderHook(() => useAssociatePoint(), {
+      wrapper: Wrapper
+    });
+    await act(async () =>
+      result.current.mutateAsync({ pointId: 8, [key]: 11 })
+    );
+    expect(apiGet).not.toHaveBeenCalled();
+    expect(apiPatch).toHaveBeenCalledWith(pointUrl(8), {
+      [key]: 11,
+      onlyIfDetached: true
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
+  }
+);
+
+it('refreshes target choices and drawing scopes after an eligibility change', async () => {
+  apiPatch.mockRejectedValueOnce(
+    Object.assign(new Error('Invalid association'), { status: 400 })
+  );
+  const { result } = renderHook(() => useUpdatePoint(), { wrapper: Wrapper });
+  await act(async () =>
+    expect(
+      result.current.mutateAsync({ id: 8, entranceId: 11 })
+    ).rejects.toMatchObject({ status: 400 })
+  );
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.drawings });
+  expect(apiPatch).toHaveBeenCalledExactlyOnceWith(pointUrl(8), {
+    entranceId: 11
   });
-  apiPatch.mockResolvedValue({ id: 8, caveId: 11 });
-  const { result } = renderHook(() => useAssociatePointWithCave(), {
-    wrapper: Wrapper
-  });
-  await act(async () => {
-    await result.current.mutateAsync({ pointId: 8, caveId: 11 });
-  });
-  expect(apiGet).toHaveBeenCalledWith(pointUrl(8));
-  expect(apiPatch).toHaveBeenCalledWith(pointUrl(8), { caveId: 11 });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
 });
 
-it.each([
-  { id: 8, caveId: 11 },
-  { id: 8, caveId: 99 },
-  { id: 8, caveId: null, isDeleted: true },
-  { id: 8 },
-  { id: 9, caveId: null }
-])('does not reassign an unavailable point %j', async point => {
-  apiGet.mockResolvedValue(point);
-  const { result } = renderHook(() => useAssociatePointWithCave(), {
+it('refreshes available points on a concurrent attachment without retrying', async () => {
+  apiPatch.mockRejectedValueOnce(
+    Object.assign(new Error('Conflict'), { status: 409 })
+  );
+  const { result } = renderHook(() => useAssociatePoint(), {
     wrapper: Wrapper
   });
-  await act(async () => {
-    await expect(
-      result.current.mutateAsync({ pointId: 8, caveId: 11 })
-    ).rejects.toMatchObject({ code: 'points.linkUnavailable' });
-  });
-  expect(apiPatch).not.toHaveBeenCalled();
+  await act(async () =>
+    expect(
+      result.current.mutateAsync({ pointId: 8, entranceId: 11 })
+    ).rejects.toMatchObject({ code: 'points.linkUnavailable' })
+  );
+  expect(apiPatch).toHaveBeenCalledTimes(1);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.all });
 });
 
@@ -216,13 +227,13 @@ it('uses a partial update and preserves omitted coordinates', async () => {
       id: 5,
       label: 'New name',
       underground: true,
-      caveId: 7
+      networkId: 7
     });
   });
   expect(apiPatch).toHaveBeenCalledWith(pointUrl(5), {
     label: 'New name',
     underground: true,
-    caveId: 7
+    networkId: 7
   });
   expect(invalidateAll).toHaveBeenCalledWith('points', { discardData: true });
 });

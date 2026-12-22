@@ -363,7 +363,6 @@ export const Network = ({
               <SectionStack>
                 <Science
                   key={cave.id}
-                  caveId={cave.id}
                   networkId={cave.id}
                   targetName={cave.name}
                   canEdit={canEdit}

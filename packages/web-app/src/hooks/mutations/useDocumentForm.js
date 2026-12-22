@@ -199,8 +199,24 @@ export const useUpdateDocument = () => {
       try {
         return await apiPutForm(putDocumentUrl(docAttributes.id), formData);
       } catch (err) {
-        err.fileError = getDocumentPanoramaError(err, files);
-        err.errorMessages = buildDocErrorMessages('update', err);
+        if (
+          err.status === 400 &&
+          err.body?.code === 'POSITION_STRATEGY_REQUIRED'
+        ) {
+          const { fileId } = err.body.metadata ?? {};
+          err.fileError = {
+            code: err.body.code,
+            file: files.find(file => file.id === fileId)
+          };
+          err.errorMessages = [err.body.code];
+          if (fileId)
+            await queryClient.invalidateQueries({
+              queryKey: pointKeys.drawing(fileId)
+            });
+        } else {
+          err.fileError = getDocumentPanoramaError(err, files);
+          err.errorMessages = buildDocErrorMessages('update', err);
+        }
         throw err;
       }
     },

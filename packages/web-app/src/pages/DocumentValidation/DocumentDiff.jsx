@@ -49,28 +49,32 @@ const DocumentDiff = ({ current, proposed }) => {
           whiteSpace: 'pre-wrap',
           overflowWrap: 'anywhere'
         }}>
-        {changes.map(({ field, label, fileName, oldText, newText }) => (
-          <Box
-            key={field}
-            data-testid={`document-diff-${field}`}
-            sx={{
-              minWidth: 0,
-              gridColumn:
-                field === 'title' || field === 'description' ? '1 / -1' : 'auto'
-            }}>
-            <Property
-              flexBasis="100%"
-              label={`${formatMessage({ id: label })}${fileName ? ` — ${fileName}` : ''}`}
-              value={
-                <HighLightsChar
-                  showChangeMarkers
-                  oldText={formatChange(field, oldText)}
-                  newText={formatChange(field, newText)}
-                />
-              }
-            />
-          </Box>
-        ))}
+        {changes.map(
+          ({ field, label, fileName, oldText, newText, pointCount }) => (
+            <Box
+              key={field}
+              data-testid={`document-diff-${field}`}
+              sx={{
+                minWidth: 0,
+                gridColumn:
+                  field === 'title' || field === 'description'
+                    ? '1 / -1'
+                    : 'auto'
+              }}>
+              <Property
+                flexBasis="100%"
+                label={`${formatMessage({ id: label })}${pointCount != null ? ` · ${formatMessage({ id: 'Points' })} (${pointCount})` : ''}${fileName ? ` — ${fileName}` : ''}`}
+                value={
+                  <HighLightsChar
+                    showChangeMarkers
+                    oldText={formatChange(field, oldText)}
+                    newText={formatChange(field, newText)}
+                  />
+                }
+              />
+            </Box>
+          )
+        )}
       </Box>
     </Card>
   );

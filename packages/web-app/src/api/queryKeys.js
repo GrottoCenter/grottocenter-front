@@ -81,15 +81,12 @@ export const pointKeys = {
   details: ['point', 'detail'],
   list: criteria => [...pointKeys.all, 'list', criteria],
   suggestions: criteria => [...pointKeys.all, 'suggestions', criteria],
-  // #1696 / grottocenter-api#1978: remove legacyCaveId from the argument
-  // and the normalized object. Keep both public IDs to separate caches.
-  associated: ({ entranceId, networkId, legacyCaveId, page, size }) => [
+  associated: ({ entranceId, networkId, page, size }) => [
     ...pointKeys.all,
     'associated',
     {
       entranceId: normalizeId(entranceId),
       networkId: normalizeId(networkId),
-      legacyCaveId: normalizeId(legacyCaveId),
       page,
       size
     }

@@ -24,7 +24,8 @@ import {
   useFilePosition
 } from '@/hooks';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
-import pointType from '@/types/point.type';
+import { sameTarget, targetParams } from '@/components/appli/Point/association';
+import pointType, { associationType } from '@/types/point.type';
 import PointDocumentBadge from './PointDocumentBadge';
 
 // Search results may omit the total. Only request the smallest page for
@@ -43,7 +44,7 @@ const DrawingPointForm = ({
   point,
   position,
   associate,
-  caves,
+  associations,
   placedPoints,
   onClose,
   onSaved
@@ -51,7 +52,16 @@ const DrawingPointForm = ({
   const { formatMessage: t } = useIntl();
   const [label, setLabel] = useState(point?.label ?? '');
   const [description, setDescription] = useState(point?.description ?? '');
-  const [caveId, setCaveId] = useState(caves.length === 1 ? caves[0].id : '');
+  const [selectedKey, setSelectedKey] = useState('');
+  const keyOf = item => `${item.type}-${item.id}`;
+  const target =
+    associations.length === 1
+      ? associations[0]
+      : associations.find(item => keyOf(item) === selectedKey);
+  const targetLabel = item =>
+    `${t({ id: item.type === 'entrance' ? 'Entrance' : 'Network' })} · ${
+      item.name || `#${item.id}`
+    }`;
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [choice, setChoice] = useState(null);
@@ -59,15 +69,17 @@ const DrawingPointForm = ({
   const results = usePoints({
     query,
     underground: true,
-    caveId,
+    ...targetParams(target),
     page,
     size: 10,
-    enabled: associate && Boolean(caveId) && query === search
+    enabled: associate && Boolean(target) && query === search
   });
   const candidates =
     results.data?.points?.filter(
       item =>
-        item.caveId === caveId && item.underground === true && !item.isDeleted
+        sameTarget(item.association, target) &&
+        item.underground === true &&
+        !item.isDeleted
     ) ?? [];
   const create = useCreatePoint();
   const update = useUpdatePoint();
@@ -76,11 +88,14 @@ const DrawingPointForm = ({
   const placedById = new Map(placedPoints.map(item => [item.pointId, item]));
   const valid = associate
     ? Boolean(
+        target &&
+        query === search &&
+        !results.isError &&
         choice &&
         candidates.some(item => item.id === choice) &&
         !placedById.has(choice)
       )
-    : Boolean(label.trim() && (point || caveId));
+    : Boolean(label.trim() && (point || target));
   const save = () => {
     if (!valid || busy) return;
     if (associate) {
@@ -103,7 +118,7 @@ const DrawingPointForm = ({
       create.mutate(
         {
           ...fields,
-          caveId,
+          ...targetParams(target),
           underground: true,
           initialPosition: { fileId, pageNumber: 1, ...position }
         },
@@ -137,23 +152,23 @@ const DrawingPointForm = ({
         </>
       }>
       <Stack spacing={2} sx={{ pt: 1 }}>
-        {!point && caves.length === 1 && (
-          <Typography color="text.secondary">{caves[0].name}</Typography>
+        {!point && associations.length === 1 && (
+          <Typography color="text.secondary">{targetLabel(target)}</Typography>
         )}
-        {!point && caves.length > 1 && (
+        {!point && associations.length > 1 && (
           <TextField
             select
             required
-            label={t({ id: 'Cave' })}
-            value={caveId}
+            label={t({ id: 'Entrance or network' })}
+            value={target ? keyOf(target) : ''}
             onChange={event => {
-              setCaveId(Number(event.target.value));
+              setSelectedKey(event.target.value);
               setPage(1);
               setChoice(null);
             }}>
-            {caves.map(cave => (
-              <MenuItem key={cave.id} value={cave.id}>
-                {cave.name}
+            {associations.map(item => (
+              <MenuItem key={keyOf(item)} value={keyOf(item)}>
+                {targetLabel(item)}
               </MenuItem>
             ))}
           </TextField>
@@ -161,8 +176,8 @@ const DrawingPointForm = ({
         {associate ? (
           <>
             <TextField
-              autoFocus={Boolean(caveId)}
-              disabled={!caveId}
+              autoFocus={Boolean(target)}
+              disabled={!target}
               label={t({ id: 'Search' })}
               value={search}
               onChange={event => {
@@ -171,10 +186,10 @@ const DrawingPointForm = ({
                 setPage(1);
               }}
             />
-            {caveId && results.isError && (
+            {target && results.isError && (
               <Alert severity="error">{t({ id: 'points.fetchError' })}</Alert>
             )}
-            {caveId && results.isSuccess && query === search && (
+            {target && results.isSuccess && query === search && (
               <div>
                 {!candidates.length && t({ id: 'No results' })}
                 {candidates.map(item => {
@@ -263,12 +278,7 @@ DrawingPointForm.propTypes = {
     v: PropTypes.number.isRequired
   }),
   associate: PropTypes.bool.isRequired,
-  caves: PropTypes.arrayOf(
-    PropTypes.shape({
-      id: PropTypes.number.isRequired,
-      name: PropTypes.string.isRequired
-    })
-  ).isRequired,
+  associations: PropTypes.arrayOf(associationType).isRequired,
   placedPoints: PropTypes.arrayOf(
     PropTypes.shape({
       pointId: PropTypes.number.isRequired,

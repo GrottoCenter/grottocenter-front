@@ -40,7 +40,9 @@ const messages = {
   'ImportObservationsWizard.SubmitStep.openDocument': 'Open document',
   'ImportObservationsWizard.SubmitStep.summaryTitle': 'Review',
   'ImportObservationsWizard.SubmitStep.summary.fileName': 'File',
-  'ImportObservationsWizard.SubmitStep.summary.caveId': 'Cave ID',
+  Network: 'Network',
+  Entrance: 'Entrance',
+  'Entrance or network': 'Entrance or network',
   'ImportObservationsWizard.SubmitStep.summary.pointLabel': 'Point label',
   'ImportObservationsWizard.SubmitStep.summary.sensorConfigs':
     'Sensor configurations',
@@ -63,7 +65,12 @@ const makeState = (overrides = {}) => ({
     context: {
       locationMode: 'existingPoint',
       pointId: 8,
-      selectedPoint: { id: 8, label: 'Salle du Chaos', caveId: 42 }
+      association: { type: 'network', id: 42 },
+      selectedPoint: {
+        id: 8,
+        label: 'Salle du Chaos',
+        association: { id: 42, type: 'network' }
+      }
     },
     sensorConfigs: [
       { id: 's1', deviceName: 'Sensor A' },
@@ -245,7 +252,7 @@ describe('SubmitStep', () => {
     renderComponent({
       context: {
         locationMode: 'caveOnly',
-        caveId: 42,
+        association: { type: 'network', id: 42 },
         pointId: 8,
         selectedPoint: { id: 8, label: 'Station' }
       }
@@ -325,7 +332,11 @@ describe('SubmitStep', () => {
     });
 
     it('only exports a reusable point ID after a successful creation', async () => {
-      const newPoint = { label: 'Station', underground: true, caveId: 42 };
+      const newPoint = {
+        label: 'Station',
+        underground: true,
+        association: { type: 'network', id: 42 }
+      };
       const context = { locationMode: 'newPoint', newPoint };
       const { rerender } = renderComponent({ context });
       expect(screen.getByTestId('summary-point-label')).toHaveTextContent(

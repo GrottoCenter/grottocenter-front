@@ -79,9 +79,9 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
   const panelWidth = useIsDesktopLayout() ? 416 : 360;
   const online = useOnlineStatus();
   const query = useFilePoints(fileId);
-  const { points = EMPTY, caves = EMPTY } = query.data ?? {};
+  const { points = EMPTY, associations = EMPTY } = query.data ?? {};
   const canEdit = isAuth && online && query.isSuccess;
-  const canPlace = canEdit && caves.length > 0;
+  const canPlace = canEdit && associations.length > 0;
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [search, setSearch] = useState('');
@@ -397,7 +397,7 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
                   {t({ id: 'drawing.placeHint' })}
                 </Typography>
               )}
-              {canEdit && !caves.length && (
+              {canEdit && !associations.length && (
                 <Alert severity="info">{t({ id: 'drawing.noCave' })}</Alert>
               )}
               {points.length > 0 && (
@@ -462,7 +462,7 @@ const DrawingPoints = ({ map, width, height, fileId, initialPointId }) => {
           <DrawingPointForm
             point={action === 'edit' ? point : null}
             associate={action === 'associate'}
-            caves={caves}
+            associations={associations}
             placedPoints={points}
             fileId={fileId}
             position={target}

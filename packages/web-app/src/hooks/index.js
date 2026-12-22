@@ -267,7 +267,7 @@ export {
 export {
   useCreatePoint,
   useFilePosition,
-  useAssociatePointWithCave,
+  useAssociatePoint,
   useUpdatePoint,
   useDeletePoint,
   useRestorePoint,

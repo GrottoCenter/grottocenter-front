@@ -13,6 +13,7 @@ const DocumentEdit = ({
   onCancel,
   onDraftStateChange,
   id,
+  reviewFileId,
   requireUpdate = false,
   allowEntityCreation = true
 }) => {
@@ -81,6 +82,7 @@ const DocumentEdit = ({
     content = (
       <DocumentSubmission
         key={documentId}
+        reviewFileId={reviewFileId}
         allowEntityCreation={allowEntityCreation}
         persistedDocument={requireUpdate ? currentQuery.data : undefined}
         initialValues={
@@ -107,6 +109,7 @@ DocumentEdit.propTypes = {
   onCancel: PropTypes.func,
   onDraftStateChange: PropTypes.func,
   id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  reviewFileId: PropTypes.number,
   requireUpdate: PropTypes.bool,
   allowEntityCreation: PropTypes.bool
 };

@@ -306,6 +306,9 @@ describe('Import Observations Wizard', () => {
           'pointLabel',
           'newPoint',
           'caveId',
+          'association',
+          'entranceId',
+          'networkId',
           'latitude',
           'longitude'
         );
@@ -364,7 +367,12 @@ describe('Import Observations Wizard', () => {
       cy.fixture('test-profile.json').then(profile => {
         cy.get('[data-testid="profile-input"]').selectFile(
           {
-            contents: { ...profile, pointLabel: null, ...overrides },
+            contents: {
+              ...profile,
+              caveId: undefined,
+              pointLabel: null,
+              ...overrides
+            },
             fileName: 'profile.json',
             mimeType: 'application/json'
           },
@@ -389,7 +397,7 @@ describe('Import Observations Wizard', () => {
     };
 
     it('shows no errors on entry and validates only when asked to continue', () => {
-      openContext({ caveId: null, licenseId: null });
+      openContext({ licenseId: null });
       cy.get('[data-testid="context-step"] [aria-invalid="true"]').should(
         'not.exist'
       );
@@ -403,14 +411,37 @@ describe('Import Observations Wizard', () => {
       );
     });
 
-    it('keeps a complete profile on Context until the user confirms it', () => {
+    it('resolves a legacy cave ID to its single entrance before confirmation', () => {
       openContext({ caveId: 42, licenseId: 1 });
       cy.get(
         '[data-testid="location-mode-radio"] input[value="caveOnly"]'
       ).should('be.checked');
       cy.get('[data-testid="next-button"]').click();
       cy.get('@contextSubmit').should('have.been.calledOnce');
-      cy.get('[data-testid="submit-step"]').should('be.visible');
+      cy.get('[data-testid="summary-cave-id"]').should('contain.text', '#101');
+    });
+
+    it('preserves the network on a new underground point and handles reference errors inline', () => {
+      openContext({
+        newPoint: { label: 'Station', underground: true, networkId: 42 }
+      });
+      cy.get('[data-testid="next-button"]').click();
+      cy.get('[data-testid="summary-cave-id"]').should('contain.text', '#42');
+      cy.intercept('POST', '**/api/v1/observations/import', {
+        statusCode: 400,
+        body: {
+          code: 'IMPORT_REFERENCE_ERROR',
+          metadata: { details: [{ message: 'Network no longer eligible' }] }
+        }
+      }).as('invalidTarget');
+      cy.get('[data-testid="submit-button"]').click();
+      cy.wait('@invalidTarget');
+      cy.contains('Network no longer eligible').should('be.visible');
+      cy.get('[data-testid="back-button"]').click();
+      cy.get('[data-testid="point-label"] input').should(
+        'have.value',
+        'Station'
+      );
     });
 
     it('imports a profile, walks through all steps, and submits', () => {
@@ -461,11 +492,12 @@ describe('Import Observations Wizard', () => {
       const point = {
         id: 8,
         label: 'Salle du Chaos - T1',
-        caveId: 42,
+        association: { type: 'entrance', id: 101, name: 'Grotte du Chaos' },
         underground: true
       };
       cy.intercept('GET', '**/api/v1/points?*', req => {
-        expect(req.query.caveId).to.equal('42');
+        expect(req.query.entranceId).to.equal('101');
+        expect(req.query).not.to.have.property('caveId');
         req.reply({ points: [{ ...point, id: 7 }, point], total: 2 });
       }).as('searchPoints');
       cy.intercept('GET', '**/api/v1/points/8', point);

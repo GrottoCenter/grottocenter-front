@@ -72,6 +72,7 @@ const FormContent = ({
   linkedPointName = null,
   linkNotice,
   submissionNotice,
+  reviewFileId,
   fileError
 }) => {
   const {
@@ -146,6 +147,8 @@ const FormContent = ({
           rules.allowsFiles && !rules.parentType ? firstFieldRef : undefined
         }>
         <AddFileForm
+          isDrawing={document.type === DocumentTypes.TOPOGRAPHIC_DRAWING}
+          reviewFileId={reviewFileId}
           files={document.files}
           setFiles={files => updateAttribute('files', files)}
           acceptConfig={rules.accept}
@@ -394,6 +397,7 @@ const FormContent = ({
 };
 
 FormContent.propTypes = {
+  reviewFileId: PropTypes.number,
   fileError: DocumentFileErrorPropTypes,
   isSubmissionBlocked: PropTypes.bool,
   submissionNotice: PropTypes.node,

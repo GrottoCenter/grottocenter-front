@@ -21,13 +21,15 @@ beforeEach(() => {
 
 it.each([
   { pointId: 9 },
-  { pointId: 9, caveId: 42 },
-  { caveId: 42 },
+  { pointId: 9, entranceId: 101 },
+  { pointId: 9, networkId: 42 },
+  { entranceId: 101 },
+  { networkId: 42 },
   {
     newPoint: {
       label: 'Station',
       underground: true,
-      caveId: 42,
+      networkId: 42,
       description: '**Station**'
     }
   },
@@ -57,13 +59,17 @@ it.each([
 it.each(['IMPORT_VALIDATION_ERROR', 'IMPORT_REFERENCE_ERROR'])(
   'reports %s without retrying as creation',
   async code => {
-    apiPostForm.mockRejectedValue({ status: 400, body: { code } });
+    const details = [{ message: 'Incompatible association' }];
+    apiPostForm.mockRejectedValue({
+      status: 400,
+      body: { code, metadata: { details } }
+    });
     const dispatch = vi.fn();
     await submitObservationsImport(file, { pointId: 9 })(dispatch);
     expect(apiPostForm).toHaveBeenCalledOnce();
     expect(dispatch).toHaveBeenLastCalledWith({
       type: SUBMIT_OBSERVATIONS_IMPORT_FAILURE,
-      error: expect.objectContaining({ code, status: 400 })
+      error: expect.objectContaining({ code, details, status: 400 })
     });
   }
 );

@@ -6,6 +6,21 @@ import {
 } from './documentProcessResults';
 
 describe('document process results', () => {
+  it('keeps actionable file information on the affected document only', () => {
+    const conflict = {
+      id: 1,
+      status: 'error',
+      code: 'POSITION_STRATEGY_REQUIRED',
+      metadata: { fileId: 72 }
+    };
+    const results = normalizeDocumentProcessResults(
+      [conflict, { id: 2, status: 'validated' }],
+      [1, 2]
+    );
+    expect(results[0]).toMatchObject(conflict);
+    expect(isDocumentProcessFinished(results[0])).toBe(false);
+    expect(results[1]).not.toHaveProperty('metadata');
+  });
   it('returns each unique submitted ID in order for arbitrary untrusted responses', () => {
     const entry = fc.record({
       id: fc.oneof(fc.integer({ min: 1, max: 30 }), fc.string()),

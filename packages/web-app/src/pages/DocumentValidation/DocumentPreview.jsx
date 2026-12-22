@@ -119,6 +119,7 @@ const DocumentPreview = ({
         data-testid="document-moderation-preview"
         sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         <ProcessResults
+          onEdit={onEdit}
           batches={processBatches.map(batch => ({
             ...batch,
             results: batch.results.filter(result => result.id === id)
