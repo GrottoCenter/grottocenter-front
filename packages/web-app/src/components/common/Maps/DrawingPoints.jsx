@@ -112,6 +112,12 @@ const DrawingPoints = ({
   const mutation = useFilePosition();
   const selected = points.find(p => p.pointId === selectedId);
   const positioning = action === 'move' || isPlacing;
+  const isMenuOpen = Boolean(menu && canPlace);
+  const isPlacementFormOpen = canEdit && PLACEMENT_ACTIONS.includes(action);
+  const isPanelVisible =
+    open &&
+    !positioning &&
+    (isDesktop || (!isMenuOpen && !isPlacementFormOpen));
   const select = useCallback(id => {
     setSelected(id);
     setOpen(true);
@@ -195,6 +201,7 @@ const DrawingPoints = ({
     points,
     selectedId,
     panelRef,
+    isPanelVisible,
     onSelect: positioning ? null : select,
     hidden,
     draft,
@@ -248,9 +255,6 @@ const DrawingPoints = ({
       </DrawingMove>
     );
   const pointsLabel = `${t({ id: 'Points' })} (${points.length})`;
-  const isMenuOpen = Boolean(menu && canPlace);
-  const isPanelVisible =
-    open && (isDesktop || (!isMenuOpen && !PLACEMENT_ACTIONS.includes(action)));
   const opensLeft = menu?.left > window.innerWidth / 2;
   const opensUp = menu?.top > window.innerHeight / 2;
   return (
@@ -531,21 +535,18 @@ const DrawingPoints = ({
           </Menu>
         </>
       )}
-      {canEdit &&
-        (action === 'new' ||
-          action === 'associate' ||
-          (action === 'edit' && point)) && (
-          <DrawingPointForm
-            point={action === 'edit' ? point : null}
-            associate={action === 'associate'}
-            associations={associations}
-            placedPoints={points}
-            fileId={fileId}
-            position={target}
-            onClose={finish}
-            onSaved={saved}
-          />
-        )}
+      {canEdit && (isPlacementFormOpen || (action === 'edit' && point)) && (
+        <DrawingPointForm
+          point={action === 'edit' ? point : null}
+          associate={action === 'associate'}
+          associations={associations}
+          placedPoints={points}
+          fileId={fileId}
+          position={target}
+          onClose={finish}
+          onSaved={saved}
+        />
+      )}
       {action === 'remove' && canEdit && (
         <ConfirmationDialog
           open

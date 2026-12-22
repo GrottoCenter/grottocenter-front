@@ -713,6 +713,54 @@ describe('Point management', () => {
     cy.contains('td', surfacePoint.label).should('exist');
   });
 
+  it('blocks submission while an entrance resolves and reveals a failed selection', () => {
+    let releaseResponse;
+    const canRespond = new Cypress.Promise(resolve => {
+      releaseResponse = resolve;
+    });
+    cy.intercept('POST', '/api/v1/search', {
+      body: {
+        results: [{ id: '101', name: 'Upper entrance', _type: 'entrances' }]
+      }
+    }).as('targets');
+    cy.intercept('GET', '/api/v1/entrances/101', req =>
+      canRespond.then(() => req.reply({ statusCode: 404, body: {} }))
+    ).as('entrance');
+    visit('/points');
+    cy.wait('@points');
+    cy.contains('button', 'Advanced filters').click();
+    cy.get('input[placeholder="Search for an entrance or network"]').type(
+      'Upper'
+    );
+    cy.wait('@targets');
+    cy.contains('[role="option"]', 'Upper entrance').click();
+    cy.contains('button[type="submit"]', /^Search$/).should('be.disabled');
+    cy.contains('button', 'Advanced filters').click();
+    cy.contains('button', 'Advanced filters').should(
+      'have.attr',
+      'aria-expanded',
+      'false'
+    );
+    cy.then(() => releaseResponse());
+    cy.wait('@entrance');
+    cy.contains('button', 'Advanced filters').should(
+      'have.attr',
+      'aria-expanded',
+      'true'
+    );
+    cy.contains(
+      'This entrance or network is no longer available. Select another one.'
+    ).should('be.visible');
+    cy.contains('button[type="submit"]', /^Search$/).should('be.disabled');
+    cy.get('@points.all').should('have.length', 1);
+    cy.contains('button', 'Clear all').click();
+    cy.get('[data-testid="points-search"] input').type('Surface');
+    cy.contains('button[type="submit"]', /^Search$/).click();
+    cy.wait('@points')
+      .its('request.query')
+      .should('include', { query: 'Surface' });
+  });
+
   it('keeps unclassified points searchable with the type filter unset', () => {
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
       req.reply({

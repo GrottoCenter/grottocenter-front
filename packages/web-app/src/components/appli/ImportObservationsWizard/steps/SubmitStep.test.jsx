@@ -232,11 +232,23 @@ describe('SubmitStep', () => {
     );
   });
 
-  // Requirements: 19.1 — summary shows cave ID
-  it('should display the cave ID in the summary', () => {
-    renderComponent();
+  it('shows the selected point association without a search filter', () => {
+    renderComponent({
+      context: {
+        locationMode: 'existingPoint',
+        pointId: 8,
+        association: null,
+        selectedPoint: {
+          id: 8,
+          label: 'Station',
+          association: { type: 'network', id: 42, name: 'Upper network' }
+        }
+      }
+    });
 
-    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent('#42');
+    expect(screen.getByTestId('summary-cave-id')).toHaveTextContent(
+      'Upper network #42'
+    );
   });
 
   // Requirements: 19.1 — summary shows point label

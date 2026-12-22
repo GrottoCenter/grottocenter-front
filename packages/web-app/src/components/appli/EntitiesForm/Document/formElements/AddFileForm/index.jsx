@@ -26,6 +26,48 @@ import PdfPageOffsetEditor from '../PdfPageOffsetEditor';
 import DocumentPdfAnalysis from '../DocumentPdfAnalysis';
 import PanoramaDisplayEditor from '../PanoramaDisplayEditor';
 
+const FILE_ACTION_SX = {
+  minWidth: { xs: 44, sm: 32 },
+  height: { xs: 44, sm: 32 },
+  p: 0.5
+};
+
+const ReplaceFileButton = ({ label, fileName, disabled, accept, onChange }) => {
+  const inputRef = useRef(null);
+  return (
+    <>
+      <Tooltip title={label}>
+        <Button
+          type="button"
+          variant="text"
+          disabled={disabled}
+          sx={FILE_ACTION_SX}
+          aria-label={`${label} ${fileName}`}
+          onClick={() => inputRef.current?.click()}>
+          <FindReplace fontSize="small" />
+        </Button>
+      </Tooltip>
+      <input
+        ref={inputRef}
+        hidden
+        disabled={disabled}
+        type="file"
+        accept={accept}
+        data-testid="replace-selected-file"
+        onChange={onChange}
+      />
+    </>
+  );
+};
+
+ReplaceFileButton.propTypes = {
+  label: PropTypes.string.isRequired,
+  fileName: PropTypes.string.isRequired,
+  disabled: PropTypes.bool.isRequired,
+  accept: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired
+};
+
 const AddFileForm = ({
   files,
   setFiles,
@@ -68,6 +110,8 @@ const AddFileForm = ({
   const original = conflictId && files.find(file => file.id === conflictId);
   const proposed =
     original && files.find(file => file.replacesFileId === original.id);
+  // A supported drawing can gain positions after this form loads, even
+  // when its displayed count is zero. Ask for a strategy before submission.
   const needsDecision = file =>
     file.pointCount > 0 ||
     (file.id && file.id === conflictId) ||
@@ -222,11 +266,6 @@ const AddFileForm = ({
     if (!analyze && !editable) return null;
     const rename = formatMessage({ id: 'drawing.rename' });
     const replace = formatMessage({ id: 'drawing.replace' });
-    const style = {
-      minWidth: { xs: 44, sm: 32 },
-      height: { xs: 44, sm: 32 },
-      p: 0.5
-    };
     return (
       <>
         {analyze && (
@@ -242,53 +281,41 @@ const AddFileForm = ({
                 type="button"
                 variant="text"
                 disabled={disabled}
-                sx={style}
+                sx={FILE_ACTION_SX}
                 aria-label={`${rename} ${file.fileName}`}
                 data-testid="rename-selected-file"
                 onClick={() => setChange({ mode: 'rename', file })}>
                 <DriveFileRenameOutline fontSize="small" />
               </Button>
             </Tooltip>
-            <Tooltip title={replace}>
-              <Button
-                component="label"
-                variant="text"
-                nativeButton={false}
-                disabled={disabled}
-                sx={style}
-                aria-label={`${replace} ${file.fileName}`}>
-                <FindReplace fontSize="small" />
-                <input
-                  hidden
-                  disabled={disabled}
-                  type="file"
-                  accept={accept}
-                  data-testid="replace-selected-file"
-                  onChange={event => {
-                    const upload = event.target.files?.[0];
-                    const input = event.target;
-                    input.value = '';
-                    if (!upload) return;
-                    const result = validateAndBuildFileEntries(
-                      [upload],
-                      files.filter(item => item !== file),
-                      formatMessage,
-                      extensions
-                    );
-                    setErrors(result.errors);
-                    if (result.entries.length)
-                      setChange({
-                        mode: 'replace',
-                        file,
-                        replacement: {
-                          ...result.entries[0],
-                          previousState: file.state
-                        }
-                      });
-                  }}
-                />
-              </Button>
-            </Tooltip>
+            <ReplaceFileButton
+              label={replace}
+              fileName={file.fileName}
+              disabled={disabled}
+              accept={accept}
+              onChange={event => {
+                const input = event.currentTarget;
+                const upload = input.files?.[0];
+                input.value = '';
+                if (!upload) return;
+                const result = validateAndBuildFileEntries(
+                  [upload],
+                  files.filter(item => item !== file),
+                  formatMessage,
+                  extensions
+                );
+                setErrors(result.errors);
+                if (result.entries.length)
+                  setChange({
+                    mode: 'replace',
+                    file,
+                    replacement: {
+                      ...result.entries[0],
+                      previousState: file.state
+                    }
+                  });
+              }}
+            />
           </>
         )}
       </>

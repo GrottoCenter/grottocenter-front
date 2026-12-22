@@ -41,6 +41,165 @@ describe('Topographies on the entrance documents tab', () => {
     );
   });
 
+  describe('Mobile point placement', () => {
+    const map = '[data-testid="topography-map"]';
+    const panel = '[data-testid="drawing-point-panel"]';
+    const crosshair = '[data-testid="drawing-crosshair"]';
+    const point = { pointId: 1, label: 'Siphon', u: 0.5, v: 0.56 };
+    const openSurvey = (points = []) => {
+      cy.intercept('GET', '/images/caves/survey.svg', {
+        headers: { 'content-type': 'image/svg+xml' },
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"/>'
+      });
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/files/92/points' },
+        {
+          body: {
+            fileId: 92,
+            associations: [association],
+            pageNumber: 1,
+            points
+          }
+        }
+      );
+      cy.visit('/entrances/42?tab=documents', {
+        onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+      });
+      cy.get('#documents img[alt="Survey.svg"]').click();
+      cy.get(pointsButton).should('be.visible');
+    };
+
+    beforeEach(() => {
+      cy.viewport(390, 844);
+      cy.loginAs();
+    });
+
+    it('offsets the long-press menu from the crosshair after zooming', () => {
+      cy.viewport(390, 640);
+      openSurvey();
+      for (let i = 0; i < 3; i++) {
+        cy.get('[data-testid="topography-zoom-in"]').click();
+      }
+      cy.get(map).trigger('pointerdown', 360, 550, {
+        eventConstructor: 'PointerEvent',
+        pointerType: 'touch',
+        isPrimary: true,
+        force: true
+      });
+      cy.get(crosshair)
+        .should('be.visible')
+        .and(([target]) => {
+          const rect = target.getBoundingClientRect();
+          expect(rect.width).to.equal(20);
+          expect(rect.height).to.equal(20);
+          expect(rect.left + rect.width / 2).to.equal(360);
+          expect(rect.top + rect.height / 2).to.equal(550);
+        });
+      cy.get('[role="menu"]').should(([menu]) => {
+        const rect = menu.getBoundingClientRect();
+        expect(rect.right).to.be.at.most(348);
+        expect(rect.bottom).to.be.at.most(538);
+      });
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      cy.get(crosshair).should('not.exist');
+    });
+
+    it('preserves panel scroll and restores access when placement closes or goes offline', () => {
+      const points = [
+        point,
+        ...Array.from({ length: 12 }, (_, i) => ({
+          ...point,
+          pointId: i + 2,
+          label: `Station ${i + 2}`
+        }))
+      ];
+      openSurvey(points);
+      cy.get(pointsButton).click();
+      cy.get(panel).scrollTo('bottom');
+      const pin = `${map} [aria-label="Siphon"]`;
+      cy.get(panel).then(([card]) => {
+        const { scrollTop } = card;
+        expect(scrollTop).to.be.greaterThan(0);
+        cy.get(pin).then(([marker]) => {
+          const before = marker.getBoundingClientRect();
+          cy.get(map).rightclick(70, 330, { force: true });
+          cy.get(crosshair).should('be.visible');
+          cy.get(panel).should('not.be.visible');
+          cy.get(pointsButton).should('have.attr', 'aria-expanded', 'false');
+          cy.press(Cypress.Keyboard.Keys.ESC);
+          cy.get(panel)
+            .should('be.visible')
+            .and('have.prop', 'scrollTop', scrollTop);
+          cy.get(pin).should(([current]) => {
+            const rect = current.getBoundingClientRect();
+            expect(rect.left).to.equal(before.left);
+            expect(rect.top).to.equal(before.top);
+          });
+        });
+      });
+      cy.get(map).rightclick(70, 330, { force: true });
+      cy.get('[data-testid="drawing-new"]').click();
+      cy.get('[data-testid="drawing-point-label"]').should('be.visible');
+      cy.get(panel).should('not.be.visible');
+      cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
+      cy.get('[data-testid="drawing-point-label"]').should('not.exist');
+      cy.get(panel).should('be.visible');
+      cy.get(pointsButton).should('have.attr', 'aria-expanded', 'true');
+      cy.get(`${panel} button[aria-label="Close"]`).click();
+      cy.get(panel).should('not.exist');
+    });
+
+    it('reveals a selected pin when the hidden panel grows as its reports load', () => {
+      const documents = Array.from({ length: 12 }, (_, i) => ({
+        id: i + 10,
+        title: `Survey report ${i + 1}`,
+        type: 'Report',
+        isValidated: true
+      }));
+      let releaseResponse;
+      const canRespond = new Cypress.Promise(resolve => {
+        releaseResponse = resolve;
+      });
+      cy.intercept('GET', '/api/v1/points/1', {
+        body: { id: 1, label: point.label, underground: true }
+      });
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/points/1/documents' },
+        req =>
+          canRespond.then(() =>
+            req.reply({ body: { documents, total: documents.length } })
+          )
+      ).as('reports');
+      openSurvey([{ ...point, documentCount: documents.length }]);
+      const pin = `${map} [aria-label="Siphon"] svg`;
+      cy.get(`${map} [aria-label="Siphon"]`).click({ force: true });
+      cy.get(`${panel} a[href$="/points/1"]`).should('be.visible');
+      const getGap = icon => {
+        const card = icon.ownerDocument.querySelector(panel);
+        return (
+          card.getBoundingClientRect().top - icon.getBoundingClientRect().bottom
+        );
+      };
+      cy.get(pin)
+        .first()
+        .should(([icon]) => expect(getGap(icon)).to.be.greaterThan(0));
+      cy.get(map).rightclick(70, 330, { force: true });
+      cy.get(panel)
+        .should('not.be.visible')
+        .then(() => releaseResponse());
+      cy.wait('@reports');
+      cy.get(panel).should('contain.text', 'Survey report 1');
+      cy.get(pin)
+        .first()
+        .should(([icon]) => expect(getGap(icon)).to.be.lessThan(0));
+      cy.press(Cypress.Keyboard.Keys.ESC);
+      cy.get(panel).should('be.visible');
+      cy.get(pin)
+        .first()
+        .should(([icon]) => expect(getGap(icon)).to.be.closeTo(12, 1));
+    });
+  });
+
   it('creates an underground point, moves it explicitly and removes only its position', () => {
     cy.loginAs();
     const drawing = '[data-testid="topography-map"]';

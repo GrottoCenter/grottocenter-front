@@ -34,6 +34,7 @@ vi.mock('@/hooks', () => ({
   useLinkDocumentsToCave: vi.fn(),
   useLinkDocumentToMassif: vi.fn(),
   useUnlinkDocumentToCave: vi.fn(),
+  useEntrance: () => ({ data: undefined, isFetching: false, isError: false }),
   useEntitySearch: ([collection]) => ({
     inputValue: '',
     setInputValue: vi.fn(),

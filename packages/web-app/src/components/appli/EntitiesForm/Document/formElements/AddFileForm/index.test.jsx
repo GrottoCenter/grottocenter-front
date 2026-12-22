@@ -125,6 +125,31 @@ describe('document uploads', () => {
     expect(readFiles()[0].positionStrategy).toBe('remove');
   });
 
+  it('opens the selected file replacement picker with Enter and Space', async () => {
+    const user = userEvent.setup();
+    render(
+      <UploadForm
+        type={DocumentTypes.TOPOGRAPHIC_DRAWING}
+        initialFiles={[plan, { ...plan, id: 6, fileName: 'section.png' }]}
+      />
+    );
+    const [planInput, sectionInput] = screen.getAllByTestId(
+      'replace-selected-file'
+    );
+    const onPlanClick = vi.fn();
+    const onSectionClick = vi.fn();
+    planInput.addEventListener('click', onPlanClick);
+    sectionInput.addEventListener('click', onSectionClick);
+    screen
+      .getByRole('button', {
+        name: `${messages['drawing.replace']} section.png`
+      })
+      .focus();
+    await user.keyboard('{Enter} ');
+    expect(onSectionClick).toHaveBeenCalledTimes(2);
+    expect(onPlanClick).not.toHaveBeenCalled();
+  });
+
   it('requires an explicit strategy and previews normalized positions before preserving them', async () => {
     const user = userEvent.setup();
     render(

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Divider } from '@mui/material';
 import { useIntl } from 'react-intl';
@@ -47,6 +47,10 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
     useSearchFilter(INITIAL_FILTERS);
+  const hasUnresolvedTarget = Boolean(
+    filterState.association?.pendingEntranceId
+  );
+  const showAdvancedFilters = useCallback(() => setAdvancedExpanded(true), []);
   const countryOptions = useMemo(() => {
     const collator = new Intl.Collator(locale);
     return COUNTRY_CODES.map(({ value, label }) => [
@@ -73,7 +77,6 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
   }, [pointsQuery.isFetching, isNewQuery]);
 
   const applySearch = (query, filters) => {
-    if (filters.association?.pendingEntranceId) return;
     setCriteria({
       ...targetParams(filters.association),
       ...filters,
@@ -85,7 +88,7 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
   };
 
   const submitSearch = () => {
-    if (isOnline) applySearch(search, filterState);
+    if (isOnline && !hasUnresolvedTarget) applySearch(search, filterState);
   };
 
   const clearAll = () => {
@@ -113,6 +116,7 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
             pointTarget
             value={filterState.association}
             onSelection={value => updateFilter('association', value)}
+            onTargetUnavailable={showAdvancedFilters}
           />
           <SearchFieldset title="Localization">
             <SearchSelect
@@ -159,7 +163,7 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
             }}
           />
         )}
-        <SearchActionButtons />
+        <SearchActionButtons disabled={hasUnresolvedTarget} />
       </SearchForm>
       <Divider sx={{ my: 1 }} />
       <PointsTable

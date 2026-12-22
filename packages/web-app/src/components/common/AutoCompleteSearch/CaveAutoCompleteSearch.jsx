@@ -21,6 +21,7 @@ const getCaveLabel = cave => cave?.name || (cave?.id ? `#${cave.id}` : '');
 
 const CaveAutoCompleteSearch = ({
   onSelection,
+  onTargetUnavailable,
   pointTarget = false,
   value = null,
   required = false,
@@ -45,29 +46,37 @@ const CaveAutoCompleteSearch = ({
   });
   // An entrance hit does not tell us whether it belongs to a network.
   // Resolve only the current choice so a late response cannot replace a newer selection.
-  const entrance = useEntrance(value?.pendingEntranceId);
-  const target = entranceTarget(entrance.data);
+  const pendingEntranceId = value?.pendingEntranceId;
+  const entrance = useEntrance(pendingEntranceId);
+  const target =
+    entrance.data?.id === pendingEntranceId
+      ? entranceTarget(entrance.data)
+      : null;
   useEffect(() => {
     if (
-      !value?.pendingEntranceId ||
+      !pendingEntranceId ||
       entrance.isFetching ||
       entrance.isError ||
-      entrance.data?.id !== value.pendingEntranceId
+      !entrance.data ||
+      entrance.data.id !== pendingEntranceId
     )
       return;
     const resolved = entranceTarget(entrance.data);
     if (resolved) onSelection(resolved);
   }, [
-    value,
+    pendingEntranceId,
     entrance.data,
     entrance.isFetching,
     entrance.isError,
     onSelection
   ]);
-  const unresolved =
-    value?.pendingEntranceId &&
+  const isTargetUnavailable =
+    Boolean(pendingEntranceId) &&
     !entrance.isFetching &&
     (!target || entrance.isError);
+  useEffect(() => {
+    if (isTargetUnavailable) onTargetUnavailable?.();
+  }, [isTargetUnavailable, onTargetUnavailable, pendingEntranceId]);
   const options = pointTarget
     ? results
         .filter(
@@ -129,9 +138,9 @@ const CaveAutoCompleteSearch = ({
         <EntityAutocompleteInput
           params={params}
           required={required}
-          hasError={Boolean(hasError || error || unresolved)}
+          hasError={Boolean(hasError || error || isTargetUnavailable)}
           errorMessage={
-            unresolved
+            isTargetUnavailable
               ? formatMessage({ id: 'points.targetUnavailable' })
               : helperText
           }
@@ -152,6 +161,7 @@ const CaveAutoCompleteSearch = ({
 CaveAutoCompleteSearch.propTypes = {
   pointTarget: PropTypes.bool,
   onSelection: PropTypes.func.isRequired,
+  onTargetUnavailable: PropTypes.func,
   required: PropTypes.bool,
   disabled: PropTypes.bool,
   label: PropTypes.string,

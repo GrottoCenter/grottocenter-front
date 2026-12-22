@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { layerGroup, marker } from 'leaflet';
 import { toDrawingLatLng, toDrawingPosition } from '@/utils/topography';
@@ -84,9 +84,11 @@ export const panDrawingBy = (map, offset, animate = false) => {
 // The panel grows as the point and its documents load. Only react to its
 // geometry, never to map movement: users must stay free to pan away.
 const keepMarkerVisible = (map, element, panel) => {
-  const observer = new ResizeObserver(() => {
+  let resizePending = false;
+  const check = () => {
     // Documents can finish loading while the placement menu hides the panel.
-    if (window.getComputedStyle(panel).visibility === 'hidden') return;
+    resizePending = window.getComputedStyle(panel).visibility === 'hidden';
+    if (resizePending) return;
     const pin = element.querySelector('svg').getBoundingClientRect();
     const card = panel.getBoundingClientRect();
     if (
@@ -104,9 +106,15 @@ const keepMarkerVisible = (map, element, panel) => {
         : [pin.left - card.right - gap, 0];
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     panDrawingBy(map, offset, !reduceMotion.matches);
-  });
+  };
+  const observer = new ResizeObserver(check);
   observer.observe(panel);
-  return observer;
+  return {
+    checkPendingResize: () => {
+      if (resizePending) check();
+    },
+    disconnect: () => observer.disconnect()
+  };
 };
 
 export const useDrawingMarkers = ({
@@ -116,6 +124,7 @@ export const useDrawingMarkers = ({
   points,
   selectedId,
   panelRef,
+  isPanelVisible,
   onSelect,
   hidden,
   draft,
@@ -123,9 +132,9 @@ export const useDrawingMarkers = ({
 }) => {
   const { formatMessage } = useIntl();
   const [movingMarker, setMovingMarker] = useState(null);
+  const panelObserver = useRef(null);
   useEffect(() => {
     const group = layerGroup().addTo(map);
-    let panelObserver;
     const pin = (point, active, draggable = false) => {
       const pos = toDrawingLatLng(point, width, height);
       const item = marker(pos, {
@@ -140,7 +149,11 @@ export const useDrawingMarkers = ({
       element.classList.toggle('active', active);
       element.setAttribute('aria-label', point.label);
       if (active && !draft && panelRef.current)
-        panelObserver = keepMarkerVisible(map, element, panelRef.current);
+        panelObserver.current = keepMarkerVisible(
+          map,
+          element,
+          panelRef.current
+        );
       if (point.documentCount > 0) {
         element.dataset.documentCount = point.documentCount;
         element.setAttribute(
@@ -172,7 +185,8 @@ export const useDrawingMarkers = ({
     if (onMove) map.on('click', click);
     return () => {
       if (draft) setMovingMarker(null);
-      panelObserver?.disconnect();
+      panelObserver.current?.disconnect();
+      panelObserver.current = null;
       map.off('click', click);
       group.remove();
     };
@@ -189,5 +203,8 @@ export const useDrawingMarkers = ({
     onMove,
     formatMessage
   ]);
+  useEffect(() => {
+    if (isPanelVisible) panelObserver.current?.checkPendingResize();
+  }, [isPanelVisible]);
   return movingMarker;
 };

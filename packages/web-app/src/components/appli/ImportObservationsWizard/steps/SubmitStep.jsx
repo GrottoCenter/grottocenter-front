@@ -40,7 +40,8 @@ const SubmitStep = () => {
   const creating = context.locationMode === 'newPoint';
   const existing = context.locationMode === 'existingPoint';
   const point = creating ? context.newPoint : context.selectedPoint;
-  const target = creating ? context.newPoint.association : context.association;
+  const target =
+    creating || existing ? point?.association : context.association;
   const targetLabel =
     { entrance: 'Entrance', network: 'Network' }[target?.type] ??
     'Entrance or network';
