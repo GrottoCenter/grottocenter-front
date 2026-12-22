@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Todavía no se han encontrado documentos coincidentes. Continúa el análisis para comprobar más documentos.",
   "documentManagement.partial": "Resultados parciales. Quedan documentos por comprobar.",
   "documentManagement.pdfOffsetsHelp": "Documentos validados con al menos un enlace o archivo PDF adjunto sin desplazamiento de páginas. Abre el PDF y edita el documento para definir la correspondencia entre las páginas impresas y las del PDF.",
+  "documentMerge.pendingAttachments": "Este documento tiene archivos adjuntos sin validar en una edición pendiente. Revisa la edición en la sección de moderación antes de fusionar los documentos.",
   "documentModeration.changes": "Cambios propuestos",
   "documentModeration.decisionDate": "Decisión del {date, date, long}",
   "documentModeration.editUnavailable": "Edición no disponible: archivos pendientes de validación.",

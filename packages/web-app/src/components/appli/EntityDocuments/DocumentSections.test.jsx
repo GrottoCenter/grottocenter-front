@@ -104,15 +104,12 @@ it('counts only viewable sheets per survey and keeps attachments available', () 
   expect(within(pdf).getByTestId('PictureAsPdfIcon')).toBeVisible();
   expect(within(pdf).queryByRole('img')).toBeNull();
   expect(
-    screen.queryByRole('button', { name: /Download.*notes.pdf/ })
-  ).toBeNull();
+    screen.getByRole('button', { name: 'Download notes.pdf' })
+  ).toBeVisible();
   expect(screen.queryByRole('button', { name: 'plan.svg' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'section.svg' })).toBeNull();
   expect(screen.getByRole('button', { name: 'old.svg' })).not.toHaveAttribute(
     'aria-describedby'
-  );
-  expect(screen.getByTestId('topography-thumbnail-badge')).toHaveTextContent(
-    '3 sheets'
   );
   expect(screen.getByRole('link', { name: 'survey.tro' })).toBeVisible();
   expect(

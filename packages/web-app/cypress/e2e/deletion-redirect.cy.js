@@ -65,6 +65,7 @@ describe('Deletion with an existing redirect', () => {
         { body: { documents: [] } }
       );
       let current = { id: 42, isDeleted: false, ...source };
+      let hasPendingAttachments = path === 'documents';
       const destination = { id: 43, isDeleted: false, ...target };
       cy.intercept({ method: 'GET', pathname: `/api/v1/${path}/42` }, request =>
         request.reply({ body: current })
@@ -80,6 +81,17 @@ describe('Deletion with an existing redirect', () => {
       cy.intercept(
         { method: 'DELETE', pathname: `/api/v1/${path}/42` },
         request => {
+          if (hasPendingAttachments && request.query.isPermanent === '1') {
+            hasPendingAttachments = false;
+            request.reply({
+              statusCode: 409,
+              body: {
+                message:
+                  'Cannot merge a document with pending attachments. Review the attachments first.'
+              }
+            });
+            return;
+          }
           current = { ...current, isDeleted: true, redirectTo: 43 };
           request.reply({ body: current });
         }
@@ -166,6 +178,23 @@ describe('Deletion with an existing redirect', () => {
       cy.wait('@delete').then(({ request }) => {
         expect(request.query).to.include({ entityId: '43', isPermanent: '1' });
       });
+      if (path === 'documents') {
+        cy.location('pathname').should('equal', '/ui/documents/42');
+        cy.get('[role="dialog"]').within(() => {
+          cy.contains(
+            '[role="alert"]',
+            'This document has unvalidated attachments in a pending edit. Review the edit in moderation before merging.'
+          ).should('be.visible');
+          cy.contains(target.title).should('be.visible');
+          cy.contains('button', /^Merge and permanently delete$/).click();
+        });
+        cy.wait('@delete').then(({ request }) => {
+          expect(request.query).to.include({
+            entityId: '43',
+            isPermanent: '1'
+          });
+        });
+      }
       cy.location('pathname').should('equal', `/ui/${path}/43`);
     });
   });

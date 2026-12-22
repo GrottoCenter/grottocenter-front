@@ -5,7 +5,7 @@ import {
   isRasterImageFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
-const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv', '.avi', '.mpeg']);
 const AUDIO_EXTENSIONS = new Set([
   '.mp3',
   '.ogg',

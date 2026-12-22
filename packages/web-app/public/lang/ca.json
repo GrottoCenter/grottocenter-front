@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Encara no s’han trobat documents coincidents. Continueu l’anàlisi per comprovar més documents.",
   "documentManagement.partial": "Resultats parcials. Encara queden documents per comprovar.",
   "documentManagement.pdfOffsetsHelp": "Documents validats amb almenys un enllaç o fitxer PDF adjunt sense desplaçament de pàgines. Obriu el PDF i editeu el document per definir la correspondència entre les pàgines impreses i les del PDF.",
+  "documentMerge.pendingAttachments": "Aquest document té fitxers adjunts sense validar en una edició pendent. Revisa l’edició a la secció de moderació abans de fusionar els documents.",
   "documentModeration.changes": "Canvis proposats",
   "documentModeration.decisionDate": "Decisió del {date, date, long}",
   "documentModeration.editUnavailable": "Edició no disponible: fitxers pendents de validació.",

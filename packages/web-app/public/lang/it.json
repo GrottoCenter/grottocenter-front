@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Non sono ancora stati trovati documenti corrispondenti. Continua l’analisi per controllare altri documenti.",
   "documentManagement.partial": "Risultati parziali. Restano altri documenti da controllare.",
   "documentManagement.pdfOffsetsHelp": "Documenti convalidati con almeno un collegamento o allegato PDF senza scarto di paginazione. Apri il PDF, poi modifica il documento per impostare la corrispondenza tra le pagine stampate e quelle del PDF.",
+  "documentMerge.pendingAttachments": "Questo documento contiene allegati non convalidati in una modifica in sospeso. Esamina la modifica nella sezione di moderazione prima di unire i documenti.",
   "documentModeration.changes": "Modifiche proposte",
   "documentModeration.decisionDate": "Decisione del {date, date, long}",
   "documentModeration.editUnavailable": "Modifica non disponibile: file in attesa di convalida.",

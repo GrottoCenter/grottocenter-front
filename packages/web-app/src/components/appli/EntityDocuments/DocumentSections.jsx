@@ -44,7 +44,6 @@ import { findDocumentPdfUrl } from '@/utils/pdfUrl';
 import {
   getDocumentWebUrl,
   getTopographyPreview,
-  isTopographyPdf,
   isTopographySheet
 } from '@/utils/topography';
 import Publication from './Publication';
@@ -427,7 +426,6 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     />
   );
 
-  // PDF placeholders occupy the same space as illustrated sheets.
   const illustratedRows = [
     topographies.slice(0, 2),
     topographies.slice(2, 4)
@@ -436,7 +434,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       files
         .filter(isTopographySheet)
         .slice(0, previewLimit)
-        .some(file => isTopographyPdf(file) || getTopographyPreview(file).src)
+        .some(file => getTopographyPreview(file).src)
     )
   ).length;
   const isGalleryBesideDrawings =

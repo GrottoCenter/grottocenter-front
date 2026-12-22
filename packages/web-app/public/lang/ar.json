@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "لم يتم العثور على وثائق مطابقة حتى الآن. تابع التحليل لفحص المزيد من الوثائق.",
   "documentManagement.partial": "نتائج جزئية. لا تزال هناك وثائق يجب فحصها.",
   "documentManagement.pdfOffsetsHelp": "وثائق معتمدة تحتوي على رابط PDF أو ملف PDF مرفق واحد على الأقل دون إزاحة للصفحات. افتح ملف PDF، ثم عدّل الوثيقة لتحديد التطابق بين الصفحات المطبوعة وصفحات PDF.",
+  "documentMerge.pendingAttachments": "يتضمن هذا المستند مرفقات غير معتمدة في تعديل معلّق. راجع التعديل في قسم الإشراف قبل الدمج.",
   "documentModeration.changes": "التغييرات المقترحة",
   "documentModeration.decisionDate": "القرار بتاريخ {date, date, long}",
   "documentModeration.editUnavailable": "التعديل غير متاح: ملفات بانتظار الموافقة.",

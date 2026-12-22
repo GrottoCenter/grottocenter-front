@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Er zijn nog geen overeenkomende documenten gevonden. Zet de analyse voort om meer documenten te controleren.",
   "documentManagement.partial": "Gedeeltelijke resultaten. Er moeten nog documenten worden gecontroleerd.",
   "documentManagement.pdfOffsetsHelp": "Gevalideerde documenten met minstens één pdf-link of pdf-bijlage zonder paginaverschuiving. Open de pdf en bewerk het document om het verband tussen de gedrukte pagina’s en de pdf-pagina’s vast te leggen.",
+  "documentMerge.pendingAttachments": "Dit document bevat ongevalideerde bijlagen in een wijziging die nog in behandeling is. Beoordeel de wijziging in het moderatiegedeelte voordat je de documenten samenvoegt.",
   "documentModeration.changes": "Voorgestelde wijzigingen",
   "documentModeration.decisionDate": "Besluit van {date, date, long}",
   "documentModeration.editUnavailable": "Bewerken niet beschikbaar: bestanden wachten op goedkeuring.",

@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "該当する文献はまだ見つかっていません。分析を続けて、さらに文献を確認してください。",
   "documentManagement.partial": "一部の結果です。まだ確認していない文献があります。",
   "documentManagement.pdfOffsetsHelp": "PDFリンクまたは添付PDFの少なくとも1つにページ番号の補正値が設定されていない承認済み文献です。PDFを開いてから文献を編集し、印刷ページとPDFページの対応を設定してください。",
+  "documentMerge.pendingAttachments": "このドキュメントの保留中の編集に、未承認の添付ファイルがあります。ドキュメントを統合する前に、モデレーション画面で編集内容を確認してください。",
   "documentModeration.changes": "提案された変更",
   "documentModeration.decisionDate": "決定日：{date, date, long}",
   "documentModeration.editUnavailable": "承認待ちのファイルがあるため編集できません。",

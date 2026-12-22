@@ -54,7 +54,7 @@ describe('Document file thumbnails', () => {
     }
   );
   it.each(['avi', 'MPEG'])(
-    'keeps %s attachments as file links and out of gallery indexes',
+    'opens %s in the gallery without loading the original in its tile',
     extension => {
       const onMediaClick = vi.fn();
       const fileName = `video.${extension}`;
@@ -67,16 +67,14 @@ describe('Document file thumbnails', () => {
         mediaIndexOffset: 4
       });
 
-      expect(screen.getByRole('link', { name: fileName })).toHaveAttribute(
-        'href',
-        `/video.${extension}`
-      );
       expect(container.querySelector('video')).toBeNull();
-      expect(
-        screen.queryByRole('button', { name: `Open video: ${fileName}` })
-      ).not.toBeInTheDocument();
+      expect(screen.queryByAltText(fileName)).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: `Open video: ${fileName}` })
+      );
       fireEvent.click(screen.getByRole('button', { name: 'plan.png' }));
-      expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(4);
+      expect(onMediaClick).toHaveBeenNthCalledWith(1, 4);
+      expect(onMediaClick).toHaveBeenNthCalledWith(2, 5);
     }
   );
 

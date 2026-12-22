@@ -10,8 +10,24 @@ export const useDeleteDocument = () => {
   return useMutation({
     meta: { errorPresentation: 'inline' },
     networkMode: 'always',
-    mutationFn: ({ id, entityId, isPermanent }) =>
-      apiDelete(deleteDocumentUrl(id, { entityId, isPermanent })),
+    mutationFn: async ({ id, entityId, isPermanent }) => {
+      try {
+        return await apiDelete(
+          deleteDocumentUrl(id, { entityId, isPermanent })
+        );
+      } catch (error) {
+        // The document merge endpoint uses 409 for unvalidated attachments in the pending edit.
+        if (
+          isPermanent &&
+          entityId != null &&
+          error.status === 409 &&
+          !error.body?.code
+        ) {
+          error.code = 'documentMerge.pendingAttachments';
+        }
+        throw error;
+      }
+    },
     onSuccess: (data, variables) =>
       completeEntityDeletion(queryClient, documentKeys, data, variables)
   });

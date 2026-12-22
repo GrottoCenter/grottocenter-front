@@ -7,6 +7,7 @@ import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import { useIntl } from 'react-intl';
 import ViewInAr from '@mui/icons-material/ViewInAr';
 import AppLink from '@/components/common/AppLink';
+import { openFilePreview } from './utils/imageUtils';
 
 // Preview count at which tiles stop sharing one card and get a tiling of their
 // own. DocumentsList imports it to give those documents the full row, so the
@@ -131,7 +132,9 @@ const MediaThumbnail = ({
   useNaturalRatio = false,
   alt,
   onClick,
+  onImageError,
   badge = null,
+  isPdf = false,
   isSvg = false,
   isModel = false,
   isVideo = false,
@@ -180,20 +183,7 @@ const MediaThumbnail = ({
   const handleError = () => {
     setLoading(false);
     setError(true);
-  };
-
-  const handleLinkClick = event => {
-    // Keep modified clicks and the context menu available for the source file.
-    if (
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    onClick();
+    onImageError?.();
   };
 
   return (
@@ -206,7 +196,7 @@ const MediaThumbnail = ({
         target={href ? '_blank' : undefined}
         title={href ? alt : undefined}
         aria-haspopup={href ? 'dialog' : undefined}
-        onClick={href ? handleLinkClick : onClick}
+        onClick={href ? event => openFilePreview(event, onClick) : onClick}
         aria-describedby={thumbnailBadge ? badgeDescriptionId : undefined}
         aria-label={
           isVideo
@@ -280,7 +270,7 @@ const MediaThumbnail = ({
               onError={handleError}
               style={{
                 objectFit: isModel || isSvg ? 'contain' : objectFit,
-                backgroundColor: isSvg ? 'white' : undefined,
+                backgroundColor: isPdf || isSvg ? 'white' : undefined,
                 opacity: loading ? 0 : 1,
                 transition: 'opacity 0.3s'
               }}
@@ -336,12 +326,14 @@ MediaThumbnail.propTypes = {
   objectFit: PropTypes.oneOf(['cover', 'contain']),
   alt: PropTypes.string.isRequired,
   onClick: PropTypes.func.isRequired,
+  onImageError: PropTypes.func,
   badge: PropTypes.shape({
     icon: PropTypes.node.isRequired,
     label: PropTypes.string.isRequired,
     description: PropTypes.string,
     testId: PropTypes.string
   }),
+  isPdf: PropTypes.bool,
   isSvg: PropTypes.bool,
   isModel: PropTypes.bool,
   isVideo: PropTypes.bool,

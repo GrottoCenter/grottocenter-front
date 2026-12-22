@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Nu s-au găsit încă documente corespunzătoare. Continuă analiza pentru a verifica mai multe documente.",
   "documentManagement.partial": "Rezultate parțiale. Mai sunt documente de verificat.",
   "documentManagement.pdfOffsetsHelp": "Documente validate cu cel puțin un link sau fișier PDF atașat fără decalaj de paginare. Deschide PDF-ul, apoi editează documentul pentru a defini corespondența dintre paginile tipărite și cele din PDF.",
+  "documentMerge.pendingAttachments": "Acest document conține fișiere atașate nevalidate într-o modificare în așteptare. Verificați modificarea în secțiunea de moderare înainte de a îmbina documentele.",
   "documentModeration.changes": "Modificări propuse",
   "documentModeration.decisionDate": "Decizie din {date, date, long}",
   "documentModeration.editUnavailable": "Editarea nu este disponibilă: fișiere în așteptarea validării.",

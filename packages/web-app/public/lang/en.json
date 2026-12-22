@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "No matching documents found so far. Continue the analysis to check more documents.",
   "documentManagement.partial": "Partial results. More documents remain to be checked.",
   "documentManagement.pdfOffsetsHelp": "Validated documents with at least one PDF link or attachment whose page offset is missing. Open the PDF, then edit the document to set the correspondence between printed and PDF pages.",
+  "documentMerge.pendingAttachments": "This document has unvalidated attachments in a pending edit. Review the edit in moderation before merging.",
   "documentModeration.changes": "Proposed changes",
   "documentModeration.decisionDate": "Decision on {date, date, long}",
   "documentModeration.editUnavailable": "Editing unavailable: files awaiting validation.",

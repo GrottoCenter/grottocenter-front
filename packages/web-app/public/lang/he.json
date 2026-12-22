@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "עדיין לא נמצאו מסמכים מתאימים. המשיכו בניתוח כדי לבדוק מסמכים נוספים.",
   "documentManagement.partial": "תוצאות חלקיות. נותרו מסמכים נוספים לבדיקה.",
   "documentManagement.pdfOffsetsHelp": "מסמכים מאושרים עם לפחות קישור PDF או קובץ PDF מצורף אחד ללא היסט עמודים. פתחו את ה-PDF וערכו את המסמך כדי להגדיר את ההתאמה בין העמודים המודפסים לעמודי ה-PDF.",
+  "documentMerge.pendingAttachments": "במסמך זה יש קבצים מצורפים שטרם אושרו במסגרת עריכה ממתינה. יש לבדוק את העריכה באזור ניהול התוכן לפני המיזוג.",
   "documentModeration.changes": "שינויים מוצעים",
   "documentModeration.decisionDate": "החלטה מיום {date, date, long}",
   "documentModeration.editUnavailable": "העריכה אינה זמינה: קבצים ממתינים לאישור.",

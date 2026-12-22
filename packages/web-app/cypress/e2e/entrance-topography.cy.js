@@ -1246,7 +1246,12 @@ describe('Topographies on the entrance documents tab', () => {
             type: 'Topographic Drawing',
             title: 'Survey',
             files: [
-              { id: 1, fileName: 'survey.pdf', completePath: '/survey.pdf' },
+              {
+                id: 1,
+                fileName: 'survey.pdf',
+                completePath: '/survey.pdf',
+                thumbnails: { small: '/survey-first-page.webp' }
+              },
               {
                 id: 2,
                 fileName: 'plan.jpg',
@@ -1269,6 +1274,10 @@ describe('Topographies on the entrance documents tab', () => {
       fixture: 'article-pages.pdf,null',
       headers: { 'content-type': 'application/pdf' }
     }).as('survey');
+    cy.intercept('/survey-first-page.webp', {
+      headers: { 'content-type': 'image/svg+xml' },
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"><rect width="64" height="48" fill="white"/></svg>'
+    }).as('surveyThumbnail');
     cy.intercept('https://example.org/missing.pdf', {
       statusCode: 404,
       body: ''
@@ -1282,14 +1291,19 @@ describe('Topographies on the entrance documents tab', () => {
     const previous = `${viewer} button[aria-label="Previous page"]`;
     const zoom = '[data-testid="topography-zoom-in"]';
     const minimap = '[data-testid="topography-minimap"]';
+    cy.contains('#documents a', 'survey.pdf').scrollIntoView();
     cy.contains('#documents a', 'survey.pdf')
       .should('be.visible')
       .and('have.attr', 'aria-haspopup', 'dialog');
-    cy.get('#documents button[aria-label^="Download"]').should('not.exist');
-    cy.get('#documents [data-testid="topography-thumbnail-badge"]').should(
-      'have.text',
-      '3 sheets'
+    cy.get('#documents button[aria-label="Download survey.pdf"]').should(
+      'not.exist'
     );
+    cy.get('#documents [data-testid="topography-pdf-badge"]').should(
+      'have.text',
+      'PDF · 3 sheets'
+    );
+    cy.wait('@surveyThumbnail');
+    cy.get('#documents img[alt="survey.pdf"]').should('be.visible');
     cy.get('@survey.all').should('have.length', 0);
     cy.contains('#documents a', 'survey.pdf').focus();
     cy.press(Cypress.Keyboard.Keys.ENTER);

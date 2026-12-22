@@ -19,6 +19,7 @@ vi.mock('@mui/icons-material', () => {
     Image: MockIcon,
     InsertDriveFile: MockIcon,
     PictureAsPdf: MockIcon,
+    PlayArrow: MockIcon,
     TableChart: MockIcon,
     ZoomIn: MockIcon,
     ZoomOut: MockIcon
@@ -80,7 +81,7 @@ it('opens the exact drawing and point requested by a link from the point page', 
   );
 });
 
-it('opens an attached survey PDF alongside images without embedding it twice', () => {
+it('shows the PDF thumbnail alongside images and opens one sheet for the original', () => {
   const url = 'https://example.org/Plan.PDF';
   render(
     <IntlProvider locale="en" messages={messages}>
@@ -90,7 +91,11 @@ it('opens an attached survey PDF alongside images without embedding it twice', (
           externalPdfUrl={url}
           files={[
             { fileName: 'Profile.svg', completePath: '/profile.svg' },
-            { fileName: 'Plan.PDF', completePath: url }
+            {
+              fileName: 'Plan.PDF',
+              completePath: url,
+              thumbnails: { small: '/plan-first-page.webp' }
+            }
           ]}
         />
       </MemoryRouter>
@@ -99,9 +104,50 @@ it('opens an attached survey PDF alongside images without embedding it twice', (
   const link = screen.getByRole('link', { name: 'Plan.PDF' });
   expect(link).toHaveAttribute('href', url);
   expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(link).toHaveAccessibleDescription('Open PDF');
+  expect(screen.getByTestId('topography-pdf-badge')).toHaveTextContent('PDF');
+  expect(screen.getByAltText('Plan.PDF')).toHaveAttribute(
+    'src',
+    '/plan-first-page.webp'
+  );
+  expect(screen.getByAltText('Plan.PDF')).toHaveStyle({
+    backgroundColor: 'rgb(255, 255, 255)'
+  });
   expect(document.querySelector('object, canvas')).toBeNull();
   fireEvent.click(link);
   expect(screen.getByText('Survey · Plan.PDF · 2/2')).toBeVisible();
+});
+
+it('falls back to a compact file row after a thumbnail error and tries a replacement URL', () => {
+  const file = {
+    fileName: 'Plan.pdf',
+    completePath: 'https://example.org/plan.pdf'
+  };
+  const section = thumbnailUrl => (
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="Survey"
+          files={[{ ...file, thumbnails: { small: thumbnailUrl } }]}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  const { rerender } = render(section('/broken.webp'));
+  fireEvent.error(screen.getByAltText(file.fileName));
+  expect(screen.queryByAltText(file.fileName)).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Download Plan.pdf' })
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: file.fileName })).toHaveAttribute(
+    'href',
+    file.completePath
+  );
+  rerender(section('/regenerated.webp'));
+  expect(screen.getByAltText(file.fileName)).toHaveAttribute(
+    'src',
+    '/regenerated.webp'
+  );
 });
 
 it('opens a linked PDF on a survey without attached files', () => {
@@ -115,6 +161,10 @@ it('opens a linked PDF on a survey without attached files', () => {
       </MemoryRouter>
     </IntlProvider>
   );
+  expect(screen.queryByAltText('Plan.pdf')).not.toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Download Plan.pdf' })
+  ).toBeVisible();
   fireEvent.click(screen.getByRole('link', { name: 'Plan.pdf' }));
   expect(screen.getByText('External · Plan.pdf · 1/1')).toBeVisible();
 });
@@ -263,24 +313,6 @@ describe('GLB attachment thumbnails', () => {
 });
 
 describe('Video attachments', () => {
-  it.each(['avi', 'MPEG'])('keeps %s attachments as file links', extension => {
-    const fileName = `cave.${extension}`;
-    const source = `https://videos.example.org/${fileName}`;
-    render(
-      <IntlProvider locale="en" messages={messages}>
-        <MemoryRouter>
-          <FilesSection files={[{ fileName, completePath: source }]} />
-        </MemoryRouter>
-      </IntlProvider>
-    );
-
-    expect(screen.getByRole('link', { name: fileName })).toHaveAttribute(
-      'href',
-      source
-    );
-    expect(screen.queryByTestId('video-preview')).not.toBeInTheDocument();
-  });
-
   beforeEach(() => {
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
@@ -291,9 +323,15 @@ describe('Video attachments', () => {
     vi.restoreAllMocks();
   });
 
-  it.each(['MP4', 'webm', 'ogv'])(
-    'previews %s attachments and provides an original-file fallback on error',
-    extension => {
+  it.each([
+    ['MP4', '/poster.webp'],
+    ['webm', '/poster.webp'],
+    ['ogv', '/poster.webp'],
+    ['avi', '/poster.webp'],
+    ['MPEG', undefined]
+  ])(
+    'opens %s on demand and provides the original on playback error',
+    (extension, poster) => {
       const source = `https://videos.example.org/cave.${extension}`;
       render(
         <IntlProvider locale="en" messages={messages}>
@@ -303,16 +341,32 @@ describe('Video attachments', () => {
                 {
                   fileName: `cave.${extension}`,
                   completePath: source,
-                  thumbnails: { medium: '/poster.png' }
+                  thumbnails: { medium: poster }
                 }
               ]}
             />
           </MemoryRouter>
         </IntlProvider>
       );
+      expect(screen.queryByTestId('video-preview')).not.toBeInTheDocument();
+      const tile = screen.getByRole('button', {
+        name: `Open video: cave.${extension}`
+      });
+      if (poster) {
+        expect(screen.getByAltText(`cave.${extension}`)).toHaveAttribute(
+          'src',
+          poster
+        );
+      } else {
+        expect(
+          screen.queryByAltText(`cave.${extension}`)
+        ).not.toBeInTheDocument();
+      }
+      fireEvent.click(tile);
       const player = screen.getByTestId('video-preview');
       expect(player).toHaveAttribute('src', source);
-      expect(player).toHaveAttribute('poster', '/poster.png');
+      if (poster) expect(player).toHaveAttribute('poster', poster);
+      else expect(player).not.toHaveAttribute('poster');
       expect(player).not.toHaveAttribute('autoplay');
       fireEvent.error(player);
       expect(screen.getByRole('status')).toHaveTextContent(
@@ -321,6 +375,7 @@ describe('Video attachments', () => {
       expect(
         screen.getByRole('link', { name: 'Open the original file' })
       ).toHaveAttribute('href', source);
+      expect(screen.getByRole('button', { name: 'Download' })).toBeVisible();
       expect(player).not.toHaveAttribute('src');
     }
   );

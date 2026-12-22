@@ -1,3 +1,4 @@
+import { useId, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
@@ -11,7 +12,8 @@ import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
 import {
   decodeFileName,
   downloadFile,
-  isSvgFile
+  isSvgFile,
+  openFilePreview
 } from '@/components/common/DocumentsList/utils/imageUtils';
 import {
   getTopographyPreview,
@@ -20,6 +22,104 @@ import {
   supportsDrawingPoints
 } from '@/utils/topography';
 
+const getFileKey = file => JSON.stringify([file.id, file.completePath]);
+
+const TopographyFileRow = ({ file, name, onExplore, sheetCount }) => {
+  const { formatMessage } = useIntl();
+  const sheetCountId = useId();
+  const downloadLabel = formatMessage(
+    { id: 'topography.downloadFile' },
+    { name }
+  );
+
+  return (
+    <Box
+      sx={{
+        minWidth: 0,
+        gridColumn: onExplore ? '1 / -1' : undefined,
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 1,
+        overflow: 'hidden',
+        containerType: 'inline-size'
+      }}>
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          bgcolor: 'action.hover',
+          px: 0.5,
+          gap: 0.5
+        }}>
+        <AppLink
+          href={file.completePath}
+          target="_blank"
+          title={name}
+          aria-haspopup={onExplore ? 'dialog' : undefined}
+          aria-label={name}
+          aria-describedby={sheetCount ? sheetCountId : undefined}
+          onClick={
+            onExplore ? event => openFilePreview(event, onExplore) : undefined
+          }
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            p: 1,
+            minWidth: 0,
+            overflowWrap: 'anywhere'
+          }}>
+          {onExplore && <PictureAsPdfIcon fontSize="small" />}
+          <Box component="span">
+            {name}
+            {sheetCount && (
+              <Typography
+                component="span"
+                id={sheetCountId}
+                variant="caption"
+                sx={{ display: 'block' }}>
+                {sheetCount}
+              </Typography>
+            )}
+          </Box>
+        </AppLink>
+        <Tooltip title={downloadLabel}>
+          <IconButton
+            aria-label={downloadLabel}
+            color="primary"
+            sx={{
+              minHeight: 44,
+              minWidth: 44,
+              gap: 0.5,
+              borderRadius: 1,
+              '@media print': { display: 'none' }
+            }}
+            onClick={() => downloadFile(file.completePath, name)}>
+            <DownloadIcon fontSize="small" />
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{
+                display: 'none',
+                '@container (min-width: 320px)': { display: 'inline' }
+              }}>
+              {formatMessage({ id: 'Download' })}
+            </Typography>
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </Box>
+  );
+};
+
+TopographyFileRow.propTypes = {
+  file: FilePropTypes.isRequired,
+  name: PropTypes.string.isRequired,
+  onExplore: PropTypes.func,
+  sheetCount: PropTypes.string
+};
+
 const TopographyFiles = ({
   files,
   onExplore,
@@ -27,6 +127,7 @@ const TopographyFiles = ({
   maxHeight = 300
 }) => {
   const { formatMessage } = useIntl();
+  const [failedPreviews, setFailedPreviews] = useState(() => new Set());
   const sheets = [];
   const attachments = [];
   files.forEach((file, index) => {
@@ -41,8 +142,8 @@ const TopographyFiles = ({
     ? formatMessage({ id: 'topography.sheetCount' }, { count: sheets.length })
     : null;
   const previews = sheets.map(({ file, name }, index) => {
-    const key = JSON.stringify([file.id, file.completePath]);
-    const badgeLabel = index === previewLimit - 1 && sheetCount;
+    const key = getFileKey(file);
+    const badgeLabel = index === previewLimit - 1 ? sheetCount : null;
     const pointLabel =
       supportsDrawingPoints(file) && file.pointCount != null
         ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
@@ -50,83 +151,101 @@ const TopographyFiles = ({
     const label = [pointLabel, badgeLabel].filter(Boolean).join(' · ');
     const thumbnail = getTopographyPreview(file);
     const isPdf = isTopographyPdf(file);
-    if (!isPdf && !thumbnail.src) {
-      return (
-        <Button
-          key={key}
-          variant="outlined"
-          onClick={() => onExplore(file)}
-          sx={{
-            textTransform: 'none',
-            minHeight: 44,
-            overflowWrap: 'anywhere'
-          }}>
-          {formatMessage({ id: 'topography.open' })} · {name}
-          {label && ` · ${label}`}
-        </Button>
-      );
+    // A regenerated thumbnail has a new URL and can be tried again.
+    const previewKey = isPdf
+      ? JSON.stringify([key, thumbnail.src, thumbnail.srcSet])
+      : key;
+    if (isPdf && (!thumbnail.src || failedPreviews.has(previewKey))) {
+      return {
+        isCompact: true,
+        element: (
+          <TopographyFileRow
+            key={key}
+            file={file}
+            name={name}
+            onExplore={() => onExplore(file)}
+            sheetCount={badgeLabel}
+          />
+        )
+      };
     }
-    return (
-      <MediaThumbnail
-        key={key}
-        src={thumbnail.src}
-        srcSet={thumbnail.srcSet}
-        href={isPdf ? file.completePath : undefined}
-        fallback={
-          isPdf ? (
-            <Box
-              component="span"
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                height: '100%',
-                bgcolor: 'action.hover',
-                color: 'text.primary',
-                gap: 1,
-                px: 2,
-                pb: badgeLabel ? 3 : 0
-              }}>
-              <PictureAsPdfIcon sx={{ color: 'error.dark', fontSize: 48 }} />
-              <Typography
-                component="span"
-                variant="body2"
-                align="center"
-                sx={{
-                  overflowWrap: 'anywhere',
-                  display: '-webkit-box',
-                  WebkitBoxOrient: 'vertical',
-                  WebkitLineClamp: 2,
-                  overflow: 'hidden'
-                }}>
-                {name}
-              </Typography>
-            </Box>
-          ) : undefined
+
+    if (!thumbnail.src) {
+      return {
+        element: (
+          <Button
+            key={key}
+            variant="outlined"
+            onClick={() => onExplore(file)}
+            sx={{
+              textTransform: 'none',
+              minHeight: 44,
+              overflowWrap: 'anywhere'
+            }}>
+            {formatMessage({ id: 'topography.open' })} · {name}
+            {label && ` · ${label}`}
+          </Button>
+        )
+      };
+    }
+    const pdfBadge = {
+      icon: <PictureAsPdfIcon fontSize="small" />,
+      label: ['PDF', badgeLabel].filter(Boolean).join(' · '),
+      description: [formatMessage({ id: 'Open PDF' }), badgeLabel]
+        .filter(Boolean)
+        .join(' · '),
+      testId: 'topography-pdf-badge'
+    };
+    const drawingBadge = label
+      ? {
+          icon: pointLabel ? (
+            <PlaceOutlined fontSize="small" />
+          ) : (
+            <LayersOutlined fontSize="small" />
+          ),
+          label,
+          testId: 'topography-thumbnail-badge'
         }
-        sizes="(max-width: 600px) 90vw, 42vw"
-        objectFit="contain"
-        isSvg={isSvgFile(file.fileName)}
-        alt={name}
-        onClick={() => onExplore(file)}
-        maxHeight={maxHeight}
-        badge={
-          label
-            ? {
-                icon: pointLabel ? (
-                  <PlaceOutlined fontSize="small" />
-                ) : (
-                  <LayersOutlined fontSize="small" />
-                ),
-                label,
-                testId: 'topography-thumbnail-badge'
-              }
-            : null
-        }
-      />
-    );
+      : null;
+    return {
+      element: (
+        <MediaThumbnail
+          key={previewKey}
+          src={thumbnail.src}
+          srcSet={thumbnail.srcSet}
+          href={isPdf ? file.completePath : undefined}
+          onImageError={
+            isPdf
+              ? () =>
+                  setFailedPreviews(
+                    previous => new Set([...previous, previewKey])
+                  )
+              : undefined
+          }
+          sizes="(max-width: 600px) 90vw, 42vw"
+          objectFit="contain"
+          isPdf={isPdf}
+          isSvg={isSvgFile(file.fileName)}
+          alt={name}
+          onClick={() => onExplore(file)}
+          maxHeight={maxHeight}
+          badge={isPdf ? pdfBadge : drawingBadge}
+        />
+      )
+    };
   });
+  const visiblePreviews = previews.slice(0, previewLimit);
+  const onScreenColumns = Math.max(
+    1,
+    visiblePreviews.filter(({ isCompact }) => !isCompact).length
+  );
+  const printColumns = Math.max(
+    1,
+    Math.min(
+      previewLimit,
+      previews.filter(({ isCompact }) => !isCompact).length
+    )
+  );
 
   return (
     <Box sx={{ display: 'grid', gap: 1.5, minWidth: 0 }}>
@@ -136,13 +255,16 @@ const TopographyFiles = ({
             display: 'grid',
             gap: 1.5,
             alignItems: 'start',
-            gridTemplateColumns: `repeat(${Math.min(sheets.length, previewLimit)}, minmax(0, 1fr))`
+            gridTemplateColumns: `repeat(${onScreenColumns}, minmax(0, 1fr))`,
+            '@media print': {
+              gridTemplateColumns: `repeat(${printColumns}, minmax(0, 1fr))`
+            }
           }}>
-          {previews.slice(0, previewLimit)}
+          {visiblePreviews.map(({ element }) => element)}
           {hasHiddenSheets && (
             <Box
               sx={{ display: 'none', '@media print': { display: 'contents' } }}>
-              {previews.slice(previewLimit)}
+              {previews.slice(previewLimit).map(({ element }) => element)}
             </Box>
           )}
         </Box>
@@ -156,72 +278,9 @@ const TopographyFiles = ({
             gridTemplateColumns:
               'repeat(auto-fit, minmax(min(100%, 200px), 1fr))'
           }}>
-          {attachments.map(({ file, name }) => {
-            const downloadLabel = formatMessage(
-              { id: 'topography.downloadFile' },
-              { name }
-            );
-            return (
-              <Box
-                key={JSON.stringify([file.id, file.completePath])}
-                sx={{
-                  minWidth: 0,
-                  border: 1,
-                  borderColor: 'divider',
-                  borderRadius: 1,
-                  overflow: 'hidden',
-                  containerType: 'inline-size'
-                }}>
-                <Box
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    bgcolor: 'action.hover',
-                    px: 0.5,
-                    gap: 0.5
-                  }}>
-                  <AppLink
-                    href={file.completePath}
-                    target="_blank"
-                    title={name}
-                    sx={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 1,
-                      p: 1,
-                      overflowWrap: 'anywhere'
-                    }}>
-                    {name}
-                  </AppLink>
-                  <Tooltip title={downloadLabel}>
-                    <IconButton
-                      aria-label={downloadLabel}
-                      color="primary"
-                      sx={{
-                        minHeight: 44,
-                        minWidth: 44,
-                        gap: 0.5,
-                        borderRadius: 1,
-                        '@media print': { display: 'none' }
-                      }}
-                      onClick={() => downloadFile(file.completePath, name)}>
-                      <DownloadIcon fontSize="small" />
-                      <Typography
-                        component="span"
-                        variant="body2"
-                        sx={{
-                          display: 'none',
-                          '@container (min-width: 320px)': { display: 'inline' }
-                        }}>
-                        {formatMessage({ id: 'Download' })}
-                      </Typography>
-                    </IconButton>
-                  </Tooltip>
-                </Box>
-              </Box>
-            );
-          })}
+          {attachments.map(({ file, name }) => (
+            <TopographyFileRow key={getFileKey(file)} file={file} name={name} />
+          ))}
         </Box>
       )}
     </Box>

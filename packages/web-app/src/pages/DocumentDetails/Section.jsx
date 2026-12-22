@@ -19,7 +19,12 @@ import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import InfoSection from '@/components/common/InfoSection';
-import { getVideoPoster, isAudioFile, isVideoFile } from '@/utils/mediaUtils';
+import {
+  getMediaThumbnailSources,
+  getVideoPoster,
+  isAudioFile,
+  isVideoFile
+} from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import MediaThumbnail, {
   ThumbnailsGrid
@@ -380,6 +385,7 @@ export const FilesSection = ({
             src={file.completePath}
             title={decodeFileName(file.fileName)}
             poster={getVideoPoster(file)}
+            thumbnail={getMediaThumbnailSources(file)}
           />
         </Box>
       ))}

@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Bisher wurden keine passenden Dokumente gefunden. Setze die Analyse fort, um weitere Dokumente zu prüfen.",
   "documentManagement.partial": "Teilergebnisse. Es müssen noch weitere Dokumente geprüft werden.",
   "documentManagement.pdfOffsetsHelp": "Validierte Dokumente mit mindestens einem PDF-Link oder PDF-Anhang ohne Seitenversatz. Öffne das PDF und bearbeite dann das Dokument, um die Zuordnung zwischen gedruckten Seiten und PDF-Seiten festzulegen.",
+  "documentMerge.pendingAttachments": "In einer ausstehenden Änderung dieses Dokuments befinden sich ungeprüfte Anhänge. Prüfen Sie die Änderung im Moderationsbereich, bevor Sie die Dokumente zusammenführen.",
   "documentModeration.changes": "Vorgeschlagene Änderungen",
   "documentModeration.decisionDate": "Entscheidung vom {date, date, long}",
   "documentModeration.editUnavailable": "Bearbeitung nicht verfügbar: Dateien warten auf Freigabe.",

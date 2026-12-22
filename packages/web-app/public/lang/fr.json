@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Aucun document correspondant trouvé pour le moment. Continuez l’analyse pour vérifier davantage de documents.",
   "documentManagement.partial": "Résultats partiels. Il reste des documents à vérifier.",
   "documentManagement.pdfOffsetsHelp": "Documents validés dont au moins un lien ou fichier PDF n’a pas de décalage de pagination défini. Ouvrez le PDF, puis modifiez le document pour renseigner la correspondance entre les pages imprimées et celles du PDF.",
+  "documentMerge.pendingAttachments": "Une modification en attente de ce document contient des pièces jointes non validées. Traitez cette modification dans la modération avant de fusionner les documents.",
   "documentModeration.changes": "Changements proposés",
   "documentModeration.decisionDate": "Décision du {date, date, long}",
   "documentModeration.editUnavailable": "Modification indisponible : fichiers en attente de validation.",

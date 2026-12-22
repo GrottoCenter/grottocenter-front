@@ -1124,6 +1124,7 @@
   "documentManagement.emptyBatch": "Ainda não foram encontrados documentos correspondentes. Continue a análise para verificar mais documentos.",
   "documentManagement.partial": "Resultados parciais. Ainda há documentos por verificar.",
   "documentManagement.pdfOffsetsHelp": "Documentos validados com pelo menos uma ligação ou anexo PDF sem desfasamento de páginas. Abra o PDF e edite o documento para definir a correspondência entre as páginas impressas e as do PDF.",
+  "documentMerge.pendingAttachments": "Este documento contém anexos não validados em uma edição pendente. Revise a edição na seção de moderação antes de mesclar os documentos.",
   "documentModeration.changes": "Alterações propostas",
   "documentModeration.decisionDate": "Decisão de {date, date, long}",
   "documentModeration.editUnavailable": "Edição indisponível: ficheiros a aguardar validação.",

@@ -8,7 +8,9 @@ const playableVideo = {
 };
 const archiveFiles = ['avi', 'mpeg'].map(extension => ({
   fileName: `archive.${extension}`,
-  completePath: `/archive.${extension}`
+  completePath: `/archive.${extension}`,
+  thumbnails:
+    extension === 'avi' ? { small: '/video-tests/archive-poster.webp' } : null
 }));
 const mediaDocument = {
   id: 1,
@@ -44,11 +46,17 @@ describe('Entrance mixed media gallery', () => {
         }
       }
     );
-    cy.intercept('/video-tests/plan.png', {
-      headers: { 'content-type': 'image/svg+xml' },
-      body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="white"/></svg>'
-    });
+    ['/video-tests/plan.png', '/video-tests/archive-poster.webp'].forEach(
+      url => {
+        cy.intercept(url, {
+          headers: { 'content-type': 'image/svg+xml' },
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="32"><rect width="64" height="32" fill="white"/></svg>'
+        });
+      }
+    );
     cy.intercept(video.completePath, { statusCode: 415, body: '' }).as('video');
+    cy.intercept('/archive.avi', { statusCode: 415, body: '' }).as('avi');
+    cy.intercept('/archive.mpeg', { statusCode: 415, body: '' }).as('mpeg');
     cy.intercept('/video-tests/playable.webm', {
       headers: { 'content-type': 'video/webm', 'cache-control': 'no-store' },
       fixture: 'media-preview.webm,null'
@@ -66,9 +74,16 @@ describe('Entrance mixed media gallery', () => {
       }).scrollIntoView();
       cy.get('[aria-label="Open video: cave.mp4"]').should('be.visible');
       archiveFiles.forEach(({ fileName }) => {
-        cy.contains('a', fileName).should('not.exist');
-        cy.get(`[aria-label="Open video: ${fileName}"]`).should('not.exist');
+        cy.get(`[aria-label="Open video: ${fileName}"]`).should('exist');
       });
+      cy.get('[aria-label="Open video: archive.avi"] img').should(
+        'have.attr',
+        'src',
+        '/video-tests/archive-poster.webp'
+      );
+      cy.get('[aria-label="Open video: archive.mpeg"] img').should('not.exist');
+      cy.get('@avi.all').should('have.length', 0);
+      cy.get('@mpeg.all').should('have.length', 0);
       cy.get('@video.all').should('have.length', 0);
       cy.get('[data-testid="video-preview"]').should('not.exist');
       cy.get('[aria-label="Open video: cave.mp4"]').click();
@@ -188,7 +203,7 @@ describe('Entrance mixed media gallery', () => {
     });
   });
 
-  it('links to unsupported videos from the media document', () => {
+  it('loads legacy formats on request and keeps original access on the document', () => {
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/documents/1' },
       { body: mediaDocument }
@@ -203,6 +218,21 @@ describe('Entrance mixed media gallery', () => {
     cy.location('pathname').should('eq', '/ui/documents/1');
     archiveFiles.forEach(({ fileName, completePath }) => {
       cy.contains('a', fileName).should('have.attr', 'href', completePath);
+      cy.get(`[aria-label="Open video: ${fileName}"]`).should('exist');
     });
+    cy.get('@avi.all').should('have.length', 0);
+    cy.get('@mpeg.all').should('have.length', 0);
+    cy.get('[data-testid="video-preview"]').should('not.exist');
+    cy.get('[aria-label="Open video: archive.avi"]').click();
+    cy.wait('@avi');
+    cy.contains('This video cannot be played in your browser.').should(
+      'be.visible'
+    );
+    cy.contains('a', 'Open the original file').should(
+      'have.attr',
+      'href',
+      '/archive.avi'
+    );
+    cy.contains('button', /^Download$/).should('be.visible');
   });
 });
