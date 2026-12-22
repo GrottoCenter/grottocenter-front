@@ -5,7 +5,7 @@ import { Box, Button, Portal, Tooltip, Typography } from '@mui/material';
 import { alpha, styled } from '@mui/material/styles';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import CloseIcon from '@mui/icons-material/Close';
-import HdOutlinedIcon from '@mui/icons-material/HdOutlined';
+import HdIcon from '@mui/icons-material/Hd';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
@@ -291,7 +291,7 @@ const ModelPreviewSession = ({
           data-testid="model-preview-original"
           onClick={() => handleStart(isOriginalActive ? src : originalSrc)}
           sx={isOriginalActive ? { color: 'primary.light' } : undefined}>
-          <HdOutlinedIcon fontSize="large" />
+          <HdIcon fontSize="large" />
         </OverlayButton>
         <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
           {originalWarning}
