@@ -15,7 +15,7 @@ const useLanguageSync = () => {
   // is needed here.
   const { data: account } = useAccount();
   const updateAccountMutation = useUpdateAccount();
-  const mountedRef = useRef(false);
+  const previousLocaleRef = useRef(locale);
   // Set to true while effect 1 is programmatically changing locale to prevent
   // effect 2 from dispatching a redundant PATCH before the invalidated
   // account query resolves.
@@ -38,10 +38,9 @@ const useLanguageSync = () => {
 
   // UI locale → account.language (user changed the AppBar selector after mount)
   useEffect(() => {
-    if (!mountedRef.current) {
-      mountedRef.current = true;
-      return;
-    }
+    // StrictMode can run this effect twice before the account has loaded.
+    if (previousLocaleRef.current === locale) return;
+    previousLocaleRef.current = locale;
     if (syncingFromAccountRef.current) {
       syncingFromAccountRef.current = false;
       return;

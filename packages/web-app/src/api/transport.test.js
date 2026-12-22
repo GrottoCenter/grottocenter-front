@@ -12,6 +12,38 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 it.each([
+  ['/ui/topo', 'GET', 'files/16117/points?pageNumber=1'],
+  ['/ui/topo/', 'PATCH', 'account'],
+  ['/pr/123/ui/topo', 'POST', 'points'],
+  ['/ui/topo', 'PUT', 'points/1/documents/2'],
+  ['/ui/topo', 'DELETE', 'points/1/file-positions/16117']
+])('blocks API transport in %s for %s %s', async (path, method, route) => {
+  const previous = window.location.href;
+  try {
+    window.history.replaceState(null, '', path);
+    await expect(
+      fetchWithTrace(`https://api.example.org/api/v1/${route}`, { method })
+    ).rejects.toThrow('API access is disabled');
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    window.history.replaceState(null, '', previous);
+  }
+});
+
+it('allows the same file query on the real document page', async () => {
+  const previous = window.location.href;
+  try {
+    window.history.replaceState(null, '', '/ui/documents/235646');
+    await fetchWithTrace(
+      'https://api.example.org/api/v1/files/16117/points?pageNumber=1'
+    );
+    expect(fetch).toHaveBeenCalledOnce();
+  } finally {
+    window.history.replaceState(null, '', previous);
+  }
+});
+
+it.each([
   { Authorization: 'Bearer enrollment', 'Content-Type': 'application/json' },
   new Headers({ Authorization: 'Bearer enrollment' }),
   [['Authorization', 'Bearer enrollment']]
