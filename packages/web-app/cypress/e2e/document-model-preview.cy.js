@@ -439,7 +439,10 @@ describe('Document 3D preview', () => {
     cy.get('[data-testid="model-preview-start"]')
       .should('have.text', 'Retry')
       .click();
-    cy.wait('@previewRetry').its('request.url').should('include', previewUrl);
+    cy.wait('@previewRetry')
+      .its('request.url')
+      .should('include', previewUrl)
+      .as('workingPreviewUrl');
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
       'have.attr',
       'data-status',
@@ -460,9 +463,16 @@ describe('Document 3D preview', () => {
     cy.get('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-pressed', 'true')
       .click();
-    cy.get(viewerSelector).should(([viewer]) => {
-      expect(viewer.src).to.equal(previewUrl);
+    cy.get('@workingPreviewUrl').then(url => {
+      cy.get(viewerSelector).should(([viewer]) => {
+        expect(viewer.src).to.equal(url);
+      });
     });
+    cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
+      'have.attr',
+      'data-status',
+      'ready'
+    );
     cy.get('[data-testid="model-preview-original"]').should(
       'have.attr',
       'aria-pressed',

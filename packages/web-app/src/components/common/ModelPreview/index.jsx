@@ -95,6 +95,7 @@ const ModelPreviewSession = ({
     if (lastLoadedPreview?.source === src) return lastLoadedPreview;
     return autoStart ? { source: src } : null;
   });
+  const successfulPreviewUrl = useRef(initialPreview?.url);
   const shouldStartInitialPreview = useRef(!!initialPreview);
   const [status, setStatus] = useState(initialPreview ? 'loading' : 'idle');
   const [viewerAttempt, setViewerAttempt] = useState(null);
@@ -187,7 +188,10 @@ const ModelPreviewSession = ({
   );
 
   const handleStart = source =>
-    startAttempt(source, { shouldRetry: failure?.source === source });
+    startAttempt(source, {
+      previousUrl: source === src ? successfulPreviewUrl.current : undefined,
+      shouldRetry: failure?.source === source
+    });
 
   useEffect(() => {
     if (!initialPreview) return undefined;
@@ -213,6 +217,7 @@ const ModelPreviewSession = ({
       if (!isCurrent() || hasLoaded) return;
       hasLoaded = true;
       if (viewerAttempt.source === src) {
+        successfulPreviewUrl.current = viewerAttempt.url;
         lastLoadedPreview = { source: src, url: viewerAttempt.url };
       }
       setFailure(null);
