@@ -46,6 +46,8 @@ describe('Topographies on the entrance documents tab', () => {
     const panel = '[data-testid="drawing-point-panel"]';
     const crosshair = '[data-testid="drawing-crosshair"]';
     const point = { pointId: 1, label: 'Siphon', u: 0.5, v: 0.56 };
+    const otherPoint = { ...point, pointId: 2, label: 'Gallery', v: 0.3 };
+    const actions = `${panel} button[aria-label="actions"]`;
     const openSurvey = (points = []) => {
       cy.intercept('GET', '/images/caves/survey.svg', {
         headers: { 'content-type': 'image/svg+xml' },
@@ -67,6 +69,19 @@ describe('Topographies on the entrance documents tab', () => {
       });
       cy.get('#documents img[alt="Survey.svg"]').click();
       cy.get(pointsButton).should('be.visible');
+    };
+    const openTwoPointSurvey = () => {
+      const points = [point, otherPoint];
+      points.forEach(({ pointId, label }) => {
+        cy.intercept('GET', `/api/v1/points/${pointId}`, {
+          body: { id: pointId, label, underground: true, association }
+        });
+      });
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/points/*/documents' },
+        { body: { documents: [], total: 0 } }
+      );
+      openSurvey(points);
     };
 
     beforeEach(() => {
@@ -171,19 +186,7 @@ describe('Topographies on the entrance documents tab', () => {
 
     ['edit', 'remove'].forEach(action => {
       it(`keeps the ${action} dialog closed after changing points offline`, () => {
-        const otherPoint = { ...point, pointId: 2, label: 'Gallery', v: 0.3 };
-        const points = [point, otherPoint];
-        points.forEach(({ pointId, label }) => {
-          cy.intercept('GET', `/api/v1/points/${pointId}`, {
-            body: { id: pointId, label, underground: true, association }
-          });
-        });
-        cy.intercept(
-          { method: 'GET', pathname: '/api/v1/points/*/documents' },
-          { body: { documents: [], total: 0 } }
-        );
-        openSurvey(points);
-        const actions = `${panel} button[aria-label="actions"]`;
+        openTwoPointSurvey();
         cy.get(pointsButton).click();
         cy.contains(`${panel} [role="button"]`, point.label).click();
         cy.get(actions).click();
@@ -197,6 +200,66 @@ describe('Topographies on the entrance documents tab', () => {
         cy.window().then(win => win.dispatchEvent(new win.Event('online')));
         cy.get(actions).should('be.visible');
         cy.contains('[role="dialog"] button', /^Cancel$/).should('not.exist');
+      });
+    });
+
+    ['failure', 'success'].forEach(outcome => {
+      it(`handles a pending removal's ${outcome} after switching points offline`, () => {
+        let releaseRemoval;
+        const canRespond = new Cypress.Promise(resolve => {
+          releaseRemoval = resolve;
+        });
+        const succeeded = outcome === 'success';
+        cy.intercept(
+          { method: 'DELETE', pathname: '/api/v1/points/1/file-positions/92' },
+          req =>
+            canRespond.then(() =>
+              req.reply({ statusCode: succeeded ? 204 : 500 })
+            )
+        ).as('removePosition');
+        openTwoPointSurvey();
+        cy.get(pointsButton).click();
+        cy.contains(`${panel} [role="button"]`, point.label).click();
+        cy.get(actions).click();
+        cy.get('[data-testid="action-remove"]').click();
+        cy.contains('[role="dialog"] button', /^Remove$/).click();
+        cy.contains('[role="dialog"] button', /^Remove$/).should('be.disabled');
+        cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
+        cy.contains('[role="dialog"] button', /^Remove$/).should('not.exist');
+        cy.get(`${panel} button[aria-label="Points"]`).click();
+        cy.contains(`${panel} [role="button"]`, otherPoint.label).click();
+        const otherPointLink = `${panel} a[href$="/points/2"]`;
+        cy.get(otherPointLink).should('be.visible');
+        if (succeeded) {
+          cy.intercept(
+            { method: 'GET', pathname: '/api/v1/files/92/points' },
+            {
+              body: {
+                fileId: 92,
+                associations: [association],
+                points: [otherPoint]
+              }
+            }
+          );
+        }
+        cy.then(() => releaseRemoval());
+        cy.wait('@removePosition');
+        const removedPin = `${map} [aria-label="Siphon"]`;
+        cy.get(removedPin).should(succeeded ? 'not.exist' : 'exist');
+        if (!succeeded) {
+          cy.contains(
+            `${panel} [role="alert"]`,
+            'A server error occurred'
+          ).should('be.visible');
+        }
+        cy.window().then(win => win.dispatchEvent(new win.Event('online')));
+        cy.get(actions).click();
+        cy.get('[data-testid="action-remove"]').should(
+          'not.have.attr',
+          'aria-disabled',
+          'true'
+        );
+        cy.get(otherPointLink).should('be.visible');
       });
     });
 

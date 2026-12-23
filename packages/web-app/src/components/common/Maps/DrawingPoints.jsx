@@ -109,9 +109,14 @@ const DrawingPoints = ({
   const [isPlacing, setPlacing] = useState(false);
   const [target, setTarget] = useState(null);
   const { data: point, isError } = usePoint(selectedId);
-  const mutation = useFilePosition();
+  const movePosition = useFilePosition();
+  const removePosition = useFilePosition();
   const selected = points.find(p => p.pointId === selectedId);
   const positioning = action === 'move' || isPlacing;
+  const isRemovingSelectedPosition =
+    removePosition.isPending &&
+    removePosition.variables?.pointId === selectedId;
+  const isRemoveDialogOpen = canEdit && action === 'remove';
   const isMenuOpen = Boolean(menu && canPlace);
   const isPlacementFormOpen = canEdit && PLACEMENT_ACTIONS.includes(action);
   const isInterrupted = !canEdit && !positioning && Boolean(action || menu);
@@ -158,13 +163,13 @@ const DrawingPoints = ({
     }
   }, [initialPointId, points, locate]);
   const start = (mode, position) => {
-    mutation.reset();
+    movePosition.reset();
     setAction(mode);
     setMenu(null);
     setTarget(position);
   };
   const finish = () => {
-    mutation.reset();
+    movePosition.reset();
     setAction(null);
     setTarget(null);
     setPlacing(false);
@@ -175,7 +180,7 @@ const DrawingPoints = ({
       setPlacing(false);
       return;
     }
-    mutation.mutate(
+    movePosition.mutate(
       { pointId: selectedId, fileId, position: target },
       { onSuccess: finish }
     );
@@ -212,7 +217,7 @@ const DrawingPoints = ({
     onSelect: positioning ? null : select,
     hidden,
     draft,
-    onMove: positioning && !mutation.isPending ? setTarget : null
+    onMove: positioning && !movePosition.isPending ? setTarget : null
   });
   const center = () => {
     const { lat, lng } = map.getCenter();
@@ -238,27 +243,30 @@ const DrawingPoints = ({
   if (!points.length && !isAuth && !query.isError) return null;
   if (positioning)
     return (
-      <DrawingMove marker={movingMarker} map={map} busy={mutation.isPending}>
+      <DrawingMove
+        marker={movingMarker}
+        map={map}
+        busy={movePosition.isPending}>
         <Stack
           direction="row"
           sx={{ justifyContent: 'flex-end', flexWrap: 'wrap', gap: 1, mt: 1 }}>
           <Button
             variant="text"
             size="small"
-            disabled={mutation.isPending}
+            disabled={movePosition.isPending}
             onClick={finish}>
             {t({ id: 'Cancel' })}
           </Button>
           <Button
             variant="contained"
             size="small"
-            loading={mutation.isPending}
+            loading={movePosition.isPending}
             disabled={isPlacing ? !canPlace : !canEdit || !selected}
             onClick={confirmPosition}>
             {t({ id: 'Confirm' })}
           </Button>
         </Stack>
-        <FormSubmissionError error={mutation.error} />
+        <FormSubmissionError error={movePosition.error} />
       </DrawingMove>
     );
   const pointsLabel = `${t({ id: 'Points' })} (${points.length})`;
@@ -382,12 +390,14 @@ const DrawingPoints = ({
                         key: 'edit',
                         label: t({ id: 'Edit' }),
                         icon: <Edit fontSize="small" />,
+                        disabled: isRemovingSelectedPosition,
                         onClick: () => start('edit')
                       },
                       {
                         key: 'move',
                         label: t({ id: 'drawing.move' }),
                         icon: <OpenWith fontSize="small" />,
+                        disabled: isRemovingSelectedPosition,
                         onClick: () =>
                           start('move', { u: selected.u, v: selected.v })
                       },
@@ -396,7 +406,11 @@ const DrawingPoints = ({
                         label: t({ id: 'Remove' }),
                         icon: <RemoveCircleOutline fontSize="small" />,
                         destructive: true,
-                        onClick: () => start('remove')
+                        disabled: removePosition.isPending,
+                        onClick: () => {
+                          removePosition.reset();
+                          start('remove');
+                        }
                       }
                     ]}
                   />
@@ -449,6 +463,9 @@ const DrawingPoints = ({
               }>
               {t({ id: 'points.fetchError' })}
             </Alert>
+          )}
+          {!isRemoveDialogOpen && (
+            <FormSubmissionError error={removePosition.error} />
           )}
           {!selectedId && (
             <>
@@ -554,27 +571,32 @@ const DrawingPoints = ({
           onSaved={saved}
         />
       )}
-      {action === 'remove' && canEdit && (
+      {isRemoveDialogOpen && (
         <ConfirmationDialog
           open
           title={selected?.label}
           color="error"
           confirmLabel={t({ id: 'Remove' })}
-          isBusy={mutation.isPending}
-          onClose={finish}
+          isBusy={removePosition.isPending}
+          onClose={() => {
+            removePosition.reset();
+            finish();
+          }}
           onConfirm={() =>
-            mutation.mutate(
+            removePosition.mutate(
               { pointId: selectedId, fileId },
               {
-                onSuccess: () => {
-                  finish();
-                  setSelected(null);
+                onSuccess: (_data, { pointId }) => {
+                  setAction(current => (current === 'remove' ? null : current));
+                  setSelected(current =>
+                    current === pointId ? null : current
+                  );
                 }
               }
             )
           }>
           {t({ id: 'drawing.removeHint' })}
-          <FormSubmissionError error={mutation.error} />
+          <FormSubmissionError error={removePosition.error} />
         </ConfirmationDialog>
       )}
     </>
