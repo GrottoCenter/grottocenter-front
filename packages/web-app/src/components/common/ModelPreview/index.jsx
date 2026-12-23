@@ -13,6 +13,8 @@ import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 
 import {
   OverlayButton,
+  overlayInteraction,
+  overlaySurface,
   InteractivePreviewControls,
   PreviewControlButton as ControlButton
 } from '@/components/common/MediaPreviewControls';
@@ -302,14 +304,15 @@ const ModelPreviewSession = ({
                     startIcon={<ViewInArIcon />}
                     data-testid="model-preview-start"
                     aria-describedby={isOriginalOnly ? warningId : undefined}
-                    sx={{
+                    sx={theme => ({
+                      ...overlaySurface(theme),
+                      ...overlayInteraction,
                       width: 'fit-content',
                       borderRadius: 8,
                       px: 3,
                       py: 1.5,
-                      textTransform: 'none',
-                      boxShadow: 4
-                    }}
+                      textTransform: 'none'
+                    })}
                     onClick={() => handleStart(primarySource)}>
                     {failure?.source === primarySource
                       ? formatMessage({ id: 'Retry' })
