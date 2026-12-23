@@ -1,72 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { layerGroup, marker } from 'leaflet';
 import { toDrawingLatLng, toDrawingPosition } from '@/utils/topography';
 import { getDrawingPointIcon } from './drawingPointIcon';
-
-// Leaflet synthesizes contextmenu on some touch browsers only. Cancel
-// our fallback as soon as the gesture becomes a pan or pinch.
-export const useDrawingMenu = (map, width, height, onOpen) => {
-  useEffect(() => {
-    if (!onOpen) return undefined;
-    const host = map.getContainer();
-    let timer;
-    let start;
-    const cancel = () => {
-      clearTimeout(timer);
-      start = null;
-    };
-    const open = ({ clientX: left, clientY: top, target }) => {
-      cancel();
-      if (target.closest('.leaflet-marker-icon')) return;
-      const position = toDrawingPosition(
-        map.mouseEventToLatLng({ clientX: left, clientY: top }),
-        width,
-        height
-      );
-      if (position) onOpen({ left, top, position });
-    };
-    const context = event => {
-      event.preventDefault();
-      open(event);
-    };
-    const down = event => {
-      if (event.pointerType !== 'touch') return;
-      cancel();
-      if (!event.isPrimary) return;
-      start = event;
-      timer = setTimeout(() => open(event), 550);
-    };
-    const move = event => {
-      if (
-        start &&
-        Math.hypot(
-          start.clientX - event.clientX,
-          start.clientY - event.clientY
-        ) > 8
-      )
-        cancel();
-    };
-    const events = {
-      contextmenu: context,
-      pointerdown: down,
-      pointermove: move,
-      pointerup: cancel,
-      pointercancel: cancel
-    };
-    Object.entries(events).forEach(([name, fn]) =>
-      host.addEventListener(name, fn)
-    );
-    map.on('movestart', cancel);
-    return () => {
-      cancel();
-      map.off('movestart', cancel);
-      Object.entries(events).forEach(([name, fn]) =>
-        host.removeEventListener(name, fn)
-      );
-    };
-  }, [map, width, height, onOpen]);
-};
 
 // At overview the usual bounds can be narrower than the viewport. Include
 // both frames so Leaflet doesn't snap the point back underneath the panel.
@@ -117,6 +53,64 @@ const keepMarkerVisible = (map, element, panel) => {
   };
 };
 
+const useSelectedMarker = (map, item, panelRef, isPanelVisible) => {
+  const panelObserver = useRef(null);
+  useEffect(() => {
+    if (!item || !panelRef.current) return undefined;
+    const element = item.getElement();
+    element.classList.add('active');
+    item.setZIndexOffset(1000);
+    const observer = keepMarkerVisible(map, element, panelRef.current);
+    panelObserver.current = observer;
+    return () => {
+      observer.disconnect();
+      panelObserver.current = null;
+      element.classList.remove('active');
+      item.setZIndexOffset(0);
+    };
+  }, [map, item, panelRef]);
+  useEffect(() => {
+    if (isPanelVisible) panelObserver.current?.checkPendingResize();
+  }, [isPanelVisible]);
+};
+
+const useDraftMarker = (map, width, height, draft, onMove) => {
+  const [movingMarker, setMovingMarker] = useState(null);
+  useEffect(() => {
+    if (!draft) return undefined;
+    const pos = toDrawingLatLng(draft, width, height);
+    const item = marker(pos, {
+      title: draft.label,
+      keyboard: !onMove,
+      draggable: Boolean(onMove),
+      zIndexOffset: 1000,
+      icon: getDrawingPointIcon()
+    }).addTo(map);
+    const element = item.getElement();
+    element.classList.add('drawing-pin', 'active');
+    element.setAttribute('aria-label', draft.label);
+    setMovingMarker(item);
+    const click = event => {
+      const position = toDrawingPosition(event.latlng, width, height);
+      if (position) onMove(position);
+    };
+    if (onMove) {
+      item.on('dragend', () => {
+        const next = toDrawingPosition(item.getLatLng(), width, height);
+        if (next) onMove(next);
+        else item.setLatLng(pos);
+      });
+      map.on('click', click);
+    }
+    return () => {
+      setMovingMarker(null);
+      map.off('click', click);
+      item.remove();
+    };
+  }, [map, width, height, draft, onMove]);
+  return movingMarker;
+};
+
 export const useDrawingMarkers = ({
   map,
   width,
@@ -131,80 +125,73 @@ export const useDrawingMarkers = ({
   onMove
 }) => {
   const { formatMessage } = useIntl();
-  const [movingMarker, setMovingMarker] = useState(null);
-  const panelObserver = useRef(null);
+
+  // Keep the layer stable when the selection or the draft position changes.
+  const markers = useMemo(() => {
+    const pins = new Map();
+    if (!hidden)
+      points.forEach(point => {
+        pins.set(
+          point.pointId,
+          marker(toDrawingLatLng(point, width, height), {
+            title: point.label,
+            icon: getDrawingPointIcon(point.documentCount)
+          })
+        );
+      });
+    return pins;
+  }, [points, width, height, hidden]);
+
   useEffect(() => {
     const group = layerGroup().addTo(map);
-    const pin = (point, active, draggable = false) => {
-      const pos = toDrawingLatLng(point, width, height);
-      const item = marker(pos, {
-        title: point.label,
-        keyboard: !draggable,
-        draggable,
-        zIndexOffset: active ? 1000 : 0,
-        icon: getDrawingPointIcon(point.documentCount)
-      }).addTo(group);
+    markers.forEach(item => {
+      item.addTo(group);
       const element = item.getElement();
       element.classList.add('drawing-pin');
-      element.classList.toggle('active', active);
-      element.setAttribute('aria-label', point.label);
-      if (active && !draft && panelRef.current)
-        panelObserver.current = keepMarkerVisible(
-          map,
-          element,
-          panelRef.current
-        );
-      if (point.documentCount > 0) {
+      element.setAttribute('aria-label', item.options.title);
+    });
+    return () => group.remove();
+  }, [map, markers]);
+
+  // Even a no-op marker listener stops Leaflet from passing clicks to the map.
+  useEffect(() => {
+    if (!onSelect) return undefined;
+    const unsubscribe = Array.from(markers, ([id, item]) => {
+      const handleClick = () => onSelect(id);
+      item.on('click', handleClick);
+      return () => item.off('click', handleClick);
+    });
+    return () => unsubscribe.forEach(remove => remove());
+  }, [markers, onSelect]);
+
+  useEffect(() => {
+    points.forEach(point => {
+      const element = markers.get(point.pointId)?.getElement();
+      if (element && point.documentCount > 0) {
         element.dataset.documentCount = point.documentCount;
         element.setAttribute(
           'aria-description',
           `${formatMessage({ id: 'Documents' })} (${point.documentCount})`
         );
       }
-      if (active && draft) setMovingMarker(item);
-      if (draggable) {
-        item.on('dragend', () => {
-          const next = toDrawingPosition(item.getLatLng(), width, height);
-          if (next) onMove(next);
-          else item.setLatLng(pos);
-        });
-      } else if (point.pointId && onSelect) {
-        item.on('click', () => onSelect(point.pointId));
-      }
-    };
-    if (!hidden)
-      points.forEach(p => {
-        if (p.pointId !== draft?.pointId)
-          pin(p, p.pointId === selectedId && !draft);
-      });
-    if (draft) pin(draft, true, Boolean(onMove));
-    const click = event => {
-      const position = toDrawingPosition(event.latlng, width, height);
-      if (position) onMove(position);
-    };
-    if (onMove) map.on('click', click);
-    return () => {
-      if (draft) setMovingMarker(null);
-      panelObserver.current?.disconnect();
-      panelObserver.current = null;
-      map.off('click', click);
-      group.remove();
-    };
-  }, [
-    map,
-    width,
-    height,
-    points,
-    selectedId,
-    panelRef,
-    onSelect,
-    hidden,
-    draft,
-    onMove,
-    formatMessage
-  ]);
+    });
+  }, [map, points, markers, formatMessage]);
+
+  // While moving, only the draft should be visible for this point.
+  const original = markers.get(draft?.pointId);
   useEffect(() => {
-    if (isPanelVisible) panelObserver.current?.checkPendingResize();
-  }, [isPanelVisible]);
-  return movingMarker;
+    if (!original) return undefined;
+    const element = original.getElement();
+    element.style.display = 'none';
+    return () => {
+      element.style.display = '';
+    };
+  }, [map, original]);
+  useSelectedMarker(
+    map,
+    draft ? null : markers.get(selectedId),
+    panelRef,
+    isPanelVisible
+  );
+  return useDraftMarker(map, width, height, draft, onMove);
 };

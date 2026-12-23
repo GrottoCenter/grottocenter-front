@@ -1,6 +1,7 @@
 import {
   caveTarget,
   entranceTarget,
+  readPointTarget,
   sameTarget,
   targetParams
 } from './association';
@@ -29,4 +30,17 @@ it('excludes redirected and deleted targets', () => {
     })
   ).toBeNull();
   expect(entranceTarget({ ...entrance, cave, redirectTo: 2 })).toBeNull();
+});
+
+it.each([
+  ['', undefined],
+  ['entranceId=12', { type: 'entrance', id: 12 }],
+  ['networkId=12', { type: 'network', id: 12 }],
+  ['networkId=12&entranceId=12', null],
+  ['entranceId=', null],
+  ['networkId=-1', null],
+  ['entranceId=1.5', null],
+  ['networkId=9007199254740992', null]
+])('reads the point target from "%s"', (search, expected) => {
+  expect(readPointTarget(new URLSearchParams(search))).toEqual(expected);
 });

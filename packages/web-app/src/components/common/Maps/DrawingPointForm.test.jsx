@@ -1,15 +1,29 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  within,
+  waitFor
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
 import messages from '@/../public/lang/en.json';
-import { usePoints, useFilePosition, usePointDocuments } from '@/hooks';
+import {
+  usePoints,
+  useFilePosition,
+  usePointDocuments,
+  useCreatePoint,
+  useUpdatePoint
+} from '@/hooks';
+import DrawingPointAssociationForm from './DrawingPointAssociationForm';
 import DrawingPointForm from './DrawingPointForm';
 
 vi.mock('@/hooks', () => ({
   useDebounce: value => value,
   usePoints: vi.fn(),
   usePointDocuments: vi.fn(),
-  useCreatePoint: () => ({}),
-  useUpdatePoint: () => ({}),
+  useCreatePoint: vi.fn(() => ({})),
+  useUpdatePoint: vi.fn(() => ({})),
   useFilePosition: vi.fn()
 }));
 
@@ -18,17 +32,13 @@ it.each([
   { id: 2, label: 'South', description: null },
   { id: 2, label: 'South', description: 'Lower gallery' }
 ])('shows the description field immediately (%j)', point => {
-  useFilePosition.mockReturnValue({});
-  usePoints.mockReturnValue({});
   render(
     <IntlProvider messages={messages} locale="en">
       <DrawingPointForm
         point={point}
         fileId={8}
         position={{ u: 0.5, v: 0.5 }}
-        associate={false}
         associations={[{ type: 'entrance', id: 1, name: 'First' }]}
-        placedPoints={[]}
         onClose={vi.fn()}
         onSaved={vi.fn()}
       />
@@ -86,10 +96,9 @@ it('never enables a global query and places only a valid underground point of th
   });
   render(
     <IntlProvider messages={messages} locale="en">
-      <DrawingPointForm
+      <DrawingPointAssociationForm
         fileId={8}
         position={{ u: 0, v: 1 }}
-        associate
         associations={[
           { type: 'entrance', id: 1, name: 'First' },
           { type: 'network', id: 1, name: 'Second' }
@@ -123,7 +132,53 @@ it('never enables a global query and places only a valid underground point of th
   fireEvent.click(dialog.getByText(/South/));
   fireEvent.click(dialog.getByTestId('save-drawing-point'));
   expect(mutate).toHaveBeenCalledWith(
-    { fileId: 8, pointId: 2, position: { u: 0, v: 1 } },
+    { operation: 'place', fileId: 8, pointId: 2, position: { u: 0, v: 1 } },
     expect.anything()
   );
 });
+
+it.each([null, { id: 5, label: 'Station' }])(
+  'validates a point name before saving %j',
+  async point => {
+    const user = userEvent.setup();
+    const mutate = vi.fn();
+    const hook = point ? useUpdatePoint : useCreatePoint;
+    hook.mockReturnValue({ mutate });
+    render(
+      <IntlProvider messages={messages} locale="en">
+        <DrawingPointForm
+          fileId={8}
+          point={point}
+          position={point ? undefined : { u: 0, v: 1 }}
+          associations={[{ type: 'network', id: 12 }]}
+          onClose={vi.fn()}
+          onSaved={vi.fn()}
+        />
+      </IntlProvider>
+    );
+    const input = screen.getByRole('textbox', { name: /Name/ });
+    await user.clear(input);
+    await user.type(input, '   ');
+    await user.click(screen.getByTestId('save-drawing-point'));
+    await waitFor(() => expect(input).toHaveFocus());
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(mutate).not.toHaveBeenCalled();
+    await user.type(input, 'P25 ');
+    await user.type(
+      screen.getByRole('textbox', { name: 'Description' }),
+      '  Shaft  '
+    );
+    await user.click(screen.getByTestId('save-drawing-point'));
+    const target = point
+      ? { id: 5 }
+      : {
+          networkId: 12,
+          underground: true,
+          initialPosition: { u: 0, v: 1, fileId: 8, pageNumber: 1 }
+        };
+    expect(mutate).toHaveBeenCalledWith(
+      { ...target, label: 'P25', description: 'Shaft' },
+      expect.anything()
+    );
+  }
+);

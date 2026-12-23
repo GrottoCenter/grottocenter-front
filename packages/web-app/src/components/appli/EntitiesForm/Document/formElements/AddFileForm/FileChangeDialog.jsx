@@ -16,10 +16,9 @@ import StandardDialog from '@/components/common/StandardDialog';
 import { useFilePoints } from '@/hooks';
 import { FilePropTypes } from '@/types/document.type';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
-import { canSetPanorama } from '@/utils/documentPanorama';
 import { supportsDrawingPoints } from '@/utils/topography';
 import { POINT_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
-import { IS_DELETED, IS_MODIFIED } from './FileHelpers';
+import { isRetainedFile } from './FileHelpers';
 
 const FileChangeDialog = ({
   file,
@@ -41,8 +40,7 @@ const FileChangeDialog = ({
   const suffix = file.fileName.match(/\.[^.]+$/)?.[0] ?? '';
   const fileName = name.trim() + suffix;
   const duplicate = files.some(
-    item =>
-      item !== file && item.state !== IS_DELETED && item.fileName === fileName
+    item => item !== file && isRetainedFile(item) && item.fileName === fileName
   );
   const preview =
     annotated && replacement && supportsDrawingPoints(replacement);
@@ -65,34 +63,7 @@ const FileChangeDialog = ({
     valid = strategy === 'remove' || (strategy === 'preserve' && ready);
   const apply = () => {
     if (!valid) return;
-    if (rename)
-      onApply(
-        files.map(item =>
-          item === file ? { ...file, fileName, state: IS_MODIFIED } : item
-        )
-      );
-    else {
-      const next = files.map(item =>
-        item === file
-          ? {
-              ...file,
-              state: IS_DELETED,
-              ...(remove && annotated ? { positionStrategy: 'remove' } : {})
-            }
-          : item
-      );
-      if (replacement)
-        next.push({
-          ...replacement,
-          replacesFileId: file.id,
-          ...(annotated ? { positionStrategy: strategy } : {}),
-          ...(strategy === 'preserve' && canSetPanorama(replacement.fileName)
-            ? { isPanorama: false }
-            : {})
-        });
-      onApply(next);
-    }
-    onClose();
+    onApply({ fileName, positionStrategy: remove ? 'remove' : strategy });
   };
   let title = t({ id: 'drawing.replace' });
   if (rename) title = t({ id: 'drawing.rename' });

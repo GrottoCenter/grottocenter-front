@@ -9,6 +9,7 @@ import { canSetPanorama } from '@/utils/documentPanorama';
 import { DocumentFileErrorPropTypes } from '@/types/document.type';
 import { useFileFormats } from '@/hooks';
 import { supportsDrawingPoints } from '@/utils/topography';
+import { updateFile, removeFile, replaceFile } from './fileChanges';
 import FileChangeDialog from './FileChangeDialog';
 import ErrorsList from './ErrorsList';
 import {
@@ -16,7 +17,6 @@ import {
   IS_DELETED,
   isRetainedFile,
   IS_NEW,
-  IS_MODIFIED,
   validateAndBuildFileEntries
 } from './FileHelpers';
 import FileSelectorInput, {
@@ -171,27 +171,19 @@ const AddFileForm = ({
     setErrors(prev => (shouldAppend ? [...prev, ...messages] : messages));
   };
 
-  const removeFile = (_fileName, target) => {
-    if (target.state === IS_NEW) {
-      // Removing an unsubmitted replacement cancels the replacement.
-      setFiles(
-        files
-          .filter(file => file !== target)
-          .map(file =>
-            target.replacesFileId && file.id === target.replacesFileId
-              ? { ...file, state: target.previousState }
-              : file
-          )
-      );
-    } else if (needsDecision(target)) {
-      setChange({ mode: 'remove', file: target });
-    } else {
-      setFiles(
-        files.map(file =>
-          file === target ? { ...file, state: IS_DELETED } : file
-        )
-      );
-    }
+  const handleRemove = (_fileName, file) => {
+    if (file.state !== IS_NEW && needsDecision(file))
+      setChange({ mode: 'remove', file });
+    else setFiles(removeFile(files, file));
+  };
+
+  const handleApply = ({ fileName, positionStrategy }) => {
+    const { mode, file, replacement } = change;
+    if (mode === 'rename') setFiles(updateFile(files, file, { fileName }));
+    else if (mode === 'replace')
+      setFiles(replaceFile(files, file, replacement, positionStrategy));
+    else setFiles(removeFile(files, file, positionStrategy));
+    setChange(null);
   };
 
   const renderFileDetails = (file, url) => {
@@ -219,17 +211,7 @@ const AddFileForm = ({
             }
             error={fileError?.file === file ? fileError.code : undefined}
             onChange={isPanorama =>
-              setFiles(
-                files.map(item =>
-                  item === file
-                    ? {
-                        ...item,
-                        isPanorama,
-                        state: item.state === IS_NEW ? IS_NEW : IS_MODIFIED
-                      }
-                    : item
-                )
-              )
+              setFiles(updateFile(files, file, { isPanorama }))
             }
           />
         </>
@@ -240,18 +222,8 @@ const AddFileForm = ({
       <PdfPageOffsetEditor
         src={url}
         value={file.pdfPageOffset}
-        onChange={offset =>
-          setFiles(
-            files.map(item =>
-              item === file
-                ? {
-                    ...item,
-                    pdfPageOffset: offset,
-                    state: item.state === IS_NEW ? IS_NEW : IS_MODIFIED
-                  }
-                : item
-            )
-          )
+        onChange={pdfPageOffset =>
+          setFiles(updateFile(files, file, { pdfPageOffset }))
         }
       />
     );
@@ -309,10 +281,7 @@ const AddFileForm = ({
                   setChange({
                     mode: 'replace',
                     file,
-                    replacement: {
-                      ...result.entries[0],
-                      previousState: file.state
-                    }
+                    replacement: result.entries[0]
                   });
               }}
             />
@@ -350,7 +319,7 @@ const AddFileForm = ({
       <FileSelectorInput
         files={visibleFiles}
         onFilesAdd={updateFiles}
-        onFileRemove={removeFile}
+        onFileRemove={handleRemove}
         onFileRejections={handleRejections}
         accept={accept}
         extensions={extensions}
@@ -367,13 +336,9 @@ const AddFileForm = ({
           file={change.file}
           replacement={change.replacement}
           needsDecision={Boolean(needsDecision(change.file))}
-          files={
-            change.replacement
-              ? files.filter(item => item !== change.replacement)
-              : files
-          }
+          files={files}
           onClose={() => setChange(null)}
-          onApply={setFiles}
+          onApply={handleApply}
         />
       )}
     </>

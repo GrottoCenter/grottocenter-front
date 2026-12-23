@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Map as LeafletMap, Marker } from 'leaflet';
-import { Box, Paper, Popper, Typography } from '@mui/material';
+import { Box, Button, Stack, Paper, Popper, Typography } from '@mui/material';
+import FormSubmissionError from '@/components/common/FormSubmissionError';
 import OpenWith from '@mui/icons-material/OpenWith';
 
 // Keep clear of the viewer toolbar and zoom controls. The handle extends
@@ -22,7 +23,15 @@ const modifiers = [
   { name: 'arrow', options: { padding: 12 } }
 ];
 
-const DrawingMove = ({ map, marker, busy, children }) => {
+const DrawingMove = ({
+  map,
+  marker,
+  busy,
+  error,
+  disabled,
+  onCancel,
+  onConfirm
+}) => {
   const { formatMessage } = useIntl();
   const popper = useRef(null);
   const [dragging, setDragging] = useState(false);
@@ -104,7 +113,31 @@ const DrawingMove = ({ map, marker, busy, children }) => {
           <Typography variant="body2">
             {formatMessage({ id: 'drawing.moveHint' })}
           </Typography>
-          {children}
+          <Stack
+            direction="row"
+            sx={{
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: 1,
+              mt: 1
+            }}>
+            <Button
+              variant="text"
+              size="small"
+              disabled={busy}
+              onClick={onCancel}>
+              {formatMessage({ id: 'Cancel' })}
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              loading={busy}
+              disabled={disabled}
+              onClick={onConfirm}>
+              {formatMessage({ id: 'Confirm' })}
+            </Button>
+          </Stack>
+          <FormSubmissionError error={error} />
         </Paper>
       </Popper>
     </>
@@ -115,7 +148,10 @@ DrawingMove.propTypes = {
   map: PropTypes.instanceOf(LeafletMap).isRequired,
   marker: PropTypes.instanceOf(Marker),
   busy: PropTypes.bool.isRequired,
-  children: PropTypes.node.isRequired
+  error: FormSubmissionError.propTypes.error,
+  disabled: PropTypes.bool.isRequired,
+  onCancel: PropTypes.func.isRequired,
+  onConfirm: PropTypes.func.isRequired
 };
 
 export default DrawingMove;

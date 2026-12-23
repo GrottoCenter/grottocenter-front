@@ -7,6 +7,10 @@ import { useSearchParams } from 'react-router-dom';
 
 import AppLink from '@/components/common/AppLink';
 import NewEntityButton from '@/components/common/NewEntityButton';
+import {
+  pointTarget,
+  targetParams
+} from '@/components/appli/Point/association';
 import PointAssociationForm from '@/components/appli/Point/PointAssociationForm';
 import PointsTable, {
   usePointsPagination
@@ -31,10 +35,9 @@ const ScienceSection = ({
   const isAssociating = canEdit && isSearchVisible;
   const name = targetName || String(networkId ?? entranceId);
   const { pagination, onPageChange } = usePointsPagination();
-  const target =
-    networkId != null
-      ? { networkId: Number(networkId) }
-      : { entranceId: Number(entranceId) };
+  const association = pointTarget(entranceId, networkId);
+  const target = targetParams(association);
+  const targetSearch = new URLSearchParams(target);
   const pointsQuery = useAssociatedPoints({
     entranceId,
     networkId,
@@ -51,11 +54,7 @@ const ScienceSection = ({
     if (isAssociating) {
       return (
         <PointAssociationForm
-          target={{
-            type: networkId != null ? 'network' : 'entrance',
-            id: Number(networkId ?? entranceId),
-            name
-          }}
+          target={{ ...association, name }}
           isPending={associate.isPending}
           error={associate.error}
           onDismiss={associate.reset}
@@ -84,7 +83,7 @@ const ScienceSection = ({
         title={formatMessage({ id: 'Science' })}
         icon={
           <SectionCreateButton
-            to={`/ui/observations/import?${new URLSearchParams(target)}&locked=true`}
+            to={`/ui/observations/import?${targetSearch}&locked=true`}
             label={formatMessage({ id: 'New' })}
             tooltip={formatMessage({ id: 'Import observations' })}
             icon={<EntityIcon iconType="scientific_observation" size={20} />}
@@ -128,7 +127,7 @@ const ScienceSection = ({
                   }
                 />
                 <NewEntityButton
-                  to={`/ui/entity/add/point?${new URLSearchParams(target)}`}
+                  to={`/ui/entity/add/point?${targetSearch}`}
                   size="small"
                   tooltip={formatMessage({ id: 'points.create' })}
                   icon={<EntityIcon iconType="point" size={24} />}

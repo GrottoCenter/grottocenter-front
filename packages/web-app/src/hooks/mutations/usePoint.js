@@ -75,16 +75,20 @@ export const useFilePosition = () => {
   const client = useQueryClient();
   const poc = useTopoPoc();
   return useMutation({
-    mutationFn: ({ pointId, fileId, position }) => {
-      if (poc) return poc.position(pointId, position);
+    mutationFn: ({ operation, pointId, fileId, position }) => {
       const url = pointFilePositionUrl(pointId, fileId);
-      return position
-        ? apiPut(url, { pageNumber: 1, ...position })
-        : apiDelete(`${url}?pageNumber=1`);
+      if (operation === 'remove')
+        return poc ? poc.position(pointId) : apiDelete(`${url}?pageNumber=1`);
+      if (!position || !['place', 'move'].includes(operation))
+        throw new Error('Invalid drawing position operation');
+      return poc
+        ? poc.position(pointId, position)
+        : apiPut(url, { pageNumber: 1, ...position });
     },
     meta: { errorPresentation: 'inline' },
     onSuccess: (_data, { fileId, pointId }) =>
       Promise.all([
+        // A move can reveal concurrent edits when the drawing is reloaded.
         refreshDrawingCounts(client),
         client.invalidateQueries({ queryKey: pointKeys.drawing(fileId) }),
         client.invalidateQueries({ queryKey: pointKeys.detail(pointId) })

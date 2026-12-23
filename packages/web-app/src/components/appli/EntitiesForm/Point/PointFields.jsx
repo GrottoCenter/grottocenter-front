@@ -22,7 +22,7 @@ import { PointMarkerIcon } from '@/components/common/Maps/common/Markers/Compone
 import { associationType } from '@/types/point.type';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import CoordinateFormSection from '../utils/CoordinateFormSection';
-import InputText from '../utils/InputText';
+import PointNameInput from './PointNameInput';
 import MarkdownInput from '../utils/MarkdownInput';
 import { FormSection, FormSectionLabel } from '../utils/FormContainers';
 
@@ -44,20 +44,13 @@ const PointFields = ({
   const descriptionOpen = showDescription || Boolean(errors.description);
   const underground = useWatch({ control, name: 'underground' });
   const pointName = (
-    <InputText
+    <PointNameInput
       control={control}
-      formKey="label"
+      isError={Boolean(errors.label)}
       labelName={
         requireClassification
           ? 'ImportObservationsWizard.ContextStep.pointName'
           : 'Name'
-      }
-      testId="point-label"
-      isRequired
-      isError={Boolean(errors.label)}
-      maxLength={TEXT_LENGTH_LIMITS.ENTITY_NAME}
-      validatorFn={value =>
-        Boolean(value?.trim()) || formatMessage({ id: 'Required' })
       }
     />
   );

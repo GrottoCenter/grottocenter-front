@@ -3,7 +3,13 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import PropTypes from 'prop-types';
 
 import { apiGet, apiPut, apiDelete, apiPatch, apiPost } from '@/api/client';
-import { documentKeys, pointKeys } from '@/api/queryKeys';
+import {
+  caveKeys,
+  entranceKeys,
+  massifKeys,
+  documentKeys,
+  pointKeys
+} from '@/api/queryKeys';
 import {
   deletePointUrl,
   pointDocumentUrl,
@@ -45,23 +51,49 @@ beforeEach(() => {
 });
 afterEach(() => queryClient.clear());
 
-it('moves and removes only the position on the requested file', async () => {
+it.each(['place', 'move', 'remove'])(
+  'updates the requested position and refreshes the drawing, point and counts on %s',
+  async operation => {
+    const { result } = renderHook(() => useFilePosition(), {
+      wrapper: Wrapper
+    });
+    const position = operation === 'remove' ? undefined : { u: 0, v: 1 };
+    await act(async () =>
+      result.current.mutateAsync({
+        operation,
+        pointId: 7,
+        fileId: 42,
+        position
+      })
+    );
+    const url = `${pointUrl(7)}/file-positions/42`;
+    if (operation === 'remove') {
+      expect(apiDelete).toHaveBeenCalledWith(`${url}?pageNumber=1`);
+      expect(apiPut).not.toHaveBeenCalled();
+    } else {
+      expect(apiPut).toHaveBeenCalledExactlyOnceWith(url, {
+        ...position,
+        pageNumber: 1
+      });
+      expect(apiDelete).not.toHaveBeenCalled();
+    }
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: pointKeys.drawing(42)
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.detail(7) });
+    for (const keys of [documentKeys, entranceKeys, caveKeys, massifKeys])
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.all });
+  }
+);
+
+it('does not interpret missing move coordinates as removal', async () => {
   const { result } = renderHook(() => useFilePosition(), { wrapper: Wrapper });
-  const target = { pointId: 7, fileId: 42 };
   await act(async () =>
-    result.current.mutateAsync({ ...target, position: { u: 0, v: 1 } })
+    expect(
+      result.current.mutateAsync({ operation: 'move', pointId: 7, fileId: 42 })
+    ).rejects.toThrow()
   );
-  expect(apiPut).toHaveBeenCalledWith(`${pointUrl(7)}/file-positions/42`, {
-    u: 0,
-    v: 1,
-    pageNumber: 1
-  });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.drawing(42) });
-  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.detail(7) });
-  await act(async () => result.current.mutateAsync(target));
-  expect(apiDelete).toHaveBeenCalledWith(
-    `${pointUrl(7)}/file-positions/42?pageNumber=1`
-  );
+  expect(apiDelete).not.toHaveBeenCalled();
 });
 
 it.each(['networkId', 'entranceId'])(

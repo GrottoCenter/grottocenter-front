@@ -23,6 +23,7 @@ const InputText = ({
   characterLimit = undefined,
   characterLimitOverflow = 0,
   isRequired = false,
+  autoFocus = false,
   isDisabled = false
 }) => {
   const { formatMessage } = useIntl();
@@ -83,6 +84,7 @@ const InputText = ({
         return (
           <TextField
             id={id}
+            autoFocus={autoFocus}
             name={name}
             data-testid={testId}
             fullWidth
@@ -137,6 +139,7 @@ InputText.propTypes = {
   characterLimit: PropTypes.number,
   characterLimitOverflow: PropTypes.number,
   isRequired: PropTypes.bool,
+  autoFocus: PropTypes.bool,
   isDisabled: PropTypes.bool
 };
 

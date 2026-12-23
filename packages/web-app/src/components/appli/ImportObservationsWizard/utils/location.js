@@ -1,6 +1,10 @@
 import { hasGeographicCoordinates } from '@/utils/points';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
-import { sameTarget, targetParams } from '@/components/appli/Point/association';
+import {
+  isTarget,
+  sameTarget,
+  targetParams
+} from '@/components/appli/Point/association';
 import {
   pointFormValues,
   pointPayload
@@ -16,9 +20,6 @@ export const initialLocation = {
 };
 
 const isId = value => Number.isSafeInteger(value) && value > 0;
-const isTarget = value =>
-  isId(value?.id) && ['entrance', 'network'].includes(value.type);
-
 export const isLocationReady = ({
   locationMode,
   pointId,

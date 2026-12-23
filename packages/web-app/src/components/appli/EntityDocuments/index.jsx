@@ -43,7 +43,12 @@ const EntityDocuments = ({
         canAssociateDocuments ? (
           <Box
             data-testid={`${entityType}-document-actions`}
-            sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            sx={{
+              display: 'flex',
+              displayPrint: 'none',
+              alignItems: 'center',
+              gap: 0.5
+            }}>
             <SectionCreateButton
               isOpen={isDocumentSearchOpen}
               onToggle={() => {
@@ -75,14 +80,16 @@ const EntityDocuments = ({
       }
       content={
         <>
-          {isDocumentSearchOpen && linkWarning && (
-            <Alert severity="warning" content={linkWarning} />
-          )}
           {isDocumentSearchOpen && (
-            <SearchDocumentForm
-              onSubmit={onLink}
-              onSuccess={() => setIsDocumentSearchVisible(false)}
-            />
+            <Box sx={{ displayPrint: 'none' }}>
+              {linkWarning && (
+                <Alert severity="warning" content={linkWarning} />
+              )}
+              <SearchDocumentForm
+                onSubmit={onLink}
+                onSuccess={() => setIsDocumentSearchVisible(false)}
+              />
+            </Box>
           )}
           {documents.length === 0 ? (
             <Alert severity="info" content={emptyMessage} />

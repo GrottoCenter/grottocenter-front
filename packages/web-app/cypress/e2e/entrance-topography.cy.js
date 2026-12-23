@@ -6,9 +6,7 @@ describe('Topographies on the entrance documents tab', () => {
   const selector = `${viewer} button[aria-haspopup="menu"]`;
   const option = '[role="menuitemradio"]';
 
-  beforeEach(() => {
-    cy.disableServiceWorker();
-    cy.mockApiCatchAll();
+  const mockEntrance = pointCount =>
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/entrances/42' },
       {
@@ -25,6 +23,7 @@ describe('Topographies on the entrance documents tab', () => {
                 {
                   id: 92,
                   fileName: 'Survey.svg',
+                  pointCount,
                   completePath: '/images/caves/survey.svg'
                 }
               ]
@@ -39,6 +38,11 @@ describe('Topographies on the entrance documents tab', () => {
         }
       }
     );
+
+  beforeEach(() => {
+    cy.disableServiceWorker();
+    cy.mockApiCatchAll();
+    mockEntrance();
   });
 
   describe('Mobile point placement', () => {
@@ -48,11 +52,7 @@ describe('Topographies on the entrance documents tab', () => {
     const point = { pointId: 1, label: 'Siphon', u: 0.5, v: 0.56 };
     const otherPoint = { ...point, pointId: 2, label: 'Gallery', v: 0.3 };
     const actions = `${panel} button[aria-label="actions"]`;
-    const openSurvey = (points = []) => {
-      cy.intercept('GET', '/images/caves/survey.svg', {
-        headers: { 'content-type': 'image/svg+xml' },
-        body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"/>'
-      });
+    const mockSurveyPoints = points =>
       cy.intercept(
         { method: 'GET', pathname: '/api/v1/files/92/points' },
         {
@@ -64,6 +64,12 @@ describe('Topographies on the entrance documents tab', () => {
           }
         }
       );
+    const openSurvey = (points = []) => {
+      cy.intercept('GET', '/images/caves/survey.svg', {
+        headers: { 'content-type': 'image/svg+xml' },
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="800"/>'
+      });
+      mockSurveyPoints(points);
       cy.visit('/entrances/42?tab=documents', {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
@@ -87,6 +93,61 @@ describe('Topographies on the entrance documents tab', () => {
     beforeEach(() => {
       cy.viewport(390, 844);
       cy.loginAs();
+    });
+
+    it('places a draft over an existing pin and restores selection on cancel', () => {
+      const pin = `${map} [aria-label="Siphon"]`;
+      openTwoPointSurvey();
+      cy.get(pointsButton).click();
+      cy.get('[data-testid="drawing-place-new"]').click();
+      cy.get('[data-testid="drawing-move-handle"]').should('be.visible');
+      cy.get(pin).then(([marker]) => {
+        const { top, height } = marker.getBoundingClientRect();
+        cy.get(pin).click();
+        cy.get(`${map} [aria-label="New point"]`).should(([draft]) => {
+          expect(draft.getBoundingClientRect().bottom).to.be.closeTo(
+            top + height / 2,
+            2
+          );
+        });
+      });
+      cy.contains(
+        '[data-testid="drawing-move-panel"] button',
+        'Cancel'
+      ).click();
+      cy.get(pointsButton).click();
+      cy.get(pin).click();
+      cy.get(`${panel} a[href$="/points/1"]`).should('have.text', point.label);
+    });
+
+    it('refreshes the thumbnail when another point is added during a move', () => {
+      const badge = '#documents [data-testid="topography-thumbnail-badge"]';
+      mockEntrance(2);
+      openTwoPointSurvey();
+      cy.get(badge).should('contain.text', 'Points (2)');
+      cy.get(`${map} [aria-label="Siphon"]`).click();
+      cy.get(actions).click();
+      cy.get('[data-testid="action-move"]').click();
+      cy.get('[data-testid="drawing-move-handle"]').should('be.visible');
+      cy.get(map).click(110, 510, { force: true });
+
+      // Another contributor places a third point before this move is saved.
+      mockEntrance(3);
+      mockSurveyPoints([
+        { ...point, u: 0.27, v: 0.62 },
+        otherPoint,
+        { pointId: 3, label: 'Shaft', u: 0.8, v: 0.4 }
+      ]);
+      cy.intercept('PUT', '/api/v1/points/1/file-positions/92', req =>
+        req.reply({ body: req.body })
+      ).as('move');
+      cy.contains(
+        '[data-testid="drawing-move-panel"] button',
+        'Confirm'
+      ).click();
+      cy.wait('@move');
+      cy.get(pointsButton).should('have.text', '3');
+      cy.get(badge).should('contain.text', 'Points (3)');
     });
 
     it('offsets the long-press menu from the crosshair after zooming', () => {
@@ -154,18 +215,18 @@ describe('Topographies on the entrance documents tab', () => {
       });
       cy.get(map).rightclick(70, 330, { force: true });
       cy.get('[data-testid="drawing-new"]').click();
-      cy.get('[data-testid="drawing-point-label"]').should('be.visible');
+      cy.get('[data-testid="point-label"] input').should('be.visible');
       const draftPin = `${map} [aria-label="New point"]`;
       cy.get(draftPin).should('exist');
       cy.get(panel).should('not.be.visible');
       cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
-      cy.get('[data-testid="drawing-point-label"]').should('not.exist');
+      cy.get('[data-testid="point-label"] input').should('not.exist');
       cy.get(draftPin).should('not.exist');
       cy.get(panel).should('be.visible');
       cy.get(pointsButton).should('have.attr', 'aria-expanded', 'true');
       cy.window().then(win => win.dispatchEvent(new win.Event('online')));
       cy.get('[data-testid="drawing-place-new"]').should('be.visible');
-      cy.get('[data-testid="drawing-point-label"]').should('not.exist');
+      cy.get('[data-testid="point-label"] input').should('not.exist');
       cy.get(draftPin).should('not.exist');
       cy.get(`${panel} button[aria-label="Close"]`).click();
       cy.get(panel).should('not.exist');
@@ -230,18 +291,7 @@ describe('Topographies on the entrance documents tab', () => {
         cy.contains(`${panel} [role="button"]`, otherPoint.label).click();
         const otherPointLink = `${panel} a[href$="/points/2"]`;
         cy.get(otherPointLink).should('be.visible');
-        if (succeeded) {
-          cy.intercept(
-            { method: 'GET', pathname: '/api/v1/files/92/points' },
-            {
-              body: {
-                fileId: 92,
-                associations: [association],
-                points: [otherPoint]
-              }
-            }
-          );
-        }
+        if (succeeded) mockSurveyPoints([otherPoint]);
         cy.then(() => releaseRemoval());
         cy.wait('@removePosition');
         const removedPin = `${map} [aria-label="Siphon"]`;
@@ -410,10 +460,10 @@ describe('Topographies on the entrance documents tab', () => {
     });
     cy.get(drawing).rightclick('center', { force: true });
     cy.get('[data-testid="drawing-new"]').click();
-    cy.get('[data-testid="drawing-point-label"]').type('P25');
+    cy.get('[data-testid="point-label"] input').type('P25');
     cy.get('[data-testid="save-drawing-point"]').click();
     cy.wait('@create').its('response.statusCode').should('equal', 400);
-    cy.get('[data-testid="drawing-point-label"]').should('have.value', 'P25');
+    cy.get('[data-testid="point-label"] input').should('have.value', 'P25');
     cy.get('[data-testid="save-drawing-point"]').click();
     cy.wait('@create').its('response.statusCode').should('equal', 200);
     const pin = `${drawing} [aria-label="P25"]`;
@@ -427,6 +477,13 @@ describe('Topographies on the entrance documents tab', () => {
     cy.contains(`${viewer} button`, 'Show less').click();
     const actions =
       '[data-testid="drawing-point-panel"] button[aria-label="actions"]';
+    // Selecting or moving another point should keep the existing Leaflet layer.
+    cy.get(`${drawing} [aria-label="Siphon"]`).as('siphon', { type: 'static' });
+    cy.get(pointsButton).click();
+    cy.get(pin).click({ force: true });
+    cy.get('@siphon').should(([marker]) =>
+      expect(marker.isConnected).to.equal(true)
+    );
     cy.get(actions).click();
     cy.get('[data-testid="action-move"]').click();
     cy.get('[data-testid="drawing-move-handle"]').should('be.visible');
@@ -436,6 +493,9 @@ describe('Topographies on the entrance documents tab', () => {
       const rect = handle.getBoundingClientRect();
       expect(rect.left + rect.width / 2).to.be.closeTo(350, 2);
     });
+    cy.get('@siphon').should(([marker]) =>
+      expect(marker.isConnected).to.equal(true)
+    );
     cy.contains(`${viewer} button`, 'Confirm').click();
     cy.wait('@move');
     cy.get(actions).click();
@@ -524,7 +584,7 @@ describe('Topographies on the entrance documents tab', () => {
       cy.contains(`${movePanel} button`, 'Confirm').click();
       cy.get(handle).should('not.exist');
       if (mode === 'new') {
-        cy.get('[data-testid="drawing-point-label"]').type('P25');
+        cy.get('[data-testid="point-label"] input').type('P25');
       } else {
         cy.contains('[role="button"]', 'P25')
           .should('contain.text', 'P25 #7')

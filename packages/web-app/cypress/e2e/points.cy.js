@@ -1189,7 +1189,7 @@ describe('Point management', () => {
     cy.get('a[href="/ui/points/5"]').should('not.exist');
   });
 
-  it('prints before opening the tab and expands the full embedded bibliography', () => {
+  it('mounts the full embedded bibliography for print before visiting the tab', () => {
     const documents = Array.from({ length: 21 }, (_, index) => ({
       ...document,
       id: index + 20,
@@ -1203,15 +1203,24 @@ describe('Point management', () => {
 
     visit('/points/5');
     cy.get('[data-testid="point-overview"]').should('be.visible');
-    cy.get('#documents').should('not.exist');
-    cy.window().then(win => {
-      win.dispatchEvent(new win.Event('beforeprint'));
-    });
+    // Print CSS reveals every panel, including the unvisited bibliography.
+    cy.get('#documents').should('exist').and('not.be.visible');
     cy.get('#documents article').should('have.length', 21);
-    cy.window().then(win => {
-      win.dispatchEvent(new win.Event('afterprint'));
-    });
-    cy.get('#documents').should('not.exist');
+    if (Cypress.isBrowser({ family: 'chromium' })) {
+      cy.get('#documents').then(async panel => {
+        const emulate = media =>
+          Cypress.automation('remote:debugger:protocol', {
+            command: 'Emulation.setEmulatedMedia',
+            params: { media }
+          });
+        try {
+          await emulate('print');
+          expect(panel.find('article:visible')).to.have.length(21);
+        } finally {
+          await emulate('');
+        }
+      });
+    }
     cy.get('[data-testid="page-tab-documents"]').click();
     cy.contains('#documents h3', 'Bibliography').should('contain.text', '21');
     cy.get('#documents article:visible').should('have.length', 10);

@@ -11,6 +11,7 @@ import {
 import PointForm from '@/components/appli/EntitiesForm/Point';
 import {
   entranceTarget,
+  readPointTarget,
   caveTarget,
   getPointAssociationUrl
 } from '@/components/appli/Point/association';
@@ -32,18 +33,11 @@ const PointEdit = ({ isNew = false }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { formatMessage } = useIntl();
-  const hasEntrance = isNew && searchParams.has('entranceId');
-  const hasNetwork = isNew && searchParams.has('networkId');
-  const fromScience = hasEntrance || hasNetwork;
-  const targetId = Number(
-    searchParams.get(hasEntrance ? 'entranceId' : 'networkId')
-  );
-  const valid =
-    hasEntrance !== hasNetwork &&
-    Number.isSafeInteger(targetId) &&
-    targetId > 0;
-  const caveQuery = useCave(valid && hasNetwork ? targetId : null);
-  const entranceQuery = useEntrance(valid && hasEntrance ? targetId : null);
+  const source = isNew ? readPointTarget(searchParams) : undefined;
+  const fromScience = source !== undefined;
+  const hasEntrance = source?.type === 'entrance';
+  const caveQuery = useCave(source?.type === 'network' ? source.id : null);
+  const entranceQuery = useEntrance(hasEntrance ? source.id : null);
   const pointQuery = usePoint(isNew ? null : pointId);
   const contextQuery = hasEntrance ? entranceQuery : caveQuery;
   const query = fromScience ? contextQuery : pointQuery;
@@ -79,11 +73,11 @@ const PointEdit = ({ isNew = false }) => {
   };
   const isUnavailable =
     fromScience &&
-    (!valid ||
+    (!source ||
       (query.data &&
-        (query.data.id !== targetId ||
+        (query.data.id !== source.id ||
           !association ||
-          (hasNetwork && association.type !== 'network'))));
+          (!hasEntrance && association.type !== 'network'))));
   const needsData = !isNew || fromScience;
   const hasFetchError =
     needsData && (query.error || query.isPaused || isUnavailable);
@@ -104,7 +98,7 @@ const PointEdit = ({ isNew = false }) => {
       )}
       {canShowForm && (
         <PointForm
-          key={isNew ? `new-${hasEntrance}-${targetId}` : pointId}
+          key={isNew ? `new-${source?.type}-${source?.id}` : pointId}
           isNew={isNew}
           lockedTarget={association}
           values={isNew ? undefined : query.data}
