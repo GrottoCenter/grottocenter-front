@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Arrossega el punt o toca la nova posició i confirma.",
   "drawing.newPoint": "Punt nou",
   "drawing.noCave": "Associa primer aquest document a una entrada o una xarxa.",
+  "drawing.noPoints": "No hi ha cap punt en aquesta topografia.",
   "drawing.placeHint": "Clic dret o pulsació llarga al plànol.",
   "drawing.positionsHint": "Es poden perdre les posicions del dibuix ({count}). Es conservaran els punts i els seus documents.",
   "drawing.preserve": "Conserva les posicions si l’enquadrament i l’orientació són idèntics",

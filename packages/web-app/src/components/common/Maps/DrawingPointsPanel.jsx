@@ -281,11 +281,14 @@ const DrawingPointsPanel = ({
                 <Alert severity="info">{t({ id: 'drawing.noCave' })}</Alert>
               )}
               {points.length > 0 && (
-                <SearchInput
-                  value={search}
-                  onChange={setSearch}
-                  placeholder={t({ id: 'Search' })}
-                />
+                <SearchInput clearable value={search} onChange={setSearch} />
+              )}
+              {!failedQuery.isError && filtered.length === 0 && (
+                <Alert severity="info" role="status" sx={{ mt: 1 }}>
+                  {points.length > 0
+                    ? t({ id: 'No result.' })
+                    : t({ id: 'drawing.noPoints' })}
+                </Alert>
               )}
               {filtered.map(item => (
                 <ListItemButton

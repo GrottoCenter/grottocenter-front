@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Punkt ziehen oder neue Position antippen und bestätigen.",
   "drawing.newPoint": "Neuer Punkt",
   "drawing.noCave": "Ordne das Dokument zuerst einem Eingang oder einem Höhlensystem zu.",
+  "drawing.noPoints": "Auf diesem Höhlenplan sind keine Punkte eingetragen.",
   "drawing.placeHint": "Rechtsklick oder langes Drücken auf den Plan.",
   "drawing.positionsHint": "Die Positionen auf dieser Zeichnung ({count}) können verloren gehen. Die Punkte und ihre Dokumente bleiben erhalten.",
   "drawing.preserve": "Positionen bei gleichem Ausschnitt und gleicher Ausrichtung beibehalten",

@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Seret titik atau ketuk posisi barunya, lalu konfirmasikan.",
   "drawing.newPoint": "Titik baru",
   "drawing.noCave": "Kaitkan dokumen ini dengan pintu masuk atau jaringan terlebih dahulu.",
+  "drawing.noPoints": "Tidak ada titik pada gambar topografi ini.",
   "drawing.placeHint": "Klik kanan atau tekan lama pada gambar.",
   "drawing.positionsHint": "Posisi pada gambar ini ({count}) mungkin hilang. Titik dan dokumennya akan tetap tersimpan.",
   "drawing.preserve": "Pertahankan posisi jika bingkai dan orientasinya sama",

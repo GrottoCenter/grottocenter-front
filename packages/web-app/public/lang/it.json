@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Trascina il punto o tocca la nuova posizione, poi conferma.",
   "drawing.newPoint": "Nuovo punto",
   "drawing.noCave": "Associa prima il documento a un ingresso o a un sistema.",
+  "drawing.noPoints": "Nessun punto su questo rilievo topografico.",
   "drawing.placeHint": "Clic destro o pressione lunga sul disegno.",
   "drawing.positionsHint": "Le posizioni sul disegno ({count}) potrebbero andare perse. I punti e i relativi documenti saranno conservati.",
   "drawing.preserve": "Mantieni le posizioni se inquadratura e orientamento sono identici",

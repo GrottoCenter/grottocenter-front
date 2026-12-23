@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Drag the point or tap its new position, then confirm.",
   "drawing.newPoint": "New point",
   "drawing.noCave": "Associate this document with an entrance or network first.",
+  "drawing.noPoints": "No points on this topography.",
   "drawing.placeHint": "Right-click or long-press on the drawing.",
   "drawing.positionsHint": "Positions on this drawing ({count}) may be lost. The points and their documents will be kept.",
   "drawing.preserve": "Keep positions with the same framing and orientation",

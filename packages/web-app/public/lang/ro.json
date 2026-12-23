@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Trage punctul sau atinge noua poziție, apoi confirmă.",
   "drawing.newPoint": "Punct nou",
   "drawing.noCave": "Asociază mai întâi acest document unei intrări sau unei rețele.",
+  "drawing.noPoints": "Nu există puncte pe acest plan topografic.",
   "drawing.placeHint": "Clic dreapta sau apăsare lungă pe desen.",
   "drawing.positionsHint": "Pozițiile din desen ({count}) se pot pierde. Punctele și documentele lor vor fi păstrate.",
   "drawing.preserve": "Păstrează pozițiile dacă încadrarea și orientarea sunt identice",

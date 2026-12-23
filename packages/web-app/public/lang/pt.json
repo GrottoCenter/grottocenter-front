@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Arraste o ponto ou toque na nova posição e confirme.",
   "drawing.newPoint": "Novo ponto",
   "drawing.noCave": "Associe primeiro este documento a uma entrada ou rede.",
+  "drawing.noPoints": "Não há pontos nesta topografia.",
   "drawing.placeHint": "Clique direito ou toque longo no desenho.",
   "drawing.positionsHint": "As posições neste desenho ({count}) podem perder-se. Os pontos e os seus documentos serão mantidos.",
   "drawing.preserve": "Manter as posições se o enquadramento e a orientação forem idênticos",

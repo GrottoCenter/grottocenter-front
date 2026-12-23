@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "地点をドラッグするか、新しい位置をタップして確定します。",
   "drawing.newPoint": "新しい地点",
   "drawing.noCave": "まずこの資料を入口または洞窟網に関連付けてください。",
+  "drawing.noPoints": "この洞窟測量図には地点がありません。",
   "drawing.placeHint": "図面上で右クリックまたは長押し。",
   "drawing.positionsHint": "図上の位置情報（{count} 件）が失われる可能性があります。地点と関連資料は保持されます。",
   "drawing.preserve": "表示範囲と向きが同じ場合に位置を保持",

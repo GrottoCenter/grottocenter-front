@@ -1186,6 +1186,7 @@
   "drawing.moveHint": "Sleep het punt of tik op de nieuwe positie en bevestig.",
   "drawing.newPoint": "Nieuw punt",
   "drawing.noCave": "Koppel dit document eerst aan een ingang of een stelsel.",
+  "drawing.noPoints": "Er staan geen punten op deze topografische tekening.",
   "drawing.placeHint": "Rechtsklik of druk lang op de tekening.",
   "drawing.positionsHint": "De posities op deze tekening ({count}) kunnen verloren gaan. De punten en hun documenten blijven behouden.",
   "drawing.preserve": "Posities behouden bij dezelfde uitsnede en oriëntatie",

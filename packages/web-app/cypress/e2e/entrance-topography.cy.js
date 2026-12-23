@@ -100,6 +100,29 @@ describe('Topographies on the entrance documents tab', () => {
       cy.loginAs();
     });
 
+    it('shows an empty search result and restores the points on clear', () => {
+      const search = `${panel} input[aria-label="Search"]`;
+      const clear = `${panel} button[aria-label="Clear"]`;
+      openTwoPointSurvey();
+      cy.get(pointsButton).click();
+      cy.get(clear).should('not.exist');
+      cy.get(search).type('siphon');
+      cy.get(panel)
+        .should('contain.text', point.label)
+        .and('not.contain.text', otherPoint.label);
+      cy.get(search).type('x');
+      cy.contains(`${panel} [role="status"]`, 'No result.').should(
+        'be.visible'
+      );
+      cy.get(clear).click();
+      cy.get(search).should('have.value', '').and('have.focus');
+      cy.get(clear).should('not.exist');
+      cy.get(panel)
+        .should('not.contain.text', 'No result.')
+        .and('contain.text', point.label)
+        .and('contain.text', otherPoint.label);
+    });
+
     it('places a draft over an existing pin and restores selection on cancel', () => {
       const pin = `${map} [aria-label="Siphon"]`;
       openTwoPointSurvey();
@@ -617,6 +640,10 @@ describe('Topographies on the entrance documents tab', () => {
       cy.get(pointsButton)
         .should('have.text', mobile ? '0' : 'Points (0)')
         .click();
+      cy.contains(
+        '[data-testid="drawing-point-panel"] [role="status"]',
+        'No points on this topography.'
+      ).should('be.visible');
       cy.get(place).should(([button]) => {
         const title = button
           .closest('[data-testid="drawing-point-panel"]')
