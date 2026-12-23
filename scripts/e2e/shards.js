@@ -4,8 +4,8 @@ const { basename } = require('node:path');
 const SHARDS = 8;
 
 // Rounded seconds for expensive specs from Actions run 51139769124.
-// Most files take roughly 1.3 s/KiB. Firefox also starts a fresh process
-// per spec, and its PDF downloads are unusually slow.
+// Most files take roughly 1.3 s/KiB. Firefox PDF downloads are unusually slow.
+// Each Firefox restart added 5.8 s on average in Actions run 51376685719.
 const estimate = (spec, browser) => {
   const isFirefox = browser === 'firefox';
   const seconds = {
@@ -18,7 +18,7 @@ const estimate = (spec, browser) => {
   };
   const duration =
     seconds[basename(spec)] ?? Math.ceil((statSync(spec).size * 1.3) / 1024);
-  return Math.max(1, duration) + (isFirefox ? 20 : 0);
+  return Math.max(1, duration) + (isFirefox ? 6 : 0);
 };
 
 const createMatrix = specs => {

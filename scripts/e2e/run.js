@@ -28,8 +28,15 @@ const runShard = (browser, specs, run) => {
 };
 
 if (require.main === module) {
-  const cli = require.resolve('cypress/bin', { paths: ['packages/web-app'] });
   const { E2E_BROWSER, E2E_SPECS } = process.env;
+  if (!E2E_BROWSER || !E2E_SPECS) {
+    console.error(
+      'Set E2E_BROWSER and E2E_SPECS (a JSON array of spec paths).'
+    );
+    process.exit(1);
+  }
+
+  const cli = require.resolve('cypress/bin', { paths: ['packages/web-app'] });
   process.exitCode = runShard(E2E_BROWSER, JSON.parse(E2E_SPECS), args => {
     const result = spawnSync(process.execPath, [cli, ...args], {
       stdio: 'inherit'

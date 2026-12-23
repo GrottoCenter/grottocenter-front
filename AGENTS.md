@@ -99,14 +99,14 @@ A person can have 0, 1 or more roles (`t_group` table):
 
 ### Core
 
-| Technology       | Usage                   |
-| ---------------- | ----------------------- |
-| **React 19**     | UI library              |
-| **React Router** | Client-side routing     |
-| **TanStack Query** | Server state          |
-| **Redux 5**      | Client and session state |
-| **React-Redux**  | Redux bindings          |
-| **Redux-Thunk**  | Async action middleware |
+| Technology         | Usage                    |
+| ------------------ | ------------------------ |
+| **React 19**       | UI library               |
+| **React Router**   | Client-side routing      |
+| **TanStack Query** | Server state             |
+| **Redux 5**        | Client and session state |
+| **React-Redux**    | Redux bindings           |
+| **Redux-Thunk**    | Async action middleware  |
 
 ### UI & Styling
 
@@ -119,20 +119,20 @@ A person can have 0, 1 or more roles (`t_group` table):
 
 ### Key Libraries
 
-| Technology                  | Usage                   |
-| --------------------------- | ----------------------- |
-| **Leaflet / React-Leaflet** | Interactive maps        |
-| **D3 + d3-hexbin**          | Data visualization      |
-| **proj4**                   | Coordinate projections  |
-| **React-Hook-Form**         | Form management         |
-| **React-Intl**              | i18n                    |
-| **date-fns**                | Date manipulation       |
-| **Ramda**                   | Functional programming  |
-| **Notistack**               | Notifications/toasts    |
-| **@reactour/tour**          | Guided tours            |
+| Technology                   | Usage                      |
+| ---------------------------- | -------------------------- |
+| **Leaflet / React-Leaflet**  | Interactive maps           |
+| **D3 + d3-hexbin**           | Data visualization         |
+| **proj4**                    | Coordinate projections     |
+| **React-Hook-Form**          | Form management            |
+| **React-Intl**               | i18n                       |
+| **date-fns**                 | Date manipulation          |
+| **Ramda**                    | Functional programming     |
+| **Notistack**                | Notifications/toasts       |
+| **@reactour/tour**           | Guided tours               |
 | **Vitest + Testing Library** | Unit and integration tests |
-| **Cypress**                 | Browser and journey tests |
-| **Storybook**               | Component documentation |
+| **Cypress**                  | Browser and journey tests  |
+| **Storybook**                | Component documentation    |
 
 ---
 
