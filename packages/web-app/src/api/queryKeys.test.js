@@ -4,6 +4,7 @@ import {
   countryKeys,
   documentKeys,
   entranceKeys,
+  isEntranceDetailQuery,
   massifKeys,
   massifPreviewKeys,
   organizationKeys,
@@ -29,6 +30,18 @@ describe('entity detail query keys', () => {
       'detail',
       '42',
       true
+    ]);
+  });
+
+  it('matches only full entrance detail queries', () => {
+    const queries = [
+      entranceKeys.detail(42),
+      entranceKeys.featuredImage(42),
+      entranceKeys.list({ page: 1 }),
+      caveKeys.detail(42)
+    ].map(queryKey => ({ queryKey }));
+    expect(queries.filter(isEntranceDetailQuery)).toEqual([
+      { queryKey: entranceKeys.detail(42) }
     ]);
   });
 

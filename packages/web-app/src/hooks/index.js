@@ -83,6 +83,10 @@ export {
 } from './mutations/useLinkDocumentToMassif';
 export { useDeleteCave } from './mutations/useDeleteCave';
 export { useRestoreCave } from './mutations/useRestoreCave';
+export {
+  useLinkDocumentsToCave,
+  useUnlinkDocumentToCave
+} from './mutations/useLinkDocumentToCave';
 export { useDeleteEntrance } from './mutations/useDeleteEntrance';
 export { useRestoreEntrance } from './mutations/useRestoreEntrance';
 export {

@@ -23,6 +23,8 @@ import DocumentTypeChip from '@/components/common/DocumentTypeChip';
 import { downloadBlob } from '@/components/common/DocumentsList/utils/imageUtils';
 import { usePdfExport } from '@/hooks/usePdfExport';
 import { usePdfExportDocuments } from '@/hooks/usePdfExportDocuments';
+import { active } from '@/utils/active';
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { PDF_ADAPTERS } from '@/pdf/adapters';
 
 const PdfExport = ({
@@ -55,8 +57,11 @@ const PdfExport = ({
   const [format, setFormat] = useState('a4');
   const { generate, cancel, isGenerating, error, progress } = usePdfExport();
   const listedDocuments = useMemo(
-    () => (entity.documents ?? []).filter(document => !document.isDeleted),
-    [entity.documents]
+    () =>
+      entityType === 'entrance'
+        ? getEntranceDocuments(entity)
+        : active(entity.documents),
+    [entity, entityType]
   );
   const {
     documents,

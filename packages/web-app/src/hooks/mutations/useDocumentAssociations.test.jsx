@@ -3,12 +3,22 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import PropTypes from 'prop-types';
 
 import { apiDelete, apiPut } from '@/api/client';
-import { documentKeys, entranceKeys, massifKeys } from '@/api/queryKeys';
 import {
+  caveKeys,
+  documentKeys,
+  entranceKeys,
+  massifKeys
+} from '@/api/queryKeys';
+import {
+  associateDocumentToCaveUrl,
   associateDocumentToEntranceUrl,
   associateDocumentToMassifUrl
 } from '@/conf/apiRoutes';
 import { createTestQueryClient } from '@/test/renderWithProviders';
+import {
+  useLinkDocumentsToCave,
+  useUnlinkDocumentToCave
+} from './useLinkDocumentToCave';
 import {
   useLinkDocumentToEntrance,
   useLinkDocumentToEntrances,
@@ -218,6 +228,122 @@ describe('document association mutations', () => {
     expect(invalidateQueries).toHaveBeenCalledWith({
       queryKey: documentKeys.detail(7)
     });
+  });
+
+  it('refreshes the network, documents and entrances after a partial link failure', async () => {
+    queryClient.setQueryData(caveKeys.detail('66'), {
+      entrances: [1, { id: 2 }]
+    });
+    const { result } = renderHook(() => useLinkDocumentsToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    const failure = new Error('second document failed');
+    apiPut.mockResolvedValueOnce(null).mockRejectedValueOnce(failure);
+    await act(async () => {
+      await expect(
+        result.current.mutateAsync({
+          caveId: 66,
+          documents: [{ id: 9 }, { id: 10 }]
+        })
+      ).rejects.toBe(failure);
+    });
+    expect(apiPut).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 9));
+    expect(apiPut).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 10));
+    [
+      caveKeys.detail(66),
+      documentKeys.detail(9),
+      documentKeys.detail(10),
+      entranceKeys.detail(1),
+      entranceKeys.detail(2)
+    ].forEach(queryKey => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
+    });
+    expect(invalidateQueries).toHaveBeenCalledTimes(5);
+  });
+
+  it('refreshes the network, document and entrances after unlinking', async () => {
+    queryClient.setQueryData(caveKeys.detail(66), {
+      entrances: [1, { id: 2 }]
+    });
+    const { result } = renderHook(() => useUnlinkDocumentToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiDelete.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.mutateAsync({ caveId: 66, documentId: 9 });
+    });
+    expect(apiDelete).toHaveBeenCalledWith(associateDocumentToCaveUrl(66, 9));
+    [
+      caveKeys.detail(66),
+      documentKeys.detail(9),
+      entranceKeys.detail(1),
+      entranceKeys.detail(2)
+    ].forEach(queryKey => {
+      expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
+    });
+    expect(invalidateQueries).toHaveBeenCalledTimes(4);
+  });
+
+  it('refreshes only cached entrances of the linked cave when its detail is absent', async () => {
+    invalidateQueries.mockRestore();
+    queryClient.setQueryData(entranceKeys.detail(1), {
+      cave: { id: 66 }
+    });
+    queryClient.setQueryData(entranceKeys.detail(2), {
+      id: 2,
+      cave: { id: 77 }
+    });
+    // Even entrance-shaped payloads under other keys must not select a detail.
+    queryClient.setQueryData(entranceKeys.featuredImage(2), {
+      id: 2,
+      cave: { id: 66 }
+    });
+    queryClient.setQueryData(entranceKeys.list({ page: 1 }), {
+      id: 2,
+      cave: { id: 66 }
+    });
+    const { result } = renderHook(() => useLinkDocumentsToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiPut.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.mutateAsync({
+        caveId: '66',
+        documents: [{ id: 9 }]
+      });
+    });
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(1)).isInvalidated
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(2)).isInvalidated
+    ).toBe(false);
+  });
+
+  it('refreshes the previous entrance target when unlinking without a cached cave', async () => {
+    invalidateQueries.mockRestore();
+    queryClient.setQueryData(documentKeys.detail(9), {
+      cave: { id: 66 },
+      attachedTo: { type: 'entrance', id: 1 }
+    });
+    queryClient.setQueryData(entranceKeys.detail(1), {
+      id: 1,
+      caveDocuments: [{ id: 9 }]
+    });
+    queryClient.setQueryData(entranceKeys.detail(66), { id: 66 });
+    const { result } = renderHook(() => useUnlinkDocumentToCave(), {
+      wrapper: makeWrapper(queryClient)
+    });
+    apiDelete.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.mutateAsync({ caveId: 66, documentId: '9' });
+    });
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(1)).isInvalidated
+    ).toBe(true);
+    expect(
+      queryClient.getQueryState(entranceKeys.detail(66)).isInvalidated
+    ).toBe(false);
   });
 
   it('links several massif documents and invalidates once after the batch', async () => {

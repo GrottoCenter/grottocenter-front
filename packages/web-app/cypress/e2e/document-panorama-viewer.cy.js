@@ -117,7 +117,9 @@ describe('Document panorama viewer', () => {
           }
         }
       );
-      cy.visit('/documents/7');
+      cy.visit('/documents/7', {
+        onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+      });
       cy.get('img[alt="sphere.jpg"]', { timeout: 30000 }).click();
       cy.get('[data-testid="panorama-preview"]', { timeout: 30000 })
         .should('have.attr', 'data-status', 'ready')
@@ -344,7 +346,8 @@ describe('Document panorama viewer', () => {
       cy.get('[aria-label="Next image"]').click();
       cy.get('[data-testid="panorama-preview"]').should('not.exist');
       cy.get('[data-testid="lightbox-image"]').should('be.visible');
-      cy.get('[aria-label="Previous image"]').click();
+      if (width < 600) cy.swipeLightbox('previous');
+      else cy.get('[aria-label="Previous image"]').click();
       cy.get('[data-testid="panorama-preview"]').should(
         'have.attr',
         'data-status',

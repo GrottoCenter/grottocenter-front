@@ -4,6 +4,7 @@ import ContributionItem from '@/components/appli/Contributions/ContributionItem'
 import { HistoryPropTypes } from '../../../../types/entrance.type';
 import CreateHistoryForm from '../../EntitiesForm/History';
 import ActionButtons from '../ActionButtons';
+import SectionTitle from '../SectionTitle';
 import {
   useUpdateHistory,
   useDeleteHistory,
@@ -48,6 +49,7 @@ const History = ({
   return (
     <ContributionItem
       inlineActions
+      title={<SectionTitle anchorId={`history-${history.id}`} />}
       form={
         isUpdateFormVisible && permissions.isAuth ? (
           <CreateHistoryForm

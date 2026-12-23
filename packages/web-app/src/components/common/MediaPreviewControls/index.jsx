@@ -1,6 +1,55 @@
 import PropTypes from 'prop-types';
 import { IconButton, Tooltip } from '@mui/material';
+import Close from '@mui/icons-material/Close';
+import Download from '@mui/icons-material/Download';
+import { useIntl } from 'react-intl';
 import { styled } from '@mui/material/styles';
+
+export const overlaySurface = theme => ({
+  color: theme.palette.common.white,
+  backgroundColor: 'rgba(24, 24, 24, 0.92)',
+  backdropFilter: 'blur(4px)',
+  boxShadow: theme.shadows[2]
+});
+
+export const overlayInteraction = {
+  '&:hover, &:focus-visible, &:has(:focus-visible)': {
+    backgroundColor: 'rgba(55, 55, 55, 0.96)'
+  }
+};
+
+export const OverlayButton = styled(IconButton)(({ theme }) => ({
+  ...overlaySurface(theme),
+  ...overlayInteraction,
+  width: theme.spacing(6),
+  height: theme.spacing(6)
+}));
+
+export const PreviewActions = ({ onDownload, onClose, downloadLabel }) => {
+  const { formatMessage } = useIntl();
+  const download = formatMessage({ id: 'Download' });
+  const close = formatMessage({ id: 'Close' });
+  return (
+    <>
+      <Tooltip title={downloadLabel || download}>
+        <OverlayButton aria-label={download} onClick={onDownload}>
+          <Download />
+        </OverlayButton>
+      </Tooltip>
+      <Tooltip title={close}>
+        <OverlayButton aria-label={close} onClick={onClose}>
+          <Close />
+        </OverlayButton>
+      </Tooltip>
+    </>
+  );
+};
+
+PreviewActions.propTypes = {
+  onDownload: PropTypes.func.isRequired,
+  onClose: PropTypes.func.isRequired,
+  downloadLabel: PropTypes.string
+};
 
 export const PreviewControls = styled('div')(({ theme }) => ({
   position: 'absolute',
@@ -12,10 +61,13 @@ export const PreviewControls = styled('div')(({ theme }) => ({
   gap: theme.spacing(0.5),
   padding: theme.spacing(0.5),
   borderRadius: theme.spacing(4),
-  background: theme.palette.background.paper,
-  color: theme.palette.text.primary,
-  boxShadow: theme.shadows[4],
-  '& .MuiIconButton-root': { width: 44, height: 44 }
+  ...overlaySurface(theme),
+  '& .MuiIconButton-root': {
+    ...overlayInteraction,
+    width: 44,
+    height: 44,
+    color: 'inherit'
+  }
 }));
 
 export const PreviewControlButton = ({ label, onClick, testId, children }) => (

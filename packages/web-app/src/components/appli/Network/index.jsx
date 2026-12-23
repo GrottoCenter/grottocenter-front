@@ -14,6 +14,7 @@ import PageBreadcrumbs, {
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import { useUserProperties } from '@/hooks/useUserProperties';
+import { active } from '@/utils/active';
 import AppLink from '../../common/AppLink';
 
 import {
@@ -35,6 +36,7 @@ import Science from '../Science';
 import { NetworkForm } from '../EntitiesForm';
 import StandardDialog from '../../common/StandardDialog';
 import ContributionMetadata from '../../common/Contribution/ContributionMetadata';
+import Documents from './Documents';
 import EntrancesList from './EntrancesList';
 import Descriptions from '../Descriptions';
 import { CavePropTypes } from '../../../types/cave.type';
@@ -189,10 +191,20 @@ export const Network = ({
       </PageBreadcrumbs>
     ) : null;
 
+  const documents = active(cave?.documents);
   const tabs = [
     {
       id: 'information'
     },
+    ...(!isPreview
+      ? [
+          {
+            id: 'documents',
+            count: documents.length,
+            disabled: !!cave && !isAuth && documents.length === 0
+          }
+        ]
+      : []),
     // FIXME: 'science' tab is admin-only until the Science API is available.
     // Remove the isAdmin filter once the API is integrated.
     ...(!isPreview && isAdmin
@@ -339,6 +351,13 @@ export const Network = ({
                   </StandardDialog>
                 )}
               </SectionStack>
+            ),
+            documents: cave && (
+              <Documents
+                caveId={cave.id}
+                documents={documents}
+                isEditAllowed={!cave.isDeleted}
+              />
             ),
             science: cave && (
               <SectionStack>

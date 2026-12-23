@@ -36,8 +36,8 @@ describe('DocumentsList', () => {
     ['GLB', { small: '/model.webp' }, '1 / -1'],
     ['glb', { medium: '/model.webp' }, '1 / -1'],
     ['glb', { large: '/model.webp' }, '1 / -1'],
-    ['glb', null, 'auto'],
-    ['glb', { small: null, medium: null, large: null }, 'auto'],
+    ['glb', null, '1 / -1'],
+    ['glb', { small: null, medium: null, large: null }, '1 / -1'],
     ['gltf', { small: '/model.webp' }, 'auto']
   ])(
     'sizes a card with three images and a %s attachment to match its previews (%j)',

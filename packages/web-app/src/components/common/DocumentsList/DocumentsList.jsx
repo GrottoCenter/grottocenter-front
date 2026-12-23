@@ -23,7 +23,6 @@ import { DocumentChildPropTypes } from '../../../types/document.type';
 import Document from './Document';
 import DocumentReferences from './DocumentReferences';
 import MediaLightbox from './MediaLightbox';
-import { isModelPreview } from './utils/imageUtils';
 import {
   calculateMasonryRowSpan,
   MASONRY_ROW_HEIGHT
@@ -198,8 +197,7 @@ const DocumentsList = ({
       media.push(...getDocumentMedia([doc]));
       // A gallery earns the full row: past the threshold its tiles no longer
       // fit one card. Derived here rather than recounted at render time.
-      const modelCount = doc.files?.filter(isModelPreview).length ?? 0;
-      wide.push(media.length - start + modelCount >= GALLERY_MIN_IMAGES);
+      wide.push(media.length - start >= GALLERY_MIN_IMAGES);
     });
     return { allMedia: media, mediaOffsets: offsets, isWide: wide };
   }, [sortedDocuments]);

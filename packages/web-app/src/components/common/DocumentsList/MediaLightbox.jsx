@@ -4,21 +4,29 @@ import {
   Box,
   Chip,
   Dialog,
-  IconButton,
   Tooltip,
-  Typography
+  Typography,
+  useMediaQuery,
+  useTheme
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
-import Close from '@mui/icons-material/Close';
-import Download from '@mui/icons-material/Download';
 import Info from '@mui/icons-material/Info';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import NavigateBefore from '@mui/icons-material/NavigateBefore';
 import NavigateNext from '@mui/icons-material/NavigateNext';
 import { useIntl } from 'react-intl';
+import {
+  OverlayButton,
+  overlaySurface,
+  PreviewActions
+} from '@/components/common/MediaPreviewControls';
 import VideoPreview from '@/components/common/VideoPreview';
+import ModelPreview from '@/components/common/ModelPreview';
 import PanoramaPreview from '@/components/common/PanoramaPreview';
-import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
+import { getVideoPoster, isVideoFile, isModelFile } from '@/utils/mediaUtils';
+import AppLink from '@/components/common/AppLink';
+import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 import FlatImagePreview from './FlatImagePreview';
 import { decodeFileName, downloadFile } from './utils/imageUtils';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
@@ -32,19 +40,6 @@ const LightboxDialog = styled(Dialog)`
     width: 100%;
     height: 100%;
     border-radius: 0;
-  }
-`;
-
-const OverlayButton = styled(IconButton)`
-  color: white;
-  background-color: rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(4px);
-  width: ${({ theme }) => theme.spacing(6)};
-  height: ${({ theme }) => theme.spacing(6)};
-
-  &:hover,
-  &:focus-visible {
-    background-color: rgba(0, 0, 0, 0.65);
   }
 `;
 
@@ -83,11 +78,13 @@ const TopBar = styled(Box)`
 
 const BottomBar = styled(Box, {
   shouldForwardProp: prop => prop[0] !== '$'
-})(({ theme, $isVideo, $isPanorama, $isCaptionVisible }) => ({
+})(({ theme, $isStacked, $isPanorama, $isCaptionVisible }) => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
-  gap: theme.spacing(0.25),
+  gap: theme.spacing(0.5),
+  overflowWrap: 'anywhere',
+  textAlign: 'center',
   zIndex: 2,
   opacity: $isCaptionVisible ? 1 : 0,
   ...($isPanorama && !$isCaptionVisible && { display: 'none' }),
@@ -97,7 +94,7 @@ const BottomBar = styled(Box, {
   '@media (prefers-reduced-motion: reduce)': {
     transition: 'none'
   },
-  ...($isVideo
+  ...($isStacked
     ? {
         position: 'static',
         flexShrink: 0,
@@ -143,11 +140,8 @@ const MediaCounter = styled(Chip)(({ theme }) => ({
   left: '50%',
   transform: 'translateX(-50%)',
   zIndex: 2,
-  color: 'rgba(255,255,255,0.85)',
-  backgroundColor: 'rgba(0, 0, 0, 0.55)',
-  backdropFilter: 'blur(4px)',
-  pointerEvents: 'none',
-  textShadow: '0 1px 3px rgba(0, 0, 0, 0.9)'
+  ...overlaySurface(theme),
+  pointerEvents: 'none'
 }));
 
 const MediaLightbox = ({
@@ -158,16 +152,32 @@ const MediaLightbox = ({
   description = null,
   documentTitle = null
 }) => {
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [navigation, setNavigation] = useState({
+    open,
+    initialIndex,
+    index: null
+  });
+  // Reset before mounting a viewer so reopening never starts the previous GLB.
+  if (navigation.open !== open || navigation.initialIndex !== initialIndex) {
+    setNavigation({
+      open,
+      initialIndex,
+      index: open ? null : navigation.index
+    });
+  }
+  const currentIndex = navigation.index ?? initialIndex;
   const [isCaptionVisible, setIsCaptionVisible] = useState(true);
   const captionId = useId();
   const captionTitleId = useId();
 
   const { formatMessage } = useIntl();
-
-  useEffect(() => {
-    if (open) setCurrentIndex(initialIndex);
-  }, [open, initialIndex]);
+  const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
+  const isTouch = useMediaQuery('(pointer: coarse)');
+  const isTouchLayout = isMobile || isTouch;
+  const toggleCaption = useCallback(
+    () => setIsCaptionVisible(visible => !visible),
+    []
+  );
 
   useEffect(() => {
     if (open) setIsCaptionVisible(true);
@@ -175,21 +185,32 @@ const MediaLightbox = ({
 
   const currentMedia = media[currentIndex];
   const isVideo = isVideoFile(currentMedia?.fileName);
-  const isPanorama = !isVideo && currentMedia?.isPanorama === true;
-  const hasVideos = media.some(file => isVideoFile(file.fileName));
+  const isModel = isModelFile(currentMedia?.fileName);
+  const isStacked = isVideo || isModel;
+  const isPanorama = !isStacked && currentMedia?.isPanorama === true;
+  const hasNonImages = media.some(
+    file => isVideoFile(file.fileName) || isModelFile(file.fileName)
+  );
   const hasMultipleMedia = media.length > 1;
+  const hasFooterNavigation =
+    isTouchLayout && (isStacked || isPanorama) && hasMultipleMedia;
 
-  const handlePrevious = useCallback(() => {
-    setCurrentIndex(prev => (prev > 0 ? prev - 1 : media.length - 1));
-  }, [media.length]);
-
-  const handleNext = useCallback(() => {
-    setCurrentIndex(prev => (prev < media.length - 1 ? prev + 1 : 0));
-  }, [media.length]);
+  const navigate = useCallback(
+    step => {
+      setNavigation(prev => ({
+        ...prev,
+        index:
+          ((prev.index ?? prev.initialIndex) + step + media.length) %
+          media.length
+      }));
+    },
+    [media.length]
+  );
 
   useEffect(() => {
     const handleKeyDown = e => {
-      if (!open) return;
+      if (!open || !hasMultipleMedia) return;
+      if (e.target.closest?.('model-viewer')) return;
       // Arrow keys rotate the panorama only while focus is inside its viewer.
       if (
         isPanorama &&
@@ -200,25 +221,30 @@ const MediaLightbox = ({
       if (e.target instanceof HTMLVideoElement) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        handlePrevious();
+        navigate(-1);
       } else if (e.key === 'ArrowRight') {
         e.preventDefault();
-        handleNext();
+        navigate(1);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, isPanorama, handlePrevious, handleNext]);
+  }, [open, hasMultipleMedia, isPanorama, navigate]);
 
   if (!currentMedia) return null;
 
   const decodedFileName = decodeFileName(currentMedia.fileName);
   const captionTitle =
-    currentMedia.documentTitle || documentTitle || decodedFileName;
+    currentMedia.documentTitle?.trim() ||
+    documentTitle?.trim() ||
+    (currentMedia.documentId
+      ? formatMessage({ id: 'Document' })
+      : decodedFileName);
+  const DocumentIcon = getDocumentTypeIcon(currentMedia.documentType);
   const captionDescription = currentMedia.description || description;
 
   let captionLabelId;
-  if (hasVideos) {
+  if (hasNonImages) {
     captionLabelId = isCaptionVisible
       ? 'media.hideCaption'
       : 'media.showCaption';
@@ -230,15 +256,21 @@ const MediaLightbox = ({
   const captionToggleLabel = formatMessage({ id: captionLabelId });
   const mediaCounterLabel = hasMultipleMedia
     ? formatMessage(
-        { id: hasVideos ? 'media.counter' : 'Image {current} of {total}' },
+        { id: hasNonImages ? 'media.counter' : 'Image {current} of {total}' },
         { current: currentIndex + 1, total: media.length }
       )
     : null;
 
+  const previousLabel = formatMessage({
+    id: hasNonImages ? 'media.previous' : 'Previous image'
+  });
+  const nextLabel = formatMessage({
+    id: hasNonImages ? 'media.next' : 'Next image'
+  });
   const footer = (
     <>
       <BottomBar
-        $isVideo={isVideo}
+        $isStacked={isStacked}
         $isPanorama={isPanorama}
         $isCaptionVisible={isCaptionVisible}
         data-testid="lightbox-caption"
@@ -246,21 +278,46 @@ const MediaLightbox = ({
         role={isPanorama ? 'group' : undefined}
         aria-labelledby={isPanorama ? captionTitleId : undefined}
         tabIndex={isPanorama && isCaptionVisible ? 0 : undefined}
-        aria-hidden={!isCaptionVisible}>
+        aria-hidden={!isCaptionVisible}
+        inert={!isCaptionVisible}>
         <Typography
           id={captionTitleId}
-          variant="caption"
-          sx={{ color: 'rgba(255,255,255,0.85)', textAlign: 'center' }}>
-          {captionTitle}
+          variant="body2"
+          sx={{ color: 'common.white', maxWidth: '100%' }}>
+          {currentMedia.documentId ? (
+            <AppLink
+              to={`/ui/documents/${currentMedia.documentId}`}
+              color="inherit"
+              sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.75,
+                maxWidth: '100%',
+                pointerEvents: 'auto',
+                textUnderlineOffset: '0.2em',
+                py: 0.5,
+                '&:focus-visible': { outline: '2px solid currentColor' }
+              }}>
+              <DocumentIcon fontSize="small" />
+              <Box component="span">{captionTitle}</Box>
+            </AppLink>
+          ) : (
+            captionTitle
+          )}
         </Typography>
         {captionDescription && (
           <Typography
-            variant="body2"
-            sx={{ color: 'white', textAlign: 'center' }}>
+            variant="caption"
+            sx={{
+              color: 'rgba(255,255,255,0.85)',
+              maxWidth: '85ch',
+              ...(!isPanorama && { overflowY: 'auto', maxHeight: '20dvh' }),
+              pointerEvents: 'auto'
+            }}>
             {captionDescription}
           </Typography>
         )}
-        {hasMultipleMedia && (
+        {hasMultipleMedia && !hasFooterNavigation && (
           <Typography
             variant="caption"
             sx={{ color: 'rgba(255,255,255,0.75)' }}>
@@ -268,12 +325,45 @@ const MediaLightbox = ({
           </Typography>
         )}
       </BottomBar>
-      {!isCaptionVisible && hasMultipleMedia && (
+      {hasFooterNavigation && (
+        <Box
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 1,
+            px: 1,
+            pb: 1,
+            flexShrink: 0,
+            pointerEvents: 'auto',
+            maxWidth: '100%',
+            ...(isPanorama &&
+              isCaptionVisible && {
+                width: '100%',
+                bgcolor: 'rgba(0, 0, 0, 0.85)'
+              })
+          }}>
+          <OverlayButton
+            aria-label={previousLabel}
+            onClick={() => navigate(-1)}>
+            <NavigateBefore />
+          </OverlayButton>
+          <MediaCounter
+            size="small"
+            label={mediaCounterLabel}
+            sx={{ position: 'static', transform: 'none' }}
+          />
+          <OverlayButton aria-label={nextLabel} onClick={() => navigate(1)}>
+            <NavigateNext />
+          </OverlayButton>
+        </Box>
+      )}
+      {!isCaptionVisible && hasMultipleMedia && !hasFooterNavigation && (
         <MediaCounter
           size="small"
           label={mediaCounterLabel}
           sx={
-            isVideo || isPanorama
+            isStacked || isPanorama
               ? {
                   position: 'static',
                   transform: 'none',
@@ -299,11 +389,22 @@ const MediaLightbox = ({
           width: '100%',
           height: '100%',
           display: 'flex',
-          flexDirection: isVideo ? 'column' : 'row',
+          flexDirection: isStacked ? 'column' : 'row',
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden'
         }}>
+        {isModel && open && (
+          <Box sx={{ width: '100%', flex: '1 1 0', minHeight: 0, pt: 9 }}>
+            <ModelPreview
+              src={currentMedia.completePath}
+              title={decodedFileName}
+              poster={getVideoPoster(currentMedia)}
+              isLightbox
+              autoStart={navigation.index === null}
+            />
+          </Box>
+        )}
         {isVideo ? (
           <Box
             data-testid="lightbox-video-stage"
@@ -311,7 +412,7 @@ const MediaLightbox = ({
               width: '100%',
               flex: '1 1 0',
               minHeight: 0,
-              px: { xs: 7, sm: 10 },
+              px: isTouchLayout ? 1 : 10,
               pt: 9,
               pb: 1,
               display: 'flex',
@@ -341,19 +442,28 @@ const MediaLightbox = ({
           )
         )}
 
-        {!isVideo && !isPanorama && (
+        {!isStacked && !isPanorama && (
           <FlatImagePreview
-            key={`${currentIndex}:${currentMedia.completePath}`}
+            imageKey={`${currentIndex}:${currentMedia.completePath}`}
             src={currentMedia.completePath}
+            previewSrc={getVideoPoster(currentMedia)}
             alt={decodedFileName}
             isActive={open}
+            onTap={toggleCaption}
+            onSwipe={hasMultipleMedia ? navigate : undefined}
+            previousPreview={getVideoPoster(
+              media[(currentIndex + media.length - 1) % media.length]
+            )}
+            nextPreview={getVideoPoster(
+              media[(currentIndex + 1) % media.length]
+            )}
           />
         )}
 
         <TopBar>
           <Tooltip title={captionToggleLabel}>
             <OverlayButton
-              onClick={() => setIsCaptionVisible(visible => !visible)}
+              onClick={toggleCaption}
               data-testid="lightbox-caption-toggle"
               aria-label={captionToggleLabel}
               aria-expanded={isCaptionVisible}
@@ -361,41 +471,36 @@ const MediaLightbox = ({
               {isCaptionVisible ? <Info /> : <InfoOutlined />}
             </OverlayButton>
           </Tooltip>
-          <OverlayButton
-            onClick={() =>
+          <PreviewActions
+            onDownload={() =>
               downloadFile(currentMedia.completePath, decodedFileName)
             }
-            aria-label={formatMessage({ id: 'Download' })}>
-            <Download />
-          </OverlayButton>
-          <OverlayButton
-            onClick={onClose}
-            aria-label={formatMessage({ id: 'Close' })}>
-            <Close />
-          </OverlayButton>
+            onClose={onClose}
+          />
         </TopBar>
 
-        {hasMultipleMedia && (
-          <>
+        {hasMultipleMedia && !hasFooterNavigation && (
+          <Box
+            sx={
+              isTouchLayout
+                ? { '& button:not(:focus-visible)': VISUALLY_HIDDEN }
+                : undefined
+            }>
             <NavButton
               className="previous"
-              onClick={handlePrevious}
-              aria-label={formatMessage({
-                id: hasVideos ? 'media.previous' : 'Previous image'
-              })}
+              onClick={() => navigate(-1)}
+              aria-label={previousLabel}
               size="large">
               <NavigateBefore fontSize="large" />
             </NavButton>
             <NavButton
               className="next"
-              onClick={handleNext}
-              aria-label={formatMessage({
-                id: hasVideos ? 'media.next' : 'Next image'
-              })}
+              onClick={() => navigate(1)}
+              aria-label={nextLabel}
               size="large">
               <NavigateNext fontSize="large" />
             </NavButton>
-          </>
+          </Box>
         )}
 
         {!isPanorama && footer}
@@ -414,6 +519,8 @@ MediaLightbox.propTypes = {
       isPanorama: PropTypes.bool,
       thumbnails: ThumbnailsPropTypes,
       description: PropTypes.string,
+      documentId: PropTypes.number,
+      documentType: PropTypes.string,
       documentTitle: PropTypes.string
     })
   ).isRequired,

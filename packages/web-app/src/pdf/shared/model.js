@@ -1,3 +1,4 @@
+import { active } from '@/utils/active';
 import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
 import { formatDocumentReference } from '@/utils/documentReference';
 import { getDocumentAuthorName } from '@/utils/documentAuthor';
@@ -7,11 +8,10 @@ import { withBase } from '@/utils/publicUrl';
 import { parseContributionMarkdown } from '@/utils/contributionMarkdown';
 import {
   decodeFileName,
-  isImageFile,
-  isModelPreview
+  isRasterImageFile,
+  isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
-export const active = items => (items ?? []).filter(item => !item.isDeleted);
 export const isMarkdownPdfSection = key =>
   ['descriptions', 'locations', 'histories', 'comments'].includes(key);
 export const entityUrl = (
@@ -63,7 +63,8 @@ export const getPdfAttachments = documents => {
         }
         if (!['https:', 'http:'].includes(parsed.protocol)) return [];
         const isPdf = isPdfUrl(url) || /\.pdf$/i.test(file.fileName ?? '');
-        if (!isPdf && !isImageFile(file.fileName ?? parsed.pathname)) return [];
+        if (!isPdf && !isRasterImageFile(file.fileName ?? parsed.pathname))
+          return [];
         seen.add(url);
         return [
           {
@@ -121,7 +122,9 @@ export const getPdfInlineDocuments = (documents, intl, origin) =>
   sortDocuments(active(documents), DOCUMENT_SORT_ORDERS.TYPE).flatMap(
     document => {
       const files = (document.files ?? [])
-        .filter(file => isGalleryFile(file.fileName) || isModelPreview(file))
+        .filter(
+          file => isGalleryFile(file.fileName) && !isSvgFile(file.fileName)
+        )
         .flatMap(file => {
           const { src } = getMediaThumbnailSources(file);
           try {

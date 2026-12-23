@@ -5,6 +5,7 @@ import { alpha, styled } from '@mui/material/styles';
 import { Description, PlayArrow, ThreeSixty } from '@mui/icons-material';
 import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import { useIntl } from 'react-intl';
+import ViewInAr from '@mui/icons-material/ViewInAr';
 import AppLink from '@/components/common/AppLink';
 
 // Preview count at which tiles stop sharing one card and get a tiling of their
@@ -38,9 +39,13 @@ export const ThumbnailsGrid = styled(Box, {
 // letterboxes and `object-fit: cover` crops.
 const ThumbnailCard = styled(Card, {
   shouldForwardProp: prop => prop[0] !== '$'
-})(({ theme, $maxHeight }) => ({
+})(({ theme, $maxHeight, $aspectRatio }) => ({
   width: '100%',
-  aspectRatio: '4 / 3',
+  aspectRatio: $aspectRatio || '4 / 3',
+  position: 'relative',
+  // In a row of photos, share width in proportion to each image's aspect
+  // ratio so portrait and landscape thumbnails have the same height.
+  ...($aspectRatio && { flex: `${$aspectRatio} 1 0%`, minWidth: 0 }),
   maxHeight: $maxHeight,
   cursor: 'pointer',
   transition: 'box-shadow 0.3s ease',
@@ -118,23 +123,57 @@ const DEFAULT_MAX_HEIGHT = 340;
 const MediaThumbnail = ({
   src,
   srcSet,
+  href,
+  fallback,
   sizes = DEFAULT_SIZES,
   maxHeight = DEFAULT_MAX_HEIGHT,
   objectFit = 'cover',
+  useNaturalRatio = false,
   alt,
   onClick,
-  to,
+  badge = null,
+  isSvg = false,
+  isModel = false,
   isVideo = false,
   isPanorama = false
 }) => {
   const { formatMessage } = useIntl();
-  const panoramaDescriptionId = useId();
-  const hasPanoramaBadge = isPanorama && !isVideo;
+  const badgeDescriptionId = useId();
+  let thumbnailBadge = badge;
+  if (isModel) {
+    thumbnailBadge = {
+      icon: <ViewInAr fontSize="small" />,
+      label: '3D',
+      description: formatMessage({ id: 'View in 3D' }),
+      testId: 'model-thumbnail-badge'
+    };
+  } else if (isPanorama && !isVideo) {
+    thumbnailBadge = {
+      icon: <ThreeSixty fontSize="small" />,
+      label: '360°',
+      description: formatMessage({ id: 'panorama.view' }),
+      testId: 'panorama-thumbnail-badge'
+    };
+  }
+  const FallbackIcon = isModel ? ViewInAr : Description;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const Fallback = isVideo ? VideoFallback : FallbackIconWrapper;
 
-  const handleLoad = () => {
+  const [aspectRatio, setAspectRatio] = useState(null);
+  const handleLoad = ({ currentTarget }) => {
+    const { naturalWidth, naturalHeight } = currentTarget;
+    // With sizes="auto", Firefox rounds natural dimensions to the tile's
+    // current width. Feeding each new ratio back into flex makes the row jitter.
+    if (
+      useNaturalRatio &&
+      aspectRatio === null &&
+      naturalWidth &&
+      naturalHeight
+    ) {
+      // Keep a usable touch target for panoramas and exceptionally tall scans.
+      setAspectRatio(Math.min(2, Math.max(0.6, naturalWidth / naturalHeight)));
+    }
     setLoading(false);
   };
 
@@ -143,29 +182,65 @@ const MediaThumbnail = ({
     setError(true);
   };
 
+  const handleLinkClick = event => {
+    // Keep modified clicks and the context menu available for the source file.
+    if (
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    event.preventDefault();
+    onClick();
+  };
+
   return (
-    <ThumbnailCard $maxHeight={maxHeight}>
+    <ThumbnailCard
+      $maxHeight={maxHeight}
+      $aspectRatio={useNaturalRatio ? (aspectRatio ?? 4 / 3) : undefined}>
       <CardActionArea
-        component={to ? AppLink : 'button'}
-        to={to}
-        onClick={onClick}
-        aria-describedby={hasPanoramaBadge ? panoramaDescriptionId : undefined}
+        component={href ? AppLink : 'button'}
+        href={href}
+        target={href ? '_blank' : undefined}
+        title={href ? alt : undefined}
+        aria-haspopup={href ? 'dialog' : undefined}
+        onClick={href ? handleLinkClick : onClick}
+        aria-describedby={thumbnailBadge ? badgeDescriptionId : undefined}
         aria-label={
           isVideo
             ? formatMessage({ id: 'media.openVideo' }, { name: alt })
             : alt
         }
-        sx={{ height: '100%' }}>
+        sx={{
+          height: '100%',
+          '&:focus-visible': {
+            outline: '3px solid',
+            outlineColor: 'primary.main',
+            outlineOffset: -3,
+            '&::after': {
+              content: '""',
+              position: 'absolute',
+              inset: 3,
+              border: '2px solid',
+              borderColor: 'common.white',
+              pointerEvents: 'none'
+            }
+          }
+        }}>
         {error || !src ? (
-          <Fallback>
-            {isVideo ? (
-              <VideoPlayControl>
-                <PlayArrow sx={{ fontSize: 40 }} />
-              </VideoPlayControl>
-            ) : (
-              <Description color="action" fontSize="large" />
-            )}
-          </Fallback>
+          (fallback ?? (
+            <Fallback>
+              {isVideo ? (
+                <VideoPlayControl>
+                  <PlayArrow sx={{ fontSize: 40 }} />
+                </VideoPlayControl>
+              ) : (
+                <FallbackIcon color="action" fontSize="large" />
+              )}
+            </Fallback>
+          ))
         ) : (
           <>
             {loading && (
@@ -204,21 +279,22 @@ const MediaThumbnail = ({
               onLoad={handleLoad}
               onError={handleError}
               style={{
-                objectFit,
+                objectFit: isModel || isSvg ? 'contain' : objectFit,
+                backgroundColor: isSvg ? 'white' : undefined,
                 opacity: loading ? 0 : 1,
                 transition: 'opacity 0.3s'
               }}
             />
           </>
         )}
-        {hasPanoramaBadge && (
+        {thumbnailBadge && (
           <>
-            <Box component="span" id={panoramaDescriptionId} hidden>
-              {formatMessage({ id: 'panorama.view' })}
+            <Box component="span" id={badgeDescriptionId} hidden>
+              {thumbnailBadge.description ?? thumbnailBadge.label}
             </Box>
             <Box
               component="span"
-              data-testid="panorama-thumbnail-badge"
+              data-testid={thumbnailBadge.testId}
               aria-hidden="true"
               sx={{
                 position: 'absolute',
@@ -233,11 +309,13 @@ const MediaThumbnail = ({
                 borderRadius: 1,
                 bgcolor: 'rgba(0, 0, 0, 0.75)',
                 color: 'common.white',
-                pointerEvents: 'none'
+                pointerEvents: 'none',
+                maxWidth: 'calc(100% - 1rem)',
+                ...(badge && { '@media print': { display: 'none' } })
               }}>
-              <ThreeSixty fontSize="small" />
+              {thumbnailBadge.icon}
               <Typography component="span" variant="caption">
-                360°
+                {thumbnailBadge.label}
               </Typography>
             </Box>
           </>
@@ -250,12 +328,22 @@ const MediaThumbnail = ({
 MediaThumbnail.propTypes = {
   src: PropTypes.string,
   srcSet: PropTypes.string,
+  href: PropTypes.string,
+  fallback: PropTypes.node,
   sizes: PropTypes.string,
   maxHeight: PropTypes.number,
+  useNaturalRatio: PropTypes.bool,
   objectFit: PropTypes.oneOf(['cover', 'contain']),
   alt: PropTypes.string.isRequired,
-  onClick: PropTypes.func,
-  to: PropTypes.string,
+  onClick: PropTypes.func.isRequired,
+  badge: PropTypes.shape({
+    icon: PropTypes.node.isRequired,
+    label: PropTypes.string.isRequired,
+    description: PropTypes.string,
+    testId: PropTypes.string
+  }),
+  isSvg: PropTypes.bool,
+  isModel: PropTypes.bool,
   isVideo: PropTypes.bool,
   isPanorama: PropTypes.bool
 };

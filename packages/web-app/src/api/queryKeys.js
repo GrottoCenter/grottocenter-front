@@ -70,6 +70,12 @@ export const entranceKeys = {
   featuredImage: id => [...entranceKeys.detail(id), 'featuredImage']
 };
 
+// Featured images share the detail prefix but have a fourth key segment.
+export const isEntranceDetailQuery = ({ queryKey }) =>
+  queryKey.length === 3 &&
+  queryKey[0] === 'entrance' &&
+  queryKey[1] === 'detail';
+
 export const pointKeys = {
   all: ['point'],
   details: ['point', 'detail'],

@@ -6,16 +6,24 @@ import { styled } from '@mui/material/styles';
 import { EventAvailable, InsertDriveFile } from '@mui/icons-material';
 import Linkify from 'linkify-react';
 
+import TopographyFiles from '@/components/common/Maps/TopographyFiles';
+import { useTopographyViewer } from '@/components/common/Maps/useTopographyViewer';
+import {
+  isTopographyImage,
+  isTopographySheet,
+  withLinkedPdf
+} from '@/utils/topography';
 import PdfPreview from '@/components/common/PdfPreview';
 import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import InfoSection from '@/components/common/InfoSection';
-import { getVideoPoster, isVideoFile } from '@/utils/mediaUtils';
+import { getVideoPoster, isAudioFile, isVideoFile } from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
 import MediaThumbnail, {
   ThumbnailsGrid
 } from '@/components/common/DocumentsList/MediaThumbnail';
+import { getFileMarker } from '@/components/common/DocumentsList/utils/fileIcons';
 import AppLink from '../../components/common/AppLink';
 import linkifyOptions from '../../helpers/linkifyOptions';
 import Property from '../../components/common/Properties/Property';
@@ -23,9 +31,9 @@ import {
   decodeFileName,
   getFileExtension,
   getThumbnailSources,
-  isImageFile
+  isPreviewableImageFile,
+  isSvgFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
-import { getFileIcon } from '../../components/common/DocumentsList/utils/fileIcons';
 import { ThumbnailsPropTypes } from '../../types/document.type';
 
 // Takes the raw text and linkifies it itself. Callers used to pass
@@ -141,22 +149,10 @@ const AudioPreview = styled('audio')`
   display: block;
 `;
 
-const AUDIO_EXTENSIONS = new Set([
-  '.mp3',
-  '.ogg',
-  '.wav',
-  '.m4a',
-  '.flac',
-  '.aac',
-  '.opus'
-]);
-
-const isAudioFile = fileName =>
-  AUDIO_EXTENSIONS.has(getFileExtension(fileName));
-
 const FileRow = styled(Box)(({ theme }) => ({
   display: 'flex',
   alignItems: 'center',
+  gap: theme.spacing(0.75),
   padding: theme.spacing(0.5),
   border: `1px solid ${theme.palette.divider}`,
   borderRadius: theme.spacing(0.5)
@@ -217,19 +213,32 @@ export const EventDateSection = ({ date }) => {
 };
 EventDateSection.propTypes = { date: PropTypes.string };
 
-export const FilesSection = ({ files, externalPdfUrl }) => {
+export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
+  const { openTopography, topographyViewer } = useTopographyViewer();
   const { formatMessage } = useIntl();
   const [lightboxIndex, setLightboxIndex] = useState(null);
 
   const fileList = useMemo(() => files ?? [], [files]);
 
+  const isTopography = topographyTitle != null;
+  const topographies = isTopography
+    ? withLinkedPdf(fileList.filter(isTopographySheet), externalPdfUrl)
+    : [];
   const images = useMemo(
-    () => fileList.filter(f => isImageFile(f.fileName)),
-    [fileList]
+    () =>
+      fileList.filter(
+        f =>
+          isPreviewableImageFile(f.fileName) &&
+          !(isTopography && isTopographyImage(f))
+      ),
+    [fileList, isTopography]
   );
   const pdfs = useMemo(
-    () => fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
-    [fileList]
+    () =>
+      isTopography
+        ? []
+        : fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
+    [fileList, isTopography]
   );
   const videos = useMemo(
     () => fileList.filter(f => isVideoFile(f.fileName)),
@@ -243,12 +252,13 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
     () =>
       fileList.filter(
         f =>
-          !isImageFile(f.fileName) &&
+          !isPreviewableImageFile(f.fileName) &&
           !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
+          !(isTopography && isTopographySheet(f)) &&
           !['.pdf', '.glb'].includes(getFileExtension(f.fileName))
       ),
-    [fileList]
+    [fileList, isTopography]
   );
 
   const models = useMemo(
@@ -256,7 +266,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
     [fileList]
   );
 
-  if (fileList.length === 0) {
+  if (fileList.length === 0 && topographies.length === 0) {
     if (externalPdfUrl) {
       return <PdfPreview src={externalPdfUrl} isExternal />;
     }
@@ -280,6 +290,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
                 srcSet={srcSet}
                 maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
                 alt={decodeFileName(file.fileName)}
+                isSvg={isSvgFile(file.fileName)}
                 isPanorama={file.isPanorama === true}
                 onClick={() => setLightboxIndex(idx)}
               />
@@ -287,6 +298,18 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
           })}
         </ThumbnailsGrid>
       )}
+      {topographies.length > 0 && (
+        <TopographyFiles
+          files={topographies}
+          onExplore={file =>
+            openTopography(
+              [{ title: topographyTitle, files: topographies }],
+              file
+            )
+          }
+        />
+      )}
+      {topographyViewer}
       {pdfs.map(file => (
         <Box key={file.completePath}>
           <Box
@@ -296,7 +319,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
               gap: 0.5,
               mb: 0.5
             }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink href={file.completePath}>
               {decodeFileName(file.fileName)}
             </AppLink>
@@ -313,7 +336,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
               gap: 0.5,
               mb: 0.5
             }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink href={file.completePath}>
               {decodeFileName(file.fileName)}
             </AppLink>
@@ -335,7 +358,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
               gap: 0.5,
               mb: 0.5
             }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink href={file.completePath}>
               {decodeFileName(file.fileName)}
             </AppLink>
@@ -347,7 +370,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
         <Stack spacing={0.5}>
           {others.map(file => (
             <FileRow key={file.completePath}>
-              {getFileIcon(file.fileName)}
+              {getFileMarker(file.fileName)}
               <Box sx={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
                 <AppLink href={file.completePath}>
                   {decodeFileName(file.fileName)}
@@ -360,7 +383,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
       {models.map(file => (
         <Box key={file.completePath}>
           <FileRow sx={{ mb: 0.5 }}>
-            {getFileIcon(file.fileName)}
+            {getFileMarker(file.fileName)}
             <AppLink
               href={file.completePath}
               sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
@@ -390,6 +413,7 @@ export const FilesSection = ({ files, externalPdfUrl }) => {
   );
 };
 FilesSection.propTypes = {
+  topographyTitle: PropTypes.string,
   files: PropTypes.arrayOf(
     PropTypes.shape({
       fileName: PropTypes.string,

@@ -2,9 +2,15 @@ import { useState } from 'react';
 import { Button } from '@mui/material';
 import videoSource from '@/../cypress/fixtures/media-preview.webm';
 import panoramaSource from '@/../cypress/fixtures/panorama-preview.jpg?url';
+import modelSource from '@/../cypress/fixtures/model-preview.glb?url';
 import MediaLightbox from './MediaLightbox';
 
 const media = [
+  {
+    fileName: 'scan.glb',
+    completePath: modelSource,
+    documentTitle: '3D scan'
+  },
   {
     fileName: 'sphere.jpg',
     completePath: panoramaSource,

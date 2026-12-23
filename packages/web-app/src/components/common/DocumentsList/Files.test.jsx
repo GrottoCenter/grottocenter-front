@@ -10,14 +10,12 @@ const modelFile = {
   fileName: 'cave-scan.GLB',
   completePath: 'https://files.example.org/cave-scan.glb'
 };
-const documentUrl = '/ui/documents/42';
 
 const renderFiles = ({ files, onMediaClick, mediaIndexOffset }) =>
   render(
     <IntlProvider locale="en" messages={messages}>
       <MemoryRouter>
         <Files
-          documentUrl={documentUrl}
           files={files}
           onMediaClick={onMediaClick}
           mediaIndexOffset={mediaIndexOffset}
@@ -98,10 +96,12 @@ describe('Document file thumbnails', () => {
   });
 
   it.each(['small', 'medium', 'large'])(
-    'links a model %s thumbnail to its document and keeps the download link',
+    'opens a model from its %s thumbnail',
     size => {
       const thumbnailUrl = `https://files.example.org/${size}/cave-scan.webp`;
+      const onMediaClick = vi.fn();
       renderFiles({
+        onMediaClick,
         files: [{ ...modelFile, thumbnails: { [size]: thumbnailUrl } }]
       });
 
@@ -113,28 +113,26 @@ describe('Document file thumbnails', () => {
       );
       expect(thumbnail).toHaveAttribute('loading', 'lazy');
       expect(thumbnail).toHaveStyle({ objectFit: 'contain' });
-      expect(thumbnail.closest('a')).toHaveAttribute('href', documentUrl);
-      expect(thumbnail.closest('a')).not.toHaveAttribute('role', 'button');
-      expect(screen.getByText(modelFile.fileName).closest('a')).toHaveAttribute(
-        'href',
-        modelFile.completePath
-      );
+      const button = screen.getByRole('button', { name: modelFile.fileName });
+      expect(button).toHaveAccessibleDescription('View in 3D');
+      fireEvent.click(button);
+      expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(0);
     }
   );
 
   it.each([undefined, null, { small: null, medium: null, large: null }])(
-    'keeps models without thumbnails as download links without requesting an image',
+    'opens models without thumbnails without requesting the model as an image',
     thumbnails => {
-      renderFiles({ files: [{ ...modelFile, thumbnails }] });
+      const onMediaClick = vi.fn();
+      renderFiles({ files: [{ ...modelFile, thumbnails }], onMediaClick });
 
       expect(screen.queryByRole('img')).not.toBeInTheDocument();
-      expect(
-        screen.getByRole('link', { name: modelFile.fileName })
-      ).toHaveAttribute('href', modelFile.completePath);
+      fireEvent.click(screen.getByRole('button', { name: modelFile.fileName }));
+      expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(0);
     }
   );
 
-  it('keeps image lightbox indexes independent of model thumbnails', () => {
+  it('keeps models and images in file order with a shared offset', () => {
     const onMediaClick = vi.fn();
     renderFiles({
       files: [
@@ -150,12 +148,11 @@ describe('Document file thumbnails', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'section.png' }));
-    expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(5);
+    expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(6);
     fireEvent.click(screen.getByRole('button', { name: 'plan.png' }));
+    expect(onMediaClick).toHaveBeenLastCalledWith(5);
+    fireEvent.click(screen.getByRole('button', { name: modelFile.fileName }));
     expect(onMediaClick).toHaveBeenLastCalledWith(4);
-    expect(
-      screen.getByRole('img', { name: modelFile.fileName }).closest('a')
-    ).toHaveAttribute('href', documentUrl);
   });
 
   it.each(['MP4', 'webm', 'ogv'])(
@@ -212,7 +209,7 @@ describe('Document file thumbnails', () => {
     expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(0);
   });
 
-  it('keeps the document link accessible if a model thumbnail fails to load', () => {
+  it('keeps the 3D button accessible if the thumbnail fails to load', () => {
     renderFiles({
       files: [
         {
@@ -225,7 +222,7 @@ describe('Document file thumbnails', () => {
     fireEvent.error(screen.getByRole('img', { name: modelFile.fileName }));
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(
-      screen.getAllByRole('link', { name: modelFile.fileName })
-    ).toHaveLength(2);
+      screen.getByRole('button', { name: modelFile.fileName })
+    ).toHaveAccessibleDescription('View in 3D');
   });
 });

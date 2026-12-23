@@ -52,3 +52,11 @@ export const withPdfPage = (url, page, offset = null) => {
   options.set('page', target);
   return `${base}#${options}`;
 };
+
+export const getIssuePdfFile = document =>
+  document?.parent?.files?.find(
+    file =>
+      file.isValidated !== false &&
+      file.completePath &&
+      (isPdfUrl(file.completePath) || /\.pdf$/i.test(file.fileName ?? ''))
+  );

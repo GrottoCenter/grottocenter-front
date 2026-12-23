@@ -1,63 +1,47 @@
 import { useRef, useCallback, useEffect } from 'react';
 
-// Fires `onLongPress({ x, y })` after `delay` ms of continuous touch.
-// The touch is cancelled if the finger moves more than `moveThreshold` px
-// (a scroll gesture) or lifts before the timer fires (a normal tap).
+// Fire after a stationary touch, or on release for actions that require
+// a user gesture (such as writing to the clipboard).
 export const useLongPress = (
   onLongPress,
-  { delay = 500, moveThreshold = 10 } = {}
+  { delay = 500, moveThreshold = 10, triggerOnRelease = false } = {}
 ) => {
-  const timerRef = useRef(null);
-  const startPosRef = useRef({ x: 0, y: 0 });
-  // Cleared on unmount. Checked inside the timer callback because a timer
-  // that already elapsed but whose callback is queued for the next tick is
-  // not stopped by `clearTimeout` — so the ref, not the timer id, is what
-  // actually prevents `onLongPress` from firing against a torn-down consumer.
-  const isMountedRef = useRef(true);
+  const pressRef = useRef(null);
 
   const cancel = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
+    clearTimeout(pressRef.current?.timer);
+    pressRef.current = null;
   }, []);
 
-  useEffect(
-    () => () => {
-      isMountedRef.current = false;
-      cancel();
-    },
-    [cancel]
-  );
+  useEffect(() => cancel, [cancel]);
 
-  const onTouchStart = useCallback(
-    e => {
-      const touch = e.touches[0];
-      startPosRef.current = { x: touch.clientX, y: touch.clientY };
-      cancel();
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        if (!isMountedRef.current) return;
-        onLongPress({ x: touch.clientX, y: touch.clientY });
-      }, delay);
-    },
-    [onLongPress, delay, cancel]
-  );
-
-  const onTouchMove = useCallback(
-    e => {
-      const touch = e.touches[0];
-      const dx = touch.clientX - startPosRef.current.x;
-      const dy = touch.clientY - startPosRef.current.y;
-      if (Math.hypot(dx, dy) > moveThreshold) cancel();
-    },
-    [cancel, moveThreshold]
-  );
-
-  return {
-    onTouchStart,
-    onTouchMove,
-    onTouchEnd: cancel,
-    onTouchCancel: cancel
+  const onTouchStart = ({ touches }) => {
+    cancel();
+    if (touches.length !== 1) return;
+    const { clientX: x, clientY: y } = touches[0];
+    const press = { position: { x, y }, time: Date.now() };
+    pressRef.current = press;
+    if (triggerOnRelease) return;
+    press.timer = setTimeout(() => {
+      if (pressRef.current === press) onLongPress(press.position);
+    }, delay);
   };
+
+  const onTouchMove = ({ touches }) => {
+    if (touches.length !== 1) cancel();
+    if (!pressRef.current) return;
+    const { x, y } = pressRef.current.position;
+    const { clientX, clientY } = touches[0];
+    if (Math.hypot(clientX - x, clientY - y) > moveThreshold) cancel();
+  };
+
+  const onTouchEnd = event => {
+    const press = pressRef.current;
+    cancel();
+    if (!triggerOnRelease || !press || Date.now() - press.time < delay) return;
+    event.preventDefault(); // Suppress the follow-up click.
+    onLongPress(press.position);
+  };
+
+  return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: cancel };
 };

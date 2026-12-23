@@ -1,5 +1,7 @@
 import { sortByRelevance } from '@/helpers/sortByRelevance';
+import { active } from '@/utils/active';
 import { OBSTACLE_LEGEND, ANCHOR_LEGEND } from '@/utils/riggingLegends';
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
 import { getEntranceInterest } from '@/utils/entranceInterest';
 import {
   durationStringToMinutes,
@@ -15,7 +17,6 @@ import {
   getDataQualityLevel
 } from '@/utils/dataQuality';
 import {
-  active,
   contribution,
   makeEntityPdfModel,
   getWgs84Coordinates,
@@ -53,7 +54,7 @@ export const getPdfSectionAvailability = (entrance, isAdmin) => ({
   descriptions: active(entrance.descriptions).length > 0,
   riggings: active(entrance.riggings).length > 0,
   histories: active(entrance.histories).length > 0,
-  documents: active(entrance.documents).length > 0
+  documents: getEntranceDocuments(entrance).length > 0
 });
 
 export const getDefaultPdfSections = (entrance, isAdmin) =>

@@ -25,6 +25,138 @@ vi.mock('@mui/icons-material', () => {
   };
 });
 
+it('shows extension badges beside filenames without a dedicated icon', () => {
+  const names = ['readings.CsV', 'sensor.profile.json', 'data.xlsx', 'README'];
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          files={names.map(fileName => ({
+            fileName,
+            completePath: `/${fileName}`
+          }))}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  expect(screen.getByText('CSV')).toBeVisible();
+  expect(screen.getByText('JSON')).toBeVisible();
+  expect(screen.queryByText('XLSX')).not.toBeInTheDocument();
+  names.forEach(name => {
+    expect(screen.getByRole('link', { name })).toHaveAttribute(
+      'href',
+      `/${name}`
+    );
+  });
+});
+
+vi.mock('@/components/common/Maps/TopographyViewer', () => ({
+  default: ({ sheets, initialIndex }) => (
+    <output>
+      {sheets[initialIndex].title} · {sheets[initialIndex].file.fileName} ·{' '}
+      {initialIndex + 1}/{sheets.length}
+    </output>
+  )
+}));
+
+it('opens an attached survey PDF alongside images without embedding it twice', () => {
+  const url = 'https://example.org/Plan.PDF';
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="Survey"
+          externalPdfUrl={url}
+          files={[
+            { fileName: 'Profile.svg', completePath: '/profile.svg' },
+            { fileName: 'Plan.PDF', completePath: url }
+          ]}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  const link = screen.getByRole('link', { name: 'Plan.PDF' });
+  expect(link).toHaveAttribute('href', url);
+  expect(link).toHaveAttribute('aria-haspopup', 'dialog');
+  expect(document.querySelector('object, canvas')).toBeNull();
+  fireEvent.click(link);
+  expect(screen.getByText('Survey · Plan.PDF · 2/2')).toBeVisible();
+});
+
+it('opens a linked PDF on a survey without attached files', () => {
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="External"
+          externalPdfUrl="https://example.org/Plan.pdf#page=2"
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  fireEvent.click(screen.getByRole('link', { name: 'Plan.pdf' }));
+  expect(screen.getByText('External · Plan.pdf · 1/1')).toBeVisible();
+});
+
+it('opens a drawing without a thumbnail alongside the other sheets on its document', async () => {
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="Survey"
+          files={[
+            {
+              fileName: 'Survey.jpg',
+              completePath: '/survey.jpg',
+              thumbnails: { small: '/thumb.jpg' }
+            },
+            {
+              fileName: 'Scan.png',
+              completePath: '/scan.png',
+              isValidated: false
+            },
+            { fileName: 'notes.txt', completePath: '/notes.txt' }
+          ]}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  expect(screen.getByRole('button', { name: 'Survey.jpg' })).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: /Open topography · Scan.png/ })
+  );
+  expect(await screen.findByText('Survey · Scan.png · 2/2')).toBeVisible();
+});
+
+it('previews SVG drawings directly when no thumbnail exists and opens the selected sheet', async () => {
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MemoryRouter>
+        <FilesSection
+          topographyTitle="Survey"
+          files={[
+            { fileName: 'Plan.SVG', completePath: '/plan.svg', thumbnails: {} },
+            {
+              fileName: 'Survey.svg',
+              completePath: '/survey.svg',
+              thumbnails: { small: '/thumb.webp' }
+            }
+          ]}
+        />
+      </MemoryRouter>
+    </IntlProvider>
+  );
+  const preview = screen.getByAltText('Plan.SVG');
+  expect(preview).toHaveAttribute('src', '/plan.svg');
+  expect(preview).toHaveAttribute('loading', 'lazy');
+  expect(screen.getByAltText('Survey.svg')).toHaveAttribute(
+    'src',
+    '/thumb.webp'
+  );
+  fireEvent.click(preview);
+  expect(await screen.findByText('Survey · Plan.SVG · 1/2')).toBeVisible();
+});
+
 describe('GLB attachment thumbnails', () => {
   const source = 'https://models.example.org/scan.glb';
   const large = 'https://models.example.org/large.webp';

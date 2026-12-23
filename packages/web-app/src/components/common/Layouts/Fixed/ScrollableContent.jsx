@@ -12,7 +12,7 @@ import {
   Typography
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import AnchorCopyButton, { AnchorHeadingWrapper } from '../../AnchorCopyButton';
+import AnchorHeading from '@/components/common/AnchorHeading';
 import { useAnchorScroll } from '../../../../hooks';
 
 // No self-margin: spacing between sections is owned by the parent stack
@@ -74,6 +74,7 @@ const ScrollableContent = ({
   count,
   icon,
   headerControls,
+  compactHeader = false,
   content,
   children,
   anchorId,
@@ -101,34 +102,20 @@ const ScrollableContent = ({
             isOpen || !hideSubheaderWhenCollapsed ? subheader : undefined
           }
           onClick={collapsible ? () => setIsExpanded(v => !v) : undefined}
-          sx={
-            collapsible ? { cursor: 'pointer', userSelect: 'none' } : undefined
-          }
+          sx={{
+            ...(compactHeader && { pb: { md: 1 } }),
+            ...(collapsible && { cursor: 'pointer', userSelect: 'none' })
+          }}
           title={
             <Title>
               <Typography
                 variant="h2"
                 color="secondary"
                 sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                {anchorId ? (
-                  <AnchorHeadingWrapper>
-                    {title}
-                    {!isNil(count) && <CountBadge count={count} />}
-                    {/* Presentational wrapper: it only keeps the click from
-                        reaching the collapsible header. The button inside
-                        stays the real, focusable control. */}
-                    <span
-                      role="presentation"
-                      onClick={e => e.stopPropagation()}>
-                      <AnchorCopyButton anchorId={anchorId} />
-                    </span>
-                  </AnchorHeadingWrapper>
-                ) : (
-                  <>
-                    {title}
-                    {!isNil(count) && <CountBadge count={count} />}
-                  </>
-                )}
+                <AnchorHeading anchorId={anchorId}>
+                  {title}
+                  {!isNil(count) && <CountBadge count={count} />}
+                </AnchorHeading>
               </Typography>
               <div
                 style={{
@@ -193,6 +180,7 @@ ScrollableContent.propTypes = {
   count: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   icon: PropTypes.node,
   headerControls: PropTypes.node,
+  compactHeader: PropTypes.bool,
   content: (props, propName, componentName) => {
     if (!props.content && !props.children) {
       return new Error(

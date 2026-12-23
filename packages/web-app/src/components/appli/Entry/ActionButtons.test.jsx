@@ -8,6 +8,7 @@ const messages = {
   'Move up': 'Move up',
   'Move down': 'Move down',
   'Loading ...': 'Loading ...',
+  'Copy link': 'Copy link',
   Restore: 'Restore',
   restore: 'restore',
   Delete: 'Delete',
@@ -44,6 +45,11 @@ const renderActionButtons = (props = {}) => {
     </QueryClientProvider>
   );
 };
+
+it('keeps the copy action out of the desktop button group', () => {
+  renderActionButtons();
+  expect(screen.queryByLabelText('Copy link')).toBeNull();
+});
 
 it('requires explicit confirmation for subcontent soft deletion', async () => {
   const onDeletePress = vi.fn().mockResolvedValue({});

@@ -2,11 +2,13 @@ import { DocumentTypes } from './documentTypeHelpers';
 import { normalizeIdentifierType } from './documentIdentifier';
 import { getDocumentAuthorName } from './documentAuthor';
 
-const REFERENCE_TYPES = new Set([
+export const REFERENCE_TYPES = new Set([
   DocumentTypes.ARTICLE,
   DocumentTypes.BOOK,
   DocumentTypes.COLLECTION,
-  DocumentTypes.ISSUE
+  DocumentTypes.ISSUE,
+  DocumentTypes.REPORT,
+  DocumentTypes.TEXT
 ]);
 const DEFAULT_LABELS = {
   availableAt: 'Available at:',
@@ -19,19 +21,19 @@ const extractYear = date => {
   return match ? match[0] : null;
 };
 
-const getAuthorNames = (document, labels) =>
+export const getAuthorNames = (document, labels) =>
   [
-    ...document.authors.map(author =>
+    ...(document.authors ?? []).map(author =>
       getDocumentAuthorName(author, labels.formatMessage)
     ),
-    ...document.authorsOrganization.map(author => author.name)
+    ...(document.authorsOrganization ?? []).map(author => author.name)
   ].filter(Boolean);
 
 const isPublisherSoleCorporateAuthor = document => {
-  const personAuthors = document.authors.filter(author =>
+  const personAuthors = (document.authors ?? []).filter(author =>
     getDocumentAuthorName(author)
   );
-  const organizationAuthors = document.authorsOrganization.filter(
+  const organizationAuthors = (document.authorsOrganization ?? []).filter(
     author => author.name
   );
 
@@ -69,10 +71,17 @@ const formatPrefixedValue = (value, prefix, existingPrefix) => {
 const formatPages = pages =>
   formatPrefixedValue(pages, 'p. ', /^p(?:p)?\.?\s/i);
 
-const formatIssue = issue =>
-  formatPrefixedValue(issue, 'no. ', /^(?:n[°ºo]|no\.?)\s*/i);
+// Only add a label to a bare number. Free-text issue names often already
+// include a localized prefix and a publication date.
+const formatIssue = (issue, prefix) =>
+  formatPrefixedValue(issue, prefix, /^\D/);
 
-const getArticleMetadata = document => ({
+const formatNumbering = (article, prefix = 'no. ') =>
+  [formatIssue(article.issue, prefix), formatPages(article.pages)]
+    .filter(Boolean)
+    .join(', ');
+
+export const getArticleMetadata = document => ({
   publicationTitle:
     document.parent?.parent?.title ??
     document.oldBBS?.publicationOther ??
@@ -86,6 +95,33 @@ const createPart = (text, isItalic = false) => {
   if (text == null) return null;
   const cleanedText = String(text).trim().replace(/\.+$/, '');
   return cleanedText ? { text: cleanedText, isItalic } : null;
+};
+
+// The list shows the title and year separately, leaving the publication
+// details in reading order below them.
+export const getReferenceMetadata = (document, formatMessage) => {
+  const article =
+    document.type === DocumentTypes.ARTICLE
+      ? getArticleMetadata(document)
+      : null;
+  const authors = getAuthorNames(document, { formatMessage }).join(', ');
+  const publisher = !isPublisherSoleCorporateAuthor(document)
+    ? document.editor?.name
+    : null;
+  const numbering = article
+    ? formatNumbering(
+        {
+          ...article,
+          pages: article.pages?.toString().replace(/(\d)\s*-\s*(?=\d)/g, '$1–')
+        },
+        `${formatMessage({ id: 'Issue' })} `
+      )
+    : null;
+  return {
+    authors: createPart(authors)?.text,
+    source: createPart(article?.publicationTitle ?? publisher)?.text,
+    numbering: createPart(numbering)?.text
+  };
 };
 
 const createSegment = (...parts) => parts.filter(Boolean);
@@ -152,9 +188,7 @@ export const formatDocumentReferenceParts = (
       : [title, createSegment(createPart(year))];
 
   if (article) {
-    const numbering = [formatIssue(article.issue), formatPages(article.pages)]
-      .filter(Boolean)
-      .join(', ');
+    const numbering = formatNumbering(article);
 
     // This formatter uses the ISO 690 author-date form, so the publication year
     // is already placed after the author. Repeating the same date as YYYY-MM

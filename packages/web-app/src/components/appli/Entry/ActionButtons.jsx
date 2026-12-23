@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { CircularProgress } from '@mui/material';
 import { useIntl } from 'react-intl';
 import HistoryIcon from '@mui/icons-material/History';
+import ShareIcon from '@mui/icons-material/Share';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/DeleteRounded';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForeverRounded';
@@ -16,6 +17,8 @@ import {
   DeleteConfirmationDialog
 } from '@/components/common/card/Deleted';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
+import { useCopyAnchor } from '@/hooks/useCopyAnchor';
+import { useIsDesktopLayout } from '@/hooks/useIsDesktopLayout';
 import OfflineDisabled from '../../common/OfflineDisabled';
 import ResponsiveActions from '../../common/Layouts/ResponsiveActions';
 import { useSnapshotUrl } from './Snapshots/UtilityFunction';
@@ -43,15 +46,22 @@ const ActionButtons = ({
 }) => {
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
+  const isDesktop = useIsDesktopLayout();
   const [isDeleteConfirmationOpen, setIsDeleteConfirmationOpen] =
     useState(false);
-  const entityType = {
-    comments: DELETED_ENTITIES.comment,
-    descriptions: DELETED_ENTITIES.description,
-    histories: DELETED_ENTITIES.history,
-    locations: DELETED_ENTITIES.location,
-    riggings: DELETED_ENTITIES.rigging
+  const contributionType = {
+    comments: 'comment',
+    descriptions: 'description',
+    histories: 'history',
+    locations: 'location',
+    riggings: 'rigging'
   }[snapshotProps?.type];
+  const entityType = DELETED_ENTITIES[contributionType];
+  const anchorId =
+    contributionType && snapshotProps.id != null
+      ? `${contributionType}-${snapshotProps.id}`
+      : null;
+  const copyAnchor = useCopyAnchor(anchorId);
   // The `?? { id: 0, type: '' }` keeps the destructuring inside useSnapshotUrl
   // safe when the caller has no snapshot to link to — the resulting URL is
   // ignored because the `snapshot` item is hidden below.
@@ -103,6 +113,13 @@ const ActionButtons = ({
       onClick: onMoveDown,
       disabled: !isOnline,
       hidden: !(showReorder && !isUpdating && !isMoveLoading && !isLast)
+    },
+    {
+      key: 'copy-link',
+      icon: <ShareIcon />,
+      label: formatMessage({ id: 'Copy link' }),
+      onClick: copyAnchor,
+      hidden: isDesktop || isUpdating || !anchorId
     },
     {
       key: 'snapshot',

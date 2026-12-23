@@ -1,6 +1,6 @@
+import { active } from '@/utils/active';
 import { getPdfCoordinates } from '../entrance/model';
 import {
-  active,
   entityUrl,
   getGuidelines,
   makePdfBlock,

@@ -17,13 +17,14 @@ import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 import ShareIcon from '@mui/icons-material/Share';
 import { useEntrancePractice } from '@/hooks/useEntrancePractice';
 import { usePostDeletion } from '@/hooks/usePostDeletion';
-import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
+import { useDocumentViewers } from '@/components/appli/EntityDocuments/useDocumentViewers';
 import PageBreadcrumbs, {
   BREADCRUMB_ROW_SX
 } from '@/components/common/Layouts/PageBreadcrumbs';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
-import { getDocumentMedia } from '@/utils/mediaUtils';
-import { sortDocuments, DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
+import { getEntityDocumentSections } from '@/utils/entityGallery';
+import { getEntranceDocuments } from '@/utils/entranceDocuments';
+import { isTopographyImage } from '@/utils/topography';
 import EntrancePracticeButton from '@/components/appli/CavingPractice/EntrancePracticeButton';
 import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
 import { GOAL_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
@@ -131,7 +132,8 @@ export const Entry = ({
       state: { ...navigationState, openCommentFormFor: entrance.id }
     });
   };
-  const [gallery, setGallery] = useState(null);
+  const { openGallery, openTopography, viewers } = useDocumentViewers();
+  const documents = getEntranceDocuments(entrance);
   const [unavailableFeaturedImage, setUnavailableFeaturedImage] =
     useState(null);
   const featuredImageKey = entrance?.featuredFile
@@ -139,16 +141,24 @@ export const Entry = ({
     : null;
   const hasFeaturedImage =
     featuredImageKey !== null && unavailableFeaturedImage !== featuredImageKey;
-  const handleMediaClick = React.useCallback((media, initialIndex) => {
-    setGallery({ media, initialIndex });
-  }, []);
+
   const handleFeaturedImageClick = () => {
-    const media = getDocumentMedia(
-      sortDocuments(entrance.documents, DOCUMENT_SORT_ORDERS.TYPE, locale)
+    const { topographies, gallery: media } = getEntityDocumentSections(
+      documents,
+      locale
     );
+    const drawing = topographies
+      .flatMap(document => document.files)
+      .find(
+        item => item.id === entrance.featuredFile.id && isTopographyImage(item)
+      );
+    if (drawing) {
+      openTopography(topographies, drawing);
+      return;
+    }
     const index = media.findIndex(file => file.id === entrance.featuredFile.id);
     if (index < 0) media.unshift(entrance.featuredFile);
-    handleMediaClick(media, Math.max(0, index));
+    openGallery(media, Math.max(0, index));
   };
   const featuredImage = hasFeaturedImage ? (
     <FeaturedImage
@@ -279,8 +289,8 @@ export const Entry = ({
     },
     {
       id: 'documents',
-      count: entrance?.documents?.length,
-      disabled: !!entrance && !isAuth && entrance.documents.length === 0
+      count: documents.length,
+      disabled: !!entrance && !isAuth && documents.length === 0
     },
     // FIXME: 'science' tab is admin-only until the Science API is available.
     // Remove the isAdmin filter once the API is integrated.
@@ -466,10 +476,11 @@ export const Entry = ({
             documents: entrance && (
               <SectionStack>
                 <Documents
-                  documents={entrance.documents}
+                  documents={documents}
                   entranceId={entrance.id}
                   isEditAllowed={!isPreview && !entrance.isDeleted}
-                  onMediaClick={handleMediaClick}
+                  onMediaClick={openGallery}
+                  onExplore={openTopography}
                 />
               </SectionStack>
             ),
@@ -500,14 +511,7 @@ export const Entry = ({
             )
           }}
         />
-        {gallery && (
-          <MediaLightbox
-            open
-            media={gallery.media}
-            initialIndex={gallery.initialIndex}
-            onClose={() => setGallery(null)}
-          />
-        )}
+        {viewers}
         {hasOpenedPdfExport && entrance && (
           <Suspense
             fallback={
