@@ -63,6 +63,27 @@ const expectCentered = (element, frame, verticalTolerance = 2) => {
   ).to.be.lessThan(verticalTolerance);
 };
 
+const stubFullscreen = () => {
+  // Native fullscreen rejects synthetic clicks in CI browsers. Simulate the
+  // browser API so requests, fullscreenchange events and controls stay tested.
+  cy.get('[data-testid="model-preview-frame"]').then(([frame]) => {
+    const doc = frame.ownerDocument;
+    let fullscreenElement = null;
+    const changeFullscreen = element => {
+      fullscreenElement = element;
+      doc.dispatchEvent(new doc.defaultView.Event('fullscreenchange'));
+      return Promise.resolve();
+    };
+    cy.stub(doc, 'fullscreenElement').get(() => fullscreenElement);
+    cy.stub(frame, 'requestFullscreen')
+      .callsFake(() => changeFullscreen(frame))
+      .as('requestFullscreen');
+    cy.stub(doc, 'exitFullscreen')
+      .callsFake(() => changeFullscreen(null))
+      .as('exitFullscreen');
+  });
+};
+
 const visitDocument = onBeforeLoad => {
   cy.visit('/documents/1', {
     onBeforeLoad: win => {
@@ -414,7 +435,7 @@ describe('Document 3D preview', () => {
     );
   });
 
-  it('loads the lighter model on demand and uses the original only on request', () => {
+  it('loads the lighter model on demand and preserves fullscreen across quality changes', () => {
     cy.intercept(
       { method: 'GET', pathname: '/api/v1/documents/1' },
       {
@@ -461,6 +482,9 @@ describe('Document 3D preview', () => {
       expect(bounds.top - frame.top).to.be.at.least(16);
       expect(frame.right - bounds.right).to.be.at.least(16);
     });
+    stubFullscreen();
+    cy.get('[data-testid="model-preview-fullscreen"]').click();
+    cy.get('@requestFullscreen').should('have.been.calledOnce');
     cy.get('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'View original in 3D')
       .click();
@@ -473,6 +497,11 @@ describe('Document 3D preview', () => {
     cy.get(viewerSelector).should(([viewer]) => {
       expect(viewer.src).to.equal(modelUrl);
     });
+    cy.get('[data-testid="model-preview-fullscreen"]').should(
+      'have.attr',
+      'aria-label',
+      'Exit full screen'
+    );
     cy.get('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'Preview')
       .and('have.css', 'color', 'rgb(255, 255, 255)')
@@ -492,7 +521,9 @@ describe('Document 3D preview', () => {
       'aria-label',
       'View original in 3D'
     );
+    cy.get('@exitFullscreen').should('not.have.been.called');
     cy.get('[data-testid="model-preview-close"]').click();
+    cy.get('@exitFullscreen').should('have.been.calledOnce');
     cy.get(viewerSelector).should('not.exist');
     cy.get('[data-testid="model-preview-poster"]').should('be.visible');
     cy.get('[data-testid="model-preview-original"]').should('not.exist');
@@ -646,24 +677,7 @@ describe('Document 3D preview', () => {
       'data-status',
       'ready'
     );
-    // Native fullscreen rejects synthetic clicks in CI browsers. Simulate the
-    // browser API so requests, fullscreenchange events and controls stay tested.
-    cy.get('[data-testid="model-preview-frame"]').then(([frame]) => {
-      const doc = frame.ownerDocument;
-      let fullscreenElement = null;
-      const changeFullscreen = element => {
-        fullscreenElement = element;
-        doc.dispatchEvent(new doc.defaultView.Event('fullscreenchange'));
-        return Promise.resolve();
-      };
-      cy.stub(doc, 'fullscreenElement').get(() => fullscreenElement);
-      cy.stub(frame, 'requestFullscreen')
-        .callsFake(() => changeFullscreen(frame))
-        .as('requestFullscreen');
-      cy.stub(doc, 'exitFullscreen')
-        .callsFake(() => changeFullscreen(null))
-        .as('exitFullscreen');
-    });
+    stubFullscreen();
     cy.get('[data-testid="model-preview-zoom-in"]').trigger('touchstart', {
       touches: [{ clientX: 200, clientY: 400 }],
       changedTouches: [{ clientX: 200, clientY: 400 }]

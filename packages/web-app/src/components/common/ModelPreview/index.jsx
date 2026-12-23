@@ -128,12 +128,16 @@ const ModelPreviewSession = ({
     const attempt = activeAttempt.current;
     activeAttempt.current = null;
     attempt?.release?.();
+  }, []);
+
+  const endSession = useCallback(() => {
+    releaseAttempt();
     if (frameRef.current && document.fullscreenElement === frameRef.current) {
       document.exitFullscreen().catch(() => {});
     }
-  }, []);
+  }, [releaseAttempt]);
 
-  useEffect(() => releaseAttempt, [releaseAttempt]);
+  useEffect(() => endSession, [endSession]);
 
   useEffect(() => {
     const handleFullscreenChange = () =>
@@ -145,23 +149,23 @@ const ModelPreviewSession = ({
 
   const handleClose = useCallback(() => {
     shouldStartInitialPreview.current = false;
-    releaseAttempt();
+    endSession();
     setViewerAttempt(null);
     setFailure(null);
     setStatus('idle');
-  }, [releaseAttempt]);
+  }, [endSession]);
 
   const failAttempt = useCallback(
     (attempt, contextLost = false) => {
       if (activeAttempt.current !== attempt) return;
       if (lastLoadedPreview?.source === attempt.source)
         lastLoadedPreview = null;
-      releaseAttempt();
+      endSession();
       setViewerAttempt(null);
       setFailure({ source: attempt.source, contextLost });
       setStatus('error');
     },
-    [releaseAttempt]
+    [endSession]
   );
 
   const startAttempt = useCallback(
@@ -270,22 +274,18 @@ const ModelPreviewSession = ({
 
   const handleFullscreen = async () => {
     const frame = frameRef.current;
-    const attempt = activeAttempt.current;
-    if (!frame || !attempt) return;
+    if (!frame || !activeAttempt.current) return;
     try {
       if (document.fullscreenElement === frame) {
         await document.exitFullscreen();
       } else {
         await frame.requestFullscreen();
-        if (
-          activeAttempt.current !== attempt &&
-          document.fullscreenElement === frame
-        ) {
+        if (!activeAttempt.current && document.fullscreenElement === frame) {
           await document.exitFullscreen();
         }
       }
     } catch (_error) {
-      if (activeAttempt.current === attempt) setHasFullscreenError(true);
+      if (activeAttempt.current) setHasFullscreenError(true);
     }
   };
 
