@@ -2119,7 +2119,7 @@
   "media.hideCaption": "Nascondi la didascalia del contenuto",
   "media.next": "Contenuto successivo",
   "media.openOriginal": "Apri il file originale",
-  "media.openVideo": "Apri video: {name}",
+  "media.playVideo": "Riproduci video: {name}",
   "media.previous": "Contenuto precedente",
   "media.showCaption": "Mostra la didascalia del contenuto",
   "media.videoPlaybackError": "Questo video non può essere riprodotto nel tuo browser.",

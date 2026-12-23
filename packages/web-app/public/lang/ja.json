@@ -2119,7 +2119,7 @@
   "media.hideCaption": "メディアのキャプションを非表示",
   "media.next": "次のメディア",
   "media.openOriginal": "元のファイルを開く",
-  "media.openVideo": "動画を開く：{name}",
+  "media.playVideo": "動画を再生：{name}",
   "media.previous": "前のメディア",
   "media.showCaption": "メディアのキャプションを表示",
   "media.videoPlaybackError": "この動画はお使いのブラウザーでは再生できません。",

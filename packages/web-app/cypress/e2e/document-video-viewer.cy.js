@@ -69,24 +69,24 @@ describe('Entrance mixed media gallery', () => {
       cy.visit('/entrances/42?tab=documents', {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
-      cy.get('[aria-label="Open video: cave.mp4"]', {
+      cy.get('[aria-label="Play video: cave.mp4"]', {
         timeout: 30000
       }).scrollIntoView();
-      cy.get('[aria-label="Open video: cave.mp4"]').should('be.visible');
+      cy.get('[aria-label="Play video: cave.mp4"]').should('be.visible');
       archiveFiles.forEach(({ fileName }) => {
-        cy.get(`[aria-label="Open video: ${fileName}"]`).should('exist');
+        cy.get(`[aria-label="Play video: ${fileName}"]`).should('exist');
       });
-      cy.get('[aria-label="Open video: archive.avi"] img').should(
+      cy.get('[aria-label="Play video: archive.avi"] img').should(
         'have.attr',
         'src',
         '/video-tests/archive-poster.webp'
       );
-      cy.get('[aria-label="Open video: archive.mpeg"] img').should('not.exist');
+      cy.get('[aria-label="Play video: archive.mpeg"] img').should('not.exist');
       cy.get('@avi.all').should('have.length', 0);
       cy.get('@mpeg.all').should('have.length', 0);
       cy.get('@video.all').should('have.length', 0);
       cy.get('[data-testid="video-preview"]').should('not.exist');
-      cy.get('[aria-label="Open video: cave.mp4"]').click();
+      cy.get('[aria-label="Play video: cave.mp4"]').click();
       cy.wait('@video');
       cy.contains('This video cannot be played in your browser.').should(
         'be.visible'
@@ -101,26 +101,27 @@ describe('Entrance mixed media gallery', () => {
       cy.get('[aria-label="Close"]').focus();
       cy.get('[aria-label="Close"]').type('{esc}');
       cy.get('[role="dialog"][aria-label="plan.png"]').should('not.exist');
-      cy.get('[aria-label="Open video: cave.mp4"]').should('have.focus');
+      cy.get('[aria-label="Play video: cave.mp4"]').should('have.focus');
     });
 
-    it(`plays supported media and stops it on navigation at ${width}px`, () => {
+    it(`plays a video on direct selection and pauses it on navigation at ${width}px`, () => {
       let activeVideo;
       cy.viewport(width, 900);
       cy.visit('/entrances/42?tab=documents', {
         onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
       });
-      cy.get('[aria-label="Open video: playable.webm"]', {
+      cy.get('[aria-label="Play video: playable.webm"]', {
         timeout: 30000
       }).scrollIntoView();
       cy.get('@playableVideo.all').should('have.length', 0);
-      cy.get('[aria-label="Open video: playable.webm"]').click();
+      cy.get('[aria-label="Play video: playable.webm"]').click();
       cy.wait('@playableVideo');
       cy.get('[data-testid="video-preview"]')
         .as('activeVideo')
         .should(([element]) => {
-          expect(element.paused).to.equal(true);
-          expect(element.autoplay).to.equal(false);
+          expect(element.currentTime).to.be.greaterThan(0);
+          expect(element.paused).to.equal(false);
+          expect(element.muted).to.equal(false);
           expect(element.controls).to.equal(true);
         });
       if (width === 390) {
@@ -186,11 +187,6 @@ describe('Entrance mixed media gallery', () => {
       });
       cy.get('@activeVideo').then(([element]) => {
         activeVideo = element;
-        return element.play();
-      });
-      cy.get('@activeVideo').should(([element]) => {
-        expect(element.currentTime).to.be.greaterThan(0);
-        expect(element.paused).to.equal(false);
       });
       cy.get('[aria-label="Previous media"]').click();
       cy.get('[data-testid="lightbox-image"]').should('be.visible');
@@ -198,8 +194,14 @@ describe('Entrance mixed media gallery', () => {
         expect(activeVideo.paused).to.equal(true);
         expect(activeVideo.hasAttribute('src')).to.equal(false);
       });
+      cy.get('[aria-label="Next media"]').click();
+      cy.get('[data-testid="video-preview"]').should(([element]) => {
+        expect(element.readyState).to.be.at.least(element.HAVE_METADATA);
+        expect(element.paused).to.equal(true);
+        expect(element.currentTime).to.equal(0);
+      });
       cy.get('[aria-label="Close"]').click();
-      cy.get('[aria-label="Open video: playable.webm"]').should('have.focus');
+      cy.get('[aria-label="Play video: playable.webm"]').should('have.focus');
     });
   });
 
@@ -211,19 +213,19 @@ describe('Entrance mixed media gallery', () => {
     cy.visit('/entrances/42?tab=documents', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
     });
-    cy.get('[aria-label="Open video: cave.mp4"]', { timeout: 30000 }).click();
+    cy.get('[aria-label="Play video: cave.mp4"]', { timeout: 30000 }).click();
     cy.contains('[data-testid="lightbox-caption"] a', mediaDocument.title)
       .should('have.attr', 'href', '/ui/documents/1')
       .click();
     cy.location('pathname').should('eq', '/ui/documents/1');
     archiveFiles.forEach(({ fileName, completePath }) => {
       cy.contains('a', fileName).should('have.attr', 'href', completePath);
-      cy.get(`[aria-label="Open video: ${fileName}"]`).should('exist');
+      cy.get(`[aria-label="Play video: ${fileName}"]`).should('exist');
     });
     cy.get('@avi.all').should('have.length', 0);
     cy.get('@mpeg.all').should('have.length', 0);
     cy.get('[data-testid="video-preview"]').should('not.exist');
-    cy.get('[aria-label="Open video: archive.avi"]').click();
+    cy.get('[aria-label="Play video: archive.avi"]').click();
     cy.wait('@avi');
     cy.contains('This video cannot be played in your browser.').should(
       'be.visible'

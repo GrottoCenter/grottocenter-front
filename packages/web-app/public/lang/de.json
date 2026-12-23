@@ -2119,7 +2119,7 @@
   "media.hideCaption": "Medienbeschreibung ausblenden",
   "media.next": "Nächstes Medium",
   "media.openOriginal": "Originaldatei öffnen",
-  "media.openVideo": "Video öffnen: {name}",
+  "media.playVideo": "Video abspielen: {name}",
   "media.previous": "Vorheriges Medium",
   "media.showCaption": "Medienbeschreibung einblenden",
   "media.videoPlaybackError": "Dieses Video kann in Ihrem Browser nicht abgespielt werden.",

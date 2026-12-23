@@ -2119,7 +2119,7 @@
   "media.hideCaption": "إخفاء وصف الوسائط",
   "media.next": "الوسائط التالية",
   "media.openOriginal": "فتح الملف الأصلي",
-  "media.openVideo": "فتح الفيديو: {name}",
+  "media.playVideo": "تشغيل الفيديو: {name}",
   "media.previous": "الوسائط السابقة",
   "media.showCaption": "إظهار وصف الوسائط",
   "media.videoPlaybackError": "لا يمكن تشغيل هذا الفيديو في متصفحك.",

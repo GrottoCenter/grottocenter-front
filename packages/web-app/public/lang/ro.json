@@ -2119,7 +2119,7 @@
   "media.hideCaption": "Ascunde descrierea conținutului media",
   "media.next": "Conținutul următor",
   "media.openOriginal": "Deschide fișierul original",
-  "media.openVideo": "Deschide videoclipul: {name}",
+  "media.playVideo": "Redă videoclipul: {name}",
   "media.previous": "Conținutul anterior",
   "media.showCaption": "Afișează descrierea conținutului media",
   "media.videoPlaybackError": "Acest videoclip nu poate fi redat în browserul dvs.",

@@ -204,7 +204,7 @@ const MediaThumbnail = ({
         aria-describedby={thumbnailBadge ? badgeDescriptionId : undefined}
         aria-label={
           isVideo
-            ? formatMessage({ id: 'media.openVideo' }, { name: alt })
+            ? formatMessage({ id: 'media.playVideo' }, { name: alt })
             : alt
         }
         sx={{

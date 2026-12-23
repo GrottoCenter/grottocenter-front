@@ -68,7 +68,7 @@ describe('Document file thumbnails', () => {
       expect(container.querySelector('video')).toBeNull();
       expect(screen.queryByAltText(fileName)).toBeNull();
       fireEvent.click(
-        screen.getByRole('button', { name: `Open video: ${fileName}` })
+        screen.getByRole('button', { name: `Play video: ${fileName}` })
       );
       fireEvent.click(screen.getByRole('button', { name: 'plan.png' }));
       expect(onMediaClick).toHaveBeenNthCalledWith(1, 4);
@@ -169,7 +169,7 @@ describe('Document file thumbnails', () => {
         mediaIndexOffset: 4
       });
       const button = screen.getByRole('button', {
-        name: `Open video: ${video.fileName}`
+        name: `Play video: ${video.fileName}`
       });
       expect(button.querySelector('img')).toBeNull();
       expect(container.querySelector('video')).toBeNull();
@@ -200,7 +200,7 @@ describe('Document file thumbnails', () => {
     fireEvent.error(poster);
     expect(screen.queryByText('video.mp4')).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open video: video.mp4' })
+      screen.getByRole('button', { name: 'Play video: video.mp4' })
     );
     expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(0);
   });

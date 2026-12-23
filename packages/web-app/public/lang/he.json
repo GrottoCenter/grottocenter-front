@@ -2119,7 +2119,7 @@
   "media.hideCaption": "הסתרת תיאור המדיה",
   "media.next": "המדיה הבאה",
   "media.openOriginal": "פתיחת הקובץ המקורי",
-  "media.openVideo": "פתיחת הסרטון: {name}",
+  "media.playVideo": "ניגון הסרטון: {name}",
   "media.previous": "המדיה הקודמת",
   "media.showCaption": "הצגת תיאור המדיה",
   "media.videoPlaybackError": "לא ניתן להפעיל סרטון זה בדפדפן שלך.",

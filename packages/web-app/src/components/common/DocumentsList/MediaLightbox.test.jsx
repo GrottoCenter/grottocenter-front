@@ -27,15 +27,21 @@ const media = [
   { fileName: 'second.mp4', completePath: '/second.mp4' }
 ];
 
-const viewer = (open = true) => (
+const viewer = (open = true, initialIndex = 0, items = media) => (
   <IntlProvider locale="en" messages={messages}>
     <MemoryRouter>
-      <MediaLightbox media={media} open={open} onClose={() => {}} />
+      <MediaLightbox
+        media={items}
+        open={open}
+        initialIndex={initialIndex}
+        onClose={() => {}}
+      />
     </MemoryRouter>
   </IntlProvider>
 );
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
@@ -173,6 +179,43 @@ describe('Mixed media lightbox', () => {
     );
   });
 
+  it('keeps the player usable when the browser blocks playback on opening', async () => {
+    const { play } = HTMLMediaElement.prototype;
+    play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+    render(viewer(true, 1));
+    expect(play).toHaveBeenCalledTimes(1);
+    const video = await screen.findByTestId('video-preview');
+    expect(video).toHaveAttribute('controls');
+    expect(video).toHaveAttribute('src', '/cave.webm');
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide media caption' }));
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start a replacement video when the gallery refreshes', () => {
+    const { rerender } = render(viewer(true, 1));
+    rerender(viewer(true, 1, [media[0], media[2]]));
+    expect(screen.getByTestId('video-preview')).toHaveAttribute(
+      'src',
+      '/second.mp4'
+    );
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the selected video when it ends and leaves it paused when revisited', () => {
+    render(viewer(true, 1));
+    const video = screen.getByTestId('video-preview');
+    fireEvent.ended(video);
+    expect(screen.getByTestId('video-preview')).toBe(video);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous media' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
+    expect(screen.getByTestId('video-preview')).toHaveAttribute(
+      'src',
+      '/cave.webm'
+    );
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+  });
+
   it('restores the video source after StrictMode replays its cleanup', () => {
     const { rerender } = render(<StrictMode>{viewer()}</StrictMode>);
     fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
@@ -230,6 +273,7 @@ describe('Mixed media lightbox', () => {
     expect(video).not.toHaveAttribute('src');
     const nextVideo = screen.getByTestId('video-preview');
     expect(nextVideo).toHaveAttribute('src', '/second.mp4');
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     expect(download).toHaveBeenLastCalledWith('/second.mp4', 'second.mp4');
     rerender(viewer(false));

@@ -119,21 +119,23 @@ const MediaLightbox = ({
   description = null,
   documentTitle = null
 }) => {
-  const [navigation, setNavigation] = useState({
+  const initialNavigation = {
     open,
     initialIndex,
+    initialPath: media[initialIndex]?.completePath,
     index: null
-  });
+  };
+  const [navigation, setNavigation] = useState(initialNavigation);
   // Reset before mounting a viewer so reopening never starts the previous GLB.
   if (navigation.open !== open || navigation.initialIndex !== initialIndex) {
     setNavigation({
-      open,
-      initialIndex,
+      ...initialNavigation,
       // Keep the selected image through the dialog exit transition.
       index: open ? null : (navigation.index ?? navigation.initialIndex)
     });
   }
   const currentIndex = navigation.index ?? initialIndex;
+  const isDirectSelection = navigation.index === null;
   const [captionPreference, setCaptionPreference] = useState(null);
   // Remember only the last successful lightweight URL, never decoded assets.
   const [lastPreview, setLastPreview] = useState(null);
@@ -236,7 +238,7 @@ const MediaLightbox = ({
     lastPreview?.source === currentMedia.modelPreviewUrl
   ) {
     initialPreviewUrl = lastPreview.url;
-  } else if (navigation.index === null) {
+  } else if (isDirectSelection) {
     initialPreviewUrl = currentMedia.modelPreviewUrl;
   }
   const footer = (
@@ -381,8 +383,12 @@ const MediaLightbox = ({
             }}>
             {open && (
               <VideoPreview
-                key={currentMedia.completePath}
+                key={`${currentIndex}:${currentMedia.completePath}`}
                 src={currentMedia.completePath}
+                shouldPlayOnOpen={
+                  isDirectSelection &&
+                  navigation.initialPath === currentMedia.completePath
+                }
                 title={decodedFileName}
                 poster={poster}
               />

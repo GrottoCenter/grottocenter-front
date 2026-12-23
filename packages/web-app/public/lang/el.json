@@ -2119,7 +2119,7 @@
   "media.hideCaption": "Απόκρυψη λεζάντας πολυμέσων",
   "media.next": "Επόμενο μέσο",
   "media.openOriginal": "Άνοιγμα του αρχικού αρχείου",
-  "media.openVideo": "Άνοιγμα βίντεο: {name}",
+  "media.playVideo": "Αναπαραγωγή βίντεο: {name}",
   "media.previous": "Προηγούμενο μέσο",
   "media.showCaption": "Εμφάνιση λεζάντας πολυμέσων",
   "media.videoPlaybackError": "Αυτό το βίντεο δεν μπορεί να αναπαραχθεί στο πρόγραμμα περιήγησής σας.",

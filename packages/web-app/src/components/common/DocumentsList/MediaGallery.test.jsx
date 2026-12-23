@@ -65,6 +65,7 @@ afterEach(() => {
 });
 
 it('keeps mixed-gallery indexes aligned after sorting and across pagination', async () => {
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   const { container } = renderWithProviders(
@@ -92,12 +93,16 @@ it('keeps mixed-gallery indexes aligned after sorting and across pagination', as
     { messages }
   );
   expect(container.querySelector('video')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Open video: a.webm' }));
+  expect(play).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Play video: a.webm' }));
   expect(screen.getByTestId('video-preview')).toHaveAttribute('src', '/a.webm');
+  expect(play).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
   expect(screen.getByTestId('video-preview')).toHaveAttribute('src', '/z.mp4');
+  expect(play).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Go to page 2' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Open video: z.mp4' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play video: z.mp4' }));
   expect(screen.getByTestId('video-preview')).toHaveAttribute('src', '/z.mp4');
+  expect(play).toHaveBeenCalledTimes(2);
 });

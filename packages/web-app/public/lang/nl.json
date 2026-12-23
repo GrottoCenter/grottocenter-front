@@ -2119,7 +2119,7 @@
   "media.hideCaption": "Mediabijschrift verbergen",
   "media.next": "Volgend media-item",
   "media.openOriginal": "Het oorspronkelijke bestand openen",
-  "media.openVideo": "Video openen: {name}",
+  "media.playVideo": "Video afspelen: {name}",
   "media.previous": "Vorig media-item",
   "media.showCaption": "Mediabijschrift tonen",
   "media.videoPlaybackError": "Deze video kan niet in uw browser worden afgespeeld.",

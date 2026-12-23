@@ -11,7 +11,7 @@ const releaseVideo = video => {
   video.load();
 };
 
-const VideoPreview = ({ src, title, poster }) => {
+const VideoPreview = ({ src, title, poster, shouldPlayOnOpen = false }) => {
   const { formatMessage } = useIntl();
   const videoRef = useRef(null);
   const [hasError, setHasError] = useState(false);
@@ -21,8 +21,14 @@ const VideoPreview = ({ src, title, poster }) => {
     // Cleanup can remove src while React keeps the element (StrictMode effect
     // replay or a source change). Restore it when JSX is not applied again.
     if (video && !video.getAttribute('src')) video.setAttribute('src', src);
+    if (video && shouldPlayOnOpen) {
+      video.play().catch(() => {
+        // A browser can require another tap. Keep native controls available
+        // and let the media error event handle unsupported files.
+      });
+    }
     return () => releaseVideo(video);
-  }, [src]);
+  }, [src, shouldPlayOnOpen]);
 
   if (hasError) {
     return (
@@ -68,7 +74,8 @@ const VideoPreview = ({ src, title, poster }) => {
 VideoPreview.propTypes = {
   src: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
-  poster: PropTypes.string
+  poster: PropTypes.string,
+  shouldPlayOnOpen: PropTypes.bool
 };
 
 export default VideoPreview;

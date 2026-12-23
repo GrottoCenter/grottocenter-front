@@ -2119,7 +2119,7 @@
   "media.hideCaption": "Ocultar legenda do conteúdo",
   "media.next": "Conteúdo seguinte",
   "media.openOriginal": "Abrir o ficheiro original",
-  "media.openVideo": "Abrir vídeo: {name}",
+  "media.playVideo": "Reproduzir vídeo: {name}",
   "media.previous": "Conteúdo anterior",
   "media.showCaption": "Mostrar legenda do conteúdo",
   "media.videoPlaybackError": "Este vídeo não pode ser reproduzido no seu navegador.",

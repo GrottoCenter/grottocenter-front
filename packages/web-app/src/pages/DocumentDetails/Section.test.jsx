@@ -332,6 +332,7 @@ describe('GLB attachment thumbnails', () => {
 
 describe('Video attachments', () => {
   beforeEach(() => {
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
   });
@@ -368,7 +369,7 @@ describe('Video attachments', () => {
       );
       expect(screen.queryByTestId('video-preview')).not.toBeInTheDocument();
       const tile = screen.getByRole('button', {
-        name: `Open video: cave.${extension}`
+        name: `Play video: cave.${extension}`
       });
       if (poster) {
         expect(screen.getByAltText(`cave.${extension}`)).toHaveAttribute(
@@ -389,7 +390,7 @@ describe('Video attachments', () => {
       expect(player).toHaveAttribute('src', source);
       if (poster) expect(player).toHaveAttribute('poster', poster);
       else expect(player).not.toHaveAttribute('poster');
-      expect(player).not.toHaveAttribute('autoplay');
+      expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
       fireEvent.error(player);
       expect(screen.getByRole('status')).toHaveTextContent(
         'This video cannot be played in your browser.'
