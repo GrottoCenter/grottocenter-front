@@ -50,6 +50,7 @@ const InterestSummary = ({ entranceId, comments = [], onComment }) => {
                   component="button"
                   type="button"
                   variant="body1"
+                  color="secondary"
                   onClick={onComment}
                   disabled={!isOnline}
                   sx={{
