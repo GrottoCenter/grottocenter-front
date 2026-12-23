@@ -8,7 +8,7 @@ For coding conventions, architecture, and domain vocabulary, see [AGENTS.md](AGE
 
 ## Prerequisites
 
-- **Node.js** ≥ 24.15 (recommended: 24.20.0)
+- **Node.js** matching [`.nvmrc`](.nvmrc)
 - **Yarn** 4.5.0 (exactly — defined in `packageManager`)
 - **OS**: Windows, macOS, Linux
 
@@ -60,7 +60,8 @@ Essential for development:
    git checkout -b feat/my-feature
    ```
 
-2. **Develop and commit** (Husky hooks run automatically):
+2. **Develop and commit**. Follow the [testing guide](docs/testing.md) to cover
+   the change at the lowest level that reproduces the risk. Husky runs on commit.
 
    ```bash
    git add src/components/MyComponent.jsx
@@ -75,7 +76,7 @@ Essential for development:
 
 4. **CI checks** run automatically:
    - ESLint
-   - E2E tests (Cypress on Firefox & Chrome)
+   - Vitest unit and integration tests, plus Cypress on Firefox and Chrome
    - App build
    - Azure staging deployment
 

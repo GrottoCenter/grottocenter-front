@@ -31,7 +31,7 @@ Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
 
 ### `yarn test`
 
-Runs the Vitest unit tests once. Use `yarn workspace @grotto-front/web-app test:watch`
+Runs Vitest unit and integration tests once. Use `yarn workspace @grotto-front/web-app test:watch`
 for watch mode.
 
 ### `yarn build`
@@ -45,8 +45,8 @@ Starts Storybook on [http://localhost:6007](http://localhost:6007).
 
 ### `yarn e2e:open` and `yarn e2e:run`
 
-Open the Cypress runner, or run the end-to-end tests headless. Both need the app
-running on port 3000.
+Open Cypress or run the suite headless. Follow the [testing guide](../../docs/testing.md)
+to serve an isolated E2E build on port 3000.
 
 ## Learn More
 
