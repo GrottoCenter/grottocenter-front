@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "Biospeleologische waarneming",
   "points.create": "Een punt toevoegen",
   "points.createDescription": "Een ondergronds of bovengronds punt toevoegen",
-  "points.documentsFetchError": "De documenten voor dit punt konden niet worden geladen.",
   "points.fetchError": "De punten konden niet worden geladen.",
   "points.humanActivities": "Menselijke activiteiten",
   "points.latestObservations": "De {count} meest recente waarnemingen van de {total} worden getoond.",

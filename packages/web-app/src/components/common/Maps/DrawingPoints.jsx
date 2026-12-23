@@ -239,7 +239,7 @@ const DrawingPoints = ({
       {canEdit && mode === 'associate' && (
         <DrawingPointAssociationForm
           associations={associations}
-          placedPoints={points}
+          placedPointIds={new Set(points.map(item => item.pointId))}
           fileId={fileId}
           position={position}
           onClose={finish}

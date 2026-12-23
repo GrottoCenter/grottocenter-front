@@ -1,4 +1,5 @@
 import { apiGet, apiPostForm } from '@/api/client';
+import { pointKeys } from '@/api/queryKeys';
 import queryClient from '@/conf/queryClient';
 import {
   submitObservationsImport,
@@ -54,6 +55,26 @@ it.each([
   expect(dispatch).toHaveBeenLastCalledWith(
     expect.objectContaining({ documentId: 1, pointId })
   );
+});
+
+it('refreshes the existing point and its document counts after an import', async () => {
+  const detail = pointKeys.detail(9);
+  const list = pointKeys.list({ networkId: 42, underground: true, page: 2 });
+  const drawing = pointKeys.drawing(88);
+  const otherPoint = pointKeys.detail(10);
+  queryClient.setQueryData(detail, { id: 9, documents: [] });
+  queryClient.setQueryData(list, { points: [{ id: 9, documentCount: 0 }] });
+  queryClient.setQueryData(drawing, {
+    points: [{ pointId: 9, documentCount: 0 }]
+  });
+  queryClient.setQueryData(otherPoint, { id: 10 });
+  apiPostForm.mockResolvedValue({ documentId: 1, pointId: 9 });
+
+  await submitObservationsImport(file, { pointId: 9, networkId: 42 })(vi.fn());
+
+  for (const key of [detail, list, drawing])
+    expect(queryClient.getQueryState(key).isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(otherPoint).isInvalidated).toBe(false);
 });
 
 it.each(['IMPORT_VALIDATION_ERROR', 'IMPORT_REFERENCE_ERROR'])(

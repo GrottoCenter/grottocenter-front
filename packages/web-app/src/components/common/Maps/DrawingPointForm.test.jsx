@@ -11,7 +11,6 @@ import messages from '@/../public/lang/en.json';
 import {
   usePoints,
   useFilePosition,
-  usePointDocuments,
   useCreatePoint,
   useUpdatePoint
 } from '@/hooks';
@@ -21,7 +20,6 @@ import DrawingPointForm from './DrawingPointForm';
 vi.mock('@/hooks', () => ({
   useDebounce: value => value,
   usePoints: vi.fn(),
-  usePointDocuments: vi.fn(),
   useCreatePoint: vi.fn(() => ({})),
   useUpdatePoint: vi.fn(() => ({})),
   useFilePosition: vi.fn()
@@ -54,7 +52,6 @@ it.each([
 it('never enables a global query and places only a valid underground point of the chosen cave', async () => {
   const mutate = vi.fn();
   useFilePosition.mockReturnValue({ mutate });
-  usePointDocuments.mockReturnValue({ data: { total: 3 } });
   usePoints.mockReturnValue({
     isSuccess: true,
     data: {
@@ -62,24 +59,28 @@ it('never enables a global query and places only a valid underground point of th
         {
           id: 2,
           label: 'South',
+          documentCount: 3,
           association: { type: 'entrance', id: 1 },
           underground: true
         },
         {
           id: 3,
           label: 'Elsewhere',
+          documentCount: 0,
           association: { type: 'network', id: 1 },
           underground: true
         },
         {
           id: 4,
           label: 'Outside',
+          documentCount: 0,
           association: { type: 'entrance', id: 1 },
           underground: false
         },
         {
           id: 5,
           label: 'Placed',
+          documentCount: 2,
           association: { type: 'entrance', id: 1 },
           underground: true
         },
@@ -103,7 +104,7 @@ it('never enables a global query and places only a valid underground point of th
           { type: 'entrance', id: 1, name: 'First' },
           { type: 'network', id: 1, name: 'Second' }
         ]}
-        placedPoints={[{ pointId: 5, documentCount: 2 }]}
+        placedPointIds={new Set([5])}
         onClose={vi.fn()}
         onSaved={vi.fn()}
       />
@@ -127,8 +128,6 @@ it('never enables a global query and places only a valid underground point of th
   expect(within(placed).getByLabelText('Documents (2)')).toBeVisible();
   expect(dialog.getByLabelText('Documents (3)')).toBeVisible();
   expect(dialog.queryByLabelText('Documents (0)')).toBeNull();
-  expect(usePointDocuments).toHaveBeenCalledWith(2, { size: 1 });
-  expect(usePointDocuments.mock.calls.every(([id]) => id === 2)).toBe(true);
   fireEvent.click(dialog.getByText(/South/));
   fireEvent.click(dialog.getByTestId('save-drawing-point'));
   expect(mutate).toHaveBeenCalledWith(

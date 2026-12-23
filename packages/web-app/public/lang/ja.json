@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "洞窟生物学的観察",
   "points.create": "地点を追加",
   "points.createDescription": "地下または地表の地点を追加",
-  "points.documentsFetchError": "この地点の資料を読み込めませんでした。",
   "points.fetchError": "地点を読み込めませんでした。",
   "points.humanActivities": "人間活動",
   "points.latestObservations": "全{total}件のうち最新の{count}件の観察記録を表示しています。",

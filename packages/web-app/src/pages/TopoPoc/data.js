@@ -266,7 +266,11 @@ export const createDemo = () => {
   };
   samples.forEach(args => addDocument(...args));
   const linked = id => documents.filter(doc => doc.pointId === id);
-  const point = id => points.find(item => item.id === id);
+  const countDocuments = id => linked(id).length;
+  const point = id => {
+    const item = points.find(candidate => candidate.id === id);
+    return item && { ...item, documents: linked(id) };
+  };
   const document = id => documents.find(item => item.id === id);
   const update = (id, fields) => {
     const index = points.findIndex(item => item.id === id);
@@ -290,7 +294,7 @@ export const createDemo = () => {
           label: item.label,
           association,
           ...item.position,
-          documentCount: linked(item.id).length
+          documentCount: countDocuments(item.id)
         }))
     }),
     list: criteria => {
@@ -300,11 +304,13 @@ export const createDemo = () => {
         .sort(
           (a, b) => Number(Boolean(a.position)) - Number(Boolean(b.position))
         );
-      return { points: pageOf(matches, criteria), total: matches.length };
-    },
-    documents: (id, criteria) => {
-      const items = linked(id);
-      return { documents: pageOf(items, criteria), total: items.length };
+      return {
+        points: pageOf(matches, criteria).map(item => ({
+          ...item,
+          documentCount: countDocuments(item.id)
+        })),
+        total: matches.length
+      };
     },
     search: query => ({
       results: documents.filter(

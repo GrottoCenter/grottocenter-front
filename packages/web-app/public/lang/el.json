@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "Βιοσπηλαιολογική παρατήρηση",
   "points.create": "Προσθήκη σημείου",
   "points.createDescription": "Προσθήκη υπόγειου ή επιφανειακού σημείου",
-  "points.documentsFetchError": "Δεν ήταν δυνατή η φόρτωση των εγγράφων αυτού του σημείου.",
   "points.fetchError": "Δεν ήταν δυνατή η φόρτωση των σημείων.",
   "points.humanActivities": "Ανθρώπινες δραστηριότητες",
   "points.latestObservations": "Εμφανίζονται οι {count} πιο πρόσφατες παρατηρήσεις από τις {total} συνολικά.",

@@ -43,6 +43,9 @@ describe('Topographies on the entrance documents tab', () => {
     cy.disableServiceWorker();
     cy.mockApiCatchAll();
     mockEntrance();
+    cy.intercept({ method: 'GET', pathname: '/api/v1/points/*/documents' }).as(
+      'documentRequests'
+    );
   });
 
   describe('Mobile point placement', () => {
@@ -80,13 +83,15 @@ describe('Topographies on the entrance documents tab', () => {
       const points = [point, otherPoint];
       points.forEach(({ pointId, label }) => {
         cy.intercept('GET', `/api/v1/points/${pointId}`, {
-          body: { id: pointId, label, underground: true, association }
+          body: {
+            id: pointId,
+            label,
+            underground: true,
+            association,
+            documents: []
+          }
         });
       });
-      cy.intercept(
-        { method: 'GET', pathname: '/api/v1/points/*/documents' },
-        { body: { documents: [], total: 0 } }
-      );
       openSurvey(points);
     };
 
@@ -319,6 +324,66 @@ describe('Topographies on the entrance documents tab', () => {
       });
     });
 
+    it('reads badges from each page of candidates without loading individual documents', () => {
+      const candidates = Array.from({ length: 11 }, (_, i) => ({
+        id: i + 1,
+        label: `Station ${i + 1}`,
+        underground: true,
+        association,
+        documentCount: i
+      }));
+      cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
+        const page = Number(req.query.page);
+        const size = Number(req.query.size);
+        req.reply({
+          points: candidates.slice((page - 1) * size, page * size),
+          total: candidates.length
+        });
+      }).as('candidates');
+      openSurvey([{ ...point, label: candidates[0].label, documentCount: 0 }]);
+      cy.get(map).rightclick(70, 330, { force: true });
+      cy.get('[data-testid="drawing-associate"]').click();
+      cy.wait('@candidates').its('request.query.page').should('equal', '1');
+      cy.contains('[role="button"]', 'Station 1 #1').should(
+        'have.attr',
+        'aria-disabled',
+        'true'
+      );
+      cy.get('[aria-label="Documents (0)"]').should('not.exist');
+      cy.contains('[role="button"]', 'Station 2 #2')
+        .find('[aria-label="Documents (1)"]')
+        .should('exist');
+      cy.contains('[role="dialog"] button', /^2$/).click();
+      cy.wait('@candidates').its('request.query.page').should('equal', '2');
+      cy.contains('[role="button"]', 'Station 11 #11')
+        .find('[aria-label="Documents (10)"]')
+        .should('be.visible');
+      cy.get('@candidates.all').should('have.length', 2);
+      cy.get('@documentRequests.all').should('have.length', 0);
+    });
+
+    it('paginates embedded documents without requesting any document pages', () => {
+      const documents = Array.from({ length: 21 }, (_, index) => ({
+        id: index + 10,
+        title: `Report ${21 - index}`,
+        type: 'Report'
+      }));
+      cy.intercept('GET', '/api/v1/points/1', {
+        body: { id: 1, label: point.label, underground: true, documents }
+      }).as('pointDetail');
+      openSurvey([{ ...point, documentCount: documents.length }]);
+      cy.get(`${map} [aria-label="Siphon"]`).click();
+      const links = `${panel} a[href*="/documents/"]`;
+      cy.get(links)
+        .should('have.length', 20)
+        .first()
+        .should('have.text', 'Report 1');
+      cy.contains(`${panel} button`, /^2$/).click();
+      cy.get(links).should('have.length', 1).and('have.text', 'Report 21');
+      cy.get('@pointDetail.all').should('have.length', 1);
+      cy.get('@documentRequests.all').should('have.length', 0);
+    });
+
     it('reveals a selected pin when the hidden panel grows as its reports load', () => {
       const documents = Array.from({ length: 12 }, (_, i) => ({
         id: i + 10,
@@ -330,15 +395,12 @@ describe('Topographies on the entrance documents tab', () => {
       const canRespond = new Cypress.Promise(resolve => {
         releaseResponse = resolve;
       });
-      cy.intercept('GET', '/api/v1/points/1', {
-        body: { id: 1, label: point.label, underground: true }
-      });
-      cy.intercept(
-        { method: 'GET', pathname: '/api/v1/points/1/documents' },
-        req =>
-          canRespond.then(() =>
-            req.reply({ body: { documents, total: documents.length } })
-          )
+      cy.intercept('GET', '/api/v1/points/1', req =>
+        canRespond.then(() =>
+          req.reply({
+            body: { id: 1, label: point.label, underground: true, documents }
+          })
+        )
       ).as('reports');
       openSurvey([{ ...point, documentCount: documents.length }]);
       const pin = `${map} [aria-label="Siphon"] svg`;
@@ -423,16 +485,13 @@ describe('Topographies on the entrance documents tab', () => {
         body: {
           id: 7,
           label: 'P25',
+          documents: [],
           association,
           underground: true,
           description:
             'Climb above the **shaft** to reach the gallery. '.repeat(5)
         }
       }
-    );
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/points/7/documents' },
-      { body: { documents: [], total: 0 } }
     );
     cy.intercept({ method: 'PUT', pathname: positions }, req => {
       expect(req.body.u).to.be.lessThan(0.5);
@@ -535,12 +594,14 @@ describe('Topographies on the entrance documents tab', () => {
         expect(req.query.networkId).to.eq('9');
         expect(req.query.underground).to.eq('true');
         expect(req.query).not.to.have.property('caveId');
-        req.reply({ points: [point], total: 1 });
+        req.reply({ points: [{ ...point, documentCount: 1 }], total: 1 });
       });
-      cy.intercept(
-        { method: 'GET', pathname: '/api/v1/points/7/documents' },
-        { body: { documents: [{ id: 12, title: 'Survey' }], total: 1 } }
-      );
+      cy.intercept('GET', '/api/v1/points/7', {
+        body: {
+          ...point,
+          documents: [{ id: 12, title: 'Survey', type: 'Report' }]
+        }
+      });
       cy.intercept({ method: 'POST', pathname: '/api/v1/points' }, req => {
         writes.push(req.body.initialPosition);
         req.reply({ body: point });
@@ -590,6 +651,7 @@ describe('Topographies on the entrance documents tab', () => {
           .should('contain.text', 'P25 #7')
           .find('[aria-label="Documents (1)"]')
           .should('be.visible');
+        cy.get('@documentRequests.all').should('have.length', 0);
         cy.contains('[role="button"]', 'P25').click();
       }
       cy.get(save)
@@ -646,14 +708,8 @@ describe('Topographies on the entrance documents tab', () => {
         cy.intercept(
           { method: 'GET', pathname: `/api/v1/points/${pointId}` },
           {
-            body: { id: pointId, label, underground: true }
-          }
-        );
-        cy.intercept(
-          { method: 'GET', pathname: `/api/v1/points/${pointId}/documents` },
-          {
             delay: 300,
-            body: { documents, total: documents.length }
+            body: { id: pointId, label, underground: true, documents }
           }
         );
       });

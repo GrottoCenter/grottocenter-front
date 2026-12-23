@@ -260,7 +260,6 @@ export {
   useFilePoints,
   useAssociatedPoints,
   usePoint,
-  usePointDocuments,
   usePointPositions,
   useSurfacePointCoordinates
 } from './queries/usePoints';

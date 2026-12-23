@@ -6,7 +6,6 @@ import { apiGet } from '@/api/client';
 import {
   pointsUrl,
   pointUrl,
-  pointDocumentsUrl,
   pointPositionsUrl,
   getMapPointsCoordinatesUrl
 } from '@/conf/apiRoutes';
@@ -14,7 +13,6 @@ import { createTestQueryClient } from '@/test/renderWithProviders';
 import {
   useAssociatedPoints,
   usePoint,
-  usePointDocuments,
   usePointPositions,
   usePoints,
   usePointSuggestions,
@@ -241,32 +239,6 @@ describe('point positioning documents', () => {
 
   it('never requests positions before a point id is known', () => {
     renderHook(() => usePointPositions(null), { wrapper: Wrapper });
-    expect(apiGet).not.toHaveBeenCalled();
-  });
-});
-
-describe('point referenced documents', () => {
-  it('loads the requested page from the dedicated endpoint', async () => {
-    const response = {
-      documents: [{ id: 21, title: 'Survey' }],
-      total: 23,
-      page: 2,
-      size: 20
-    };
-    apiGet.mockResolvedValue(response);
-    const { result } = renderHook(() => usePointDocuments(5, { page: 2 }), {
-      wrapper: Wrapper
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual(response);
-    expect(apiGet).toHaveBeenCalledExactlyOnceWith(
-      `${pointDocumentsUrl(5)}?page=2&size=20`
-    );
-  });
-
-  it('never requests documents before a Point id is known', () => {
-    renderHook(() => usePointDocuments(null), { wrapper: Wrapper });
     expect(apiGet).not.toHaveBeenCalled();
   });
 });

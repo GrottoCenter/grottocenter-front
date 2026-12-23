@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "ملاحظة حول أحياء الكهوف",
   "points.create": "إضافة نقطة",
   "points.createDescription": "إضافة نقطة تحت الأرض أو على السطح",
-  "points.documentsFetchError": "تعذّر تحميل مستندات هذه النقطة.",
   "points.fetchError": "تعذّر تحميل النقاط.",
   "points.humanActivities": "أنشطة بشرية",
   "points.latestObservations": "تُعرض أحدث {count} ملاحظة من إجمالي {total}.",

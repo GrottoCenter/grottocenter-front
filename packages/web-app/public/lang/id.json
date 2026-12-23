@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "Pengamatan biospeleologi",
   "points.create": "Tambahkan titik",
   "points.createDescription": "Tambahkan titik bawah tanah atau permukaan",
-  "points.documentsFetchError": "Dokumen untuk titik ini tidak dapat dimuat.",
   "points.fetchError": "Tidak dapat memuat titik.",
   "points.humanActivities": "Aktivitas manusia",
   "points.latestObservations": "Menampilkan {count} pengamatan terbaru dari total {total}.",

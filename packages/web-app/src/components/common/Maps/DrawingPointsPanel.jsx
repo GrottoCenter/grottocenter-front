@@ -66,7 +66,8 @@ const DrawingPointsPanel = ({
   const [search, setSearch] = useState('');
   const points = query.data?.points ?? [];
   const selectedId = panel?.pointId;
-  const { data: point, isError } = pointQuery;
+  const { data: point } = pointQuery;
+  const failedQuery = query.isError ? query : pointQuery;
   const selected = points.find(item => item.pointId === selectedId);
   const isRemovingSelectedPosition =
     removePosition.isPending &&
@@ -251,11 +252,11 @@ const DrawingPointsPanel = ({
               <Close />
             </IconButton>
           </Stack>
-          {query.isError && (
+          {failedQuery.isError && (
             <Alert
               severity="warning"
               action={
-                <Button onClick={() => query.refetch()}>
+                <Button onClick={() => failedQuery.refetch()}>
                   {t({ id: 'Retry' })}
                 </Button>
               }>
@@ -296,9 +297,6 @@ const DrawingPointsPanel = ({
               ))}
             </>
           )}
-          {selectedId && isError && (
-            <Alert severity="warning">{t({ id: 'points.fetchError' })}</Alert>
-          )}
           {selectedId && point && (
             <>
               {point.description?.trim() && (
@@ -310,11 +308,7 @@ const DrawingPointsPanel = ({
                 </SummaryPreview>
               )}
               <Divider sx={{ my: 1 }} />
-              <DrawingPointDocuments
-                key={selectedId}
-                pointId={selectedId}
-                isDeleted={Boolean(point.isDeleted)}
-              />
+              <DrawingPointDocuments key={selectedId} point={point} />
             </>
           )}
         </Paper>
@@ -346,8 +340,11 @@ DrawingPointsPanel.propTypes = {
     isError: PropTypes.bool,
     refetch: PropTypes.func.isRequired
   }).isRequired,
-  pointQuery: PropTypes.shape({ data: pointType, isError: PropTypes.bool })
-    .isRequired,
+  pointQuery: PropTypes.shape({
+    data: pointType,
+    isError: PropTypes.bool,
+    refetch: PropTypes.func.isRequired
+  }).isRequired,
   canEdit: PropTypes.bool.isRequired,
   canPlace: PropTypes.bool.isRequired,
   removePosition: PropTypes.shape({

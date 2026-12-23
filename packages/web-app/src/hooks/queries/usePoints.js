@@ -1,8 +1,4 @@
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useQuery
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { apiGet } from '@/api/client';
 import { useTopoPoc } from '@/pages/TopoPoc/context';
@@ -11,7 +7,6 @@ import {
   pointsUrl,
   filePointsUrl,
   pointUrl,
-  pointDocumentsUrl,
   pointPositionsUrl,
   getMapPointsCoordinatesUrl
 } from '@/conf/apiRoutes';
@@ -179,25 +174,6 @@ export const usePointPositions = (id, { enabled = true } = {}) =>
     staleTime: STALE.STANDARD,
     meta: { errorPresentation: 'inline' }
   });
-
-export const usePointDocuments = (
-  id,
-  { page = 1, size = 20, enabled = true } = {}
-) => {
-  const criteria = { page, size };
-  const poc = useTopoPoc();
-  return useQuery({
-    queryKey: pointKeys.documents(id, criteria),
-    queryFn: () =>
-      poc
-        ? poc.documents(id, criteria)
-        : apiGet(`${pointDocumentsUrl(id)}?page=${page}&size=${size}`),
-    placeholderData: keepPreviousData,
-    enabled: enabled && id != null && id !== '',
-    staleTime: STALE.STANDARD,
-    meta: { errorPresentation: 'inline' }
-  });
-};
 
 export const useSurfacePointCoordinates = ({ enabled }) =>
   useQuery({

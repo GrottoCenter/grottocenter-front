@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "Observação bioespeleológica",
   "points.create": "Adicionar um ponto",
   "points.createDescription": "Adicionar um ponto subterrâneo ou de superfície",
-  "points.documentsFetchError": "Não foi possível carregar os documentos deste ponto.",
   "points.fetchError": "Não foi possível carregar os pontos.",
   "points.humanActivities": "Atividades humanas",
   "points.latestObservations": "São apresentadas as {count} observações mais recentes de um total de {total}.",

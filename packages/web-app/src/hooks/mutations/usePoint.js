@@ -24,6 +24,7 @@ import {
   completeEntityRestoration
 } from '@/utils/entityDeletionCache';
 import { invalidateAll } from '@/utils/mapTileCache';
+import { invalidatePointDocuments } from '@/utils/pointCache';
 
 const usePointMutation = mutationFn => {
   const queryClient = useQueryClient();
@@ -176,15 +177,6 @@ export const useRestorePoint = () => {
   });
 };
 
-const invalidateDocuments = (queryClient, pointId, documentIds) =>
-  Promise.all([
-    queryClient.invalidateQueries({ queryKey: pointKeys.detail(pointId) }),
-    queryClient.invalidateQueries({ queryKey: pointKeys.drawings }),
-    ...documentIds.map(id =>
-      queryClient.invalidateQueries({ queryKey: documentKeys.detail(id) })
-    )
-  ]);
-
 export const useLinkDocumentsToPoint = ({ errorPresentation } = {}) => {
   const queryClient = useQueryClient();
   const poc = useTopoPoc();
@@ -197,7 +189,7 @@ export const useLinkDocumentsToPoint = ({ errorPresentation } = {}) => {
             pointDocumentUrl(pointId, document.id)
           ),
     onSettled: (_data, _error, { pointId, documents }) =>
-      invalidateDocuments(
+      invalidatePointDocuments(
         queryClient,
         pointId,
         documents.map(d => d.id)
@@ -214,6 +206,6 @@ export const useUnlinkDocumentFromPoint = () => {
         ? poc.unlink(pointId, documentId)
         : apiDelete(pointDocumentUrl(pointId, documentId)),
     onSuccess: (_data, { pointId, documentId }) =>
-      invalidateDocuments(queryClient, pointId, [documentId])
+      invalidatePointDocuments(queryClient, pointId, [documentId])
   });
 };

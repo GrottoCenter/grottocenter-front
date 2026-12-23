@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "Биоспелеологично наблюдение",
   "points.create": "Добавяне на точка",
   "points.createDescription": "Добавяне на подземна или повърхностна точка",
-  "points.documentsFetchError": "Документите за тази точка не могат да бъдат заредени.",
   "points.fetchError": "Точките не могат да бъдат заредени.",
   "points.humanActivities": "Човешки дейности",
   "points.latestObservations": "Показани са последните {count} наблюдения от общо {total}.",

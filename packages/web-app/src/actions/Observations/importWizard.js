@@ -1,3 +1,4 @@
+import { invalidatePointDocuments } from '@/utils/pointCache';
 import {
   observationsImportUrl,
   devicesUrl,
@@ -231,11 +232,11 @@ export const submitObservationsImport =
     try {
       const data = await apiPostForm(observationsImportUrl, formData);
       if (data.pointId != null) {
-        queryClient.invalidateQueries({
-          queryKey: profileJson.newPoint
-            ? pointKeys.all
-            : pointKeys.detail(data.pointId)
-        });
+        if (profileJson.newPoint) {
+          queryClient.invalidateQueries({ queryKey: pointKeys.all });
+        } else {
+          invalidatePointDocuments(queryClient, data.pointId);
+        }
       }
       dispatch({
         type: SUBMIT_OBSERVATIONS_IMPORT_SUCCESS,

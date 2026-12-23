@@ -1,49 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Alert, Box, Pagination, Typography } from '@mui/material';
+import { Alert, Box, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import { useIntl } from 'react-intl';
 
 import StandardDialog from '@/components/common/StandardDialog';
 import DocumentsList from '@/components/common/DocumentsList/DocumentsList';
 import EntityIcon from '@/components/common/EntityCreationIcon';
-import FetchErrorState from '@/components/common/FetchErrorState';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { DRAWING_ACTION_BUTTON_SX } from '@/components/common/sectionActionButtonStyles';
 import {
   useLinkDocumentsToPoint,
   useUnlinkDocumentFromPoint,
-  usePointDocuments,
   usePermissions
 } from '@/hooks';
 import { DOCUMENT_SORT_ORDERS } from '@/utils/documentSort';
+import { active } from '@/utils/active';
+import { DocumentChildPropTypes } from '@/types/document.type';
 import { useTopoPoc } from '@/pages/TopoPoc/context';
 import DrawingDocumentSearch from './DrawingDocumentSearch';
 
 const PAGE_SIZE = 20;
 
-const DrawingPointDocuments = ({ pointId, isDeleted }) => {
+const DrawingPointDocuments = ({ point }) => {
+  const { id: pointId, isDeleted } = point;
+  const documents = active(point.documents);
   const { formatMessage } = useIntl();
   const permissions = usePermissions();
   const poc = useTopoPoc();
   const linkMutation = useLinkDocumentsToPoint();
   const unlinkMutation = useUnlinkDocumentFromPoint();
   const [isSearchOpen, setSearchOpen] = useState(false);
-  const [page, setPage] = useState(1);
-  const documentsQuery = usePointDocuments(pointId, { page, size: PAGE_SIZE });
-  const { documents = [], total = 0 } = documentsQuery.data ?? {};
   const canAssociate = (permissions.isAuth || poc) && !isDeleted;
-
-  useEffect(() => {
-    const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
-    if (
-      documentsQuery.data &&
-      !documentsQuery.isPlaceholderData &&
-      page > lastPage
-    ) {
-      setPage(lastPage);
-    }
-  }, [documentsQuery.data, documentsQuery.isPlaceholderData, page, total]);
 
   const search = canAssociate && isSearchOpen && (
     <>
@@ -58,48 +46,6 @@ const DrawingPointDocuments = ({ pointId, isDeleted }) => {
         }
         onSuccess={() => setSearchOpen(false)}
       />
-    </>
-  );
-  const list = (
-    <>
-      {(documentsQuery.error || documentsQuery.isPaused) && (
-        <FetchErrorState
-          error={documentsQuery.error}
-          isPaused={documentsQuery.isPaused}
-          messageId="points.documentsFetchError"
-          onRetry={documentsQuery.refetch}
-        />
-      )}
-      <DocumentsList
-        documents={documents}
-        compact
-        isLoading={documentsQuery.isPending}
-        itemsPerPage={PAGE_SIZE}
-        showSort={false}
-        defaultSortOrder={DOCUMENT_SORT_ORDERS.TYPE}
-        showBibliographicReferences={false}
-        emptyMessageComponent={
-          <Alert severity="info">
-            {formatMessage({ id: 'points.noDocuments' })}
-          </Alert>
-        }
-        onUnlink={
-          (permissions.isModerator || poc) &&
-          canAssociate &&
-          !unlinkMutation.isPending
-            ? document =>
-                unlinkMutation.mutate({ pointId, documentId: document.id })
-            : null
-        }
-      />
-      {total > PAGE_SIZE && (
-        <Pagination
-          page={page}
-          count={Math.ceil(total / PAGE_SIZE)}
-          onChange={(_event, nextPage) => setPage(nextPage)}
-          sx={{ mt: 1, display: 'flex', justifyContent: 'center' }}
-        />
-      )}
     </>
   );
   const newDocumentUrl = `/ui/entity/add/document?pointId=${pointId}`;
@@ -146,11 +92,31 @@ const DrawingPointDocuments = ({ pointId, isDeleted }) => {
           mb: 1
         }}>
         <Typography variant="h5" component="h3">
-          {formatMessage({ id: 'Documents' })} ({total})
+          {formatMessage({ id: 'Documents' })} ({documents.length})
         </Typography>
         {actions}
       </Box>
-      {list}
+      <DocumentsList
+        documents={documents}
+        compact
+        renderCurrentPageOnly
+        itemsPerPage={PAGE_SIZE}
+        showSort={false}
+        defaultSortOrder={DOCUMENT_SORT_ORDERS.TYPE}
+        emptyMessageComponent={
+          <Alert severity="info">
+            {formatMessage({ id: 'points.noDocuments' })}
+          </Alert>
+        }
+        onUnlink={
+          (permissions.isModerator || poc) &&
+          canAssociate &&
+          !unlinkMutation.isPending
+            ? document =>
+                unlinkMutation.mutate({ pointId, documentId: document.id })
+            : null
+        }
+      />
       {isSearchOpen && (
         <StandardDialog
           open
@@ -164,8 +130,11 @@ const DrawingPointDocuments = ({ pointId, isDeleted }) => {
   );
 };
 DrawingPointDocuments.propTypes = {
-  pointId: PropTypes.number.isRequired,
-  isDeleted: PropTypes.bool.isRequired
+  point: PropTypes.shape({
+    id: PropTypes.number.isRequired,
+    isDeleted: PropTypes.bool,
+    documents: PropTypes.arrayOf(DocumentChildPropTypes)
+  }).isRequired
 };
 
 export default DrawingPointDocuments;

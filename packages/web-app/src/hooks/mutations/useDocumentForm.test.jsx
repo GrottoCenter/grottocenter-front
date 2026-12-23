@@ -140,7 +140,7 @@ describe('document PDF pagination uploads', () => {
 
   it('keeps existing attachment removals when changing to a type without files', async () => {
     const { result, queryClient } = renderMutation(useUpdateDocument);
-    const key = pointKeys.documents(7, { page: 1 });
+    const key = pointKeys.detail(7);
     queryClient.setQueryData(key, { documents: [{ id: 42 }] });
     await act(async () =>
       result.current.mutateAsync({

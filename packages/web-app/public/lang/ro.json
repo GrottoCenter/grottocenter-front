@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "Observație biospeologică",
   "points.create": "Adaugă un punct",
   "points.createDescription": "Adaugă un punct subteran sau de suprafață",
-  "points.documentsFetchError": "Nu s-au putut încărca documentele acestui punct.",
   "points.fetchError": "Punctele nu au putut fi încărcate.",
   "points.humanActivities": "Activități umane",
   "points.latestObservations": "Sunt afișate cele mai recente {count} observații dintr-un total de {total}.",

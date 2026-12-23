@@ -79,7 +79,8 @@ export const isEntranceDetailQuery = ({ queryKey }) =>
 export const pointKeys = {
   all: ['point'],
   details: ['point', 'detail'],
-  list: criteria => [...pointKeys.all, 'list', criteria],
+  lists: ['point', 'list'],
+  list: criteria => [...pointKeys.lists, criteria],
   suggestions: criteria => [...pointKeys.all, 'suggestions', criteria],
   associated: ({ entranceId, networkId, page, size }) => [
     ...pointKeys.all,
@@ -92,7 +93,6 @@ export const pointKeys = {
     }
   ],
   coordinates: () => [...pointKeys.all, 'coordinates', { underground: false }],
-  documents: (id, criteria) => [...pointKeys.detail(id), 'documents', criteria],
   drawings: ['point', 'drawing'],
   drawing: id => [...pointKeys.drawings, normalizeId(id)],
   positions: id => [...pointKeys.detail(id), 'positions'],

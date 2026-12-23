@@ -45,6 +45,7 @@ export const useProcessDocuments = ({ onSuccess, onError } = {}) => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
       queryClient.invalidateQueries({ queryKey: personKeys.all });
       queryClient.invalidateQueries({ queryKey: pointKeys.details });
+      queryClient.invalidateQueries({ queryKey: pointKeys.lists });
       queryClient.invalidateQueries({ queryKey: pointKeys.drawings });
       queryClient.invalidateQueries({ queryKey: caveKeys.all });
       onSuccess?.(results, variables);

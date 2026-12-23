@@ -2570,7 +2570,6 @@
   "points.biospeleologicalObservation": "תצפית ביוספלאולוגית",
   "points.create": "הוספת נקודה",
   "points.createDescription": "הוספת נקודה תת־קרקעית או על פני השטח",
-  "points.documentsFetchError": "לא ניתן לטעון את המסמכים של נקודה זו.",
   "points.fetchError": "לא ניתן לטעון את הנקודות.",
   "points.humanActivities": "פעילות אנושית",
   "points.latestObservations": "מוצגות {count} התצפיות האחרונות מתוך {total}.",

@@ -22,6 +22,7 @@ const pointType = PropTypes.shape({
   county: PropTypes.string,
   city: PropTypes.string,
   names: PropTypes.arrayOf(NamePropTypes),
+  documentCount: PropTypes.number,
   positionCount: PropTypes.number,
   positions: PropTypes.arrayOf(
     PropTypes.shape({

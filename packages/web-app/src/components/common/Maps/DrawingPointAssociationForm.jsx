@@ -10,12 +10,7 @@ import {
   Typography
 } from '@mui/material';
 import { EntityNameWithId } from '@/components/common/EntityId';
-import {
-  useDebounce,
-  usePointDocuments,
-  usePoints,
-  useFilePosition
-} from '@/hooks';
+import { useDebounce, usePoints, useFilePosition } from '@/hooks';
 import { sameTarget, targetParams } from '@/components/appli/Point/association';
 import DrawingPointDialog, {
   drawingFormProps,
@@ -24,22 +19,12 @@ import DrawingPointDialog, {
 import PointDocumentBadge from './PointDocumentBadge';
 
 const PAGE_SIZE = 10;
-// Search results may omit the total. Only request the smallest page for
-// candidates whose count isn't already available from the drawing or search.
-const CandidateDocumentBadge = ({ pointId }) => {
-  const { data } = usePointDocuments(pointId, { size: 1 });
-  return <PointDocumentBadge count={data?.total} />;
-};
-
-CandidateDocumentBadge.propTypes = {
-  pointId: PropTypes.number.isRequired
-};
 
 const DrawingPointAssociationForm = ({
   fileId,
   position,
   associations,
-  placedPoints,
+  placedPointIds,
   onClose,
   onSaved
 }) => {
@@ -71,14 +56,13 @@ const DrawingPointAssociationForm = ({
     ) ?? [];
 
   const placement = useFilePosition();
-  const placedById = new Map(placedPoints.map(item => [item.pointId, item]));
   const valid = Boolean(
     target &&
     query === search &&
     !results.isError &&
     choice &&
     candidates.some(item => item.id === choice) &&
-    !placedById.has(choice)
+    !placedPointIds.has(choice)
   );
   const save = event => {
     event.preventDefault();
@@ -115,18 +99,17 @@ const DrawingPointAssociationForm = ({
         <div>
           {!candidates.length && t({ id: 'No results' })}
           {candidates.map(item => {
-            const placed = placedById.get(item.id);
-            const count = placed?.documentCount ?? item.documentCount;
+            const isPlaced = placedPointIds.has(item.id);
             return (
               <ListItemButton
                 key={item.id}
-                disabled={Boolean(placed)}
+                disabled={isPlaced}
                 selected={choice === item.id}
                 onClick={() => setChoice(item.id)}
                 sx={{ overflowWrap: 'anywhere' }}>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <EntityNameWithId name={item.label} id={item.id} />
-                  {placed && (
+                  {isPlaced && (
                     <Typography
                       variant="caption"
                       component="span"
@@ -135,11 +118,7 @@ const DrawingPointAssociationForm = ({
                     </Typography>
                   )}
                 </Box>
-                {count == null ? (
-                  <CandidateDocumentBadge pointId={item.id} />
-                ) : (
-                  <PointDocumentBadge count={count} />
-                )}
+                <PointDocumentBadge count={item.documentCount} />
               </ListItemButton>
             );
           })}
@@ -148,9 +127,7 @@ const DrawingPointAssociationForm = ({
               size="small"
               count={Math.ceil(results.data.total / PAGE_SIZE)}
               page={page}
-              onChange={(_, next) => {
-                resetChoice(next);
-              }}
+              onChange={(_, next) => resetChoice(next)}
             />
           )}
         </div>
@@ -160,11 +137,6 @@ const DrawingPointAssociationForm = ({
 };
 DrawingPointAssociationForm.propTypes = {
   ...drawingFormProps,
-  placedPoints: PropTypes.arrayOf(
-    PropTypes.shape({
-      pointId: PropTypes.number.isRequired,
-      documentCount: PropTypes.number
-    })
-  ).isRequired
+  placedPointIds: PropTypes.instanceOf(Set).isRequired
 };
 export default DrawingPointAssociationForm;

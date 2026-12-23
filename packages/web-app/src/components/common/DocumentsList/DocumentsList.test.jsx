@@ -155,6 +155,34 @@ describe('DocumentsList', () => {
     );
   });
 
+  it('mounts only the current page and stays on it after unlinking and relinking', async () => {
+    const first = { id: 1, title: 'Atlas', type: DocumentTypes.BOOK };
+    const last = { id: 2, title: 'Zebra', type: DocumentTypes.BOOK };
+    const list = documents => (
+      <DocumentsList
+        documents={documents}
+        renderCurrentPageOnly
+        itemsPerPage={1}
+        defaultSortOrder={DOCUMENT_SORT_ORDERS.TYPE}
+        showSort={false}
+      />
+    );
+    const { rerender } = renderWithProviders(list([last, first]), { messages });
+    expect(screen.getByTestId('document-1')).toBeVisible();
+    expect(screen.queryByTestId('document-2')).not.toBeInTheDocument();
+    await userEvent
+      .setup()
+      .click(screen.getByRole('button', { name: 'Go to page 2' }));
+    expect(screen.queryByTestId('document-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('document-2')).toBeVisible();
+    rerender(list([first]));
+    expect(screen.getByTestId('document-1')).toBeVisible();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    rerender(list([first, last]));
+    expect(screen.getByTestId('document-1')).toBeVisible();
+    expect(screen.queryByTestId('document-2')).not.toBeInTheDocument();
+  });
+
   it('returns to the first page when an external header changes the sort order', async () => {
     const documents = [
       {

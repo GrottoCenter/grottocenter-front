@@ -175,6 +175,8 @@ it('waits for all document links before refreshing, including after a conflict',
   expect(apiPut).toHaveBeenCalledWith(pointDocumentUrl(5, 1));
   expect(apiPut).toHaveBeenCalledWith(pointDocumentUrl(5, 2));
   expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.detail(5) });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.lists });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.drawings });
   [1, 2].forEach(id =>
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: documentKeys.detail(id)
@@ -192,6 +194,8 @@ it('refreshes both sides after unlinking a document', async () => {
   });
   expect(apiDelete).toHaveBeenCalledWith(pointDocumentUrl(5, 2));
   expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.detail(5) });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.lists });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: pointKeys.drawings });
   expect(invalidate).toHaveBeenCalledWith({ queryKey: documentKeys.detail(2) });
 });
 
