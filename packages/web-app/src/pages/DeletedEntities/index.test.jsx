@@ -276,7 +276,13 @@ it('preselects the existing destination and passes it to the deletion hook', asy
   );
 });
 
-it('explains a pending document edit and keeps the selected merge destination for retry', async () => {
+it.each([
+  [
+    'Cannot merge a document with pending attachments. Review the attachments first.',
+    messages['documentMerge.pendingAttachments']
+  ],
+  ['Merge destination has changed.', 'Merge destination has changed.']
+])('keeps the merge target after a 409 for "%s"', async (message, expected) => {
   source = { ...source, title: 'Deleted document', redirectTo: 43 };
   apiGet.mockImplementation(url =>
     Promise.resolve(
@@ -285,10 +291,7 @@ it('explains a pending document edit and keeps the selected merge destination fo
   );
   apiDelete.mockRejectedValueOnce({
     status: 409,
-    body: {
-      message:
-        'Cannot merge a document with pending attachments. Review the attachments first.'
-    }
+    body: { message }
   });
   renderPage('documents');
   fireEvent.click(
@@ -300,9 +303,7 @@ it('explains a pending document edit and keeps the selected merge destination fo
   });
   await waitFor(() => expect(confirm).toBeEnabled());
   fireEvent.click(confirm);
-  expect(await dialog.findByRole('alert')).toHaveTextContent(
-    messages['documentMerge.pendingAttachments']
-  );
+  expect(await dialog.findByRole('alert')).toHaveTextContent(expected);
   expect(dialog.getByText('Destination document')).toBeVisible();
   expect(screen.getByTestId('deleted-document-42')).toBeVisible();
   fireEvent.click(confirm);

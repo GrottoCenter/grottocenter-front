@@ -75,7 +75,8 @@ const ModelPreview = ({
   const viewerRef = useRef(null);
   const activeAttempt = useRef(null);
   const [initialUrl] = useState(initialPreviewUrl);
-  const successfulPreviewUrl = useRef(initialUrl);
+  // Keep the working URL for each quality. A null value marks a failed load.
+  const sourceUrls = useRef(new Map());
   const [status, setStatus] = useState(initialUrl ? 'loading' : 'idle');
   const [viewerAttempt, setViewerAttempt] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -91,8 +92,8 @@ const ModelPreview = ({
   const isOriginalOnly = !src && !!originalSrc;
   const isOriginalActive =
     !!viewerAttempt && viewerAttempt.source === originalSrc;
-  const showQualityControl =
-    isLoaded && src && originalSrc && src !== originalSrc;
+  const hasBothQualities = src && originalSrc && src !== originalSrc;
+  const canTryOriginal = hasBothQualities && canStart && isRetry;
   const qualityLabel = formatMessage({
     id: isOriginalActive ? 'Preview' : 'modelPreview.viewOriginal'
   });
@@ -111,6 +112,7 @@ const ModelPreview = ({
     (attempt, contextLost = false) => {
       if (activeAttempt.current !== attempt) return;
       activeAttempt.current = null;
+      sourceUrls.current.set(attempt.source, null);
       if (attempt.source === src) onPreviewChange?.(null);
       setViewerAttempt(null);
       setFailure({ source: attempt.source, contextLost });
@@ -120,7 +122,7 @@ const ModelPreview = ({
   );
 
   const startAttempt = useCallback(
-    async (source, { previousUrl, shouldRetry } = {}) => {
+    async (source, defaultUrl = source) => {
       const attempt = { source };
       activeAttempt.current = attempt;
       setViewerAttempt(null);
@@ -132,9 +134,10 @@ const ModelPreview = ({
         if (activeAttempt.current !== attempt) return;
         // Keep assets for mounted viewers only. Even one unused scan can be large.
         ModelViewerElement.modelCacheSize = 0;
-        const url = new URL(previousUrl ?? source, window.location.href);
+        const previousUrl = sourceUrls.current.get(source);
+        const url = new URL(previousUrl ?? defaultUrl, window.location.href);
         // A manual retry must bypass the library's cache of failed loads.
-        if (shouldRetry) {
+        if (previousUrl === null) {
           url.searchParams.set('modelPreviewRetry', String(Date.now()));
         }
         attempt.url = url.href;
@@ -146,14 +149,8 @@ const ModelPreview = ({
     [failAttempt]
   );
 
-  const handleStart = source =>
-    startAttempt(source, {
-      previousUrl: source === src ? successfulPreviewUrl.current : undefined,
-      shouldRetry: failure?.source === source
-    });
-
   useEffect(() => {
-    if (initialUrl) startAttempt(src, { previousUrl: initialUrl });
+    if (initialUrl) startAttempt(src, initialUrl);
   }, [initialUrl, src, startAttempt]);
 
   useEffect(() => {
@@ -166,8 +163,8 @@ const ModelPreview = ({
     const handleLoad = () => {
       if (!isCurrent() || hasLoaded) return;
       hasLoaded = true;
+      sourceUrls.current.set(viewerAttempt.source, viewerAttempt.url);
       if (viewerAttempt.source === src) {
-        successfulPreviewUrl.current = viewerAttempt.url;
         onPreviewChange?.({ source: src, url: viewerAttempt.url });
       }
       setFailure(null);
@@ -211,7 +208,7 @@ const ModelPreview = ({
     if (activeAttempt.current) viewerRef.current?.zoom(delta);
   };
 
-  const qualityControl = showQualityControl && (
+  const qualityControl = isLoaded && hasBothQualities && (
     <Tooltip
       title={isOriginalActive ? qualityLabel : originalWarning}
       slotProps={{ popper: { disablePortal: true } }}
@@ -223,7 +220,7 @@ const ModelPreview = ({
           aria-label={qualityLabel}
           aria-describedby={isOriginalActive ? undefined : warningId}
           data-testid="model-preview-original"
-          onClick={() => handleStart(isOriginalActive ? src : originalSrc)}>
+          onClick={() => startAttempt(isOriginalActive ? src : originalSrc)}>
           <QualityIcon />
         </IconButton>
         <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
@@ -303,11 +300,20 @@ const ModelPreview = ({
                     startIcon={isRetry ? <Refresh /> : <ViewInArIcon />}
                     data-testid="model-preview-start"
                     aria-describedby={isOriginalOnly ? warningId : undefined}
-                    onClick={() => handleStart(primarySource)}>
+                    onClick={() => startAttempt(primarySource)}>
                     {isRetry ? formatMessage({ id: 'Retry' }) : previewLabel}
                   </PreviewActionButton>
                 )}
-                {canStart && isOriginalOnly && (
+                {canTryOriginal && (
+                  <PreviewActionButton
+                    variant="contained"
+                    startIcon={<HdIcon />}
+                    aria-describedby={warningId}
+                    onClick={() => startAttempt(originalSrc)}>
+                    {qualityLabel}
+                  </PreviewActionButton>
+                )}
+                {((canStart && isOriginalOnly) || canTryOriginal) && (
                   <Typography id={warningId} variant="body2">
                     {originalWarning}
                   </Typography>

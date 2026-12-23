@@ -5,6 +5,10 @@ import { deleteDocumentUrl } from '../../conf/apiRoutes';
 import { apiDelete } from '../../api/client';
 import { documentKeys } from '../../api/queryKeys';
 
+// The merge endpoint currently returns this conflict without an error code.
+const PENDING_ATTACHMENTS_MESSAGE =
+  'Cannot merge a document with pending attachments. Review the attachments first.';
+
 export const useDeleteDocument = () => {
   const queryClient = useQueryClient();
   return useMutation({
@@ -16,12 +20,12 @@ export const useDeleteDocument = () => {
           deleteDocumentUrl(id, { entityId, isPermanent })
         );
       } catch (error) {
-        // The document merge endpoint uses 409 for unvalidated attachments in the pending edit.
         if (
           isPermanent &&
           entityId != null &&
           error.status === 409 &&
-          !error.body?.code
+          !error.body?.code &&
+          error.body?.message === PENDING_ATTACHMENTS_MESSAGE
         ) {
           error.code = 'documentMerge.pendingAttachments';
         }

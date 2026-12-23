@@ -25,9 +25,14 @@ const Wrapper = ({ children }) => (
   </IntlProvider>
 );
 
-const renderPreview = () =>
+const renderPreview = originalSrc =>
   render(
-    <ModelPreview src={MODEL_URL} title="scan.glb" poster={POSTER_URL} />,
+    <ModelPreview
+      src={MODEL_URL}
+      originalSrc={originalSrc}
+      title="scan.glb"
+      poster={POSTER_URL}
+    />,
     { wrapper: Wrapper }
   );
 
@@ -40,6 +45,19 @@ const waitForViewer = async url => {
 const startPreview = () => {
   fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
   return waitForViewer(MODEL_URL);
+};
+
+const viewOriginal = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'View original in 3D' }));
+
+const waitForRetry = async source => {
+  await waitFor(() => {
+    const url = new URL(screen.getByTestId('model-viewer').src);
+    expect(url.searchParams.has('modelPreviewRetry')).toBe(true);
+    url.searchParams.delete('modelPreviewRetry');
+    expect(url.href).toBe(source);
+  });
+  return screen.getByTestId('model-viewer');
 };
 
 describe('ModelPreview sessions', () => {
@@ -57,14 +75,7 @@ describe('ModelPreview sessions', () => {
   });
 
   it('shows the icon for the quality available on the next click', async () => {
-    render(
-      <ModelPreview
-        src={MODEL_URL}
-        originalSrc={ORIGINAL_URL}
-        title="scan.glb"
-      />,
-      { wrapper: Wrapper }
-    );
+    renderPreview(ORIGINAL_URL);
     fireEvent.load(await startPreview());
     const hdButton = screen.getByRole('button', {
       name: 'View original in 3D'
@@ -78,6 +89,40 @@ describe('ModelPreview sessions', () => {
 
     fireEvent.click(sdButton);
     fireEvent.load(await waitForViewer(MODEL_URL));
+    expect(screen.getByTestId('HdIcon')).toBeVisible();
+  });
+
+  it('retries a failed original after returning to the preview and reuses the working HD URL', async () => {
+    renderPreview(ORIGINAL_URL);
+    fireEvent.load(await startPreview());
+    viewOriginal();
+    fireEvent.error(await waitForViewer(ORIGINAL_URL));
+
+    fireEvent.load(await startPreview());
+    viewOriginal();
+    const retry = await waitForRetry(ORIGINAL_URL);
+    const workingUrl = retry.src;
+    fireEvent.load(retry);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.load(await waitForViewer(MODEL_URL));
+    viewOriginal();
+    fireEvent.load(await waitForViewer(workingUrl));
+  });
+
+  it('offers the original on demand when the preview fails and can still retry the preview', async () => {
+    renderPreview(ORIGINAL_URL);
+    fireEvent.error(await startPreview());
+    expect(screen.queryByTestId('model-viewer')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'View original in 3D' })
+    ).toHaveAccessibleDescription(messages['modelPreview.originalWarning']);
+
+    viewOriginal();
+    fireEvent.load(await waitForViewer(ORIGINAL_URL));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.load(await waitForRetry(MODEL_URL));
     expect(screen.getByTestId('HdIcon')).toBeVisible();
   });
 
@@ -147,13 +192,7 @@ describe('ModelPreview sessions', () => {
     );
     expect(firstViewer).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => {
-      const retryViewer = screen.getByTestId('model-viewer');
-      expect(retryViewer).not.toBe(firstViewer);
-      expect(
-        new URL(retryViewer.src).searchParams.has('modelPreviewRetry')
-      ).toBe(true);
-    });
+    expect(await waitForRetry(MODEL_URL)).not.toBe(firstViewer);
     fireEvent.load(firstViewer);
     expect(screen.getByTestId('model-preview')).toHaveAttribute(
       'data-status',
@@ -170,7 +209,7 @@ describe('ModelPreview sessions', () => {
   it.each(['loading', 'ready'])(
     'releases the %s viewer on WebGL context loss even if load follows immediately',
     async status => {
-      renderPreview();
+      renderPreview(ORIGINAL_URL);
       const viewer = await startPreview();
       if (status === 'ready') fireEvent.load(viewer);
 
@@ -192,6 +231,9 @@ describe('ModelPreview sessions', () => {
       expect(screen.queryByTestId('model-preview-controls')).toBeNull();
       expect(screen.getByTestId('model-preview-poster')).toBeVisible();
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'View original in 3D' })
+      ).toBeNull();
     }
   );
 
