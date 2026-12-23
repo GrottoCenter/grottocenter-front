@@ -34,6 +34,7 @@ vi.mock('@/hooks', () => ({
   useLinkDocumentsToCave: vi.fn(),
   useLinkDocumentToMassif: vi.fn(),
   useUnlinkDocumentToCave: vi.fn(),
+  useEntrance: () => ({ data: undefined, isFetching: false, isError: false }),
   useEntitySearch: ([collection]) => ({
     inputValue: '',
     setInputValue: vi.fn(),
@@ -169,6 +170,24 @@ beforeEach(() => {
     mutateAsync: vi.fn().mockResolvedValue(undefined),
     isPending: false
   });
+});
+
+it('renders the loading state before the document is available', () => {
+  useDocument.mockReturnValue({ data: undefined, isPending: true });
+  renderPage();
+  expect(screen.queryByText(document.title)).not.toBeInTheDocument();
+  expect(screen.queryByTestId('create-child-document')).not.toBeInTheDocument();
+});
+
+it('offers a retry when document details could not be loaded', () => {
+  useDocument.mockReturnValue({
+    data: undefined,
+    isPending: false,
+    error: new Error('Unavailable'),
+    refetch: vi.fn()
+  });
+  renderPage();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
 });
 
 it('shows full author names and shared attributions without changing profile links', () => {

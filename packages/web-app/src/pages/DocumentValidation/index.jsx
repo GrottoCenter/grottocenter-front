@@ -50,6 +50,12 @@ const DocumentValidationPage = () => {
   const [rowsPerPage, setRowsPerPage] = useState(20);
 
   const [editView, setEditView] = useState(null);
+  const reviewFileId = processBatches
+    .flatMap(batch => batch.results)
+    .find(
+      result =>
+        result.id === editView && result.code === 'POSITION_STRATEGY_REQUIRED'
+    )?.metadata.fileId;
   const [editDraft, setEditDraft] = useState(null);
   const [isDiscardDialogOpen, setDiscardDialogOpen] = useState(false);
 
@@ -175,7 +181,7 @@ const DocumentValidationPage = () => {
           <AuthChecker
             componentToDisplay={
               <>
-                <ProcessResults batches={processBatches} />
+                <ProcessResults onEdit={setEditView} batches={processBatches} />
                 <EntityTable
                   entityType="documents"
                   isLoading={isFetching}
@@ -223,6 +229,7 @@ const DocumentValidationPage = () => {
             onCancel={requestCloseEditView}
             onDraftStateChange={setEditDraft}
             id={editView}
+            reviewFileId={reviewFileId}
             requireUpdate
             allowEntityCreation={false}
           />

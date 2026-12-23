@@ -1,4 +1,5 @@
 import { API_URL } from '@/conf/apiRoutes';
+import { getRouterRelativePathname } from '@/utils/getRouterBasename';
 import { getSessionTraceId } from './sessionTraceId';
 
 // Transport only: callers retain their own authentication, parsing and errors.
@@ -6,10 +7,20 @@ import { getSessionTraceId } from './sessionTraceId';
 // rather than trusting callers or matching hostname prefixes.
 export const fetchWithTrace = async (input, options) => {
   const url = input instanceof Request ? input.url : input;
+  const target = new URL(url, window.location.href);
+  // Fail closed even if a hot reload disconnects the demo's local providers.
+  // The actual SVG and illustrative photos are ordinary static assets.
+  if (
+    /^\/ui\/topo\/*$/i.test(
+      getRouterRelativePathname(window.location.pathname)
+    ) &&
+    target.pathname.startsWith('/api/')
+  ) {
+    throw new Error('API access is disabled in the topography POC');
+  }
   if (
     !API_URL ||
-    new URL(url, window.location.href).origin !==
-      new URL(API_URL, window.location.href).origin
+    target.origin !== new URL(API_URL, window.location.href).origin
   ) {
     return fetch(input, options);
   }

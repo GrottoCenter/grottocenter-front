@@ -5,9 +5,10 @@ import {
 } from './profileManager';
 
 it('leaves the language unset for a legacy profile and preserves explicit choices', () => {
-  expect(importProfile({ caveId: 1 }).state.documentLanguage).toBeNull();
+  expect(importProfile({ entranceId: 1 }).state.documentLanguage).toBeNull();
   expect(
-    importProfile({ caveId: 1, documentLanguage: 'spa' }).state.documentLanguage
+    importProfile({ entranceId: 1, documentLanguage: 'spa' }).state
+      .documentLanguage
   ).toBe('spa');
 });
 
@@ -52,7 +53,7 @@ describe('exportProfile', () => {
         locationMode: 'newPoint',
         newPoint: {
           label: ' Salle du Chaos ',
-          caveId: 42,
+          association: { type: 'network', id: 42 },
           underground: false,
           latitude: '43,123',
           longitude: '2.987',
@@ -78,7 +79,7 @@ describe('exportProfile', () => {
     expect(profile.dateFormat).toBe('DD/MM/YYYY HH:mm:ss');
     expect(profile.newPoint).toEqual({
       label: 'Salle du Chaos',
-      caveId: 42,
+      networkId: 42,
       underground: false,
       latitude: 43.123,
       longitude: 2.987,
@@ -161,7 +162,7 @@ describe('importProfile', () => {
         { columnIndex: 0, role: 'timestamp', timestampType: 'datetime' }
       ],
       deviceId: 'd1',
-      caveId: 10,
+      entranceId: 10,
       pointLabel: 'Point A',
       latitude: '45.0',
       longitude: '3.0',
@@ -187,14 +188,14 @@ describe('importProfile', () => {
     expect(result.state.context).toMatchObject({
       locationMode: 'existingPoint',
       pointId: null,
-      pointCaveId: 10,
+      association: { type: 'entrance', id: 10 },
       legacyLabel: 'Point A',
       newPoint: {
         label: 'Point A',
         underground: null,
         latitude: '45.0',
         longitude: '3.0',
-        caveId: 10
+        association: { type: 'entrance', id: 10 }
       },
       authorIds: [5],
       licenseId: 2,

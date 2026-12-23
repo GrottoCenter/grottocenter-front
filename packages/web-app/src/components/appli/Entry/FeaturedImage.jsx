@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
-import { Box, ButtonBase } from '@mui/material';
+import { Box, ButtonBase, Typography } from '@mui/material';
 import Visibility from '@mui/icons-material/Visibility';
 import { useIntl } from 'react-intl';
 import FileImage from '@/components/common/DocumentsList/FileImage';
 import { FilePropTypes } from '@/types/document.type';
 import { getEntranceThumbnailFrame } from '@/utils/entranceThumbnail';
 
-const FeaturedImage = ({ file, entranceName, onClick, onUnavailable }) => {
+const FeaturedImage = ({
+  file,
+  isDrawing,
+  entranceName,
+  onClick,
+  onUnavailable
+}) => {
   const { formatMessage } = useIntl();
   const [imageRatio, setImageRatio] = useState(3 / 4);
   const { ratio: frameRatio, objectFit } =
@@ -88,6 +94,11 @@ const FeaturedImage = ({ file, entranceName, onClick, onUnavailable }) => {
           bgcolor: 'rgba(0,0,0,0.55)',
           color: 'common.white'
         }}>
+        {isDrawing && file.pointCount != null && (
+          <Typography component="span" variant="caption" sx={{ mx: 0.5 }}>
+            {formatMessage({ id: 'Points' })} ({file.pointCount})
+          </Typography>
+        )}
         <Visibility sx={{ fontSize: isCompact ? 14 : 20 }} />
       </Box>
     </ButtonBase>
@@ -96,6 +107,7 @@ const FeaturedImage = ({ file, entranceName, onClick, onUnavailable }) => {
 
 FeaturedImage.propTypes = {
   file: FilePropTypes.isRequired,
+  isDrawing: PropTypes.bool,
   entranceName: PropTypes.string.isRequired,
   onClick: PropTypes.func.isRequired,
   onUnavailable: PropTypes.func.isRequired

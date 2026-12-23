@@ -39,7 +39,7 @@ const upload = names => {
       else expect(control.getAttribute('aria-disabled')).to.equal('false');
     }
   );
-  cy.get('input[type="file"]')
+  cy.get('[data-testid="file-input"]')
     .should('be.enabled')
     .selectFile(
       names.map(fileName => ({

@@ -5,52 +5,74 @@ import {
   ListItem,
   Paper,
   ButtonGroup,
-  Tooltip,
   Button,
   Typography,
   useMediaQuery,
   useTheme
 } from '@mui/material';
-import LinkOffIcon from '@mui/icons-material/LinkOff';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import { useState, useLayoutEffect, useRef } from 'react';
 import Linkify from 'linkify-react';
 import EntityId from '@/components/common/EntityId';
+import { getDocumentDate } from '@/utils/documentDate';
+import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import { isGalleryFile } from '@/utils/mediaUtils';
 import { DocumentValidationStatusPropType } from '@/types/document.type';
 import DocumentValidationBadge from '@/components/common/DocumentValidationBadge';
 import DocumentTypeChip from '../DocumentTypeChip';
 import AppLink from '../AppLink';
+import DocumentTitle from './DocumentTitle';
 import Files from './Files';
 import { SnapshotButton } from '../../appli/Entry/Snapshots/UtilityFunction';
-import Translate from '../Translate';
-import ConfirmationDialog from '../ConfirmationDialog';
-import OfflineDisabled from '../OfflineDisabled';
-import { useOnlineStatus } from '../../../hooks';
+import DocumentUnlink from './DocumentUnlink';
 import linkifyOptions from '../../../helpers/linkifyOptions';
+
+const formatPublicationDate = (value, formatDate) => {
+  const date = getDocumentDate(value);
+  if (!date) return null;
+  if (value.length === 4) return formatDate(date, { year: 'numeric' });
+  if (value.length === 7)
+    return formatDate(date, { month: 'long', year: 'numeric' });
+  return formatDate(date, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  });
+};
 
 const Document = ({
   document,
+  compact = false,
   hasSnapshotButton = false,
   onUnlink,
   onMediaClick,
   mediaIndexOffset = 0
 }) => {
-  const { formatMessage } = useIntl();
+  const { formatMessage, formatDate } = useIntl();
   const theme = useTheme();
   const isMobileView = useMediaQuery(theme.breakpoints.down('sm'));
-  const isOnline = useOnlineStatus();
-  const [isUnlinkDialogOpen, setUnlinkDialogOpen] = useState(false);
   const [descriptionExpanded, setDescriptionExpanded] = useState(false);
   const [isClamped, setIsClamped] = useState(false);
   const descriptionRef = useRef(null);
+  const isImage =
+    document.type === DocumentTypes.IMAGE ||
+    document.type === DocumentTypes.STILL_IMAGE;
+  const publicationDate =
+    compact && !isImage
+      ? formatPublicationDate(document.datePublication, formatDate)
+      : null;
+  // Media descriptions are shown in the lightbox. A report can include photos.
+  const showDescription =
+    document.description?.trim() &&
+    ((compact && document.type === DocumentTypes.REPORT) ||
+      !document.files?.some(file => isGalleryFile(file.fileName)));
 
   useLayoutEffect(() => {
     const el = descriptionRef.current;
     if (!el) return;
     setIsClamped(el.scrollHeight > el.clientHeight);
-  }, [document.description, isMobileView]);
+  }, [document.description, showDescription, publicationDate, isMobileView]);
 
   return (
     <ListItem
@@ -78,20 +100,29 @@ const Document = ({
               flex: 1,
               minWidth: 0
             }}>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="h4" component="div">
-                <AppLink to={`/ui/documents/${document.id}`}>
-                  {document.title}
-                </AppLink>
-              </Typography>
-              <EntityId id={document.id} label={document.title} stacked />
-            </Box>
-            <DocumentTypeChip type={document.type} />
-            <DocumentValidationBadge
-              validationStatus={document.validationStatus}
-            />
+            {compact ? (
+              <DocumentTitle document={document} />
+            ) : (
+              <>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="h4" component="div">
+                    <AppLink to={`/ui/documents/${document.id}`}>
+                      {document.title}
+                    </AppLink>
+                  </Typography>
+                  <EntityId id={document.id} label={document.title} stacked />
+                </Box>
+                <DocumentTypeChip type={document.type} />
+                <DocumentValidationBadge
+                  validationStatus={document.validationStatus}
+                />
+              </>
+            )}
           </Box>
-          {(hasSnapshotButton || onUnlink) && (
+          {compact && onUnlink && (
+            <DocumentUnlink document={document} onUnlink={onUnlink} />
+          )}
+          {(hasSnapshotButton || (onUnlink && !compact)) && (
             <Box sx={{ flexShrink: 0 }}>
               <ButtonGroup
                 color="primary"
@@ -106,81 +137,72 @@ const Document = ({
                     content={document}
                   />
                 )}
-                {onUnlink && (
-                  // Unlinking is an API write, so it goes down with the
-                  // connection. Guarded here rather than at each call site:
-                  // this is the single component every documents list renders.
-                  <OfflineDisabled>
-                    <Tooltip
-                      title={
-                        isOnline
-                          ? formatMessage({ id: 'Unlink this document' })
-                          : ''
-                      }>
-                      <Button
-                        onClick={() => setUnlinkDialogOpen(true)}
-                        color="error"
-                        disabled={!isOnline}
-                        aria-label={formatMessage({ id: 'unlink' })}>
-                        <LinkOffIcon />
-                      </Button>
-                    </Tooltip>
-                  </OfflineDisabled>
+                {onUnlink && !compact && (
+                  <DocumentUnlink
+                    grouped
+                    document={document}
+                    onUnlink={onUnlink}
+                  />
                 )}
               </ButtonGroup>
             </Box>
           )}
         </Box>
 
-        {/* Media descriptions are shown in the lightbox instead. */}
-        {document.description &&
-          !document.files?.some(f => isGalleryFile(f.fileName)) && (
-            <Box
+        {(publicationDate || showDescription) && (
+          <Box
+            sx={{
+              mt: 0.5
+            }}>
+            <Typography
+              ref={descriptionRef}
+              variant="body2"
               sx={{
-                mt: 0.5
+                whiteSpace: 'break-spaces',
+                color: 'text.primary',
+                ...(isMobileView &&
+                  !descriptionExpanded && {
+                    overflow: 'hidden',
+                    display: '-webkit-box',
+                    WebkitLineClamp: 3,
+                    WebkitBoxOrient: 'vertical'
+                  })
               }}>
-              <Typography
-                ref={descriptionRef}
-                variant="body2"
-                sx={{
-                  whiteSpace: 'break-spaces',
-                  color: 'text.primary',
-                  ...(isMobileView &&
-                    !descriptionExpanded && {
-                      overflow: 'hidden',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: 'vertical'
-                    })
-                }}>
+              {publicationDate && (
+                <Box
+                  component="time"
+                  dateTime={document.datePublication}
+                  sx={{ fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  {publicationDate}
+                </Box>
+              )}
+              {publicationDate && showDescription && ' — '}
+              {showDescription && (
                 <Linkify options={linkifyOptions}>
                   {document.description}
                 </Linkify>
-              </Typography>
-              {isMobileView && isClamped && (
-                <Button
-                  size="small"
-                  variant="text"
-                  endIcon={
-                    descriptionExpanded ? (
-                      <ExpandLessIcon />
-                    ) : (
-                      <ExpandMoreIcon />
-                    )
-                  }
-                  sx={{
-                    p: 0.25,
-                    minWidth: 0,
-                    textTransform: 'none'
-                  }}
-                  onClick={() => setDescriptionExpanded(e => !e)}>
-                  {formatMessage({
-                    id: descriptionExpanded ? 'Show less' : 'Read more'
-                  })}
-                </Button>
               )}
-            </Box>
-          )}
+            </Typography>
+            {isMobileView && isClamped && (
+              <Button
+                size="small"
+                variant="text"
+                endIcon={
+                  descriptionExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />
+                }
+                sx={{
+                  p: 0.25,
+                  minWidth: 0,
+                  textTransform: 'none'
+                }}
+                onClick={() => setDescriptionExpanded(e => !e)}>
+                {formatMessage({
+                  id: descriptionExpanded ? 'Show less' : 'Read more'
+                })}
+              </Button>
+            )}
+          </Box>
+        )}
 
         {/* Files */}
         {document.files && (
@@ -200,28 +222,12 @@ const Document = ({
           </Box>
         )}
       </Paper>
-      {onUnlink && (
-        <ConfirmationDialog
-          open={isUnlinkDialogOpen}
-          onClose={() => setUnlinkDialogOpen(false)}
-          title={formatMessage({ id: 'Unlink this document?' })}
-          onConfirm={() => {
-            setUnlinkDialogOpen(false);
-            onUnlink(document);
-          }}
-          cancelLabel={<Translate>No</Translate>}
-          confirmLabel={<Translate>Yes</Translate>}
-          color="error">
-          <Translate>
-            Are you sure you want to unlink this document of this entity?
-          </Translate>
-        </ConfirmationDialog>
-      )}
     </ListItem>
   );
 };
 
 Document.propTypes = {
+  compact: PropTypes.bool,
   hasSnapshotButton: PropTypes.bool,
   onUnlink: PropTypes.func,
   onMediaClick: PropTypes.func,
@@ -230,6 +236,7 @@ Document.propTypes = {
     id: PropTypes.number,
     title: PropTypes.string,
     type: PropTypes.string,
+    datePublication: PropTypes.string,
     validationStatus: DocumentValidationStatusPropType,
     description: PropTypes.string,
     files: Files.propTypes.files

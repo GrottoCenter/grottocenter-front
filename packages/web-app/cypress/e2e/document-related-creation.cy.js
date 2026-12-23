@@ -251,7 +251,7 @@ describe('Create related entities without leaving a document', () => {
           'false'
         );
       }
-      cy.get('input[type="file"]', { timeout: 30000 }).selectFile(
+      cy.get('[data-testid="file-input"]', { timeout: 30000 }).selectFile(
         {
           contents: Cypress.Buffer.from('%PDF-1.4\n'),
           fileName: 'draft.pdf',

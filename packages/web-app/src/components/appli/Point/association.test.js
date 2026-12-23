@@ -1,63 +1,46 @@
-import { getPointAssociation } from './association';
+import {
+  caveTarget,
+  entranceTarget,
+  readPointTarget,
+  sameTarget,
+  targetParams
+} from './association';
 
-describe('point entrance/network presentation', () => {
-  const cave = {
-    id: 11,
-    name: 'Network name',
-    entrances: [{ id: 101, name: 'Entrance name' }]
-  };
-
-  it.each([
-    ['entrance', { id: 101, name: 'Entrance name' }],
-    ['network', { id: 11, name: 'Network name' }]
-  ])(
-    'uses the new %s association instead of the legacy cave',
-    (type, value) => {
-      expect(getPointAssociation({ [type]: value, caveId: 99 }, cave)).toEqual({
-        type,
-        ...value
-      });
-    }
-  );
-
-  it('does not fall back when the new contract explicitly has no association', () => {
-    expect(
-      getPointAssociation({ entrance: null, network: null, caveId: 11 }, cave)
-    ).toBeNull();
+const entrance = { id: 101, name: 'East' };
+const cave = { id: 101, name: 'Network', entrances: [entrance] };
+it('switches to the network when a second entrance becomes visible', () => {
+  const single = caveTarget(cave);
+  const member = entranceTarget({
+    ...entrance,
+    cave: { ...cave, entrances: [entrance, { id: 102 }] }
   });
+  expect(sameTarget(single, member)).toBe(false);
+  expect(targetParams(single)).toEqual({ entranceId: 101 });
+  expect(targetParams(member)).toEqual({ networkId: 101 });
+});
+it('excludes redirected and deleted targets', () => {
+  expect(caveTarget({ ...cave, isDeleted: true })).toBeNull();
+  expect(
+    caveTarget({
+      ...cave,
+      entrances: [
+        { id: 1, isDeleted: true },
+        { id: 2, redirectTo: 3 }
+      ]
+    })
+  ).toBeNull();
+  expect(entranceTarget({ ...entrance, cave, redirectTo: 2 })).toBeNull();
+});
 
-  // DELETE these caveId fallback cases with getLegacyAssociation after
-  // https://github.com/GrottoCenter/grottocenter-api/issues/1978 is deployed.
-  it('presents a legacy single-entrance cave as its entrance', () => {
-    expect(getPointAssociation({ caveId: 11 }, cave)).toEqual({
-      type: 'entrance',
-      id: 101,
-      name: 'Entrance name'
-    });
-  });
-
-  it('presents a legacy multi-entrance cave as a network, ignoring deleted entrances', () => {
-    expect(
-      getPointAssociation(
-        { caveId: 11 },
-        {
-          ...cave,
-          entrances: [...cave.entrances, { id: 102, isDeleted: true }]
-        }
-      )
-    ).toMatchObject({ type: 'entrance', id: 101 });
-    expect(
-      getPointAssociation(
-        { caveId: 11 },
-        { ...cave, entrances: [...cave.entrances, { id: 102 }] }
-      )
-    ).toEqual({ type: 'network', id: 11, name: 'Network name' });
-  });
-
-  it('shows no legacy association without a displayable entrance', () => {
-    expect(
-      getPointAssociation({ caveId: 11 }, { ...cave, entrances: [] })
-    ).toBeNull();
-    expect(getPointAssociation({}, cave)).toBeNull();
-  });
+it.each([
+  ['', undefined],
+  ['entranceId=12', { type: 'entrance', id: 12 }],
+  ['networkId=12', { type: 'network', id: 12 }],
+  ['networkId=12&entranceId=12', null],
+  ['entranceId=', null],
+  ['networkId=-1', null],
+  ['entranceId=1.5', null],
+  ['networkId=9007199254740992', null]
+])('reads the point target from "%s"', (search, expected) => {
+  expect(readPointTarget(new URLSearchParams(search))).toEqual(expected);
 });

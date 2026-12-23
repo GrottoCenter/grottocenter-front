@@ -70,7 +70,9 @@ describe('useProcessDocuments', () => {
       massifKeys.all,
       organizationKeys.all,
       personKeys.all,
-      pointKeys.details
+      pointKeys.details,
+      pointKeys.lists,
+      pointKeys.drawings
     ].forEach(queryKey => {
       expect(invalidateQueries).toHaveBeenCalledWith({ queryKey });
     });

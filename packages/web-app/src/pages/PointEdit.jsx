@@ -10,13 +10,21 @@ import {
 
 import PointForm from '@/components/appli/EntitiesForm/Point';
 import {
-  getPointAssociation,
+  entranceTarget,
+  readPointTarget,
+  caveTarget,
   getPointAssociationUrl
 } from '@/components/appli/Point/association';
 import CustomIcon from '@/components/common/CustomIcon';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
-import { useCave, usePoint, useCreatePoint, useUpdatePoint } from '@/hooks';
+import {
+  useEntrance,
+  useCave,
+  usePoint,
+  useCreatePoint,
+  useUpdatePoint
+} from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import { hasPreviousAppPage } from '@/utils/installedApp';
 
@@ -25,12 +33,14 @@ const PointEdit = ({ isNew = false }) => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { formatMessage } = useIntl();
-  const fromScience = isNew && searchParams.has('caveId');
-  const caveId = fromScience ? Number(searchParams.get('caveId')) : null;
-  const isValidCaveId = Number.isSafeInteger(caveId) && caveId > 0;
-  const caveQuery = useCave(isValidCaveId ? caveId : null);
+  const source = isNew ? readPointTarget(searchParams) : undefined;
+  const fromScience = source !== undefined;
+  const hasEntrance = source?.type === 'entrance';
+  const caveQuery = useCave(source?.type === 'network' ? source.id : null);
+  const entranceQuery = useEntrance(hasEntrance ? source.id : null);
   const pointQuery = usePoint(isNew ? null : pointId);
-  const query = fromScience ? caveQuery : pointQuery;
+  const contextQuery = hasEntrance ? entranceQuery : caveQuery;
+  const query = fromScience ? contextQuery : pointQuery;
   const createMutation = useCreatePoint();
   const updateMutation = useUpdatePoint();
   const mutation = isNew ? createMutation : updateMutation;
@@ -47,9 +57,9 @@ const PointEdit = ({ isNew = false }) => {
     return <Navigate to={target} replace />;
   }
 
-  // Display the public entrance or network name, but keep the cave ID for POST.
-  const cave = caveQuery.data;
-  const association = fromScience && getPointAssociation({ caveId }, cave);
+  const association = hasEntrance
+    ? entranceTarget(entranceQuery.data)
+    : caveTarget(caveQuery.data);
   const handleCancel = () => {
     // A network point may have been opened from any of its entrances.
     if (hasPreviousAppPage(window)) {
@@ -61,13 +71,13 @@ const PointEdit = ({ isNew = false }) => {
       : target;
     navigate(fallback, { replace: true });
   };
-  const lockedCave = association
-    ? { id: caveId, name: association.name || `#${association.id}` }
-    : undefined;
   const isUnavailable =
     fromScience &&
-    (!isValidCaveId ||
-      (cave && (cave.isDeleted || cave.id !== caveId || !association)));
+    (!source ||
+      (query.data &&
+        (query.data.id !== source.id ||
+          !association ||
+          (!hasEntrance && association.type !== 'network'))));
   const needsData = !isNew || fromScience;
   const hasFetchError =
     needsData && (query.error || query.isPaused || isUnavailable);
@@ -88,9 +98,9 @@ const PointEdit = ({ isNew = false }) => {
       )}
       {canShowForm && (
         <PointForm
-          key={isNew ? `new-${caveId}` : pointId}
+          key={isNew ? `new-${source?.type}-${source?.id}` : pointId}
           isNew={isNew}
-          lockedCave={lockedCave}
+          lockedTarget={association}
           values={isNew ? undefined : query.data}
           error={mutation.error}
           onSubmit={handleSubmit}

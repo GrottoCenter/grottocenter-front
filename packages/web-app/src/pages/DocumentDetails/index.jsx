@@ -656,8 +656,9 @@ const Document = ({
   // What sits under the description depends on the document type: a
   // collection lists its issues, an event shows its date, anything else
   // shows the attached files.
-  let bodySection = (
+  let bodySection = documentData && (
     <FilesSection
+      documentId={hideActions ? undefined : documentData.id}
       files={allFiles}
       externalPdfUrl={allFiles.length ? ownPdfUrl : externalPdfUrl}
       topographyTitle={

@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
-import { useEntitySearch } from '@/hooks';
+import { useEntrance, useEntitySearch } from '@/hooks';
 import AutoCompleteSearch from './index';
 import CaveAutoCompleteSearch from './CaveAutoCompleteSearch';
 
 vi.mock('@/hooks', () => ({
+  useEntrance: vi.fn(() => ({})),
   useEntitySearch: vi.fn()
 }));
 
@@ -77,4 +78,56 @@ it('keeps same-name cave search results distinct and selectable', async () => {
   expect(onSelection).toHaveBeenCalledWith(duplicateNames[1]);
   expect(consoleError).not.toHaveBeenCalled();
   consoleError.mockRestore();
+});
+
+it('resolves a member entrance to the network for point and import forms', async () => {
+  const entrance = { id: 101, name: 'Door', _type: 'entrances' };
+  const network = { id: 11, name: 'System', _type: 'caves', nbEntrances: 2 };
+  useEntitySearch.mockReturnValue({
+    inputValue: 'Test',
+    setInputValue: vi.fn(),
+    hasSearched: true,
+    results: [entrance, network]
+  });
+  useEntrance.mockImplementation(id => ({
+    data: id
+      ? {
+          ...entrance,
+          cave: { ...network, entrances: [{ id }, { id: 102 }] }
+        }
+      : null
+  }));
+  const onSelection = vi.fn();
+  const Search = () => {
+    const [value, setValue] = useState(null);
+    return (
+      <CaveAutoCompleteSearch
+        value={value}
+        label="Select"
+        pointTarget
+        onSelection={next => {
+          onSelection(next);
+          setValue(next);
+        }}
+      />
+    );
+  };
+  render(
+    <IntlProvider
+      locale="en"
+      messages={{
+        'Search for an entrance or network': 'Search',
+        'No results': 'No results'
+      }}>
+      <Search />
+    </IntlProvider>
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('combobox'));
+  await user.click(await screen.findByRole('option', { name: /Door/ }));
+  expect(onSelection).toHaveBeenLastCalledWith({
+    id: 11,
+    name: 'System',
+    type: 'network'
+  });
 });

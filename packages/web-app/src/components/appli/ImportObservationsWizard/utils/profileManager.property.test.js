@@ -81,11 +81,17 @@ const wizardStateArbitrary = fc.record({
   context: fc.record({
     locationMode: fc.constantFrom('newPoint', 'existingPoint', 'caveOnly'),
     pointId: fc.integer({ min: 1 }),
-    caveId: fc.integer({ min: 1 }),
+    association: fc.record({
+      type: fc.constantFrom('network', 'entrance'),
+      id: fc.integer({ min: 1 })
+    }),
     newPoint: fc.record({
       label: fc.constant('Station'),
       underground: fc.boolean(),
-      caveId: fc.integer({ min: 1 }),
+      association: fc.record({
+        type: fc.constantFrom('network', 'entrance'),
+        id: fc.integer({ min: 1 })
+      }),
       description: fc.string(),
       latitude: fc.integer({ min: -90, max: 90 }),
       longitude: fc.integer({ min: -180, max: 180 })

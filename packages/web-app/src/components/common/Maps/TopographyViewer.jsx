@@ -12,7 +12,8 @@ import {
 } from '@/components/common/MediaPreviewControls';
 import StandardDialog from '@/components/common/StandardDialog';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
-import { isTopographyPdf } from '@/utils/topography';
+import { isTopographyPdf, supportsDrawingPoints } from '@/utils/topography';
+import { useFilePoints } from '@/hooks/queries/usePoints';
 import AppLink from '@/components/common/AppLink';
 import { FilePropTypes } from '@/types/document.type';
 import {
@@ -102,7 +103,7 @@ SheetMenu.propTypes = {
   children: PropTypes.node.isRequired
 };
 
-const TopographySheet = ({ file, name, views, viewKey }) => {
+const TopographySheet = ({ file, name, views, viewKey, initialPointId }) => {
   const { formatMessage } = useIntl();
   const [drawing, setDrawing] = useState(null);
   const [hasError, setHasError] = useState(false);
@@ -180,6 +181,8 @@ const TopographySheet = ({ file, name, views, viewKey }) => {
       <TopographyMap
         src={file.completePath}
         alt={name}
+        fileId={supportsDrawingPoints(file) ? file.id : undefined}
+        initialPointId={initialPointId}
         width={drawing.naturalWidth}
         height={drawing.naturalHeight}
         svgImage={isSvgFile(file.fileName) ? drawing : null}
@@ -191,13 +194,33 @@ const TopographySheet = ({ file, name, views, viewKey }) => {
 };
 
 TopographySheet.propTypes = {
+  initialPointId: PropTypes.number,
   file: FilePropTypes.isRequired,
   name: PropTypes.string.isRequired,
   views: PropTypes.instanceOf(Map).isRequired,
   viewKey: PropTypes.string.isRequired
 };
 
-const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
+// The menu holds the files from the start of the session. Read the cached
+// count for visited sheets without fetching markers for unopened drawings.
+const SheetPointCount = ({ file }) => {
+  const { formatMessage } = useIntl();
+  const { data } = useFilePoints(file.id, { enabled: false });
+  const count = data?.points?.length ?? file.pointCount;
+  return count != null
+    ? ` · ${formatMessage({ id: 'Points' })} (${count})`
+    : null;
+};
+SheetPointCount.propTypes = { file: FilePropTypes.isRequired };
+
+const TopographyViewer = ({
+  sheets,
+  initialIndex,
+  initialPointId,
+  notice,
+  onClose,
+  views
+}) => {
   const { formatMessage } = useIntl();
   const titleId = useId();
   const [index, setIndex] = useState(initialIndex);
@@ -271,6 +294,9 @@ const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
             variant={hasGroups ? 'body2' : 'body1'}
             color={hasGroups ? 'text.secondary' : 'text.primary'}>
             {fileName}
+            {sheet.file.id && supportsDrawingPoints(sheet.file) && (
+              <SheetPointCount file={sheet.file} />
+            )}
           </Typography>
           {isSelected && <CheckIcon color="primary" fontSize="small" />}
         </MenuItem>
@@ -315,8 +341,12 @@ const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
             gap: 1,
             px: 1.5,
             pt: theme => `max(${theme.spacing(1.5)}, env(safe-area-inset-top))`,
-            gridTemplateColumns: 'minmax(0, 1fr) auto'
+            gridTemplateColumns: {
+              xs: 'minmax(0, 1fr) auto',
+              lg: notice ? 'minmax(0, 1fr) auto minmax(0, 1fr)' : undefined
+            }
           }}>
+          {notice}
           {hasSelector ? (
             <SheetMenu
               titleId={titleId}
@@ -363,6 +393,7 @@ const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
             sx={{
               display: 'flex',
               gap: 1,
+              justifySelf: 'end',
               pointerEvents: 'auto'
             }}>
             <PreviewActions
@@ -398,6 +429,7 @@ const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
       }}>
       <TopographySheet
         key={key}
+        initialPointId={index === initialIndex ? initialPointId : undefined}
         file={file}
         name={name}
         views={views}
@@ -408,6 +440,8 @@ const TopographyViewer = ({ sheets, initialIndex, onClose, views }) => {
 };
 
 TopographyViewer.propTypes = {
+  notice: PropTypes.node,
+  initialPointId: PropTypes.number,
   sheets: PropTypes.arrayOf(
     PropTypes.shape({
       title: PropTypes.string,

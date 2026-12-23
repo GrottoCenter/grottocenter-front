@@ -257,15 +257,16 @@ export { useNotification } from './useNotification';
 export {
   usePoints,
   usePointSuggestions,
+  useFilePoints,
   useAssociatedPoints,
   usePoint,
-  usePointDocuments,
   usePointPositions,
   useSurfacePointCoordinates
 } from './queries/usePoints';
 export {
   useCreatePoint,
-  useAssociatePointWithCave,
+  useFilePosition,
+  useAssociatePoint,
   useUpdatePoint,
   useDeletePoint,
   useRestorePoint,

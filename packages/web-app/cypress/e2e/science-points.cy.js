@@ -55,10 +55,8 @@ const replyPage = (req, points) => {
   });
 };
 
-// #1696 / grottocenter-api#1978: replace caveId assertions and fixtures
-// with entranceId=101 and entrance.id=101 for a standalone entrance, or
-// networkId=11 and network.id=11 for the network and either of its entrances.
-// Keep the unrelated-point test with a mismatched public association.
+const solo = { type: 'entrance', id: 101, name: 'First entrance' };
+const shared = { type: 'network', id: 11, name: 'Test network' };
 describe('Associated points in Science', () => {
   beforeEach(() => {
     cy.viewport(1280, 900);
@@ -77,10 +75,12 @@ describe('Associated points in Science', () => {
         id: index + 1,
         label: `Station ${index + 1}`,
         underground: [true, false, null][index % 3],
-        caveId: 11
+        association: path === '/caves/11' ? shared : solo
       }));
       cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-        expect(req.query.caveId).to.eq('11');
+        expect(req.query).not.to.have.property('caveId');
+        if (path === '/caves/11') expect(req.query.networkId).to.eq('11');
+        else expect(req.query.entranceId).to.eq('101');
         replyPage(req, points);
       }).as('associatedPoints');
       visit(path);
@@ -131,11 +131,11 @@ describe('Associated points in Science', () => {
       id: 8,
       label: 'New station',
       underground: true,
-      caveId: 11
+      association: solo
     };
     cy.intercept('GET', '**/api/v1/points/8', { body: point });
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      expect(req.query.caveId).to.eq('11');
+      expect(req.query.entranceId).to.eq('101');
       replyPage(req, []);
     }).as('points');
     cy.intercept('POST', '**/api/v1/points', { body: point }).as('createPoint');
@@ -143,7 +143,7 @@ describe('Associated points in Science', () => {
     cy.wait('@points');
     cy.get('[data-testid="science-points"]').contains('button', 'New').click();
     cy.location('pathname').should('eq', '/ui/entity/add/point');
-    cy.location('search').should('eq', '?caveId=11');
+    cy.location('search').should('eq', '?entranceId=101');
     cy.get('[data-testid="point-form"] input[role="combobox"]')
       .should('be.disabled')
       .and('have.value', 'First entrance');
@@ -153,7 +153,7 @@ describe('Associated points in Science', () => {
     cy.wait('@createPoint').its('request.body').should('deep.equal', {
       label: 'New station',
       underground: true,
-      caveId: 11
+      entranceId: 101
     });
     cy.location('pathname').should('eq', '/ui/points/8');
   });
@@ -187,7 +187,7 @@ describe('Associated points in Science', () => {
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
       replyPage(req, [])
     );
-    visit('/entity/add/point?caveId=11');
+    visit('/entity/add/point?entranceId=101');
     cy.get('[data-testid="point-form"]').contains('button', 'Cancel').click();
     cy.location('pathname').should('eq', '/ui/entrances/101');
     cy.location('search').should('eq', '?tab=science');
@@ -198,18 +198,24 @@ describe('Associated points in Science', () => {
     const station = {
       id: 8,
       label: 'Station',
-      caveId: null,
+      association: null,
+      canAssociate: true,
       underground: false
     };
     cy.intercept('GET', '**/api/v1/entrances/101', {
       body: makeEntrance(true)
     });
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      const points = [station, { ...station, id: 9, caveId: 99 }];
+      const points = [
+        station,
+        { ...station, id: 9, association: null, canAssociate: false }
+      ];
       replyPage(
         req,
-        req.query.caveId
-          ? points.filter(point => String(point.caveId) === req.query.caveId)
+        req.query.networkId
+          ? points.filter(
+              point => String(point.association?.id) === req.query.networkId
+            )
           : points
       );
     }).as('points');
@@ -217,7 +223,8 @@ describe('Associated points in Science', () => {
       req.reply(station)
     );
     cy.intercept({ method: 'PATCH', pathname: '/api/v1/points/8' }, req => {
-      station.caveId = req.body.caveId;
+      station.association = shared;
+      station.canAssociate = false;
       req.reply(station);
     }).as('associatePoint');
     visit('/entrances/101?tab=science');
@@ -235,7 +242,7 @@ describe('Associated points in Science', () => {
     cy.get('[data-testid="confirm-point-association"]').click();
     cy.wait('@associatePoint')
       .its('request.body')
-      .should('deep.equal', { caveId: 11 });
+      .should('deep.equal', { networkId: 11, onlyIfDetached: true });
     cy.get('[data-testid="points-search"]').should('not.exist');
     cy.get('[data-testid="science-points"]')
       .contains('Station')
@@ -244,12 +251,18 @@ describe('Associated points in Science', () => {
 
   it('prevents moving a point linked elsewhere after the network search opened', () => {
     cy.viewport('iphone-x');
-    const point = { id: 8, label: 'Station', caveId: null, underground: false };
+    const point = {
+      id: 8,
+      label: 'Station',
+      association: null,
+      canAssociate: true,
+      underground: false
+    };
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
-      replyPage(req, req.query.caveId ? [] : [point])
+      replyPage(req, req.query.networkId ? [] : [point])
     ).as('points');
     cy.intercept('GET', '**/api/v1/points/8', {
-      body: { ...point, caveId: 99 }
+      body: { ...point, association: null, canAssociate: false }
     });
     cy.intercept('PATCH', '**/api/v1/points/*', { statusCode: 409 }).as('move');
     visit('/caves/11?tab=science', { isMobile: true });
@@ -259,7 +272,9 @@ describe('Associated points in Science', () => {
     cy.get('[data-testid="confirm-point-association"]').click();
     cy.contains('This point is no longer available.').should('be.visible');
     cy.get('[data-testid="confirm-point-association"]').should('be.disabled');
-    cy.get('@move.all').should('have.length', 0);
+    cy.wait('@move')
+      .its('request.body')
+      .should('deep.equal', { networkId: 11, onlyIfDetached: true });
   });
 
   it('labels the network collection explicitly on an entrance belonging to that network', () => {
@@ -267,13 +282,13 @@ describe('Associated points in Science', () => {
       body: makeEntrance(true)
     });
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      expect(req.query.caveId).to.eq('11');
+      expect(req.query.networkId).to.eq('11');
       expect(req.query).not.to.have.property('entranceId');
       replyPage(req, [
         {
           id: 7,
           label: 'Network station',
-          caveId: 11,
+          association: shared,
           underground: true
         }
       ]);
@@ -289,9 +304,15 @@ describe('Associated points in Science', () => {
 
   it('rejects unrelated points if the server ignores the cave filter', () => {
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req => {
-      expect(req.query.caveId).to.eq('11');
+      expect(req.query.entranceId).to.eq('101');
       replyPage(req, [
-        { id: 999, label: 'Unrelated station', caveId: 99, underground: false }
+        {
+          id: 999,
+          label: 'Unrelated station',
+          association: null,
+          canAssociate: false,
+          underground: false
+        }
       ]);
     });
     visit('/entrances/101?tab=science');
@@ -331,7 +352,7 @@ describe('Associated points in Science', () => {
     const points = Array.from({ length: 41 }, (_, index) => ({
       id: index + 1,
       label: `Station ${index + 1}`,
-      caveId: 11,
+      association: shared,
       underground: true
     }));
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>
@@ -360,7 +381,7 @@ describe('Associated points in Science', () => {
     const points = Array.from({ length: 21 }, (_, index) => ({
       id: index + 1,
       label: `Mobile station ${index + 1}`,
-      caveId: 11,
+      association: shared,
       underground: true
     }));
     cy.intercept({ method: 'GET', pathname: '/api/v1/points' }, req =>

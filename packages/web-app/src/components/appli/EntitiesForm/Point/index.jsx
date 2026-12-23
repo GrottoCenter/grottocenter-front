@@ -1,15 +1,15 @@
 import PropTypes from 'prop-types';
 import { useForm } from 'react-hook-form';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
-import idNameType from '@/types/idName.type';
-import pointType from '@/types/point.type';
+import { sameTarget, targetParams } from '@/components/appli/Point/association';
+import pointType, { associationType } from '@/types/point.type';
 import { FormContainer, FormActionRow } from '../utils/FormContainers';
 import PointFields from './PointFields';
-import { pointDraft, pointFormValues, pointPayload } from './pointValues';
+import { pointFormValues, pointPayload } from './pointValues';
 
 const PointForm = ({
   values,
-  lockedCave,
+  lockedTarget,
   isNew,
   onSubmit,
   onCancel,
@@ -25,20 +25,24 @@ const PointForm = ({
     reValidateMode: 'onChange',
     defaultValues: {
       ...pointFormValues(values),
-      ...(lockedCave && { cave: lockedCave }),
+      ...(lockedTarget && { association: lockedTarget }),
       underground: values?.underground ?? false
     }
   });
 
   const handleValidSubmit = async data => {
-    // #1696 / grottocenter-api#1978: delete body.caveId. Send only the
-    // selected entranceId or networkId. On PATCH omit both when unchanged,
-    // send one explicit null to detach. Keep coordinate handling separate.
-    // Update PointForm.test.jsx and points.cy.js payloads, including clears.
-    const body = pointPayload(
-      pointDraft(lockedCave ? { ...data, cave: lockedCave } : data),
-      Boolean(dirtyFields.description)
-    );
+    const body = pointPayload(data, Boolean(dirtyFields.description));
+    const selected = lockedTarget ?? data.association;
+    // A background refresh can change the stored target while the user is
+    // editing the label. Only an explicit change may overwrite that target.
+    if (
+      isNew ||
+      (dirtyFields.association && !sameTarget(values?.association, selected))
+    ) {
+      Object.assign(body, targetParams(selected));
+      if (!isNew && !selected && values?.association)
+        body[`${values.association.type}Id`] = null;
+    }
     // Hidden underground coordinates are never requested or sent. In PATCH,
     // omitting them also preserves legacy coordinates when editing a label.
     try {
@@ -58,8 +62,7 @@ const PointForm = ({
         <PointFields
           control={control}
           setValue={setValue}
-          initialCaveId={values?.caveId}
-          caveIdLocked={Boolean(lockedCave)}
+          lockedTarget={lockedTarget}
         />
         <FormActionRow
           isNew={isNew}
@@ -75,7 +78,7 @@ const PointForm = ({
 
 PointForm.propTypes = {
   values: pointType,
-  lockedCave: idNameType,
+  lockedTarget: associationType,
   isNew: PropTypes.bool.isRequired,
   onSubmit: PropTypes.func.isRequired,
   onCancel: PropTypes.func.isRequired,

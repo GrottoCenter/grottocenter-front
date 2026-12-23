@@ -19,6 +19,8 @@ const EntityDocuments = ({
   emptyMessage,
   createUrl,
   onLink,
+  linkWarning,
+  onSearchOpen,
   onUnlink,
   isEditAllowed,
   onMediaClick,
@@ -41,10 +43,18 @@ const EntityDocuments = ({
         canAssociateDocuments ? (
           <Box
             data-testid={`${entityType}-document-actions`}
-            sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+            sx={{
+              display: 'flex',
+              displayPrint: 'none',
+              alignItems: 'center',
+              gap: 0.5
+            }}>
             <SectionCreateButton
               isOpen={isDocumentSearchOpen}
-              onToggle={() => setIsDocumentSearchVisible(visible => !visible)}
+              onToggle={() => {
+                if (!isDocumentSearchVisible) onSearchOpen?.();
+                setIsDocumentSearchVisible(visible => !visible);
+              }}
               label={formatMessage({ id: 'Associate' })}
               tooltip={formatMessage({ id: 'Assign an existing document' })}
               openTooltip={formatMessage({ id: 'Cancel this search' })}
@@ -71,10 +81,15 @@ const EntityDocuments = ({
       content={
         <>
           {isDocumentSearchOpen && (
-            <SearchDocumentForm
-              onSubmit={onLink}
-              onSuccess={() => setIsDocumentSearchVisible(false)}
-            />
+            <Box sx={{ displayPrint: 'none' }}>
+              {linkWarning && (
+                <Alert severity="warning" content={linkWarning} />
+              )}
+              <SearchDocumentForm
+                onSubmit={onLink}
+                onSuccess={() => setIsDocumentSearchVisible(false)}
+              />
+            </Box>
           )}
           {documents.length === 0 ? (
             <Alert severity="info" content={emptyMessage} />
@@ -96,11 +111,14 @@ const EntityDocuments = ({
 
 EntityDocuments.propTypes = {
   documents: PropTypes.arrayOf(DocumentChildPropTypes),
-  entityType: PropTypes.oneOf(['entrance', 'massif', 'network']).isRequired,
+  entityType: PropTypes.oneOf(['entrance', 'massif', 'network', 'point'])
+    .isRequired,
   emptyMessage: PropTypes.string.isRequired,
   createUrl: PropTypes.string,
   onLink: PropTypes.func.isRequired,
-  onUnlink: PropTypes.func.isRequired,
+  linkWarning: PropTypes.string,
+  onSearchOpen: PropTypes.func,
+  onUnlink: PropTypes.func,
   isEditAllowed: PropTypes.bool,
   onMediaClick: PropTypes.func,
   onExplore: PropTypes.func

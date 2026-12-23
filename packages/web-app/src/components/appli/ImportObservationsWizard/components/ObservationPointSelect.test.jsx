@@ -7,7 +7,7 @@ import ObservationPointSelect from './ObservationPointSelect';
 const point = {
   id: 8,
   label: '<b>Source</b> & co',
-  caveId: null,
+  association: null,
   underground: false,
   latitude: 45,
   longitude: 6
@@ -20,7 +20,7 @@ vi.mock('react-redux', () => ({
       importWizard: {
         context: {
           pointId: 8,
-          pointCaveId: null,
+          association: null,
           legacyLabel: '',
           newPoint: {}
         }
@@ -29,7 +29,6 @@ vi.mock('react-redux', () => ({
 }));
 
 vi.mock('@/hooks', () => ({
-  useCave: () => ({}),
   useDebounce: value => value,
   usePointSuggestions: () => ({}),
   usePoint: () => ({ data: point })

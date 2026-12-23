@@ -1,32 +1,25 @@
 import { useMemo } from 'react';
 import { useCave, useEntrance, usePermissions } from '@/hooks';
 import { hasGeographicCoordinates } from '@/utils/points';
-import { getPointAssociation } from './association';
 import { getLocatedEntrances, getUndergroundLocation } from './location';
 
 const usePointLocation = point => {
   const permissions = usePermissions();
-  // #1696 / grottocenter-api#1978: remove legacyCaveId here, its fallback
-  // in useCave and its term in hasLocationSource. Call getPointAssociation
-  // with point alone. Keep useCave(point.network?.id) for map coordinates,
-  // useEntrance for single entrances and the sensitive-location checks.
-  const legacyCaveId = !('entrance' in point || 'network' in point)
-    ? point.caveId
-    : undefined;
-  const caveQuery = useCave(point.network?.id ?? legacyCaveId);
-  const entranceQuery = useEntrance(point.entrance?.id);
-  const cave = caveQuery.data;
-  const association = useMemo(
-    () => getPointAssociation(point, cave),
-    [point, cave]
+
+  const { association } = point;
+  const isEntrance = association?.type === 'entrance';
+  const caveQuery = useCave(
+    association?.type === 'network' ? association.id : null
   );
-  const locationQuery = point.entrance ? entranceQuery : caveQuery;
+  const entranceQuery = useEntrance(isEntrance ? association.id : null);
+  const cave = caveQuery.data;
+  const locationQuery = isEntrance ? entranceQuery : caveQuery;
   const relatedEntrances = useMemo(
     () =>
-      point.entrance
+      isEntrance
         ? [entranceQuery.data].filter(Boolean)
         : (cave?.entrances ?? []),
-    [point.entrance, entranceQuery.data, cave?.entrances]
+    [isEntrance, entranceQuery.data, cave?.entrances]
   );
   const undergroundLocation = useMemo(
     () => getUndergroundLocation(relatedEntrances, permissions.isAdmin),
@@ -78,9 +71,7 @@ const usePointLocation = point => {
     relatedEntrances,
     associatedEntrance
   ]);
-  const hasLocationSource = Boolean(
-    point.entrance?.id || point.network?.id || legacyCaveId
-  );
+  const hasLocationSource = Boolean(association);
   // Even a surface point's own coordinates can reveal a protected entrance.
   // Wait for the visibility check before exposing any location or map link.
   if (hasLocationSource) {

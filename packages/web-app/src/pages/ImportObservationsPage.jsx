@@ -1,20 +1,22 @@
 import { useSearchParams } from 'react-router-dom';
+import { Alert } from '@mui/material';
+import { useIntl } from 'react-intl';
+import { readPointTarget } from '@/components/appli/Point/association';
 import ImportObservationsWizard from '../components/appli/ImportObservationsWizard';
 
 const ImportObservationsPage = () => {
-  const [searchParams] = useSearchParams();
-  const caveIdParam = searchParams.get('caveId');
-  const lockedParam = searchParams.get('locked');
-
-  const initialCaveId = caveIdParam ? parseInt(caveIdParam, 10) : null;
-  const caveIdLocked = lockedParam === 'true';
-
-  return (
-    <ImportObservationsWizard
-      initialCaveId={Number.isFinite(initialCaveId) ? initialCaveId : null}
-      caveIdLocked={caveIdLocked}
-    />
-  );
+  const [params] = useSearchParams();
+  const { formatMessage } = useIntl();
+  if (params.get('locked') !== 'true') return <ImportObservationsWizard />;
+  const lockedTarget = readPointTarget(params);
+  if (!lockedTarget) {
+    return (
+      <Alert severity="error">
+        {formatMessage({ id: 'points.targetUnavailable' })}
+      </Alert>
+    );
+  }
+  return <ImportObservationsWizard lockedTarget={lockedTarget} />;
 };
 
 export default ImportObservationsPage;

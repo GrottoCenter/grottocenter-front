@@ -22,6 +22,7 @@ import { pointFormValues } from '@/components/appli/EntitiesForm/Point/pointValu
 import AuthorsSelect from '@/components/appli/AuthorsSelect';
 import { localeToLanguageId } from '@/utils/languageMapping';
 import { DEFAULT_LANGUAGE } from '@/conf/config';
+import { associationType } from '@/types/point.type';
 import ObservationLocation from '../components/ObservationLocation';
 
 import {
@@ -66,18 +67,18 @@ const rowSx = {
 // Conditional location fields can mount after the observation fields.
 const fieldOrder = [
   'pointId',
-  'caveId',
+  'locationTarget',
   'label',
   'description',
   'underground',
-  'cave',
+  'association',
   'latitude',
   'longitude',
   'authorIds',
   'licenseId'
 ];
 
-const ContextStep = ({ initialCaveId, caveIdLocked, onNext }) => {
+const ContextStep = ({ lockedTarget, onNext }) => {
   const { formatMessage, locale } = useIntl();
   const dispatch = useDispatch();
 
@@ -106,7 +107,6 @@ const ContextStep = ({ initialCaveId, caveIdLocked, onNext }) => {
   // Current user
   const currentUser = useUserProperties();
 
-  const lockedCaveId = caveIdLocked && initialCaveId ? initialCaveId : null;
   const form = useForm({
     mode: 'onTouched',
     reValidateMode: 'onChange',
@@ -114,10 +114,10 @@ const ContextStep = ({ initialCaveId, caveIdLocked, onNext }) => {
     defaultValues: {
       ...pointFormValues({
         ...context.newPoint,
-        caveId: lockedCaveId ?? context.newPoint.caveId
+        association: lockedTarget ?? context.newPoint.association
       }),
       pointId: null,
-      caveId: lockedCaveId ?? context.caveId,
+      locationTarget: lockedTarget ?? context.association,
       authorIds: context.authorIds,
       licenseId: context.licenseId ?? ''
     }
@@ -283,11 +283,7 @@ const ContextStep = ({ initialCaveId, caveIdLocked, onNext }) => {
           <PlaceOutlinedIcon color="primary" />
           {formatMessage({ id: 'Location' })}
         </Typography>
-        <ObservationLocation
-          form={form}
-          initialCaveId={initialCaveId}
-          caveIdLocked={caveIdLocked}
-        />
+        <ObservationLocation form={form} lockedTarget={lockedTarget} />
       </Box>
       <Box
         component="section"
@@ -459,8 +455,7 @@ const ContextStep = ({ initialCaveId, caveIdLocked, onNext }) => {
 
 ContextStep.propTypes = {
   onNext: PropTypes.func.isRequired,
-  initialCaveId: PropTypes.number,
-  caveIdLocked: PropTypes.bool
+  lockedTarget: associationType
 };
 
 export default ContextStep;

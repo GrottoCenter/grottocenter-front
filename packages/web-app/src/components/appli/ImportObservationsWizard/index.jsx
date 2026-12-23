@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import PropTypes from 'prop-types';
+import { associationType } from '@/types/point.type';
 import { useDispatch, useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
 import { Box, Button } from '@mui/material';
@@ -97,7 +97,7 @@ const getNextDisabled = (currentStep, wizardState) => {
 
 const STEP_COUNT = 6;
 
-const renderStep = (step, initialCaveId, caveIdLocked, onNext) => {
+const renderStep = (step, lockedTarget, onNext) => {
   switch (step) {
     case 0:
       return <UploadStep />;
@@ -108,13 +108,7 @@ const renderStep = (step, initialCaveId, caveIdLocked, onNext) => {
     case 3:
       return <ValidateStep />;
     case 4:
-      return (
-        <ContextStep
-          onNext={onNext}
-          initialCaveId={initialCaveId}
-          caveIdLocked={caveIdLocked}
-        />
-      );
+      return <ContextStep onNext={onNext} lockedTarget={lockedTarget} />;
     case 5:
       return <SubmitStep />;
     default:
@@ -124,7 +118,7 @@ const renderStep = (step, initialCaveId, caveIdLocked, onNext) => {
 
 // ===== ImportObservationsWizard =====
 
-const ImportObservationsWizard = ({ initialCaveId, caveIdLocked }) => {
+const ImportObservationsWizard = ({ lockedTarget }) => {
   const { formatMessage } = useIntl();
   const dispatch = useDispatch();
 
@@ -204,7 +198,7 @@ const ImportObservationsWizard = ({ initialCaveId, caveIdLocked }) => {
                 : undefined
             }>
             <Box sx={{ mb: 3 }}>
-              {renderStep(currentStep, initialCaveId, caveIdLocked, handleNext)}
+              {renderStep(currentStep, lockedTarget, handleNext)}
             </Box>
 
             <Box
@@ -259,8 +253,7 @@ const ImportObservationsWizard = ({ initialCaveId, caveIdLocked }) => {
 };
 
 ImportObservationsWizard.propTypes = {
-  initialCaveId: PropTypes.number,
-  caveIdLocked: PropTypes.bool
+  lockedTarget: associationType
 };
 
 export default ImportObservationsWizard;

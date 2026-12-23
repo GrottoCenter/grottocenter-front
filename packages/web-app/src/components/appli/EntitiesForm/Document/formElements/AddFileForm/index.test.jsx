@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router-dom';
@@ -25,6 +25,10 @@ vi.mock('react-dropzone', async importOriginal => {
 });
 
 vi.mock('@/hooks', () => ({
+  useFilePoints: () => ({
+    isSuccess: true,
+    data: { points: [{ pointId: 12, label: 'P25', u: 0.4, v: 0.6 }] }
+  }),
   useFileFormats: () => ({
     mimeTypes: [
       'model/gltf-binary',
@@ -57,6 +61,7 @@ const UploadForm = ({ type, initialFiles = [], fileError }) => {
       <IntlProvider locale="en" messages={messages}>
         <DocumentFormContext.Provider value={formContext}>
           <AddFileForm
+            isDrawing={type === DocumentTypes.TOPOGRAPHIC_DRAWING}
             files={files}
             setFiles={setFiles}
             acceptConfig={DOCUMENT_TYPE_ACCEPT[type] ?? null}
@@ -72,6 +77,109 @@ const UploadForm = ({ type, initialFiles = [], fileError }) => {
 describe('document uploads', () => {
   const readFiles = () =>
     JSON.parse(screen.getByTestId('file-values').textContent);
+
+  const plan = {
+    id: 5,
+    fileName: 'plan.png',
+    pointCount: 1,
+    state: 'IS_INTACT'
+  };
+  it('renames an annotated drawing without changing its id and asks before deleting positions', async () => {
+    const user = userEvent.setup();
+    render(
+      <UploadForm
+        type={DocumentTypes.TOPOGRAPHIC_DRAWING}
+        initialFiles={[plan]}
+      />
+    );
+    await user.click(screen.getByTestId('rename-selected-file'));
+    const input = screen.getByRole('textbox', { name: 'Name' });
+    await user.clear(input);
+    await user.type(input, 'profile');
+    await user.click(screen.getByTestId('confirm-file-change'));
+    expect(readFiles()[0]).toMatchObject({
+      id: 5,
+      fileName: 'profile.png',
+      state: 'IS_MODIFIED'
+    });
+    await user.click(screen.getByTestId('remove-selected-file'));
+    expect(readFiles()[0].state).toBe('IS_MODIFIED');
+    await user.click(screen.getByTestId('confirm-file-change'));
+    expect(readFiles()[0]).toMatchObject({
+      id: 5,
+      state: 'IS_DELETED',
+      positionStrategy: 'remove'
+    });
+  });
+  it('asks before removing a drawing with no visible positions', async () => {
+    const user = userEvent.setup();
+    render(
+      <UploadForm
+        type={DocumentTypes.TOPOGRAPHIC_DRAWING}
+        initialFiles={[{ ...plan, pointCount: 0 }]}
+      />
+    );
+    await user.click(screen.getByTestId('remove-selected-file'));
+    expect(readFiles()[0].state).toBe('IS_INTACT');
+    await user.click(screen.getByTestId('confirm-file-change'));
+    expect(readFiles()[0].positionStrategy).toBe('remove');
+  });
+
+  it('opens the selected file replacement picker with Enter and Space', async () => {
+    const user = userEvent.setup();
+    render(
+      <UploadForm
+        type={DocumentTypes.TOPOGRAPHIC_DRAWING}
+        initialFiles={[plan, { ...plan, id: 6, fileName: 'section.png' }]}
+      />
+    );
+    const [planInput, sectionInput] = screen.getAllByTestId(
+      'replace-selected-file'
+    );
+    const onPlanClick = vi.fn();
+    const onSectionClick = vi.fn();
+    planInput.addEventListener('click', onPlanClick);
+    sectionInput.addEventListener('click', onSectionClick);
+    screen
+      .getByRole('button', {
+        name: `${messages['drawing.replace']} section.png`
+      })
+      .focus();
+    await user.keyboard('{Enter} ');
+    expect(onSectionClick).toHaveBeenCalledTimes(2);
+    expect(onPlanClick).not.toHaveBeenCalled();
+  });
+
+  it('requires an explicit strategy and previews normalized positions before preserving them', async () => {
+    const user = userEvent.setup();
+    render(
+      <UploadForm
+        type={DocumentTypes.TOPOGRAPHIC_DRAWING}
+        initialFiles={[plan]}
+      />
+    );
+    await user.upload(
+      screen.getByTestId('replace-selected-file'),
+      new File(['plan'], 'plan.png', { type: 'image/png' })
+    );
+    expect(screen.getByTestId('confirm-file-change')).toBeDisabled();
+    const preserve = screen.getByRole('radio', {
+      name: messages['drawing.preserve']
+    });
+    expect(preserve).toBeDisabled();
+    fireEvent.load(await screen.findByAltText('plan.png'));
+    expect(screen.getByTitle('P25')).toHaveStyle({ left: '40%', top: '60%' });
+    await user.click(preserve);
+    await user.click(screen.getByTestId('confirm-file-change'));
+    expect(readFiles()[0].state).toBe('IS_DELETED');
+    expect(readFiles()[1]).toMatchObject({
+      replacesFileId: 5,
+      state: 'IS_NEW',
+      positionStrategy: 'preserve'
+    });
+    await user.click(screen.getByTestId('remove-selected-file'));
+    expect(readFiles()).toEqual([plan]);
+  });
 
   it('keeps automatic detection untouched until an explicit choice and can restore it', async () => {
     const user = userEvent.setup({ applyAccept: false });

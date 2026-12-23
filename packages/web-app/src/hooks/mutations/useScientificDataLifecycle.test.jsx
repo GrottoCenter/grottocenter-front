@@ -57,7 +57,7 @@ afterEach(() => queryClient.clear());
 it.each(operations)(
   '%s refreshes mounted point details and invalidates cached point collections',
   async (_operation, useMutation, variables) => {
-    const originalPoint = { id: 7, caveId: 10 };
+    const originalPoint = { id: 7, association: { type: 'network', id: 10 } };
     const detailKey = pointKeys.detail(7);
     const collectionKeys = [
       pointKeys.list(),
@@ -72,7 +72,7 @@ it.each(operations)(
     );
     // An active point page must refetch even when its cache was still fresh.
     // The API owns the new association; the mutation must never guess it.
-    const updatedPoint = { id: 7, caveId: null };
+    const updatedPoint = { id: 7, association: null };
     const fetchPoint = vi.fn().mockResolvedValue(updatedPoint);
     const observer = new QueryObserver(queryClient, {
       queryKey: detailKey,
@@ -106,7 +106,7 @@ it.each(operations)(
     const failure = new Error('Operation failed');
     apiPatch.mockRejectedValue(failure);
     apiDelete.mockRejectedValue(failure);
-    const point = { id: 7, caveId: 10 };
+    const point = { id: 7, association: { type: 'network', id: 10 } };
     const key = pointKeys.detail(7);
     queryClient.setQueryData(key, point);
     const { result } = renderHook(() => useMutation(), { wrapper: Wrapper });

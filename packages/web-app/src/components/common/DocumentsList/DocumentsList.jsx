@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import {
   List,
+  LinearProgress,
   Typography,
   Pagination,
   Box,
@@ -134,6 +135,7 @@ const DocumentSkeleton = () => (
 
 const DocumentsList = ({
   documents,
+  compact = false,
   isLoading = false,
   title,
   emptyMessageComponent,
@@ -141,6 +143,7 @@ const DocumentsList = ({
   onUnlink,
   onMediaClick,
   itemsPerPage = 10,
+  renderCurrentPageOnly = false,
   defaultSortOrder = DOCUMENT_SORT_ORDERS.ADDED_DESC,
   sortOrder: controlledSortOrder,
   onSortOrderChange,
@@ -157,13 +160,6 @@ const DocumentsList = ({
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
 
-  // External header controls change the same list order. Reset pagination before
-  // rendering the new order, without unmounting the list or its media state.
-  if (previousSortOrder !== sortOrder) {
-    setPreviousSortOrder(sortOrder);
-    setPage(1);
-  }
-
   // Everything below reads this array, never `documents`: the image offsets are
   // positional, so sorting anywhere downstream would make a thumbnail open its
   // neighbour's picture in the lightbox.
@@ -172,26 +168,35 @@ const DocumentsList = ({
     [documents, sortOrder, locale]
   );
 
-  const totalPages = useMemo(
-    () => Math.ceil((sortedDocuments.length || 0) / itemsPerPage),
-    [sortedDocuments, itemsPerPage]
+  const totalPages = Math.max(
+    1,
+    Math.ceil(sortedDocuments.length / itemsPerPage)
   );
-  // `page` is state but the list under it is a prop: navigating to another
-  // entity, or unlinking the last document of the last page, can drop the count
-  // below it and leave the user on a blank page. Clamping rather than resetting
-  // to 1 moves them only when the page they were on stopped existing.
-  // State is left intentionally unclamped: the next Pagination click or entity
-  // load resets it naturally, so writing `setPage(currentPage)` here would only
-  // add a render.
-  const currentPage = Math.min(page, Math.max(totalPages, 1));
-  const startIndex = (currentPage - 1) * itemsPerPage;
+  if (previousSortOrder !== sortOrder) {
+    setPreviousSortOrder(sortOrder);
+    setPage(1);
+  } else if (!isLoading && page > totalPages) {
+    // Forget a removed page so linking another document cannot reopen it.
+    setPage(totalPages);
+  }
+  const startIndex = (page - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
+
+  // Printable lists keep all pages mounted. The drawing panel only needs
+  // the current page and its media, with offsets relative to that page.
+  const renderedDocuments = useMemo(
+    () =>
+      renderCurrentPageOnly
+        ? sortedDocuments.slice(startIndex, endIndex)
+        : sortedDocuments,
+    [renderCurrentPageOnly, sortedDocuments, startIndex, endIndex]
+  );
 
   const { allMedia, mediaOffsets, isWide } = useMemo(() => {
     const media = [];
     const offsets = [];
     const wide = [];
-    sortedDocuments.forEach(doc => {
+    renderedDocuments.forEach(doc => {
       const start = media.length;
       offsets.push(start);
       media.push(...getDocumentMedia([doc]));
@@ -200,7 +205,7 @@ const DocumentsList = ({
       wide.push(media.length - start >= GALLERY_MIN_IMAGES);
     });
     return { allMedia: media, mediaOffsets: offsets, isWide: wide };
-  }, [sortedDocuments]);
+  }, [renderedDocuments]);
 
   const handleMediaClick = useCallback(
     globalIndex => {
@@ -215,6 +220,8 @@ const DocumentsList = ({
   );
 
   if (isLoading) {
+    // Full-size placeholders make the map pan away from the selected pin.
+    if (compact) return <LinearProgress sx={{ my: 1 }} />;
     return (
       <DocumentsGrid dense disablePadding>
         {[0, 1, 2].map(i => (
@@ -273,8 +280,9 @@ const DocumentsList = ({
         </Box>
       )}
       <DocumentsGrid dense disablePadding>
-        {sortedDocuments.map((document, i) => {
-          const isOnPage = i >= startIndex && i < endIndex;
+        {renderedDocuments.map((document, i) => {
+          const isOnPage =
+            renderCurrentPageOnly || (i >= startIndex && i < endIndex);
           return (
             <DocumentsGridItem
               key={document.id}
@@ -282,6 +290,7 @@ const DocumentsList = ({
               isWide={isWide[i]}>
               <Document
                 document={document}
+                compact={compact}
                 hasSnapshotButton={hasSnapshotButton}
                 onUnlink={onUnlink}
                 onMediaClick={isOnPage ? handleMediaClick : undefined}
@@ -301,7 +310,7 @@ const DocumentsList = ({
           }}>
           <Pagination
             count={totalPages}
-            page={currentPage}
+            page={page}
             onChange={(_, newPage) => setPage(newPage)}
             color="primary"
           />
@@ -328,6 +337,7 @@ DocumentsList.propTypes = {
   // Not `shape(Document.propTypes)`: that describes the component's prop table,
   // not a document, so it validated nothing.
   documents: PropTypes.arrayOf(DocumentChildPropTypes),
+  compact: PropTypes.bool,
   isLoading: PropTypes.bool,
   title: PropTypes.node,
   emptyMessageComponent: PropTypes.node,
@@ -335,6 +345,7 @@ DocumentsList.propTypes = {
   onUnlink: PropTypes.func,
   onMediaClick: PropTypes.func,
   itemsPerPage: PropTypes.number,
+  renderCurrentPageOnly: PropTypes.bool,
   defaultSortOrder: PropTypes.oneOf(Object.values(DOCUMENT_SORT_ORDERS)),
   sortOrder: PropTypes.oneOf(Object.values(DOCUMENT_SORT_ORDERS)),
   onSortOrderChange: PropTypes.func,

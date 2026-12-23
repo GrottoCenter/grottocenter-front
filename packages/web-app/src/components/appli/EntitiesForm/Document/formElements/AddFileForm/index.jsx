@@ -1,3 +1,6 @@
+import { Alert, Button, Tooltip, Typography } from '@mui/material';
+import DriveFileRenameOutline from '@mui/icons-material/DriveFileRenameOutline';
+import FindReplace from '@mui/icons-material/FindReplace';
 import { useState, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
@@ -5,13 +8,15 @@ import { MAX_SIZE_OF_UPLOADED_FILES } from '@/conf/config';
 import { canSetPanorama } from '@/utils/documentPanorama';
 import { DocumentFileErrorPropTypes } from '@/types/document.type';
 import { useFileFormats } from '@/hooks';
+import { supportsDrawingPoints } from '@/utils/topography';
+import { updateFile, removeFile, replaceFile } from './fileChanges';
+import FileChangeDialog from './FileChangeDialog';
 import ErrorsList from './ErrorsList';
 import {
   getFileSizeError,
   IS_DELETED,
   isRetainedFile,
   IS_NEW,
-  IS_MODIFIED,
   validateAndBuildFileEntries
 } from './FileHelpers';
 import FileSelectorInput, {
@@ -21,6 +26,48 @@ import PdfPageOffsetEditor from '../PdfPageOffsetEditor';
 import DocumentPdfAnalysis from '../DocumentPdfAnalysis';
 import PanoramaDisplayEditor from '../PanoramaDisplayEditor';
 
+const FILE_ACTION_SX = {
+  minWidth: { xs: 44, sm: 32 },
+  height: { xs: 44, sm: 32 },
+  p: 0.5
+};
+
+const ReplaceFileButton = ({ label, fileName, disabled, accept, onChange }) => {
+  const inputRef = useRef(null);
+  return (
+    <>
+      <Tooltip title={label}>
+        <Button
+          type="button"
+          variant="text"
+          disabled={disabled}
+          sx={FILE_ACTION_SX}
+          aria-label={`${label} ${fileName}`}
+          onClick={() => inputRef.current?.click()}>
+          <FindReplace fontSize="small" />
+        </Button>
+      </Tooltip>
+      <input
+        ref={inputRef}
+        hidden
+        disabled={disabled}
+        type="file"
+        accept={accept}
+        data-testid="replace-selected-file"
+        onChange={onChange}
+      />
+    </>
+  );
+};
+
+ReplaceFileButton.propTypes = {
+  label: PropTypes.string.isRequired,
+  fileName: PropTypes.string.isRequired,
+  disabled: PropTypes.bool.isRequired,
+  accept: PropTypes.string.isRequired,
+  onChange: PropTypes.func.isRequired
+};
+
 const AddFileForm = ({
   files,
   setFiles,
@@ -29,9 +76,12 @@ const AddFileForm = ({
   allowAiAnalysis = false,
   showUploader = true,
   disabled = false,
+  isDrawing = false,
+  reviewFileId,
   fileError
 }) => {
   const { formatMessage } = useIntl();
+  const [change, setChange] = useState(null);
   const [errors, setErrors] = useState([]);
   const {
     mimeTypes,
@@ -53,6 +103,19 @@ const AddFileForm = ({
   ]
     .filter(Boolean)
     .join(',');
+  const conflictId =
+    fileError?.code === 'POSITION_STRATEGY_REQUIRED'
+      ? fileError.file?.id
+      : reviewFileId;
+  const original = conflictId && files.find(file => file.id === conflictId);
+  const proposed =
+    original && files.find(file => file.replacesFileId === original.id);
+  // A supported drawing can gain positions after this form loads, even
+  // when its displayed count is zero. Ask for a strategy before submission.
+  const needsDecision = file =>
+    file.pointCount > 0 ||
+    (file.id && file.id === conflictId) ||
+    (isDrawing && supportsDrawingPoints(file));
   const visibleFiles = files.filter(isRetainedFile);
   const canAddFiles = allowFileAdd && showUploader;
 
@@ -108,86 +171,155 @@ const AddFileForm = ({
     setErrors(prev => (shouldAppend ? [...prev, ...messages] : messages));
   };
 
-  const removeFile = (_fileName, target) => {
-    if (target.state === IS_NEW) {
-      setFiles(files.filter(file => file !== target));
-    } else {
-      setFiles(
-        files.map(file =>
-          file === target ? { ...file, state: IS_DELETED } : file
-        )
-      );
-    }
+  const handleRemove = (_fileName, file) => {
+    if (file.state !== IS_NEW && needsDecision(file))
+      setChange({ mode: 'remove', file });
+    else setFiles(removeFile(files, file));
+  };
+
+  const handleApply = ({ fileName, positionStrategy }) => {
+    const { mode, file, replacement } = change;
+    if (mode === 'rename') setFiles(updateFile(files, file, { fileName }));
+    else if (mode === 'replace')
+      setFiles(replaceFile(files, file, replacement, positionStrategy));
+    else setFiles(removeFile(files, file, positionStrategy));
+    setChange(null);
   };
 
   const renderFileDetails = (file, url) => {
+    const hasPositions =
+      file.pointCount > 0 || file.positionStrategy === 'preserve';
+    const count = (hasPositions ||
+      (isDrawing && file.pointCount === 0 && supportsDrawingPoints(file))) && (
+      <Typography variant="caption" sx={{ px: 1.5, pb: 1, display: 'block' }}>
+        {file.pointCount != null
+          ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
+          : formatMessage({ id: 'drawing.preserve' })}
+      </Typography>
+    );
+    if (hasPositions) return count;
     if (canSetPanorama(file.fileName)) {
       return (
-        <PanoramaDisplayEditor
-          isNew={file.state === IS_NEW}
-          value={
-            file.state === IS_NEW ? file.isPanorama : (file.isPanorama ?? false)
-          }
-          error={fileError?.file === file ? fileError.code : undefined}
-          onChange={isPanorama =>
-            setFiles(
-              files.map(item =>
-                item === file
-                  ? {
-                      ...item,
-                      isPanorama,
-                      state: item.state === IS_NEW ? IS_NEW : IS_MODIFIED
-                    }
-                  : item
-              )
-            )
-          }
-        />
+        <>
+          {count}
+          <PanoramaDisplayEditor
+            isNew={file.state === IS_NEW}
+            value={
+              file.state === IS_NEW
+                ? file.isPanorama
+                : (file.isPanorama ?? false)
+            }
+            error={fileError?.file === file ? fileError.code : undefined}
+            onChange={isPanorama =>
+              setFiles(updateFile(files, file, { isPanorama }))
+            }
+          />
+        </>
       );
     }
-    if (!/\.pdf$/i.test(file.fileName)) return null;
+    if (!/\.pdf$/i.test(file.fileName)) return count || null;
     return (
       <PdfPageOffsetEditor
         src={url}
         value={file.pdfPageOffset}
-        onChange={offset =>
-          setFiles(
-            files.map(item =>
-              item === file
-                ? {
-                    ...item,
-                    pdfPageOffset: offset,
-                    state: item.state === IS_NEW ? IS_NEW : IS_MODIFIED
-                  }
-                : item
-            )
-          )
+        onChange={pdfPageOffset =>
+          setFiles(updateFile(files, file, { pdfPageOffset }))
         }
       />
     );
   };
 
   const renderFileActions = file => {
-    if (
-      !allowAiAnalysis ||
-      (!(file.file instanceof File) && !file.completePath) ||
-      !/\.pdf$/i.test(file.fileName)
-    )
-      return null;
+    const analyze =
+      allowAiAnalysis &&
+      (file.file instanceof File || file.completePath) &&
+      /\.pdf$/i.test(file.fileName);
+    const editable = file.id && canAddFiles && file.isValidated !== false;
+    if (!analyze && !editable) return null;
+    const rename = formatMessage({ id: 'drawing.rename' });
+    const replace = formatMessage({ id: 'drawing.replace' });
     return (
-      <DocumentPdfAnalysis
-        file={file.file instanceof File ? file.file : file}
-        disabled={disabled}
-      />
+      <>
+        {analyze && (
+          <DocumentPdfAnalysis
+            file={file.file instanceof File ? file.file : file}
+            disabled={disabled}
+          />
+        )}
+        {editable && (
+          <>
+            <Tooltip title={rename}>
+              <Button
+                type="button"
+                variant="text"
+                disabled={disabled}
+                sx={FILE_ACTION_SX}
+                aria-label={`${rename} ${file.fileName}`}
+                data-testid="rename-selected-file"
+                onClick={() => setChange({ mode: 'rename', file })}>
+                <DriveFileRenameOutline fontSize="small" />
+              </Button>
+            </Tooltip>
+            <ReplaceFileButton
+              label={replace}
+              fileName={file.fileName}
+              disabled={disabled}
+              accept={accept}
+              onChange={event => {
+                const input = event.currentTarget;
+                const upload = input.files?.[0];
+                input.value = '';
+                if (!upload) return;
+                const result = validateAndBuildFileEntries(
+                  [upload],
+                  files.filter(item => item !== file),
+                  formatMessage,
+                  extensions
+                );
+                setErrors(result.errors);
+                if (result.entries.length)
+                  setChange({
+                    mode: 'replace',
+                    file,
+                    replacement: result.entries[0]
+                  });
+              }}
+            />
+          </>
+        )}
+      </>
     );
   };
 
   return (
     <>
+      {Boolean(original) &&
+        !original.positionStrategy &&
+        !proposed?.positionStrategy && (
+          <Alert
+            severity="warning"
+            action={
+              original.state === IS_DELETED && (
+                <Button
+                  onClick={() =>
+                    setChange({
+                      mode: proposed ? 'replace' : 'remove',
+                      file: original,
+                      replacement: proposed
+                    })
+                  }>
+                  {formatMessage({ id: 'Edit' })}
+                </Button>
+              )
+            }>
+            {formatMessage({ id: 'POSITION_STRATEGY_REQUIRED' })}{' '}
+            {original.fileName} #{original.id}
+          </Alert>
+        )}
       <FileSelectorInput
         files={visibleFiles}
         onFilesAdd={updateFiles}
-        onFileRemove={removeFile}
+        onFileRemove={handleRemove}
         onFileRejections={handleRejections}
         accept={accept}
         extensions={extensions}
@@ -198,6 +330,17 @@ const AddFileForm = ({
         renderFileActions={renderFileActions}
       />
       <ErrorsList errors={errors} />
+      {change && (
+        <FileChangeDialog
+          mode={change.mode}
+          file={change.file}
+          replacement={change.replacement}
+          needsDecision={Boolean(needsDecision(change.file))}
+          files={files}
+          onClose={() => setChange(null)}
+          onApply={handleApply}
+        />
+      )}
     </>
   );
 };
@@ -207,6 +350,8 @@ AddFileForm.propTypes = {
   allowFileAdd: PropTypes.bool,
   showUploader: PropTypes.bool,
   disabled: PropTypes.bool,
+  isDrawing: PropTypes.bool,
+  reviewFileId: PropTypes.number,
   fileError: DocumentFileErrorPropTypes,
   acceptConfig: PropTypes.shape({
     extensions: PropTypes.arrayOf(PropTypes.string).isRequired,

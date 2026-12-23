@@ -39,10 +39,15 @@ vi.mock('../../../../hooks', () => ({
   useLicenses: () => mockLicenses,
   useLanguages: () => mockLanguages,
   useDebounce: value => value,
-  useCave: () => ({}),
+  useEntrance: () => ({}),
+  useCave: id => ({
+    data: id ? { id, entrances: [{ id: 19, name: 'East opening' }] } : null
+  }),
   usePointSuggestions: options => mockObservationPoints(options),
   usePoint: id => ({
-    data: id ? { id, label: 'Live', caveId: null, underground: null } : null
+    data: id
+      ? { id, label: 'Live', association: null, underground: null }
+      : null
   }),
   useEntitySearch: () => ({
     inputValue: '',
@@ -74,7 +79,7 @@ vi.mock('../../../common/AutoCompleteSearch/CaveAutoCompleteSearch', () => {
             'data-testid': 'cave-select-button',
             type: 'button',
             disabled,
-            onClick: () => onSelection({ id: 42, name: 'Test Cave' })
+            onClick: () => onSelection({ type: 'network', id: 42 })
           },
           'Select cave'
         )
@@ -286,15 +291,15 @@ describe('ContextStep', () => {
 
   it.each([
     [null, true],
-    [42, false]
+    [{ type: 'network', id: 42 }, false]
   ])(
     'checks the live point against the cave filter %s before advancing',
-    async (pointCaveId, valid) => {
+    async (association, valid) => {
       const onNext = vi.fn();
       mockLicenses = { data: [{ id: 1, name: 'ODbL' }] };
       renderComponent(
         { onNext },
-        { context: { pointId: 8, pointCaveId, licenseId: 1 } }
+        { context: { pointId: 8, association, licenseId: 1 } }
       );
       fireEvent.submit(screen.getByTestId('context-step'));
       if (valid) await waitFor(() => expect(onNext).toHaveBeenCalledOnce());
@@ -307,14 +312,54 @@ describe('ContextStep', () => {
     }
   );
 
+  it('restricts a locked single entrance and ignores stale suggestions of another type', () => {
+    mockObservationPoints.mockReturnValue({
+      data: {
+        pages: [
+          {
+            points: [
+              {
+                id: 1,
+                label: 'Other',
+                association: { type: 'network', id: 19 }
+              },
+              {
+                id: 2,
+                label: 'Match',
+                association: { type: 'entrance', id: 19 }
+              }
+            ]
+          }
+        ]
+      }
+    });
+    const association = { type: 'entrance', id: 19 };
+    renderComponent(
+      { lockedTarget: association },
+      { context: { association, newPoint: { association } } }
+    );
+    fireEvent.focus(screen.getByTestId('existing-point-search'));
+    expect(mockObservationPoints).toHaveBeenLastCalledWith({
+      enabled: true,
+      query: '',
+      entranceId: 19
+    });
+    expect(screen.getByRole('option', { name: /Match/ })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: /Other/ })).toBeNull();
+  });
   it('only searches on demand and selects a detached homonym by ID', () => {
     mockObservationPoints.mockReturnValue({
       data: {
         pages: [
           {
             points: [
-              { id: 7, label: 'Station', caveId: 42, underground: true },
-              { id: 8, label: 'Station', caveId: null, underground: null }
+              {
+                id: 7,
+                label: 'Station',
+                association: { type: 'network', id: 42 },
+                underground: true
+              },
+              { id: 8, label: 'Station', association: null, underground: null }
             ],
             total: 2
           }
@@ -354,8 +399,7 @@ describe('ContextStep', () => {
               {
                 id: 8,
                 label: '#8',
-                caveId: 42,
-                entrance: { id: 19, name: 'East opening' },
+                association: { type: 'entrance', id: 19, name: 'East opening' },
                 underground: true
               }
             ],
@@ -372,7 +416,10 @@ describe('ContextStep', () => {
     expect(screen.getAllByText('#8')).toHaveLength(1);
   });
   it('offers to create a named point for an empty search result without selecting by name', () => {
-    renderComponent({}, { context: { pointCaveId: 42 } });
+    renderComponent(
+      {},
+      { context: { association: { type: 'network', id: 42 } } }
+    );
     const input = screen.getByTestId('existing-point-search');
     fireEvent.focus(input);
     fireEvent.change(input, { target: { value: 'New station' } });
@@ -386,7 +433,7 @@ describe('ContextStep', () => {
         newPoint: expect.objectContaining({
           label: 'New station',
           underground: null,
-          caveId: 42
+          association: { type: 'network', id: 42 }
         })
       }
     });
@@ -415,7 +462,7 @@ describe('ContextStep', () => {
     expect(screen.getByText('#8')).toHaveAttribute('dir', 'ltr');
     expect(mockDispatch).toHaveBeenCalledWith({
       type: 'SET_CONTEXT',
-      context: { selectedPoint: { id: 8, label: 'Live', caveId: null } }
+      context: { selectedPoint: { id: 8, label: 'Live', association: null } }
     });
     fireEvent.click(screen.getByTestId('change-point'));
     expect(mockDispatch).toHaveBeenCalledWith({
@@ -424,21 +471,25 @@ describe('ContextStep', () => {
     });
   });
   it('rejects a point outside the profile cave', () => {
-    renderComponent({}, { context: { pointId: 8, pointCaveId: 42 } });
+    renderComponent(
+      {},
+      { context: { pointId: 8, association: { type: 'network', id: 42 } } }
+    );
     expect(screen.getByRole('alert')).toHaveTextContent('#8');
     expect(mockDispatch).toHaveBeenCalledWith({
       type: 'SET_CONTEXT',
-      context: { selectedPoint: null }
+      context: expect.objectContaining({ selectedPoint: null })
     });
   });
   it('locks the cave for all three choices', () => {
-    renderComponent({ initialCaveId: 42, caveIdLocked: true });
+    renderComponent({ lockedTarget: { type: 'network', id: 42 } });
     expect(mockDispatch).toHaveBeenCalledWith({
       type: 'SET_CONTEXT',
       context: expect.objectContaining({
-        caveId: 42,
-        pointCaveId: 42,
-        newPoint: expect.objectContaining({ caveId: 42 })
+        association: { type: 'network', id: 42 },
+        newPoint: expect.objectContaining({
+          association: { type: 'network', id: 42 }
+        })
       })
     });
   });
@@ -448,7 +499,7 @@ describe('ContextStep', () => {
     fireEvent.click(screen.getByTestId('cave-select-button'));
     expect(mockDispatch).toHaveBeenCalledWith({
       type: 'SET_CONTEXT',
-      context: { caveId: 42 }
+      context: { association: { type: 'network', id: 42 } }
     });
   });
   it('preserves both drafts while switching modes', () => {

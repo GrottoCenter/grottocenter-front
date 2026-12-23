@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { processDocumentIdsUrl } from '../../conf/apiRoutes';
 import { apiPut } from '../../api/client';
 import {
+  caveKeys,
   countKeys,
   documentKeys,
   entranceKeys,
@@ -44,6 +45,9 @@ export const useProcessDocuments = ({ onSuccess, onError } = {}) => {
       queryClient.invalidateQueries({ queryKey: organizationKeys.all });
       queryClient.invalidateQueries({ queryKey: personKeys.all });
       queryClient.invalidateQueries({ queryKey: pointKeys.details });
+      queryClient.invalidateQueries({ queryKey: pointKeys.lists });
+      queryClient.invalidateQueries({ queryKey: pointKeys.drawings });
+      queryClient.invalidateQueries({ queryKey: caveKeys.all });
       onSuccess?.(results, variables);
     }
   });

@@ -1,4 +1,5 @@
 import { apiGet, apiPostForm } from '@/api/client';
+import { pointKeys } from '@/api/queryKeys';
 import queryClient from '@/conf/queryClient';
 import {
   submitObservationsImport,
@@ -21,13 +22,15 @@ beforeEach(() => {
 
 it.each([
   { pointId: 9 },
-  { pointId: 9, caveId: 42 },
-  { caveId: 42 },
+  { pointId: 9, entranceId: 101 },
+  { pointId: 9, networkId: 42 },
+  { entranceId: 101 },
+  { networkId: 42 },
   {
     newPoint: {
       label: 'Station',
       underground: true,
-      caveId: 42,
+      networkId: 42,
       description: '**Station**'
     }
   },
@@ -54,16 +57,40 @@ it.each([
   );
 });
 
+it('refreshes the existing point and its document counts after an import', async () => {
+  const detail = pointKeys.detail(9);
+  const list = pointKeys.list({ networkId: 42, underground: true, page: 2 });
+  const drawing = pointKeys.drawing(88);
+  const otherPoint = pointKeys.detail(10);
+  queryClient.setQueryData(detail, { id: 9, documents: [] });
+  queryClient.setQueryData(list, { points: [{ id: 9, documentCount: 0 }] });
+  queryClient.setQueryData(drawing, {
+    points: [{ pointId: 9, documentCount: 0 }]
+  });
+  queryClient.setQueryData(otherPoint, { id: 10 });
+  apiPostForm.mockResolvedValue({ documentId: 1, pointId: 9 });
+
+  await submitObservationsImport(file, { pointId: 9, networkId: 42 })(vi.fn());
+
+  for (const key of [detail, list, drawing])
+    expect(queryClient.getQueryState(key).isInvalidated).toBe(true);
+  expect(queryClient.getQueryState(otherPoint).isInvalidated).toBe(false);
+});
+
 it.each(['IMPORT_VALIDATION_ERROR', 'IMPORT_REFERENCE_ERROR'])(
   'reports %s without retrying as creation',
   async code => {
-    apiPostForm.mockRejectedValue({ status: 400, body: { code } });
+    const details = [{ message: 'Incompatible association' }];
+    apiPostForm.mockRejectedValue({
+      status: 400,
+      body: { code, metadata: { details } }
+    });
     const dispatch = vi.fn();
     await submitObservationsImport(file, { pointId: 9 })(dispatch);
     expect(apiPostForm).toHaveBeenCalledOnce();
     expect(dispatch).toHaveBeenLastCalledWith({
       type: SUBMIT_OBSERVATIONS_IMPORT_FAILURE,
-      error: expect.objectContaining({ code, status: 400 })
+      error: expect.objectContaining({ code, details, status: 400 })
     });
   }
 );

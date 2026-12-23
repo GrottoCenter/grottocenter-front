@@ -32,6 +32,21 @@ export const getTopographyPreview = file =>
     isSvgFile(file.fileName) ? file : { thumbnails: file.thumbnails }
   );
 
+export const supportsDrawingPoints = file =>
+  file.isValidated !== false &&
+  !file.isPanorama &&
+  /\.(svg|png|jpe?g)$/i.test(file.fileName);
+
+export const toDrawingPosition = ({ lat, lng }, width, height) => {
+  const u = lng / width;
+  const v = -lat / height;
+  return u >= 0 && u <= 1 && v >= 0 && v <= 1 ? { u, v } : null;
+};
+export const toDrawingLatLng = ({ u, v }, width, height) => [
+  -v * height,
+  u * width
+];
+
 export const isTopographyPdf = file =>
   getFileExtension(file.fileName) === '.pdf' || isPdfUrl(file.completePath);
 

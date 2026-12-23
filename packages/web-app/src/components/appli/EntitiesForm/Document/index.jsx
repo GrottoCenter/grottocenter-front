@@ -35,6 +35,7 @@ import { isRetainedFile } from './formElements/AddFileForm/FileHelpers';
 import Translate from '../../../common/Translate';
 
 export const DocumentSubmission = ({
+  reviewFileId,
   onCancel,
   onSuccess,
   onDraftStateChange
@@ -249,6 +250,7 @@ export const DocumentSubmission = ({
           />
           <form noValidate onSubmit={onFormSubmit} aria-busy={isSubmitting}>
             <FormContent
+              reviewFileId={reviewFileId}
               onCancel={onCancel}
               linkedEntrance={associations.linkedEntrance}
               linkedPointName={associations.linkedPointName}
@@ -331,6 +333,7 @@ export const DocumentSubmission = ({
 };
 
 DocumentSubmission.propTypes = {
+  reviewFileId: PropTypes.number,
   onCancel: PropTypes.func,
   onSuccess: PropTypes.func,
   onDraftStateChange: PropTypes.func
@@ -342,6 +345,7 @@ DocumentSubmission.propTypes = {
 const HydratedDocumentSubmission = ({
   initialValues,
   persistedDocument,
+  reviewFileId,
   onCancel,
   onSuccess,
   onDraftStateChange,
@@ -352,6 +356,7 @@ const HydratedDocumentSubmission = ({
     persistedDocument={persistedDocument}
     allowEntityCreation={allowEntityCreation}>
     <DocumentSubmission
+      reviewFileId={reviewFileId}
       onCancel={onCancel}
       onSuccess={onSuccess}
       onDraftStateChange={onDraftStateChange}
@@ -363,6 +368,7 @@ HydratedDocumentSubmission.propTypes = {
   allowEntityCreation: PropTypes.bool,
   initialValues: defaultDocumentValuesTypes,
   persistedDocument: defaultDocumentValuesTypes,
+  reviewFileId: PropTypes.number,
   onCancel: PropTypes.func,
   onSuccess: PropTypes.func,
   onDraftStateChange: PropTypes.func

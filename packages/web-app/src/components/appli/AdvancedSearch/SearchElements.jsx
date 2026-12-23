@@ -915,7 +915,7 @@ SearchFilterAccordion.propTypes = {
   children: PropTypes.node.isRequired
 };
 
-export const SearchActionButtons = () => {
+export const SearchActionButtons = ({ disabled = false }) => {
   // Searching hits the API's index, which is never cached.
   const isOnline = useOnlineStatus();
 
@@ -936,7 +936,7 @@ export const SearchActionButtons = () => {
             type="submit"
             variant="contained"
             size="medium"
-            disabled={!isOnline}
+            disabled={disabled || !isOnline}
             startIcon={<SearchIcon />}
             sx={{
               width: { xs: '100%', sm: 'auto' },
@@ -948,6 +948,9 @@ export const SearchActionButtons = () => {
       </Box>
     </CardActions>
   );
+};
+SearchActionButtons.propTypes = {
+  disabled: PropTypes.bool
 };
 
 SearchMatchAllFieldsToogle.propTypes = {

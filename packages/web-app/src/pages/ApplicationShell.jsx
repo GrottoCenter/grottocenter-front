@@ -1,6 +1,6 @@
 import { useCallback, useRef, useEffect, Suspense, lazy } from 'react';
 import { Provider, useSelector, useDispatch } from 'react-redux';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useMatch } from 'react-router-dom';
 import { IntlProvider } from 'react-intl';
 import { SnackbarProvider } from 'notistack';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -129,13 +129,6 @@ const ApplicationLayout = () => {
   const { width: sideMenuOffset, transition } = useSideMenuOffset();
   useLanguageSync();
 
-  const firstRender = useRef(true);
-  useEffect(() => {
-    if (!firstRender.current) return;
-    transitionToReact();
-    firstRender.current = false;
-  });
-
   return (
     <>
       {/* Two traps for anything full-width rendered here rather than inside
@@ -183,6 +176,13 @@ const ApplicationLayout = () => {
 
 const ApplicationShell = () => {
   const theme = useTheme();
+  const isTopoPoc = useMatch('/ui/topo');
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (!firstRender.current) return;
+    transitionToReact();
+    firstRender.current = false;
+  });
   const isCompact = useMediaQuery(theme.breakpoints.down('sm'));
   useEffect(observeMapRateLimit, []);
   useEffect(() => observePracticeChanges(queryClient), []);
@@ -234,14 +234,29 @@ const ApplicationShell = () => {
                 <MapRateLimitNotifier />
                 <SessionExpiryNotifier />
                 <ErrorBoundary>
-                  <ApplicationLayout />
+                  {/* The full-screen POC needs no account sync or navigation. */}
+                  {isTopoPoc ? (
+                    <Suspense fallback={<CircularProgress />}>
+                      <Outlet />
+                    </Suspense>
+                  ) : (
+                    <ApplicationLayout />
+                  )}
                 </ErrorBoundary>
               </SnackbarProvider>
             </UpdatePromptProvider>
           </HydratedIntlProvider>
           {ReactQueryDevtools && (
             <Suspense fallback={null}>
-              <ReactQueryDevtools initialIsOpen={false} />
+              {/* The floating launcher covers the toolbar on narrow drawings. */}
+              <Box
+                sx={{
+                  'body:has([data-topography-viewer]) &': {
+                    display: { xs: 'none', sm: 'block' }
+                  }
+                }}>
+                <ReactQueryDevtools initialIsOpen={false} />
+              </Box>
             </Suspense>
           )}
         </QueryClientProvider>

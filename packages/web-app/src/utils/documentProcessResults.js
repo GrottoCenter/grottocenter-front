@@ -32,7 +32,17 @@ export const normalizeDocumentProcessResults = (response, ids) =>
       (result.reason == null || typeof result.reason === 'string') &&
       (result.status !== 'auto_rejected' || !!result.reason?.trim());
     return isValid
-      ? { id, status: result.status, reason: result.reason ?? null }
+      ? {
+          id,
+          status: result.status,
+          reason: result.reason ?? null,
+          ...(result.status === 'error' &&
+            result.code === 'POSITION_STRATEGY_REQUIRED' &&
+            Number.isSafeInteger(result.metadata?.fileId) && {
+              code: result.code,
+              metadata: { fileId: result.metadata.fileId }
+            })
+        }
       : { id, status: 'indeterminate', reason: null };
   });
 

@@ -1,4 +1,5 @@
-import { Children, useState, useMemo } from 'react';
+import { Children, useState, useMemo, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import { Box, Paper, Stack, Typography } from '@mui/material';
@@ -213,7 +214,12 @@ export const EventDateSection = ({ date }) => {
 };
 EventDateSection.propTypes = { date: PropTypes.string };
 
-export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
+export const FilesSection = ({
+  files,
+  externalPdfUrl,
+  topographyTitle,
+  documentId
+}) => {
   const { openTopography, topographyViewer } = useTopographyViewer();
   const { formatMessage } = useIntl();
   const [lightboxIndex, setLightboxIndex] = useState(null);
@@ -221,9 +227,29 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
   const fileList = useMemo(() => files ?? [], [files]);
 
   const isTopography = topographyTitle != null;
-  const topographies = isTopography
-    ? withLinkedPdf(fileList.filter(isTopographySheet), externalPdfUrl)
-    : [];
+  const topographies = useMemo(
+    () =>
+      isTopography
+        ? withLinkedPdf(fileList.filter(isTopographySheet), externalPdfUrl)
+        : [],
+    [fileList, isTopography, externalPdfUrl]
+  );
+  const opened = useRef(null);
+  const { search: link } = useLocation();
+  useEffect(() => {
+    if (!documentId || !link || opened.current === link) return;
+    const params = new URLSearchParams(link);
+    const file = topographies.find(
+      item => item.id && item.id === Number(params.get('file'))
+    );
+    if (!file) return;
+    opened.current = link;
+    openTopography(
+      [{ id: documentId, title: topographyTitle, files: topographies }],
+      file,
+      Number(params.get('point')) || undefined
+    );
+  }, [documentId, link, topographies, topographyTitle, openTopography]);
   const images = useMemo(
     () =>
       fileList.filter(
@@ -303,7 +329,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
           files={topographies}
           onExplore={file =>
             openTopography(
-              [{ title: topographyTitle, files: topographies }],
+              [{ id: documentId, title: topographyTitle, files: topographies }],
               file
             )
           }
@@ -413,6 +439,7 @@ export const FilesSection = ({ files, externalPdfUrl, topographyTitle }) => {
   );
 };
 FilesSection.propTypes = {
+  documentId: PropTypes.number,
   topographyTitle: PropTypes.string,
   files: PropTypes.arrayOf(
     PropTypes.shape({

@@ -106,14 +106,12 @@ describe('entity deletion cache lifecycle', () => {
   );
 
   it.each([true, false])(
-    'preserves point document pages and complete positions (isDeleted: %s)',
+    'updates embedded documents and preserves complete positions (isDeleted: %s)',
     async isDeleted => {
       const detailKey = pointKeys.detail(7);
-      const documentsKey = pointKeys.documents(7, { page: 2, size: 20 });
       const positionsKey = pointKeys.positions(7);
       const documents = Array.from({ length: 25 }, (_, id) => ({ id }));
       const positions = documents.map(({ id }) => ({ documentId: id }));
-      const page = { documents: documents.slice(20), total: 25, page: 2 };
       const fullPositions = { positions, total: 25 };
       const response = {
         id: 7,
@@ -122,18 +120,14 @@ describe('entity deletion cache lifecycle', () => {
         positions: positions.slice(0, 20)
       };
       client.setQueryData(detailKey, { id: 7, isDeleted: !isDeleted });
-      client.setQueryData(documentsKey, page);
       client.setQueryData(positionsKey, fullPositions);
       const complete = isDeleted
         ? completeEntityDeletion
         : completeEntityRestoration;
       await complete(client, pointKeys, response, { id: 7 });
       expect(client.getQueryData(detailKey)).toMatchObject(response);
-      expect(client.getQueryData(documentsKey)).toEqual(page);
       expect(client.getQueryData(positionsKey)).toEqual(fullPositions);
-      [documentsKey, positionsKey].forEach(key =>
-        expect(client.getQueryState(key).isInvalidated).toBe(true)
-      );
+      expect(client.getQueryState(positionsKey).isInvalidated).toBe(true);
     }
   );
 
@@ -142,7 +136,9 @@ describe('entity deletion cache lifecycle', () => {
     async isDeleted => {
       const keys = [
         pointKeys.detail(5),
-        pointKeys.documents(5, { page: 1 }),
+        pointKeys.list({ page: 1, networkId: 9 }),
+        pointKeys.list({ page: 2, entranceId: 1 }),
+        pointKeys.drawing(8),
         pointKeys.positions(5)
       ];
       keys.forEach(key => client.setQueryData(key, {}));

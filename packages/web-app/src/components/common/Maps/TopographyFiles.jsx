@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { Box, Button, IconButton, Tooltip, Typography } from '@mui/material';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import DownloadIcon from '@mui/icons-material/Download';
+import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import LayersOutlined from '@mui/icons-material/LayersOutlined';
 import { FilePropTypes } from '@/types/document.type';
 import AppLink from '@/components/common/AppLink';
@@ -15,7 +16,8 @@ import {
 import {
   getTopographyPreview,
   isTopographyPdf,
-  isTopographySheet
+  isTopographySheet,
+  supportsDrawingPoints
 } from '@/utils/topography';
 
 const TopographyFiles = ({
@@ -41,6 +43,11 @@ const TopographyFiles = ({
   const previews = sheets.map(({ file, name }, index) => {
     const key = JSON.stringify([file.id, file.completePath]);
     const badgeLabel = index === previewLimit - 1 && sheetCount;
+    const pointLabel =
+      supportsDrawingPoints(file) && file.pointCount != null
+        ? `${formatMessage({ id: 'Points' })} (${file.pointCount})`
+        : '';
+    const label = [pointLabel, badgeLabel].filter(Boolean).join(' · ');
     const thumbnail = getTopographyPreview(file);
     const isPdf = isTopographyPdf(file);
     if (!isPdf && !thumbnail.src) {
@@ -55,7 +62,7 @@ const TopographyFiles = ({
             overflowWrap: 'anywhere'
           }}>
           {formatMessage({ id: 'topography.open' })} · {name}
-          {badgeLabel && ` · ${badgeLabel}`}
+          {label && ` · ${label}`}
         </Button>
       );
     }
@@ -105,10 +112,14 @@ const TopographyFiles = ({
         onClick={() => onExplore(file)}
         maxHeight={maxHeight}
         badge={
-          badgeLabel
+          label
             ? {
-                icon: <LayersOutlined fontSize="small" />,
-                label: badgeLabel,
+                icon: pointLabel ? (
+                  <PlaceOutlined fontSize="small" />
+                ) : (
+                  <LayersOutlined fontSize="small" />
+                ),
+                label,
                 testId: 'topography-thumbnail-badge'
               }
             : null

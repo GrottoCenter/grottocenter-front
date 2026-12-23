@@ -24,7 +24,7 @@ import PageBreadcrumbs, {
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
 import { getEntityDocumentSections } from '@/utils/entityGallery';
 import { getEntranceDocuments } from '@/utils/entranceDocuments';
-import { isTopographyImage } from '@/utils/topography';
+import { isTopographyImage, supportsDrawingPoints } from '@/utils/topography';
 import EntrancePracticeButton from '@/components/appli/CavingPractice/EntrancePracticeButton';
 import { GoalIcon } from '@/components/appli/CavingPractice/PracticeIcons';
 import { GOAL_MARKER_COLOR } from '@/components/common/Maps/common/mapMarkerColors';
@@ -142,16 +142,16 @@ export const Entry = ({
   const hasFeaturedImage =
     featuredImageKey !== null && unavailableFeaturedImage !== featuredImageKey;
 
-  const handleFeaturedImageClick = () => {
-    const { topographies, gallery: media } = getEntityDocumentSections(
-      documents,
-      locale
+  const sections = hasFeaturedImage
+    ? getEntityDocumentSections(documents, locale)
+    : null;
+  const drawing = sections?.topographies
+    .flatMap(document => document.files)
+    .find(
+      item => item.id === entrance.featuredFile.id && isTopographyImage(item)
     );
-    const drawing = topographies
-      .flatMap(document => document.files)
-      .find(
-        item => item.id === entrance.featuredFile.id && isTopographyImage(item)
-      );
+  const handleFeaturedImageClick = () => {
+    const { topographies, gallery: media } = sections;
     if (drawing) {
       openTopography(topographies, drawing);
       return;
@@ -164,6 +164,7 @@ export const Entry = ({
     <FeaturedImage
       key={featuredImageKey}
       file={entrance.featuredFile}
+      isDrawing={Boolean(drawing && supportsDrawingPoints(drawing))}
       entranceName={entrance.name}
       onClick={handleFeaturedImageClick}
       onUnavailable={() => setUnavailableFeaturedImage(featuredImageKey)}
@@ -488,7 +489,6 @@ export const Entry = ({
               <SectionStack>
                 <Science
                   key={`${entrance.id}-${entrance.cave.id}-${isNetwork}`}
-                  caveId={entrance.cave.id}
                   canEdit={canEdit && !entrance.cave.isDeleted}
                   targetName={isNetwork ? entrance.cave.name : entrance.name}
                   entranceId={isNetwork ? null : entrance.id}

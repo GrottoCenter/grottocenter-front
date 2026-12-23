@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import { flushSync } from 'react-dom';
+import { useState } from 'react';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { useIntl } from 'react-intl';
@@ -27,6 +26,7 @@ import {
   usePermissions,
   useOnlineStatus
 } from '@/hooks';
+import { active } from '@/utils/active';
 
 const Point = () => {
   const { pointId } = useParams();
@@ -36,22 +36,9 @@ const Point = () => {
   const isOnline = useOnlineStatus();
   const query = usePoint(pointId);
   const point = query.data;
+  const documents = active(point?.documents);
   const deleteMutation = useDeletePoint();
   const restoreMutation = useRestorePoint();
-  const [isPrinting, setPrinting] = useState(false);
-  // Print preview snapshots the DOM synchronously. Mount unvisited documents
-  // with the point's embedded list before the browser takes that snapshot.
-  useEffect(() => {
-    const beforePrint = () => flushSync(() => setPrinting(true));
-    const afterPrint = () => setPrinting(false);
-    window.addEventListener('beforeprint', beforePrint);
-    window.addEventListener('afterprint', afterPrint);
-    return () => {
-      window.removeEventListener('beforeprint', beforePrint);
-      window.removeEventListener('afterprint', afterPrint);
-    };
-  }, []);
-
   const [isDeleteOpen, setDeleteOpen] = useState(false);
   const [isDeletePermanent, setDeletePermanent] = useState(false);
   const isDeleted = Boolean(point?.isDeleted);
@@ -132,12 +119,8 @@ const Point = () => {
             : []),
           {
             id: 'documents',
-            lazy: !isPrinting,
-            count: point?.documents?.length,
-            disabled:
-              Boolean(point) &&
-              !permissions.isAuth &&
-              (point.documents?.length ?? 0) === 0
+            count: documents.length,
+            disabled: Boolean(point) && !permissions.isAuth && !documents.length
           }
         ]}
         panels={{
@@ -171,10 +154,9 @@ const Point = () => {
           ),
           documents: point && (
             <PointDocuments
-              isPrinting={isPrinting}
               pointId={point.id}
-              documents={point.documents ?? []}
-              isDeleted={isDeleted}
+              documents={documents}
+              isEditAllowed={!isDeleted}
             />
           )
         }}

@@ -81,7 +81,7 @@ describe('Page tabs on narrow screens', () => {
           .and(
             'have.attr',
             'href',
-            '/ui/observations/import?caveId=11&locked=true'
+            '/ui/observations/import?networkId=11&locked=true'
           );
       });
     cy.get('[data-testid="entity-page-state"]').should('not.exist');

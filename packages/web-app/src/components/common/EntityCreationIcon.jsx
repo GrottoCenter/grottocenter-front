@@ -20,28 +20,36 @@ const EntityCreationIcon = ({
       '& > span': { m: 0 }
     }}>
     <CustomIcon type={iconType} size={size} />
-    <BadgeIcon
+    <Box
       sx={theme => ({
         position: 'absolute',
         top: theme.spacing(-0.5),
         right: theme.spacing(-0.5),
-        fontSize: 16,
-        color: 'secondary.main',
+        display: 'flex',
+        // Keep the backing opaque even when the disabled colour is translucent.
         bgcolor: 'background.paper',
-        borderRadius: '50%',
-        // The badge pins its own colour, so MUI's disabled text colour never
-        // reaches it either. Sibling of CustomIcon's own rule, not a parent of
-        // it, so the two can't compound into a double-faded icon.
-        //
-        // Dimmed by COLOUR only — never `opacity`. The badge sits on top of the
-        // entity icon and relies on its own opaque disc to mask it; fading that
-        // disc lets the icon show straight through the badge, which is exactly
-        // what it exists to prevent. The glyph colour alone carries "disabled".
-        '.Mui-disabled &': {
-          color: theme.palette.action.disabled
-        }
-      })}
-    />
+        borderRadius: '50%'
+      })}>
+      <BadgeIcon
+        sx={{
+          fontSize: 16,
+          // AddCircle includes its own disc. Give plain glyphs the same frame.
+          ...(BadgeIcon === AddCircleIcon
+            ? {
+                color: 'secondary.main',
+                '.Mui-disabled &': { color: 'action.disabled' }
+              }
+            : {
+                color: 'common.white',
+                bgcolor: 'secondary.main',
+                border: '1px solid',
+                borderRadius: '50%',
+                boxSizing: 'border-box',
+                '.Mui-disabled &': { bgcolor: 'action.disabled' }
+              })
+        }}
+      />
+    </Box>
   </Box>
 );
 

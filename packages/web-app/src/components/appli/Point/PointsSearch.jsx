@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { Box, Divider } from '@mui/material';
 import { useIntl } from 'react-intl';
@@ -15,20 +15,24 @@ import {
   SearchText,
   countActiveFilters
 } from '@/components/appli/AdvancedSearch/SearchElements';
+import CaveAutoCompleteSearch from '@/components/common/AutoCompleteSearch/CaveAutoCompleteSearch';
 import SearchInput from '@/components/common/SearchInput';
 import getLocalizedCountryName from '@/helpers/countryName';
 import { useOnlineStatus, usePoints } from '@/hooks';
 import useSearchFilter from '@/hooks/useSearchFilter';
+import { targetParams } from './association';
 import PointsTable, { usePointsPagination } from './PointsTable';
 
 const COUNTRY_CODES = countryList().getData();
 const LOCATION_LABELS = { region: 'Region', county: 'County', city: 'City' };
 const FILTER_LABELS = {
+  association: 'Entrance or network',
   country: 'Country',
   ...LOCATION_LABELS,
   underground: 'points.underground'
 };
 const INITIAL_FILTERS = {
+  association: null,
   country: '',
   region: '',
   county: '',
@@ -43,6 +47,10 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
   const [advancedExpanded, setAdvancedExpanded] = useState(false);
   const { filterState, updateFilter, handleRemoveFilter, resetFilter } =
     useSearchFilter(INITIAL_FILTERS);
+  const hasUnresolvedTarget = Boolean(
+    filterState.association?.pendingEntranceId
+  );
+  const showAdvancedFilters = useCallback(() => setAdvancedExpanded(true), []);
   const countryOptions = useMemo(() => {
     const collator = new Intl.Collator(locale);
     return COUNTRY_CODES.map(({ value, label }) => [
@@ -70,6 +78,7 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
 
   const applySearch = (query, filters) => {
     setCriteria({
+      ...targetParams(filters.association),
       ...filters,
       underground: filters.underground ?? undefined,
       query: query.trim()
@@ -79,7 +88,7 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
   };
 
   const submitSearch = () => {
-    if (isOnline) applySearch(search, filterState);
+    if (isOnline && !hasUnresolvedTarget) applySearch(search, filterState);
   };
 
   const clearAll = () => {
@@ -103,6 +112,12 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
           filterCount={filterCount}
           expanded={advancedExpanded}
           onExpandedChange={setAdvancedExpanded}>
+          <CaveAutoCompleteSearch
+            pointTarget
+            value={filterState.association}
+            onSelection={value => updateFilter('association', value)}
+            onTargetUnavailable={showAdvancedFilters}
+          />
           <SearchFieldset title="Localization">
             <SearchSelect
               label="Country"
@@ -142,11 +157,13 @@ const PointsSearch = ({ onSelect, onlyDetached = false }) => {
             onClearAll={clearAll}
             labelMap={FILTER_LABELS}
             valueLabels={{
+              association:
+                filterState.association?.name ?? filterState.association?.id,
               country: getLocalizedCountryName(filterState.country, locale)
             }}
           />
         )}
-        <SearchActionButtons />
+        <SearchActionButtons disabled={hasUnresolvedTarget} />
       </SearchForm>
       <Divider sx={{ my: 1 }} />
       <PointsTable

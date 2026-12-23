@@ -23,7 +23,9 @@ vi.mock(
         {error && <span>{helperText}</span>}
         <button
           type="button"
-          onClick={() => onSelection({ id: 11, name: 'Test cave' })}>
+          onClick={() =>
+            onSelection({ type: 'network', id: 11, name: 'Test cave' })
+          }>
           Select cave
         </button>
         {value && (
@@ -73,66 +75,67 @@ const selectUnderground = () => {
 };
 
 const submit = () => fireEvent.click(screen.getByTestId('point-submit'));
-const caveInput = () => screen.getByLabelText('Entrance or network');
-
-// #1696 / grottocenter-api#1978: replace the cave picker mock and caveId
-// fixtures with typed entrance/network selections. Assert mutually exclusive
-// IDs on create, no IDs on an unchanged PATCH and one null on surface detach.
-// Keep validation blocking underground points without an association.
-describe('underground point cave validation', () => {
-  it('blocks creation after classification and accepts a selected cave', async () => {
+describe('point associations', () => {
+  it('allows standalone underground creation and an explicit network', async () => {
     const onSubmit = renderForm();
-    fireEvent.change(screen.getByTestId('point-label').querySelector('input'), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
       target: { value: 'New station' }
     });
     selectUnderground();
     submit();
-    await waitFor(() => expect(caveInput()).toHaveFocus());
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(caveInput()).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        label: 'New station',
+        underground: true
+      })
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Select cave' }));
     submit();
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith({
         label: 'New station',
         underground: true,
-        caveId: 11
+        networkId: 11
       })
     );
   });
-
-  it.each([true, false])(
-    'blocks an unassociated edit after underground was %s',
-    async underground => {
+  it.each(['entrance', 'network'])(
+    'clears only an explicitly removed %s',
+    async type => {
       const onSubmit = renderForm({
         id: 5,
-        label: 'Legacy station',
-        underground,
-        caveId: null,
-        latitude: 45,
-        longitude: 6
+        label: 'Station',
+        underground: true,
+        association: { type, id: 11 }
       });
-      if (!underground) selectUnderground();
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
       submit();
-      await waitFor(() => expect(caveInput()).toHaveFocus());
-      expect(onSubmit).not.toHaveBeenCalled();
-      expect(caveInput()).toHaveAttribute('aria-invalid', 'true');
+      await waitFor(() =>
+        expect(onSubmit).toHaveBeenCalledWith({
+          label: 'Station',
+          underground: true,
+          [`${type}Id`]: null
+        })
+      );
     }
   );
-
-  it('blocks editing after the associated cave is cleared', async () => {
+  it('reassigns equal ids across target types', async () => {
     const onSubmit = renderForm({
       id: 5,
-      label: 'Existing station',
+      label: 'Station',
       underground: true,
-      caveId: 11
+      association: { type: 'entrance', id: 11 }
     });
-    fireEvent.click(await screen.findByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select cave' }));
     submit();
-    await waitFor(() => expect(caveInput()).toHaveFocus());
-    expect(onSubmit).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        label: 'Station',
+        underground: true,
+        networkId: 11
+      })
+    );
   });
-
   it('preserves surface coordinates across classification changes', async () => {
     const onSubmit = renderForm();
     fireEvent.change(screen.getByTestId('point-label').querySelector('input'), {
@@ -153,7 +156,6 @@ describe('underground point cave validation', () => {
       expect(onSubmit).toHaveBeenCalledWith({
         label: 'Surface station',
         underground: false,
-        caveId: null,
         latitude: 45.5,
         longitude: 6.5
       })
@@ -166,7 +168,7 @@ describe('point description', () => {
     id: 5,
     label: 'Existing station',
     underground: true,
-    caveId: 11,
+    association: { type: 'network', id: 11 },
     description: 'Existing description'
   };
 
@@ -208,8 +210,7 @@ describe('point description', () => {
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith({
         label: 'Renamed station',
-        underground: true,
-        caveId: 11
+        underground: true
       })
     );
   });

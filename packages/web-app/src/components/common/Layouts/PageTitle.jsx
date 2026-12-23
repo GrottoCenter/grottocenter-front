@@ -26,7 +26,7 @@ const TitleHeading = styled(Typography)({
 // Inline (not a flex child) so the icon only occupies space on the first line:
 // when the title wraps, subsequent lines flow full-width beneath the icon
 // instead of being vertically centered against it.
-const TitleIcon = styled('span')({
+export const TitleIcon = styled('span')({
   display: 'inline-flex',
   alignItems: 'center',
   // `vertical-align: middle` centers on the font's x-height, but the title is

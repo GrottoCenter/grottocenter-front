@@ -19,18 +19,17 @@ import {
 import CaveAutoCompleteSearch from '@/components/common/AutoCompleteSearch/CaveAutoCompleteSearch';
 import CustomIcon from '@/components/common/CustomIcon';
 import { PointMarkerIcon } from '@/components/common/Maps/common/Markers/Components/PointMarker';
-import { useCave } from '@/hooks';
+import { associationType } from '@/types/point.type';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import CoordinateFormSection from '../utils/CoordinateFormSection';
-import InputText from '../utils/InputText';
+import PointNameInput from './PointNameInput';
 import MarkdownInput from '../utils/MarkdownInput';
 import { FormSection, FormSectionLabel } from '../utils/FormContainers';
 
 const PointFields = ({
   control,
   setValue,
-  initialCaveId,
-  caveIdLocked = false,
+  lockedTarget,
   requireClassification = false,
   includeUndergroundCoordinates = false
 }) => {
@@ -44,23 +43,14 @@ const PointFields = ({
   const [showDescription, setShowDescription] = useState(hasDescription);
   const descriptionOpen = showDescription || Boolean(errors.description);
   const underground = useWatch({ control, name: 'underground' });
-  // #1696 / grottocenter-api#1978: switch both forms to the entrance/network picker together.
-  const { data: cave } = useCave(initialCaveId);
   const pointName = (
-    <InputText
+    <PointNameInput
       control={control}
-      formKey="label"
+      isError={Boolean(errors.label)}
       labelName={
         requireClassification
           ? 'ImportObservationsWizard.ContextStep.pointName'
           : 'Name'
-      }
-      testId="point-label"
-      isRequired
-      isError={Boolean(errors.label)}
-      maxLength={TEXT_LENGTH_LIMITS.ENTITY_NAME}
-      validatorFn={value =>
-        Boolean(value?.trim()) || formatMessage({ id: 'Required' })
       }
     />
   );
@@ -70,7 +60,10 @@ const PointFields = ({
         control={control}
         name="underground"
         rules={{
-          deps: errors.cave ? 'cave' : undefined,
+          deps:
+            requireClassification && errors.association
+              ? 'association'
+              : undefined,
           validate: value =>
             !requireClassification ||
             typeof value === 'boolean' ||
@@ -160,31 +153,32 @@ const PointFields = ({
       />
       <Controller
         control={control}
-        name="cave"
+        name="association"
         rules={{
           // Read the submitted classification, not a watched render value.
-          validate: (value, formValues) =>
-            formValues.underground !== true ||
-            Boolean(value?.id) ||
-            formatMessage({
-              id: requireClassification
-                ? 'ImportObservationsWizard.ContextStep.caveRequired'
-                : 'Required'
-            })
+          validate: (value, formValues) => {
+            if (value?.pendingEntranceId)
+              return formatMessage({ id: 'points.targetUnavailable' });
+            return (
+              !requireClassification ||
+              !formValues.underground ||
+              Boolean(value?.id) ||
+              formatMessage({
+                id: 'ImportObservationsWizard.ContextStep.caveRequired'
+              })
+            );
+          }
         }}
         render={({ field, fieldState }) => (
           <CaveAutoCompleteSearch
+            pointTarget
             name={field.name}
-            disabled={caveIdLocked}
-            value={
-              cave && String(field.value?.id) === String(cave.id)
-                ? cave
-                : field.value
-            }
+            disabled={Boolean(lockedTarget)}
+            value={lockedTarget ?? field.value}
             onSelection={field.onChange}
             onBlur={field.onBlur}
             inputRef={field.ref}
-            required={underground === true}
+            required={requireClassification && underground === true}
             error={Boolean(fieldState.error)}
             helperText={fieldState.error?.message}
           />
@@ -268,8 +262,7 @@ const PointFields = ({
 PointFields.propTypes = {
   control: PropTypes.shape({ register: PropTypes.func.isRequired }).isRequired,
   setValue: PropTypes.func.isRequired,
-  initialCaveId: PropTypes.number,
-  caveIdLocked: PropTypes.bool,
+  lockedTarget: associationType,
   requireClassification: PropTypes.bool,
   includeUndergroundCoordinates: PropTypes.bool
 };

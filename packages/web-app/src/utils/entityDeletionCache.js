@@ -33,7 +33,12 @@ const relatedEntityKeys = [
   statsKeys.all
 ];
 
-const documentRelatedKeys = [...relatedEntityKeys, pointKeys.details];
+const documentRelatedKeys = [
+  ...relatedEntityKeys,
+  pointKeys.details,
+  pointKeys.lists,
+  pointKeys.drawings
+];
 
 const updateDeletedState = (
   queryClient,
@@ -44,7 +49,7 @@ const updateDeletedState = (
   redirectTo
 ) => {
   const imageKey = entranceKeys.featuredImage(id);
-  // Point subqueries hold paginated documents and positions. Invalidate those
+  // Point subqueries hold the complete list of positions. Invalidate them
   // by prefix, but only merge the response into the point itself.
   const exact = sourceKey[0] === pointKeys.all[0];
   queryClient

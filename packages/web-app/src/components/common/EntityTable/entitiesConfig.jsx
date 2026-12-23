@@ -5,6 +5,7 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import UnreadNotificationIcon from '@mui/icons-material/FiberManualRecord';
 import PublishIcon from '@mui/icons-material/Publish';
 import { useIntl } from 'react-intl';
+import { getPointAssociationUrl } from '@/components/appli/Point/association';
 import EntityId from '@/components/common/EntityId';
 import {
   canOrganizationExplore,
@@ -911,6 +912,20 @@ const points = {
       label: 'Name',
       sortable: false,
       isTitle: true
+    },
+    {
+      visible: true,
+      field: 'association',
+      label: 'Entrance or network',
+      sortable: false,
+      render: value =>
+        value && (
+          <AppLink
+            to={getPointAssociationUrl(value)}
+            onClick={event => event.stopPropagation()}>
+            {value.name || `#${value.id}`}
+          </AppLink>
+        )
     },
     {
       visible: true,

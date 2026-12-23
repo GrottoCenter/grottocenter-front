@@ -1,7 +1,14 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
-import { Box, Divider, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import FitScreenIcon from '@mui/icons-material/FitScreen';
@@ -9,10 +16,13 @@ import { CRS, imageOverlay, latLngBounds, map as createMap } from 'leaflet';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
 import {
   PreviewControls,
+  PreviewControlDivider,
   PreviewControlButton
 } from '@/components/common/MediaPreviewControls';
 import { getDrawingBounds } from '@/utils/topography';
 import { addDrawing } from './drawingLayer';
+
+const DrawingPoints = lazy(() => import('./DrawingPoints'));
 
 const clampToSheet = value => Math.max(0, Math.min(1, value));
 
@@ -23,12 +33,17 @@ const TopographyMap = ({
   height,
   svgImage,
   pdfPage,
+  fileId,
+  initialPointId,
   pageControls,
   onError,
   views,
   viewKey
 }) => {
   const { formatMessage, formatNumber } = useIntl();
+  const [activeMap, setActiveMap] = useState(null);
+  const [zoomControls, setZoomControls] = useState(null);
+  const [areLayersVisible, setLayersVisible] = useState(true);
   const hostRef = useRef(null);
   const viewportRef = useRef(null);
   const controlsRef = useRef(null);
@@ -79,6 +94,7 @@ const TopographyMap = ({
       maxBoundsViscosity: 1
     });
     mapRef.current = map;
+    setActiveMap(map);
     const savedView = views.get(viewKey);
     let atOverview = !savedView || savedView.atOverview;
 
@@ -223,6 +239,25 @@ const TopographyMap = ({
           inset: 0,
           '&&': { bgcolor: 'transparent' },
           zIndex: 0,
+          WebkitTouchCallout: 'none',
+          '& .drawing-pin > svg': {
+            display: 'block',
+            filter: 'drop-shadow(0 1px 2px rgb(0 0 0 / 40%))',
+            transformOrigin: 'bottom center'
+          },
+          // Keep the tip on the drawing coordinate, even when selected.
+          '& .drawing-pin:is(.active, :focus-visible)': {
+            '& > svg': { transform: 'scale(1.25)' },
+            '&[data-document-count] > svg': { transform: 'scale(1.18)' }
+          },
+          '& .drawing-pin.active > svg > path': {
+            fill: theme => theme.palette.secondary.main
+          },
+          '& .drawing-pin::before': {
+            content: '""',
+            position: 'absolute',
+            inset: theme => theme.spacing(-0.5, -0.75)
+          },
           '& img.leaflet-image-layer': { bgcolor: 'white', boxShadow: 1 },
           '& canvas': {
             transformOrigin: 'top left',
@@ -234,12 +269,28 @@ const TopographyMap = ({
       <Box
         ref={viewportRef}
         sx={{
+          '--controls-bottom': theme =>
+            `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`,
           flex: 1,
           minHeight: 0,
           position: 'relative',
           pointerEvents: 'none',
           '& > *': { pointerEvents: 'auto' }
         }}>
+        {fileId && activeMap && !isRendering && (
+          <Suspense fallback={null}>
+            <DrawingPoints
+              map={activeMap}
+              zoomControls={zoomControls}
+              areLayersVisible={areLayersVisible}
+              onLayersVisibilityChange={setLayersVisible}
+              width={width}
+              height={height}
+              fileId={fileId}
+              initialPointId={initialPointId}
+            />
+          </Suspense>
+        )}
         {isRendering && (
           <Box
             sx={{
@@ -331,11 +382,12 @@ const TopographyMap = ({
             '& .MuiIconButton-root.Mui-disabled': {
               color: 'rgba(255,255,255,0.45)'
             },
-            bottom: theme =>
-              `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`
+            bottom: 'var(--controls-bottom)'
           }}>
           {pageControls && <PreviewControls>{pageControls}</PreviewControls>}
-          <PreviewControls>
+          <PreviewControls
+            ref={setZoomControls}
+            sx={{ '& .MuiIconButton-root': { flexShrink: 0 } }}>
             <PreviewControlButton
               label={formatMessage({ id: 'Zoom out' })}
               testId="topography-zoom-out"
@@ -345,11 +397,15 @@ const TopographyMap = ({
             <Typography
               variant="body2"
               component="span"
-              sx={{
+              sx={theme => ({
                 fontVariantNumeric: 'tabular-nums',
                 minWidth: '6ch',
-                textAlign: 'center'
-              }}>
+                textAlign: 'center',
+                // Make room for the points controls on narrow phones.
+                [theme.breakpoints.down(360)]: {
+                  '&:has(~ [aria-expanded])': { display: 'none' }
+                }
+              })}>
               {formatNumber(2 ** zoom, {
                 style: 'percent',
                 maximumFractionDigits: zoom < -6 ? 1 : 0
@@ -361,12 +417,7 @@ const TopographyMap = ({
               onClick={() => mapRef.current?.zoomIn()}>
               <AddIcon />
             </PreviewControlButton>
-            <Divider
-              orientation="vertical"
-              variant="middle"
-              flexItem
-              sx={{ borderColor: 'currentColor', opacity: 0.5 }}
-            />
+            <PreviewControlDivider />
             <PreviewControlButton
               label={formatMessage({ id: 'topography.fit' })}
               testId="topography-fit"
@@ -381,6 +432,8 @@ const TopographyMap = ({
 };
 
 TopographyMap.propTypes = {
+  fileId: PropTypes.number,
+  initialPointId: PropTypes.number,
   src: PropTypes.string.isRequired,
   alt: PropTypes.string.isRequired,
   width: PropTypes.number.isRequired,

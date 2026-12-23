@@ -38,6 +38,7 @@ import {
   SET_SKIP_LAST_ROWS,
   SET_VALIDATION_RESULT
 } from '../../../../actions/Observations/importWizard';
+import { migrateLegacyProfile } from '../utils/migrateLegacyProfile';
 import { importProfile } from '../utils/profileManager';
 
 // ===== FilePreviewTable sub-component =====
@@ -307,7 +308,7 @@ const UploadStep = () => {
     try {
       const text = await profileFile.text();
       const parsed = JSON.parse(text);
-      const result = importProfile(parsed);
+      const result = importProfile(await migrateLegacyProfile(parsed));
       if (!result.ok) {
         onError(
           formatMessage(

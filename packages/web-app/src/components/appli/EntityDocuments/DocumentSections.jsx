@@ -1,25 +1,23 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import {
   Box,
   Button,
-  IconButton,
   Stack,
-  Tooltip,
   Typography,
   useMediaQuery,
   useTheme
 } from '@mui/material';
 import OpenInNew from '@mui/icons-material/OpenInNew';
 import ExpandMore from '@mui/icons-material/ExpandMore';
-import LinkOff from '@mui/icons-material/LinkOff';
-import Linkify from 'linkify-react';
+import SummaryPreview from '@/components/common/SummaryPreview';
 import AppLink from '@/components/common/AppLink';
-import ConfirmationDialog from '@/components/common/ConfirmationDialog';
+import DocumentUnlink from '@/components/common/DocumentsList/DocumentUnlink';
 import CopyToClipboardIconButton from '@/components/common/CopyToClipboardIconButton';
 import { CountBadge } from '@/components/common/Layouts/Fixed/ScrollableContent';
 import DocumentSortSelect from '@/components/common/DocumentSortSelect';
+import DocumentTitle from '@/components/common/DocumentsList/DocumentTitle';
 import Files from '@/components/common/DocumentsList/Files';
 import { useExpandableList } from '@/components/common/DocumentsList/useExpandableList';
 import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
@@ -28,7 +26,6 @@ import {
   decodeFileName,
   isSvgFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
-import { useOnlineStatus } from '@/hooks';
 import { useMeasuredWidth } from '@/hooks/useMeasuredWidth';
 import { DocumentChildPropTypes, FilePropTypes } from '@/types/document.type';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
@@ -50,57 +47,9 @@ import {
   isTopographyPdf,
   isTopographySheet
 } from '@/utils/topography';
-import linkifyOptions from '@/helpers/linkifyOptions';
-import DocumentTitle from './DocumentTitle';
 import Publication from './Publication';
 
 const GALLERY_LIMIT = 10;
-
-const DocumentUnlink = ({ document, onUnlink }) => {
-  const { formatMessage } = useIntl();
-  const isOnline = useOnlineStatus();
-  const [confirm, setConfirm] = useState(false);
-  return (
-    <>
-      <Tooltip title={formatMessage({ id: 'Unlink this document' })}>
-        <IconButton
-          color="error"
-          size="small"
-          disabled={!isOnline}
-          aria-label={formatMessage({ id: 'Unlink this document' })}
-          onClick={() => setConfirm(true)}
-          sx={{
-            width: 44,
-            height: 44,
-            my: -1,
-            '@media print': { display: 'none' }
-          }}>
-          <LinkOff fontSize="small" />
-        </IconButton>
-      </Tooltip>
-      <ConfirmationDialog
-        open={confirm}
-        onClose={() => setConfirm(false)}
-        title={formatMessage({ id: 'Unlink this document?' })}
-        onConfirm={() => {
-          setConfirm(false);
-          if (isOnline) onUnlink(document);
-        }}
-        confirmLabel={formatMessage({ id: 'Yes' })}
-        cancelLabel={formatMessage({ id: 'No' })}
-        color="error">
-        {formatMessage({
-          id: 'Are you sure you want to unlink this document of this entity?'
-        })}
-      </ConfirmationDialog>
-    </>
-  );
-};
-
-DocumentUnlink.propTypes = {
-  document: DocumentChildPropTypes.isRequired,
-  onUnlink: PropTypes.func.isRequired
-};
 
 const DocumentHeader = ({ document, onUnlink, metadata }) => (
   <Stack direction="row" sx={{ alignItems: 'flex-start', gap: 1 }}>
@@ -242,83 +191,6 @@ Section.propTypes = {
   control: PropTypes.node
 };
 
-const PREVIEW_LINES = 3;
-
-const SummaryPreview = ({ description }) => {
-  const { formatMessage } = useIntl();
-  const id = useId();
-  const ref = useRef(null);
-  const [expanded, setExpanded] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-
-  useLayoutEffect(() => {
-    const node = ref.current;
-    const measure = () => {
-      const lineHeight = Number.parseFloat(getComputedStyle(node).lineHeight);
-      setHasMore(node.scrollHeight > PREVIEW_LINES * lineHeight + 1);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [description]);
-
-  return (
-    <>
-      <Typography
-        ref={ref}
-        id={id}
-        variant="body2"
-        sx={{
-          mt: 0.5,
-          maxWidth: '115ch',
-          whiteSpace: 'pre-wrap',
-          overflowWrap: 'anywhere',
-          ...(!expanded && {
-            '@media screen': {
-              display: '-webkit-box',
-              WebkitBoxOrient: 'vertical',
-              WebkitLineClamp: PREVIEW_LINES,
-              overflow: 'hidden'
-            }
-          })
-        }}>
-        {/* Clipped links must not receive keyboard focus. */}
-        {hasMore && !expanded ? (
-          description
-        ) : (
-          <Linkify options={linkifyOptions}>{description}</Linkify>
-        )}
-      </Typography>
-      {hasMore && (
-        <Button
-          variant="text"
-          size="small"
-          aria-controls={id}
-          aria-expanded={expanded}
-          onClick={() => setExpanded(open => !open)}
-          endIcon={
-            <ExpandMore
-              sx={{ transform: expanded ? 'rotate(180deg)' : undefined }}
-            />
-          }
-          sx={{
-            px: 0,
-            textTransform: 'none',
-            '@media print': { display: 'none' }
-          }}>
-          {formatMessage({ id: expanded ? 'Show less' : 'Read more' })}
-        </Button>
-      )}
-    </>
-  );
-};
-
-SummaryPreview.propTypes = {
-  description: PropTypes.string.isRequired
-};
-
 const normalizeText = text => text?.trim().replace(/\s+/g, ' ').toLowerCase();
 
 // Balance the rows within the available panel width. For example, ten
@@ -409,7 +281,9 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 {document.description?.trim() &&
                   normalizeText(document.description) !==
                     normalizeText(document.title) && (
-                    <SummaryPreview description={document.description.trim()} />
+                    <SummaryPreview>
+                      {document.description.trim()}
+                    </SummaryPreview>
                   )}
               </Box>
               <Stack spacing={1} sx={{ minWidth: 0 }}>
@@ -628,7 +502,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                   metadata={document.editor?.name}
                 />
                 {document.description?.trim() && (
-                  <SummaryPreview description={document.description.trim()} />
+                  <SummaryPreview>{document.description.trim()}</SummaryPreview>
                 )}
                 <Files
                   compact

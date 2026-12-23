@@ -6,7 +6,6 @@ import { apiGet } from '@/api/client';
 import {
   pointsUrl,
   pointUrl,
-  pointDocumentsUrl,
   pointPositionsUrl,
   getMapPointsCoordinatesUrl
 } from '@/conf/apiRoutes';
@@ -14,7 +13,6 @@ import { createTestQueryClient } from '@/test/renderWithProviders';
 import {
   useAssociatedPoints,
   usePoint,
-  usePointDocuments,
   usePointPositions,
   usePoints,
   usePointSuggestions,
@@ -42,7 +40,8 @@ it('fetches further suggestions on demand and isolates a different cave filter',
     .mockResolvedValueOnce({ points: [{ id: 2, label: 'Station' }], total: 2 })
     .mockResolvedValueOnce({ points: [], total: 0 });
   const { result, rerender } = renderHook(
-    caveId => usePointSuggestions({ query: 'Station', caveId, enabled: true }),
+    networkId =>
+      usePointSuggestions({ query: 'Station', networkId, enabled: true }),
     { wrapper: Wrapper, initialProps: 42 }
   );
   await waitFor(() => expect(result.current.hasNextPage).toBe(true));
@@ -52,17 +51,52 @@ it('fetches further suggestions on demand and isolates a different cave filter',
   expect(apiGet.mock.calls[1][0]).toContain('page=2');
   rerender(43);
   await waitFor(() => expect(result.current.data?.pages[0].total).toBe(0));
-  expect(apiGet.mock.calls[2][0]).toContain('caveId=43');
+  expect(apiGet.mock.calls[2][0]).toContain('networkId=43');
 });
 
-it('scopes a point search to a cave only when explicitly filtered', async () => {
+it('separates equal entrance and network IDs with combined filters and exact totals', async () => {
+  apiGet
+    .mockResolvedValueOnce({ points: [], total: 21 })
+    .mockResolvedValueOnce({ points: [], total: 0 });
+  const { result, rerender } = renderHook(
+    target =>
+      usePoints({
+        ...target,
+        query: ' Station ',
+        country: 'FR',
+        underground: false,
+        page: 2,
+        size: 20
+      }),
+    { wrapper: Wrapper, initialProps: { entranceId: 42 } }
+  );
+  await waitFor(() => expect(result.current.data?.total).toBe(21));
+  rerender({ networkId: 42 });
+  await waitFor(() => expect(result.current.data?.total).toBe(0));
+  const params = apiGet.mock.calls.map(([url]) =>
+    Object.fromEntries(new URL(url, 'https://example.org').searchParams)
+  );
+  const common = {
+    query: 'Station',
+    country: 'FR',
+    underground: 'false',
+    page: '2',
+    size: '20'
+  };
+  expect(params).toEqual([
+    { ...common, entranceId: '42' },
+    { ...common, networkId: '42' }
+  ]);
+});
+
+it('scopes a point search to a network only when explicitly filtered', async () => {
   apiGet.mockResolvedValue({ points: [], total: 0 });
   const { rerender } = renderHook(options => usePoints(options), {
     wrapper: Wrapper,
     initialProps: { enabled: false }
   });
   expect(apiGet).not.toHaveBeenCalled();
-  rerender({ query: 'Station', page: 2, size: 5, caveId: 42 });
+  rerender({ query: 'Station', page: 2, size: 5, networkId: 42 });
   await waitFor(() => expect(apiGet).toHaveBeenCalledOnce());
   const params = new URL(apiGet.mock.calls[0][0], 'https://example.org')
     .searchParams;
@@ -70,11 +104,11 @@ it('scopes a point search to a cave only when explicitly filtered', async () => 
     query: 'Station',
     page: '2',
     size: '5',
-    caveId: '42'
+    networkId: '42'
   });
-  rerender({ query: 'Station', page: 2, size: 5, caveId: null });
+  rerender({ query: 'Station', page: 2, size: 5, networkId: null });
   await waitFor(() => expect(apiGet).toHaveBeenCalledTimes(2));
-  expect(apiGet.mock.calls[1][0]).not.toContain('caveId');
+  expect(apiGet.mock.calls[1][0]).not.toContain('networkId');
 });
 
 it('loads surface coordinates only after enabling the layer and excludes unclassified or invalid locations', async () => {
@@ -161,7 +195,7 @@ it('loads the detail independently of the catalogue and preserves zero coordinat
 });
 
 describe('point positioning documents', () => {
-  it('loads one page of at most 100 positions without following additional pages', async () => {
+  it('follows paginated positions until the reported total', async () => {
     const response = {
       positions: Array.from({ length: 100 }, (_, index) => ({
         pointId: 5,
@@ -172,7 +206,10 @@ describe('point positioning documents', () => {
       page: 1,
       size: 100
     };
-    apiGet.mockResolvedValue(response);
+    const last = { pointId: 5, documentId: 100, fileId: 103 };
+    apiGet
+      .mockResolvedValueOnce(response)
+      .mockResolvedValueOnce({ ...response, positions: [last], page: 2 });
     const { result, rerender } = renderHook(
       ({ enabled }) => usePointPositions(5, { enabled }),
       { wrapper: Wrapper, initialProps: { enabled: false } }
@@ -180,9 +217,13 @@ describe('point positioning documents', () => {
     expect(apiGet).not.toHaveBeenCalled();
     rerender({ enabled: true });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual(response);
-    expect(apiGet).toHaveBeenCalledExactlyOnceWith(
-      `${pointPositionsUrl(5)}?page=1&size=100`
+    expect(result.current.data.positions).toEqual([
+      ...response.positions,
+      last
+    ]);
+    expect(apiGet).toHaveBeenLastCalledWith(
+      `${pointPositionsUrl(5)}?page=2&size=100`,
+      expect.anything()
     );
   });
 
@@ -202,32 +243,6 @@ describe('point positioning documents', () => {
   });
 });
 
-describe('point referenced documents', () => {
-  it('loads the requested page from the dedicated endpoint', async () => {
-    const response = {
-      documents: [{ id: 21, title: 'Survey' }],
-      total: 23,
-      page: 2,
-      size: 20
-    };
-    apiGet.mockResolvedValue(response);
-    const { result } = renderHook(() => usePointDocuments(5, { page: 2 }), {
-      wrapper: Wrapper
-    });
-
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual(response);
-    expect(apiGet).toHaveBeenCalledExactlyOnceWith(
-      `${pointDocumentsUrl(5)}?page=2&size=20`
-    );
-  });
-
-  it('never requests documents before a Point id is known', () => {
-    renderHook(() => usePointDocuments(null), { wrapper: Wrapper });
-    expect(apiGet).not.toHaveBeenCalled();
-  });
-});
-
 describe('associated points', () => {
   it.each([
     ['entranceId', 'entrance', 101],
@@ -237,9 +252,9 @@ describe('associated points', () => {
     async (filter, association, id) => {
       const response = {
         points: [
-          { id: 7, [association]: { id }, underground: false },
-          { id: 8, [association]: { id }, underground: true },
-          { id: 9, [association]: { id }, underground: null }
+          { id: 7, association: { type: association, id }, underground: false },
+          { id: 8, association: { type: association, id }, underground: true },
+          { id: 9, association: { type: association, id }, underground: null }
         ],
         total: 23,
         page: 2,
@@ -275,37 +290,6 @@ describe('associated points', () => {
     expect(apiGet).not.toHaveBeenCalled();
   });
 
-  // #1696 / grottocenter-api#1978: remove the cave-filtered success,
-  // legacy failure and ignored cave filter tests. Keep public filter tests.
-  it('requests only the cave-filtered page while using legacy associations', async () => {
-    const page = {
-      points: [{ id: 7, caveId: 11, underground: null }],
-      total: 21,
-      page: 2,
-      size: 20
-    };
-    apiGet.mockResolvedValueOnce(page);
-    const { result } = renderHook(
-      () => useAssociatedPoints({ entranceId: 101, legacyCaveId: 11, page: 2 }),
-      { wrapper: Wrapper }
-    );
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual(page);
-    expect(apiGet.mock.calls).toEqual([
-      [`${pointsUrl}?caveId=11&page=2&size=20`]
-    ]);
-  });
-
-  it('reports a failed legacy request without displaying the global catalogue', async () => {
-    apiGet.mockRejectedValueOnce(new Error('Legacy request failed'));
-    const { result } = renderHook(
-      () => useAssociatedPoints({ networkId: 11, legacyCaveId: 11 }),
-      { wrapper: Wrapper }
-    );
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.data).toBeUndefined();
-  });
-
   it.each([400, 401, 404, 429, 500])(
     'does not bypass a future API rejection with the legacy filter for HTTP %i',
     async status => {
@@ -323,8 +307,8 @@ describe('associated points', () => {
   );
 
   it.each([
-    [{ id: 7, entrance: { id: 999 } }],
-    [{ id: 7, network: { id: 11 } }]
+    [{ id: 7, association: { type: 'entrance', id: 999 } }],
+    [{ id: 7, association: { type: 'network', id: 101 } }]
   ])(
     'rejects unrelated modern points instead of showing a global catalogue',
     async point => {
@@ -339,23 +323,13 @@ describe('associated points', () => {
     }
   );
 
-  it('rejects unrelated results even if the legacy cave filter is ignored', async () => {
-    apiGet.mockResolvedValue({ points: [{ id: 999, caveId: 99 }], total: 1 });
-    const { result } = renderHook(
-      () => useAssociatedPoints({ networkId: 11, legacyCaveId: 11 }),
-      { wrapper: Wrapper }
-    );
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(result.current.data).toBeUndefined();
-  });
-
   it('keeps entrance and network pages in separate cache entries', async () => {
     apiGet.mockImplementation(async url => {
       const params = new URL(url, 'https://example.com').searchParams;
       const id = Number(params.get('entranceId') ?? params.get('networkId'));
       const association = params.has('entranceId') ? 'entrance' : 'network';
       return {
-        points: [{ id, [association]: { id } }],
+        points: [{ id, association: { type: association, id } }],
         total: 1,
         page: 1,
         size: 20

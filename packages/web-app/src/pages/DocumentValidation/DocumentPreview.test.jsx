@@ -230,6 +230,35 @@ describe('DocumentPreview', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('opens the pending document for a missing file strategy', () => {
+    renderWithProviders(
+      <ThemeProvider theme={createTheme()}>
+        <DocumentPreview
+          id={7}
+          onClose={vi.fn()}
+          onEdit={onEdit}
+          onProcessed={vi.fn()}
+          processBatches={[
+            {
+              key: 0,
+              results: [
+                {
+                  id: 7,
+                  status: 'error',
+                  code: 'POSITION_STRATEGY_REQUIRED',
+                  metadata: { fileId: 81 }
+                }
+              ]
+            }
+          ]}
+        />
+      </ThemeProvider>,
+      { messages }
+    );
+    fireEvent.click(screen.getByRole('button', { name: /#81/ }));
+    expect(onEdit).toHaveBeenCalledWith(7);
+  });
+
   it('delegates an error result without closing the preview or exposing technical details', () => {
     const onProcessed = vi.fn();
     renderWithProviders(
