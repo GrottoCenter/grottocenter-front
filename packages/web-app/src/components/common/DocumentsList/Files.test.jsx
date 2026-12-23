@@ -4,14 +4,12 @@ import { IntlProvider } from 'react-intl';
 import messages from '@/../public/lang/en.json';
 import Files from './Files';
 
-vi.mock('./MediaLightbox', () => ({ default: () => null }));
-
 const modelFile = {
   fileName: 'cave-scan.GLB',
   completePath: 'https://files.example.org/cave-scan.glb'
 };
 
-const renderFiles = ({ files, onMediaClick, mediaIndexOffset }) =>
+const renderFiles = ({ files, onMediaClick = vi.fn(), mediaIndexOffset }) =>
   render(
     <IntlProvider locale="en" messages={messages}>
       <MemoryRouter>

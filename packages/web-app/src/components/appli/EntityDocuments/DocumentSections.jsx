@@ -30,6 +30,7 @@ import {
   getArticleMetadata
 } from '@/utils/documentReference';
 import { DOCUMENT_SORT_ORDERS, sortDocuments } from '@/utils/documentSort';
+import { getDocumentMedia } from '@/utils/mediaUtils';
 import { getEntityDocumentSections } from '@/utils/entityGallery';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
 import {
@@ -479,10 +480,11 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 <Files
                   compact
                   files={files}
-                  documentId={document.id}
                   documentType={document.type}
-                  description={document.description}
                   documentTitle={document.title}
+                  onMediaClick={index =>
+                    onMediaClick(getDocumentMedia([document]), index)
+                  }
                 />
                 {url && !files.some(file => file.completePath === url) && (
                   <AppLink

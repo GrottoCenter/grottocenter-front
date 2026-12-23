@@ -27,9 +27,14 @@ const images = [
   }
 ];
 
-const viewer = (open = true) => (
+const viewer = (open = true, initialIndex = 0) => (
   <IntlProvider locale="en" messages={messages}>
-    <MediaLightbox open={open} onClose={() => {}} media={images} />
+    <MediaLightbox
+      open={open}
+      onClose={() => {}}
+      media={images}
+      initialIndex={initialIndex}
+    />
   </IntlProvider>
 );
 
@@ -181,8 +186,9 @@ describe('Lightbox gestures', () => {
 
 describe('MediaLightbox original images', () => {
   it('keeps the image mounted until the dialog exit transition finishes', async () => {
-    const { rerender } = renderLightbox();
+    const { rerender } = render(viewer(true, 1));
     const image = screen.getByTestId('lightbox-image');
+    expect(image).toHaveAttribute('src', '/second.jpg');
     rerender(viewer(false));
     expect(image).toBeInTheDocument();
     await waitForElementToBeRemoved(image);
@@ -409,7 +415,7 @@ describe('MediaLightbox image captions', () => {
     );
 
     expect(hideButton).toHaveAttribute('aria-expanded', 'true');
-    expect(caption).toHaveAttribute('aria-hidden', 'false');
+    expect(caption).toBeVisible();
     expect(caption).toHaveTextContent('First description');
     const counter = screen.getByTestId('lightbox-counter');
     expect(counter).toHaveTextContent('Media 1 of 2');
@@ -422,7 +428,7 @@ describe('MediaLightbox image captions', () => {
       name: 'Show media caption'
     });
     expect(showButton).toHaveAttribute('aria-expanded', 'false');
-    expect(caption).toHaveAttribute('aria-hidden', 'true');
+    expect(caption).not.toBeVisible();
 
     expect(screen.getByTestId('lightbox-counter')).toBe(counter);
     expect(counter).toBeVisible();

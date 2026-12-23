@@ -46,6 +46,17 @@ afterEach(() => {
 });
 
 describe('Mixed media lightbox', () => {
+  it('only listens for navigation while the gallery is open', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { rerender } = render(viewer(false));
+    expect(add).not.toHaveBeenCalledWith('keydown', expect.any(Function));
+    rerender(viewer());
+    const listener = add.mock.calls.find(([type]) => type === 'keydown')[1];
+    rerender(viewer(false));
+    expect(remove).toHaveBeenCalledWith('keydown', listener);
+  });
+
   it('starts a lightweight preview on a direct click and only reopens the last successful preview on navigation', async () => {
     const models = [
       {

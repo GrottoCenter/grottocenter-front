@@ -38,7 +38,7 @@ export const getDocumentMedia = documents =>
         documentId: document.id,
         documentType: document.type,
         documentTitle: document.title,
-        description: document.description
+        description: file.description || document.description
       }))
   );
 

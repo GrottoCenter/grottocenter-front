@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useLayoutEffect, useRef } from 'react';
+import { useState, useMemo, useLayoutEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import {
@@ -141,7 +141,6 @@ const DocumentsList = ({
   emptyMessageComponent,
   hasSnapshotButton = false,
   onUnlink,
-  onMediaClick,
   itemsPerPage = 10,
   renderCurrentPageOnly = false,
   defaultSortOrder = DOCUMENT_SORT_ORDERS.ADDED_DESC,
@@ -157,8 +156,7 @@ const DocumentsList = ({
   const [localSortOrder, setSortOrder] = useState(defaultSortOrder);
   const sortOrder = controlledSortOrder ?? localSortOrder;
   const [previousSortOrder, setPreviousSortOrder] = useState(sortOrder);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [lightboxIndex, setLightboxIndex] = useState(null);
 
   // Everything below reads this array, never `documents`: the image offsets are
   // positional, so sorting anywhere downstream would make a thumbnail open its
@@ -206,18 +204,6 @@ const DocumentsList = ({
     });
     return { allMedia: media, mediaOffsets: offsets, isWide: wide };
   }, [renderedDocuments]);
-
-  const handleMediaClick = useCallback(
-    globalIndex => {
-      if (onMediaClick) {
-        onMediaClick(allMedia, globalIndex);
-      } else {
-        setLightboxIndex(globalIndex);
-        setLightboxOpen(true);
-      }
-    },
-    [allMedia, onMediaClick]
-  );
 
   if (isLoading) {
     // Full-size placeholders make the map pan away from the selected pin.
@@ -293,7 +279,7 @@ const DocumentsList = ({
                 compact={compact}
                 hasSnapshotButton={hasSnapshotButton}
                 onUnlink={onUnlink}
-                onMediaClick={isOnPage ? handleMediaClick : undefined}
+                onMediaClick={setLightboxIndex}
                 mediaIndexOffset={mediaOffsets[i]}
               />
             </DocumentsGridItem>
@@ -321,12 +307,12 @@ const DocumentsList = ({
         // own preview/expansion and must not be limited to the visible card page.
         <DocumentReferences documents={sortedDocuments} />
       )}
-      {!onMediaClick && allMedia.length > 0 && (
+      {allMedia.length > 0 && (
         <MediaLightbox
-          open={lightboxOpen}
-          onClose={() => setLightboxOpen(false)}
+          open={lightboxIndex !== null}
+          onClose={() => setLightboxIndex(null)}
           media={allMedia}
-          initialIndex={lightboxIndex}
+          initialIndex={lightboxIndex ?? 0}
         />
       )}
     </>
@@ -343,7 +329,6 @@ DocumentsList.propTypes = {
   emptyMessageComponent: PropTypes.node,
   hasSnapshotButton: PropTypes.bool,
   onUnlink: PropTypes.func,
-  onMediaClick: PropTypes.func,
   itemsPerPage: PropTypes.number,
   renderCurrentPageOnly: PropTypes.bool,
   defaultSortOrder: PropTypes.oneOf(Object.values(DOCUMENT_SORT_ORDERS)),

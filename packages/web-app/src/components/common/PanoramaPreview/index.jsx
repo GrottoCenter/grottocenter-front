@@ -94,6 +94,7 @@ const PanoramaPreview = ({ src, title, previewSrc, footer }) => {
       )}
       <Box
         ref={containerRef}
+        data-panorama-viewer
         role="region"
         aria-label={title}
         sx={{ width: '100%', height: '100%', touchAction: 'none' }}

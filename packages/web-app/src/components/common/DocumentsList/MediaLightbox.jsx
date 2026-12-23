@@ -37,18 +37,6 @@ import { ThumbnailsPropTypes } from '../../../types/document.type';
 const SHORT_LANDSCAPE =
   '(orientation: landscape) and (max-height: 500px) and (min-width: 480px)';
 
-const LightboxDialog = styled(Dialog)`
-  .MuiDialog-paper {
-    background-color: rgba(0, 0, 0, 0.95);
-    margin: 0;
-    max-width: 100%;
-    max-height: 100%;
-    width: 100%;
-    height: 100%;
-    border-radius: 0;
-  }
-`;
-
 const NavButton = styled(OverlayButton)`
   position: absolute;
   top: 50%;
@@ -141,7 +129,8 @@ const MediaLightbox = ({
     setNavigation({
       open,
       initialIndex,
-      index: open ? null : navigation.index
+      // Keep the selected image through the dialog exit transition.
+      index: open ? null : (navigation.index ?? navigation.initialIndex)
     });
   }
   const currentIndex = navigation.index ?? initialIndex;
@@ -201,17 +190,11 @@ const MediaLightbox = ({
   );
 
   useEffect(() => {
+    if (!open || !hasMultipleMedia) return undefined;
     const handleKeyDown = e => {
-      if (!open || !hasMultipleMedia) return;
-      if (e.target.closest?.('model-viewer')) return;
-      // Arrow keys rotate the panorama only while focus is inside its viewer.
-      if (
-        isPanorama &&
-        e.target.closest?.('[data-testid="panorama-preview"] [role="region"]')
-      )
+      // Focused viewers use arrows for camera movement or playback.
+      if (e.target.closest?.('model-viewer, video, [data-panorama-viewer]'))
         return;
-      // Arrow keys belong to the native video controls while they have focus.
-      if (e.target instanceof HTMLVideoElement) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         navigate(-1);
@@ -222,7 +205,7 @@ const MediaLightbox = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, hasMultipleMedia, isPanorama, navigate]);
+  }, [open, hasMultipleMedia, navigate]);
 
   if (!currentMedia) return null;
 
@@ -265,9 +248,7 @@ const MediaLightbox = ({
         id={captionId}
         role="group"
         aria-labelledby={captionTitleId}
-        tabIndex={isCaptionVisible ? 0 : undefined}
-        aria-hidden={!isCaptionVisible}
-        inert={!isCaptionVisible}>
+        tabIndex={isCaptionVisible ? 0 : undefined}>
         <Typography
           id={captionTitleId}
           variant="body2"
@@ -347,13 +328,14 @@ const MediaLightbox = ({
   );
 
   return (
-    <LightboxDialog
+    <Dialog
       open={open}
       onClose={(_event, reason) => {
         if (reason === 'escapeKeyDown' && exitFullscreen()) return;
         onClose();
       }}
       fullScreen
+      slotProps={{ paper: { sx: { bgcolor: 'rgba(0, 0, 0, 0.95)' } } }}
       aria-label={decodedFileName}>
       <Box
         ref={fullscreenRef}
@@ -496,7 +478,7 @@ const MediaLightbox = ({
 
         {!isInteractive && footer}
       </Box>
-    </LightboxDialog>
+    </Dialog>
   );
 };
 

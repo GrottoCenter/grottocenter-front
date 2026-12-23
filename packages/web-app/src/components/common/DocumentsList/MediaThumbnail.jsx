@@ -131,7 +131,6 @@ const MediaThumbnail = ({
   src,
   srcSet,
   href,
-  fallback,
   sizes = DEFAULT_SIZES,
   maxHeight = DEFAULT_MAX_HEIGHT,
   objectFit = 'cover',
@@ -165,8 +164,8 @@ const MediaThumbnail = ({
     };
   }
   const FallbackIcon = isModel ? ViewInAr : Description;
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [status, setStatus] = useState('loading');
+  const isLoading = status === 'loading';
   const Fallback = isVideo ? VideoFallback : FallbackIconWrapper;
 
   const [aspectRatio, setAspectRatio] = useState(null);
@@ -183,12 +182,11 @@ const MediaThumbnail = ({
       // Keep a usable touch target for panoramas and exceptionally tall scans.
       setAspectRatio(Math.min(2, Math.max(0.6, naturalWidth / naturalHeight)));
     }
-    setLoading(false);
+    setStatus('ready');
   };
 
   const handleError = () => {
-    setLoading(false);
-    setError(true);
+    setStatus('error');
     onImageError?.();
   };
 
@@ -225,21 +223,19 @@ const MediaThumbnail = ({
             }
           }
         }}>
-        {error || !src ? (
-          (fallback ?? (
-            <Fallback>
-              {isVideo ? (
-                <VideoPlayControl>
-                  <PlayArrow sx={{ fontSize: 40 }} />
-                </VideoPlayControl>
-              ) : (
-                <FallbackIcon color="action" fontSize="large" />
-              )}
-            </Fallback>
-          ))
+        {status === 'error' || !src ? (
+          <Fallback>
+            {isVideo ? (
+              <VideoPlayControl>
+                <PlayArrow sx={{ fontSize: 40 }} />
+              </VideoPlayControl>
+            ) : (
+              <FallbackIcon color="action" fontSize="large" />
+            )}
+          </Fallback>
         ) : (
           <>
-            {loading && (
+            {isLoading && (
               <Skeleton
                 variant="rectangular"
                 width="100%"
@@ -277,7 +273,7 @@ const MediaThumbnail = ({
               style={{
                 objectFit: isModel || isSvg ? 'contain' : objectFit,
                 backgroundColor: isPdf || isSvg ? 'white' : undefined,
-                opacity: loading ? 0 : 1,
+                opacity: isLoading ? 0 : 1,
                 transition: 'opacity 0.3s'
               }}
             />
@@ -325,7 +321,6 @@ MediaThumbnail.propTypes = {
   src: PropTypes.string,
   srcSet: PropTypes.string,
   href: PropTypes.string,
-  fallback: PropTypes.node,
   sizes: PropTypes.string,
   maxHeight: PropTypes.number,
   useNaturalRatio: PropTypes.bool,

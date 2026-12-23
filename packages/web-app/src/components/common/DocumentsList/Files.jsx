@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Box, Button, ListItem } from '@mui/material';
@@ -7,7 +6,6 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
 import { isAudioFile, isGalleryFile } from '@/utils/mediaUtils';
 import { GalleryThumbnail, ThumbnailsGrid } from './MediaThumbnail';
-import MediaLightbox from './MediaLightbox';
 import { useExpandableList } from './useExpandableList';
 import { decodeFileName } from './utils/imageUtils';
 import { getFileMarker } from './utils/fileIcons';
@@ -114,16 +112,11 @@ AttachmentGrid.propTypes = {
 const Files = ({
   files = [],
   compact = false,
-  description,
   documentTitle,
-  documentId,
   documentType,
   onMediaClick,
   mediaIndexOffset = 0
 }) => {
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState(0);
-
   if (files.length === 0) return null;
 
   const mediaFiles = files.filter(file => isGalleryFile(file.fileName));
@@ -199,15 +192,6 @@ const Files = ({
     );
   });
 
-  const handleThumbnailClick = index => {
-    if (onMediaClick) {
-      onMediaClick(mediaIndexOffset + index);
-    } else {
-      setLightboxIndex(index);
-      setLightboxOpen(true);
-    }
-  };
-
   return (
     <>
       {mediaFiles.length > 0 && (
@@ -226,7 +210,7 @@ const Files = ({
             <GalleryThumbnail
               key={file.completePath}
               file={file}
-              onClick={() => handleThumbnailClick(index)}
+              onClick={() => onMediaClick(mediaIndexOffset + index)}
             />
           ))}
         </ThumbnailsGrid>
@@ -237,24 +221,6 @@ const Files = ({
         </AttachmentGrid>
       ) : (
         links
-      )}
-      {/*
-        Standalone callers keep a local gallery; DocumentsList supplies the
-        shared cross-document gallery callback instead.
-      */}
-      {!onMediaClick && mediaFiles.length > 0 && (
-        <MediaLightbox
-          open={lightboxOpen}
-          onClose={() => setLightboxOpen(false)}
-          media={
-            documentId
-              ? mediaFiles.map(file => ({ ...file, documentId, documentType }))
-              : mediaFiles
-          }
-          initialIndex={lightboxIndex}
-          description={description}
-          documentTitle={documentTitle}
-        />
       )}
     </>
   );
@@ -270,11 +236,9 @@ Files.propTypes = {
       thumbnails: ThumbnailsPropTypes
     })
   ),
-  description: PropTypes.string,
   documentTitle: PropTypes.string,
-  documentId: PropTypes.number,
   documentType: PropTypes.string,
-  onMediaClick: PropTypes.func,
+  onMediaClick: PropTypes.func.isRequired,
   mediaIndexOffset: PropTypes.number
 };
 

@@ -25,6 +25,62 @@ const mockEntity = (route, documents) => {
 };
 
 describe('Document galleries on networks, massifs and points', () => {
+  it('limits map navigation to its own files and restores thumbnail focus', () => {
+    mockEntity('caves', [
+      {
+        id: 20,
+        title: 'Entrance',
+        type: 'Image',
+        files: [
+          { fileName: 'entrance.jpg', completePath: '/images/caves/gours.jpg' }
+        ]
+      },
+      {
+        id: 21,
+        title: 'Location map',
+        type: 'Map',
+        description: 'Route to the entrance',
+        files: [
+          {
+            fileName: 'overview.jpg',
+            description: 'Overview of the valley',
+            completePath: '/images/caves/draperie.jpg'
+          },
+          {
+            fileName: 'detail.jpg',
+            completePath: '/images/caves/draperie_small.jpg'
+          }
+        ]
+      }
+    ]);
+    cy.visit('/caves/42?tab=documents', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('button[aria-label="detail.jpg"]').click();
+    cy.get('[data-testid="lightbox-image"]').should(
+      'have.attr',
+      'src',
+      '/images/caves/draperie_small.jpg'
+    );
+    cy.get('[data-testid="lightbox-counter"]').should('contain', '2 / 2');
+    cy.get('[data-testid="lightbox-caption"]')
+      .should('contain', 'Route to the entrance')
+      .find('a')
+      .should('have.attr', 'href', '/ui/documents/21');
+    cy.get('[aria-label="Next media"]').click();
+    cy.get('[data-testid="lightbox-image"]').should(
+      'have.attr',
+      'src',
+      '/images/caves/draperie.jpg'
+    );
+    cy.get('[data-testid="lightbox-caption"]').should(
+      'contain',
+      'Overview of the valley'
+    );
+    cy.get('[aria-label="Close"]').click();
+    cy.get('button[aria-label="detail.jpg"]').should('have.focus');
+  });
+
   ['caves', 'massifs', 'points'].forEach(route => {
     it(`links the caption to the media document on ${route}`, () => {
       const documents = ['Image', 'Still Image', 'Article'].map(
