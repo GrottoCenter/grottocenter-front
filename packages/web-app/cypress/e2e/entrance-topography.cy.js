@@ -247,10 +247,16 @@ describe('Topographies on the entrance documents tab', () => {
         const removedPin = `${map} [aria-label="Siphon"]`;
         cy.get(removedPin).should(succeeded ? 'not.exist' : 'exist');
         if (!succeeded) {
-          cy.contains(
-            `${panel} [role="alert"]`,
-            'A server error occurred'
-          ).should('be.visible');
+          const errorMessage = 'A server error occurred';
+          const alert = `${panel} [role="alert"]`;
+          cy.contains(alert, errorMessage)
+            .should('be.visible')
+            .and('contain.text', point.label)
+            .within(() => {
+              cy.get('button[aria-label="Close"]').click();
+            });
+          cy.contains(alert, errorMessage).should('not.exist');
+          cy.get(otherPointLink).should('be.visible');
         }
         cy.window().then(win => win.dispatchEvent(new win.Event('online')));
         cy.get(actions).click();

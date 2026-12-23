@@ -465,7 +465,11 @@ const DrawingPoints = ({
             </Alert>
           )}
           {!isRemoveDialogOpen && (
-            <FormSubmissionError error={removePosition.error} />
+            <FormSubmissionError
+              error={removePosition.error}
+              title={removePosition.variables?.pointLabel}
+              onClose={() => removePosition.reset()}
+            />
           )}
           {!selectedId && (
             <>
@@ -584,7 +588,7 @@ const DrawingPoints = ({
           }}
           onConfirm={() =>
             removePosition.mutate(
-              { pointId: selectedId, fileId },
+              { pointId: selectedId, fileId, pointLabel: selected?.label },
               {
                 onSuccess: (_data, { pointId }) => {
                   setAction(current => (current === 'remove' ? null : current));

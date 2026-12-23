@@ -1,8 +1,8 @@
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Alert, List, ListItem } from '@mui/material';
+import { Alert, AlertTitle, List, ListItem } from '@mui/material';
 
-const FormSubmissionError = ({ error = null }) => {
+const FormSubmissionError = ({ error = null, title, onClose }) => {
   const { formatMessage } = useIntl();
   if (!error) return null;
 
@@ -30,7 +30,12 @@ const FormSubmissionError = ({ error = null }) => {
   ];
 
   return (
-    <Alert severity="error" sx={{ my: 1 }}>
+    <Alert
+      severity="error"
+      sx={{ my: 1 }}
+      onClose={onClose}
+      closeText={onClose ? formatMessage({ id: 'Close' }) : undefined}>
+      {title && <AlertTitle>{title}</AlertTitle>}
       {code && !isServerError && !isRateLimited
         ? formatMessage({ id: code, defaultMessage: message })
         : message}
@@ -62,7 +67,9 @@ FormSubmissionError.propTypes = {
         )
       })
     })
-  })
+  }),
+  title: PropTypes.node,
+  onClose: PropTypes.func
 };
 
 export default FormSubmissionError;
