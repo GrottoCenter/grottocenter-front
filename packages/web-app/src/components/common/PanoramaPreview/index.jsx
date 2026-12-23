@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button } from '@mui/material';
+import { Box } from '@mui/material';
+import Refresh from '@mui/icons-material/Refresh';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
 
-import { InteractivePreviewControls } from '@/components/common/MediaPreviewControls';
+import {
+  InteractivePreviewControls,
+  PreviewActionButton
+} from '@/components/common/MediaPreviewControls';
 
-const PanoramaPreviewSession = ({
-  src,
-  title,
-  previewSrc,
-  footer,
-  fullscreenControl
-}) => {
+const PanoramaPreview = ({ src, title, previewSrc, footer }) => {
   const { formatMessage } = useIntl();
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
@@ -73,6 +71,7 @@ const PanoramaPreviewSession = ({
         position: 'relative',
         width: '100%',
         height: '100%',
+        '& .pnlm-container': { background: 'none' },
         '& .pnlm-load-box, & .pnlm-error-msg': { display: 'none !important' }
       }}>
       {status === 'loading' && previewSrc && previewSrc !== failedPreview && (
@@ -119,14 +118,15 @@ const PanoramaPreviewSession = ({
           ) : (
             <>
               <Box role="alert">{formatMessage({ id: 'panorama.error' })}</Box>
-              <Button
-                color="inherit"
+              <PreviewActionButton
+                variant="contained"
+                startIcon={<Refresh />}
                 onClick={() => {
                   setStatus('loading');
                   setAttempt(value => value + 1);
                 }}>
                 {formatMessage({ id: 'Retry' })}
-              </Button>
+              </PreviewActionButton>
             </>
           )}
         </Box>
@@ -142,40 +142,17 @@ const PanoramaPreviewSession = ({
           viewerRef.current.setHfov(viewerRef.current.getHfov() + 10)
         }
         onReset={() => viewerRef.current.lookAt(0, 0, 100, false)}
-        fullscreenControl={fullscreenControl}
         footer={footer}
       />
     </Box>
   );
 };
 
-const panoramaPreviewPropTypes = {
+PanoramaPreview.propTypes = {
   src: PropTypes.string.isRequired,
   previewSrc: PropTypes.string,
   footer: PropTypes.node,
-  fullscreenControl: PropTypes.node,
   title: PropTypes.string.isRequired
 };
-
-PanoramaPreviewSession.propTypes = panoramaPreviewPropTypes;
-
-const PanoramaPreview = ({
-  src,
-  title,
-  previewSrc,
-  footer,
-  fullscreenControl
-}) => (
-  <PanoramaPreviewSession
-    key={src}
-    src={src}
-    title={title}
-    previewSrc={previewSrc}
-    footer={footer}
-    fullscreenControl={fullscreenControl}
-  />
-);
-
-PanoramaPreview.propTypes = panoramaPreviewPropTypes;
 
 export default PanoramaPreview;

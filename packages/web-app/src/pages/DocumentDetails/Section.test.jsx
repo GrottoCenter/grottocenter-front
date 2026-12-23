@@ -380,7 +380,11 @@ describe('Video attachments', () => {
           screen.queryByAltText(`cave.${extension}`)
         ).not.toBeInTheDocument();
       }
+      expect(
+        screen.getByRole('link', { name: `cave.${extension}` })
+      ).toHaveAttribute('href', source);
       fireEvent.click(tile);
+      expect(screen.getByRole('dialog')).toBeVisible();
       const player = screen.getByTestId('video-preview');
       expect(player).toHaveAttribute('src', source);
       if (poster) expect(player).toHaveAttribute('poster', poster);

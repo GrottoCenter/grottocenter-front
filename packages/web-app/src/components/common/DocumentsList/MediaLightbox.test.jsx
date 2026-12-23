@@ -103,6 +103,39 @@ describe('Mixed media lightbox', () => {
     await waitForModel(models[1]);
   });
 
+  it('resets the model when the API replaces either source at the same index', async () => {
+    const model = {
+      fileName: 'scan.glb',
+      completePath: '/large.glb',
+      modelPreviewUrl: '/small.glb'
+    };
+    const gallery = file => (
+      <IntlProvider locale="en" messages={messages}>
+        <MediaLightbox media={[file]} open onClose={() => {}} />
+      </IntlProvider>
+    );
+    const { rerender } = render(gallery(model));
+    const first = await screen.findByTestId('model-viewer');
+    fireEvent.load(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Dark background' }));
+    rerender(gallery({ ...model, completePath: '/new.glb' }));
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByTestId('model-preview-frame')).toHaveAttribute(
+      'data-background',
+      'light'
+    );
+    const second = await screen.findByTestId('model-viewer');
+    rerender(
+      gallery({ ...model, completePath: '/new.glb', modelPreviewUrl: null })
+    );
+    expect(second).not.toBeInTheDocument();
+    expect(screen.getByTestId('model-preview')).toHaveAttribute(
+      'data-status',
+      'idle'
+    );
+    expect(screen.queryByTestId('model-preview-controls')).toBeNull();
+  });
+
   it('keeps the original downloadable and asks before opening it when the preview is missing', async () => {
     const download = vi.spyOn(imageUtils, 'downloadFile').mockResolvedValue();
     const model = {

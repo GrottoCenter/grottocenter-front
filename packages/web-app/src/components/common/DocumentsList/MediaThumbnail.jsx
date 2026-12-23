@@ -7,7 +7,13 @@ import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import { useIntl } from 'react-intl';
 import ViewInAr from '@mui/icons-material/ViewInAr';
 import AppLink from '@/components/common/AppLink';
-import { openFilePreview } from './utils/imageUtils';
+import { FilePropTypes } from '@/types/document.type';
+import {
+  getMediaThumbnailSources,
+  isModelFile,
+  isVideoFile
+} from '@/utils/mediaUtils';
+import { decodeFileName, isSvgFile, openFilePreview } from './utils/imageUtils';
 
 // Preview count at which tiles stop sharing one card and get a tiling of their
 // own. DocumentsList imports it to give those documents the full row, so the
@@ -338,6 +344,41 @@ MediaThumbnail.propTypes = {
   isModel: PropTypes.bool,
   isVideo: PropTypes.bool,
   isPanorama: PropTypes.bool
+};
+
+export const GalleryThumbnail = ({
+  file,
+  maxHeight,
+  useNaturalRatio,
+  onClick
+}) => {
+  const { formatMessage } = useIntl();
+  const { src, srcSet } = getMediaThumbnailSources(file);
+  return (
+    <MediaThumbnail
+      src={src}
+      srcSet={srcSet}
+      alt={
+        decodeFileName(file.fileName) ||
+        file.documentTitle ||
+        formatMessage({ id: 'Image' })
+      }
+      isSvg={isSvgFile(file.fileName)}
+      isVideo={isVideoFile(file.fileName)}
+      isModel={isModelFile(file.fileName)}
+      isPanorama={file.isPanorama === true}
+      maxHeight={maxHeight}
+      useNaturalRatio={useNaturalRatio}
+      onClick={onClick}
+    />
+  );
+};
+
+GalleryThumbnail.propTypes = {
+  file: FilePropTypes.isRequired,
+  maxHeight: PropTypes.number,
+  useNaturalRatio: PropTypes.bool,
+  onClick: PropTypes.func.isRequired
 };
 
 export default MediaThumbnail;

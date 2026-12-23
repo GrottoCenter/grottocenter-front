@@ -1,15 +1,27 @@
+import video from '@/../cypress/fixtures/media-preview.webm';
 import VideoPreview from './index';
 
 const meta = {
   title: 'Common/VideoPreview',
-  component: VideoPreview
+  component: VideoPreview,
+  decorators: [
+    Story => (
+      <div style={{ background: 'black' }}>
+        <Story />
+      </div>
+    )
+  ]
 };
 
 export default meta;
 
 export const Default = {
   args: {
-    src: 'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-    title: 'Flower'
+    src: video,
+    title: 'Video'
   }
+};
+
+export const Unavailable = {
+  args: { src: '/unavailable.mp4', title: 'Unavailable video' }
 };

@@ -233,6 +233,15 @@ describe('Entrance mixed media gallery', () => {
       'href',
       '/archive.avi'
     );
-    cy.contains('button', /^Download$/).should('be.visible');
+    cy.get('[role="dialog"] [aria-label="Download"]').should('be.visible');
+    cy.get('[aria-label="Previous media"]').click();
+    cy.get('[data-testid="video-preview"]').should(
+      'have.attr',
+      'src',
+      playableVideo.completePath
+    );
+    cy.get('[aria-label="Previous media"]').click();
+    cy.get('[data-testid="lightbox-image"]').should('be.visible');
+    cy.get('[data-testid="video-preview"]').should('not.exist');
   });
 });

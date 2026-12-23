@@ -52,7 +52,7 @@ it('preserves the per-file flag from a shared document gallery and opens only th
   fireEvent.click(screen.getByRole('button', { name: 'sphere.jpg' }));
   await waitFor(() => expect(createPanoramaViewer).toHaveBeenCalled());
   expect(createPanoramaViewer.mock.calls[0][1].panorama).toBe('/original.jpg');
-  fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
   expect(screen.getByTestId('lightbox-image')).toHaveAttribute(
     'src',
     '/flat.jpg'

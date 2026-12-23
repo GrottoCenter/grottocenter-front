@@ -266,7 +266,7 @@ describe('Document 3D preview', () => {
         '/ui/documents/1'
       );
       cy.get('[data-testid="model-preview-zoom-in"]').should('be.visible');
-      cy.get('[data-testid="lightbox-actions"]')
+      cy.get('[data-testid="model-preview-controls"]')
         .find('[data-testid="model-preview-original"]')
         .should('be.visible');
       cy.get('button[aria-label="Next media"]').click();
@@ -493,7 +493,7 @@ describe('Document 3D preview', () => {
     stubFullscreen();
     cy.get('[data-testid="lightbox-fullscreen"]').click();
     cy.get('@requestFullscreen').should('have.been.calledOnce');
-    cy.get('[data-testid="lightbox-actions"]')
+    cy.get('[data-testid="model-preview-controls"]')
       .find('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'View original in 3D')
       .click();
@@ -511,7 +511,7 @@ describe('Document 3D preview', () => {
       'aria-label',
       'Exit full screen'
     );
-    cy.get('[data-testid="lightbox-actions"]')
+    cy.get('[data-testid="model-preview-controls"]')
       .find('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'Preview')
       .and('have.css', 'color', 'rgb(255, 255, 255)')
@@ -615,7 +615,10 @@ describe('Document 3D preview', () => {
     stubFullscreen();
     cy.get('[data-testid="lightbox-fullscreen"]').click();
     cy.get('[aria-label="Next media"]').click();
-    cy.get('[data-testid="panorama-preview-controls"]', { timeout: 30000 })
+    cy.get('[data-testid="panorama-preview-controls"]', {
+      timeout: 30000
+    }).should('be.visible');
+    cy.get('[data-testid="lightbox-actions"]')
       .find('[data-testid="lightbox-fullscreen"]')
       .should('have.attr', 'aria-label', 'Exit full screen');
     cy.get('@exitFullscreen').should('not.have.been.called');
@@ -807,7 +810,7 @@ describe('Document 3D preview', () => {
       expect(bounds.right).to.be.lessThan(frame.right);
       const buttons = controls.querySelectorAll('button');
       expect(buttons).to.have.length(5);
-      expect(buttons[4].dataset.testid).to.equal('lightbox-fullscreen');
+      expect(buttons[4].dataset.testid).to.equal('model-preview-original');
       buttons.forEach(button => {
         const { width, height } = button.getBoundingClientRect();
         expect(width).to.be.at.least(44);

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button, Portal, Tooltip, Typography } from '@mui/material';
+import { Box, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha, styled } from '@mui/material/styles';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
+import Refresh from '@mui/icons-material/Refresh';
 import HdIcon from '@mui/icons-material/Hd';
 import SdIcon from '@mui/icons-material/Sd';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
@@ -12,9 +13,7 @@ import LoadingIndicator from '@/components/common/LoadingIndicator';
 import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 
 import {
-  OverlayButton,
-  overlayInteraction,
-  overlaySurface,
+  PreviewActionButton,
   InteractivePreviewControls,
   PreviewControlButton as ControlButton
 } from '@/components/common/MediaPreviewControls';
@@ -62,16 +61,14 @@ const Centered = styled('div')(({ theme }) => ({
     'linear-gradient(135deg, var(--model-overlay-start), var(--model-overlay-end))'
 }));
 
-const ModelPreviewSession = ({
+const ModelPreview = ({
   src,
   originalSrc,
   title,
   poster,
   initialPreviewUrl,
   onPreviewChange,
-  fullscreenControl,
-  footer,
-  actionsContainer
+  footer
 }) => {
   const { formatMessage } = useIntl();
   const warningId = useId();
@@ -90,6 +87,7 @@ const ModelPreviewSession = ({
   const contextLostSource = failure?.contextLost ? failure.source : null;
   const primarySource = src || originalSrc;
   const canStart = primarySource && contextLostSource !== primarySource;
+  const isRetry = failure?.source === primarySource;
   const isOriginalOnly = !src && !!originalSrc;
   const isOriginalActive =
     !!viewerAttempt && viewerAttempt.source === originalSrc;
@@ -217,16 +215,17 @@ const ModelPreviewSession = ({
     <Tooltip
       title={isOriginalActive ? qualityLabel : originalWarning}
       slotProps={{ popper: { disablePortal: true } }}
+      placement="top"
       describeChild
       enterTouchDelay={500}>
       <Box component="span" sx={{ display: 'inline-flex' }}>
-        <OverlayButton
+        <IconButton
           aria-label={qualityLabel}
           aria-describedby={isOriginalActive ? undefined : warningId}
           data-testid="model-preview-original"
           onClick={() => handleStart(isOriginalActive ? src : originalSrc)}>
-          <QualityIcon fontSize="large" />
-        </OverlayButton>
+          <QualityIcon />
+        </IconButton>
         <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
           {originalWarning}
         </Box>
@@ -299,25 +298,14 @@ const ModelPreviewSession = ({
                   </Typography>
                 )}
                 {canStart && (
-                  <Button
+                  <PreviewActionButton
                     variant="contained"
-                    startIcon={<ViewInArIcon />}
+                    startIcon={isRetry ? <Refresh /> : <ViewInArIcon />}
                     data-testid="model-preview-start"
                     aria-describedby={isOriginalOnly ? warningId : undefined}
-                    sx={theme => ({
-                      ...overlaySurface(theme),
-                      ...overlayInteraction,
-                      width: 'fit-content',
-                      borderRadius: 8,
-                      px: 3,
-                      py: 1.5,
-                      textTransform: 'none'
-                    })}
                     onClick={() => handleStart(primarySource)}>
-                    {failure?.source === primarySource
-                      ? formatMessage({ id: 'Retry' })
-                      : previewLabel}
-                  </Button>
+                    {isRetry ? formatMessage({ id: 'Retry' }) : previewLabel}
+                  </PreviewActionButton>
                 )}
                 {canStart && isOriginalOnly && (
                   <Typography id={warningId} variant="body2">
@@ -335,7 +323,6 @@ const ModelPreviewSession = ({
           onZoomIn={() => handleZoom(3)}
           onZoomOut={() => handleZoom(-3)}
           onReset={handleReset}
-          fullscreenControl={fullscreenControl}
           footer={footer}>
           <ControlButton
             label={formatMessage({
@@ -345,56 +332,21 @@ const ModelPreviewSession = ({
             onClick={() => setIsDarkBackground(current => !current)}>
             {isDarkBackground ? <LightModeIcon /> : <DarkModeIcon />}
           </ControlButton>
+          {qualityControl}
         </InteractivePreviewControls>
       </Frame>
-      {actionsContainer && (
-        <Portal container={actionsContainer}>{qualityControl}</Portal>
-      )}
     </Box>
   );
 };
 
-const modelPreviewPropTypes = {
+ModelPreview.propTypes = {
   src: PropTypes.string,
   originalSrc: PropTypes.string,
   title: PropTypes.string.isRequired,
   poster: PropTypes.string,
   initialPreviewUrl: PropTypes.string,
   onPreviewChange: PropTypes.func,
-  fullscreenControl: PropTypes.node,
-  footer: PropTypes.node,
-  actionsContainer: PropTypes.instanceOf(Element)
+  footer: PropTypes.node
 };
-
-ModelPreviewSession.propTypes = modelPreviewPropTypes;
-
-// A different file starts a fresh session: never show an old model or retain
-// its loading/error/background state when API data replaces the source URL.
-const ModelPreview = ({
-  src,
-  originalSrc,
-  title,
-  poster = null,
-  initialPreviewUrl,
-  onPreviewChange,
-  fullscreenControl,
-  footer,
-  actionsContainer = null
-}) => (
-  <ModelPreviewSession
-    key={JSON.stringify([src, originalSrc])}
-    src={src}
-    originalSrc={originalSrc}
-    title={title}
-    poster={poster}
-    initialPreviewUrl={initialPreviewUrl}
-    onPreviewChange={onPreviewChange}
-    fullscreenControl={fullscreenControl}
-    footer={footer}
-    actionsContainer={actionsContainer}
-  />
-);
-
-ModelPreview.propTypes = modelPreviewPropTypes;
 
 export default ModelPreview;

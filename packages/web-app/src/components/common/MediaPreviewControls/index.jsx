@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import { Box, Divider, IconButton, Tooltip } from '@mui/material';
+import { Box, Button, Divider, IconButton, Tooltip } from '@mui/material';
 import ZoomIn from '@mui/icons-material/ZoomIn';
 import ZoomOut from '@mui/icons-material/ZoomOut';
 import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
@@ -28,7 +28,22 @@ export const OverlayButton = styled(IconButton)(({ theme }) => ({
   height: theme.spacing(6)
 }));
 
-export const PreviewActions = ({ onDownload, onClose, downloadLabel }) => {
+export const PreviewActionButton = styled(Button)(({ theme }) => ({
+  ...overlaySurface(theme),
+  ...overlayInteraction,
+  border: '1px solid rgba(255, 255, 255, 0.45)',
+  borderRadius: theme.spacing(4),
+  padding: theme.spacing(1.5, 3),
+  textTransform: 'none',
+  '&:focus-visible': { outline: '2px solid currentColor', outlineOffset: 2 }
+}));
+
+export const PreviewActions = ({
+  onDownload,
+  onClose,
+  downloadLabel,
+  children
+}) => {
   const { formatMessage } = useIntl();
   const download = formatMessage({ id: 'Download' });
   const close = formatMessage({ id: 'Close' });
@@ -41,6 +56,7 @@ export const PreviewActions = ({ onDownload, onClose, downloadLabel }) => {
           <Download />
         </OverlayButton>
       </Tooltip>
+      {children}
       <Tooltip title={close} slotProps={{ popper: { disablePortal: true } }}>
         <OverlayButton aria-label={close} onClick={onClose}>
           <Close />
@@ -53,7 +69,8 @@ export const PreviewActions = ({ onDownload, onClose, downloadLabel }) => {
 PreviewActions.propTypes = {
   onDownload: PropTypes.func.isRequired,
   onClose: PropTypes.func.isRequired,
-  downloadLabel: PropTypes.string
+  downloadLabel: PropTypes.string,
+  children: PropTypes.node
 };
 
 export const PreviewControls = styled('div')(({ theme }) => ({
@@ -113,7 +130,6 @@ export const InteractivePreviewControls = ({
   onZoomOut,
   onReset,
   children,
-  fullscreenControl,
   footer
 }) => {
   const { formatMessage } = useIntl();
@@ -163,7 +179,6 @@ export const InteractivePreviewControls = ({
             <CenterFocusStrong />
           </PreviewControlButton>
           {children}
-          {fullscreenControl}
         </PreviewControls>
       )}
       {footer}
@@ -179,6 +194,5 @@ InteractivePreviewControls.propTypes = {
   onZoomOut: PropTypes.func.isRequired,
   onReset: PropTypes.func.isRequired,
   children: PropTypes.node,
-  fullscreenControl: PropTypes.node,
   footer: PropTypes.node
 };

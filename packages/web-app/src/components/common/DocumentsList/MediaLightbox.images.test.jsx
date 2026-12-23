@@ -7,21 +7,8 @@ import {
 } from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router-dom';
+import messages from '@/../public/lang/en.json';
 import MediaLightbox from './MediaLightbox';
-
-const messages = {
-  Image: 'Image',
-  'panorama.view': '360° view',
-  Close: 'Close',
-  Download: 'Download',
-  'Hide image caption': 'Hide image caption',
-  'Image {current} of {total}': 'Image {current} of {total}',
-  'Loading ...': 'Loading ...',
-  'Next image': 'Next image',
-  'Previous image': 'Previous image',
-  'Reset zoom': 'Reset zoom',
-  'Show image caption': 'Show image caption'
-};
 
 const images = [
   {
@@ -90,11 +77,7 @@ describe('Lightbox gestures', () => {
     tap(stage);
     act(() => vi.advanceTimersByTime(310));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(
-      screen
-        .getAllByText('Image 1 of 2')
-        .some(counter => !counter.closest('[aria-hidden="true"]'))
-    ).toBe(true);
+    expect(screen.getByText('1 / 2')).toBeVisible();
     tap(stage);
     tap(stage);
     act(() => vi.advanceTimersByTime(310));
@@ -234,7 +217,7 @@ describe('MediaLightbox original images', () => {
     renderLightbox();
     fireEvent.load(screen.getByRole('img', { name: 'first.jpg' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
     const secondImage = screen.getByRole('img', { name: 'second.jpg' });
     expect(secondImage).toHaveAttribute('src', '/second.jpg');
     expect(screen.getAllByRole('img')).toHaveLength(1);
@@ -256,7 +239,7 @@ describe('MediaLightbox original images', () => {
     expect(secondImage).toHaveStyle({ opacity: '1' });
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Previous image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous media' }));
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     act(() => vi.advanceTimersByTime(250));
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
@@ -272,7 +255,7 @@ describe('MediaLightbox original images', () => {
     fireEvent.error(screen.getByRole('img', { name: 'first.jpg' }));
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
     act(() => vi.advanceTimersByTime(250));
     expect(screen.getByRole('progressbar')).toBeInTheDocument();
   });
@@ -377,7 +360,7 @@ describe('MediaLightbox image backing', () => {
     loadImage(firstImage, 800, 400);
     expect(firstImage).toHaveStyle({ backgroundColor: '#fff' });
     expectImageSize(firstImage, 'min(100cqw, 200cqh)', 'min(100cqh, 50cqw)');
-    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
     const image = screen.getByTestId('lightbox-image');
 
     expect(image).toHaveAttribute('src', '/second.jpg');
@@ -408,18 +391,18 @@ describe('MediaLightbox image captions', () => {
     const link = screen.getByRole('link', { name: images[0].documentTitle });
     expect(link).toHaveAttribute('href', '/ui/documents/1');
     expect(link.querySelector('svg')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
     expect(
       screen.getByRole('link', { name: images[1].documentTitle })
     ).toHaveAttribute('href', '/ui/documents/2');
-    fireEvent.click(screen.getByRole('button', { name: 'Hide image caption' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide media caption' }));
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
   it('hides the caption while keeping the image counter available', () => {
     renderLightbox();
 
     const hideButton = screen.getByRole('button', {
-      name: 'Hide image caption'
+      name: 'Hide media caption'
     });
     const caption = document.getElementById(
       hideButton.getAttribute('aria-controls')
@@ -428,37 +411,35 @@ describe('MediaLightbox image captions', () => {
     expect(hideButton).toHaveAttribute('aria-expanded', 'true');
     expect(caption).toHaveAttribute('aria-hidden', 'false');
     expect(caption).toHaveTextContent('First description');
+    const counter = screen.getByTestId('lightbox-counter');
+    expect(counter).toHaveTextContent('Media 1 of 2');
+    expect(caption).not.toContainElement(counter);
+    expect(screen.getByText('1 / 2')).toHaveAttribute('aria-hidden', 'true');
 
     fireEvent.click(hideButton);
 
     const showButton = screen.getByRole('button', {
-      name: 'Show image caption'
+      name: 'Show media caption'
     });
     expect(showButton).toHaveAttribute('aria-expanded', 'false');
     expect(caption).toHaveAttribute('aria-hidden', 'true');
 
-    const counters = screen.getAllByText('Image 1 of 2');
-    expect(counters.some(counter => !caption.contains(counter))).toBe(true);
+    expect(screen.getByTestId('lightbox-counter')).toBe(counter);
+    expect(counter).toBeVisible();
   });
 
   it('keeps the caption hidden while navigating between images', () => {
     renderLightbox();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hide image caption' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next image' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide media caption' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
 
     expect(
-      screen.getByRole('button', { name: 'Show image caption' })
+      screen.getByRole('button', { name: 'Show media caption' })
     ).toHaveAttribute('aria-expanded', 'false');
-
-    const showButton = screen.getByRole('button', {
-      name: 'Show image caption'
-    });
-    const caption = document.getElementById(
-      showButton.getAttribute('aria-controls')
+    expect(screen.getByText('2 / 2')).toBeVisible();
+    expect(screen.getByTestId('lightbox-counter')).toHaveTextContent(
+      'Media 2 of 2'
     );
-    const counters = screen.getAllByText('Image 2 of 2');
-
-    expect(counters.some(counter => !caption.contains(counter))).toBe(true);
   });
 });

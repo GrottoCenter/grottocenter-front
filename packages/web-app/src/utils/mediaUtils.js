@@ -55,7 +55,7 @@ export const getFeaturedImageCandidates = documents =>
         .map(file => ({ ...file, documentTitle: document.title }))
     );
 
-export const getVideoPoster = file =>
+export const getMediaPoster = file =>
   file.thumbnails?.large ||
   file.thumbnails?.medium ||
   file.thumbnails?.small ||

@@ -58,6 +58,12 @@ const ZoomResetButton = styled(ButtonBase)`
   gap: ${({ theme }) => theme.spacing(0.5)};
   font-size: 0.875rem;
   font-weight: 500;
+  @media (max-width: 359px) {
+    padding: 0 ${({ theme }) => theme.spacing(0.75)};
+    svg {
+      display: none;
+    }
+  }
   user-select: none;
   transition: opacity 0.2s;
 `;

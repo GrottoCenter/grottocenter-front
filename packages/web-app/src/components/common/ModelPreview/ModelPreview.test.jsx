@@ -61,7 +61,6 @@ describe('ModelPreview sessions', () => {
       <ModelPreview
         src={MODEL_URL}
         originalSrc={ORIGINAL_URL}
-        actionsContainer={document.body}
         title="scan.glb"
       />,
       { wrapper: Wrapper }
@@ -102,35 +101,6 @@ describe('ModelPreview sessions', () => {
       'https://models.example.org/new-thumbnail.webp'
     );
     expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
-  });
-
-  it('starts a new idle session when API data changes the model URL', async () => {
-    const { rerender } = renderPreview();
-    const viewer = await startPreview();
-    fireEvent.load(viewer);
-    fireEvent.click(screen.getByRole('button', { name: 'Dark background' }));
-
-    rerender(
-      <ModelPreview
-        src="https://models.example.org/other.glb"
-        title="other.glb"
-      />
-    );
-    expect(screen.getByTestId('model-preview')).toHaveAttribute(
-      'data-status',
-      'idle'
-    );
-    expect(screen.getByTestId('model-preview-frame')).toHaveAttribute(
-      'data-background',
-      'light'
-    );
-    expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('model-preview-controls')
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('model-preview-poster')
-    ).not.toBeInTheDocument();
   });
 
   it('reports measured progress and waits for load even after reaching 100%', async () => {

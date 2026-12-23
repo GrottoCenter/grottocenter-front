@@ -15,18 +15,12 @@ import {
   withLinkedPdf
 } from '@/utils/topography';
 import PdfPreview from '@/components/common/PdfPreview';
-import VideoPreview from '@/components/common/VideoPreview';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import InfoSection from '@/components/common/InfoSection';
-import {
-  getMediaThumbnailSources,
-  getVideoPoster,
-  isAudioFile,
-  isModelFile,
-  isVideoFile
-} from '@/utils/mediaUtils';
+import { isAudioFile, isGalleryFile } from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
-import MediaThumbnail, {
+import {
+  GalleryThumbnail,
   ThumbnailsGrid
 } from '@/components/common/DocumentsList/MediaThumbnail';
 import { getFileMarker } from '@/components/common/DocumentsList/utils/fileIcons';
@@ -37,8 +31,7 @@ import Property from '../../components/common/Properties/Property';
 import {
   decodeFileName,
   getFileExtension,
-  isPreviewableImageFile,
-  isSvgFile
+  isPreviewableImageFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
 
 // Takes the raw text and linkifies it itself. Callers used to pass
@@ -144,9 +137,7 @@ DetailItem.propTypes = {
   fullWidth: PropTypes.bool
 };
 
-// The images *are* the document here, not entries in a list, so they get a
-// taller cap than the documents list default — the ceiling VideoPreview below
-// uses at `md`.
+// Give the main document gallery more space than list thumbnails.
 const DOCUMENT_IMAGE_MAX_HEIGHT = 600;
 
 const AudioPreview = styled('audio')`
@@ -259,9 +250,7 @@ export const FilesSection = ({
     () =>
       fileList.filter(
         f =>
-          isModelFile(f.fileName) ||
-          (isPreviewableImageFile(f.fileName) &&
-            !(isTopography && isTopographyImage(f)))
+          isGalleryFile(f.fileName) && !(isTopography && isTopographyImage(f))
       ),
     [fileList, isTopography]
   );
@@ -272,20 +261,16 @@ export const FilesSection = ({
         : fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
     [fileList, isTopography]
   );
-  const videos = useMemo(
-    () => fileList.filter(f => isVideoFile(f.fileName)),
-    [fileList]
-  );
   const audios = useMemo(
     () => fileList.filter(f => isAudioFile(f.fileName)),
     [fileList]
   );
+  // Keep direct links to original models and videos even with a gallery preview.
   const downloadFiles = useMemo(
     () =>
       fileList.filter(
         f =>
           !isPreviewableImageFile(f.fileName) &&
-          !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
           !(isTopography && isTopographySheet(f)) &&
           getFileExtension(f.fileName) !== '.pdf'
@@ -308,22 +293,14 @@ export const FilesSection = ({
     <Stack spacing={2}>
       {media.length > 0 && (
         <ThumbnailsGrid $count={media.length}>
-          {media.map((file, idx) => {
-            const { src, srcSet } = getMediaThumbnailSources(file);
-            return (
-              <MediaThumbnail
-                key={file.completePath}
-                src={src}
-                srcSet={srcSet}
-                maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
-                alt={decodeFileName(file.fileName)}
-                isModel={isModelFile(file.fileName)}
-                isSvg={isSvgFile(file.fileName)}
-                isPanorama={file.isPanorama === true}
-                onClick={() => setLightboxIndex(idx)}
-              />
-            );
-          })}
+          {media.map((file, idx) => (
+            <GalleryThumbnail
+              key={file.completePath}
+              file={file}
+              maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
+              onClick={() => setLightboxIndex(idx)}
+            />
+          ))}
         </ThumbnailsGrid>
       )}
       {topographies.length > 0 && (
@@ -353,29 +330,6 @@ export const FilesSection = ({
             </AppLink>
           </Box>
           <PdfPreview src={file.completePath} />
-        </Box>
-      ))}
-      {videos.map(file => (
-        <Box key={file.completePath}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.5,
-              mb: 0.5
-            }}>
-            {getFileMarker(file.fileName)}
-            <AppLink href={file.completePath}>
-              {decodeFileName(file.fileName)}
-            </AppLink>
-          </Box>
-          <VideoPreview
-            key={file.completePath}
-            src={file.completePath}
-            title={decodeFileName(file.fileName)}
-            poster={getVideoPoster(file)}
-            thumbnail={getMediaThumbnailSources(file)}
-          />
         </Box>
       ))}
       {audios.map(file => (

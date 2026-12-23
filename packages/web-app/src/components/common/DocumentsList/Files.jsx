@@ -5,17 +5,11 @@ import { Box, Button, ListItem } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
-import {
-  getMediaThumbnailSources,
-  isAudioFile,
-  isGalleryFile,
-  isModelFile,
-  isVideoFile
-} from '@/utils/mediaUtils';
-import MediaThumbnail, { ThumbnailsGrid } from './MediaThumbnail';
+import { isAudioFile, isGalleryFile } from '@/utils/mediaUtils';
+import { GalleryThumbnail, ThumbnailsGrid } from './MediaThumbnail';
 import MediaLightbox from './MediaLightbox';
 import { useExpandableList } from './useExpandableList';
-import { decodeFileName, isSvgFile } from './utils/imageUtils';
+import { decodeFileName } from './utils/imageUtils';
 import { getFileMarker } from './utils/fileIcons';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
 
@@ -228,23 +222,13 @@ const Files = ({
                 }
               : { mb: 1 }
           }>
-          {mediaFiles.map((file, index) => {
-            const isVideo = isVideoFile(file.fileName);
-            const { src, srcSet } = getMediaThumbnailSources(file);
-            return (
-              <MediaThumbnail
-                key={file.completePath}
-                src={src}
-                srcSet={srcSet}
-                alt={decodeFileName(file.fileName)}
-                isSvg={isSvgFile(file.fileName)}
-                isVideo={isVideo}
-                isPanorama={file.isPanorama === true}
-                isModel={isModelFile(file.fileName)}
-                onClick={() => handleThumbnailClick(index)}
-              />
-            );
-          })}
+          {mediaFiles.map((file, index) => (
+            <GalleryThumbnail
+              key={file.completePath}
+              file={file}
+              onClick={() => handleThumbnailClick(index)}
+            />
+          ))}
         </ThumbnailsGrid>
       )}
       {compact && links.length > 0 ? (

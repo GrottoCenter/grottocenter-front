@@ -55,6 +55,30 @@ describe('Document panorama viewer', () => {
     });
   });
 
+  it('offers a readable retry button and recovers after an error', () => {
+    cy.intercept({ url: source, times: 1 }, { statusCode: 404 });
+    cy.visit('/documents/7', {
+      onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
+    });
+    cy.get('img[alt="sphere.jpg"]', { timeout: 30000 }).click();
+    cy.get('[data-testid="panorama-preview"] [role="alert"]').should(
+      'be.visible'
+    );
+    cy.contains('button', 'Retry')
+      .should('be.visible')
+      .and(([button]) => {
+        const style = getComputedStyle(button);
+        expect(style.color).to.equal('rgb(255, 255, 255)');
+        expect(style.backgroundColor).to.equal('rgba(24, 24, 24, 0.92)');
+      })
+      .click();
+    cy.get('[data-testid="panorama-preview"]', { timeout: 30000 }).should(
+      'have.attr',
+      'data-status',
+      'ready'
+    );
+  });
+
   it('reserves arrows for the focused viewer and navigates from the caption and toolbar', () => {
     cy.visit('/documents/7', {
       onBeforeLoad: win => win.localStorage.setItem('selectedLanguage', 'en')
@@ -83,7 +107,7 @@ describe('Document panorama viewer', () => {
       'src',
       '/panorama-tests/flat.jpg'
     );
-    cy.get('[aria-label="Previous image"]').click();
+    cy.get('[aria-label="Previous media"]').click();
     cy.get('[data-testid="panorama-preview"]', { timeout: 30000 }).should(
       'have.attr',
       'data-status',
@@ -162,12 +186,19 @@ describe('Document panorama viewer', () => {
       cy.screenshot(`panorama-long-caption-${width}px`, {
         capture: 'viewport'
       });
-      cy.get('[aria-label="Hide image caption"]').click();
+      cy.get('[data-testid="lightbox-counter"]').then(([counter]) => {
+        const { top, left } = counter.getBoundingClientRect();
+        cy.get('[aria-label="Hide media caption"]').click();
+        cy.get('[data-testid="lightbox-counter"]').should(([current]) => {
+          expect(current.getBoundingClientRect().top).to.be.closeTo(top, 1);
+          expect(current.getBoundingClientRect().left).to.be.closeTo(left, 1);
+        });
+      });
       cy.get('[data-testid="lightbox-caption"]')
         .should('not.be.visible')
         .and('not.have.attr', 'tabindex');
       cy.get('[data-testid="panorama-preview-controls"]').should('be.visible');
-      cy.get('[aria-label="Next image"]').click();
+      cy.get('[aria-label="Next media"]').click();
       cy.get('[data-testid="lightbox-image"]').should('be.visible');
     });
   });
@@ -207,6 +238,11 @@ describe('Document panorama viewer', () => {
             'data-status',
             'loading'
           );
+          cy.get('[data-testid="panorama-preview"] [role="region"]').should(
+            'have.css',
+            'background-image',
+            'none'
+          );
           cy.get('[data-testid="panorama-preview"] [role="progressbar"]')
             .should('be.visible')
             .and('not.have.attr', 'aria-valuenow');
@@ -215,15 +251,15 @@ describe('Document panorama viewer', () => {
               capture: 'viewport'
             });
           }
-          cy.get('[aria-label="Hide image caption"]').click();
-          cy.get('[aria-label="Show image caption"]').should('be.visible');
+          cy.get('[aria-label="Hide media caption"]').click();
+          cy.get('[aria-label="Show media caption"]').should('be.visible');
           if (action === 'close') {
             cy.get('[aria-label="Close"]').click();
             cy.get('[role="dialog"][aria-label="sphere.jpg"]').should(
               'not.exist'
             );
           } else {
-            cy.get('[aria-label="Next image"]').click();
+            cy.get('[aria-label="Next media"]').click();
             cy.get('[data-testid="lightbox-image"]').should(
               'have.attr',
               'src',
@@ -343,11 +379,11 @@ describe('Document panorama viewer', () => {
         capture: 'viewport',
         disableTimersAndAnimations: false
       });
-      cy.get('[aria-label="Next image"]').click();
+      cy.get('[aria-label="Next media"]').click();
       cy.get('[data-testid="panorama-preview"]').should('not.exist');
       cy.get('[data-testid="lightbox-image"]').should('be.visible');
       if (width < 600) cy.swipeLightbox('previous');
-      else cy.get('[aria-label="Previous image"]').click();
+      else cy.get('[aria-label="Previous media"]').click();
       cy.get('[data-testid="panorama-preview"]').should(
         'have.attr',
         'data-status',
