@@ -43,6 +43,8 @@ const EMPTY = [];
 const DrawingPoints = ({
   map,
   zoomControls,
+  areLayersVisible,
+  onLayersVisibilityChange,
   width,
   height,
   fileId,
@@ -61,7 +63,6 @@ const DrawingPoints = ({
   const canPlace = canEdit && associations.length > 0;
 
   const [panel, setPanel] = useState(null);
-  const [hidden, setHidden] = useState(false);
   const panelRef = useRef(null);
   const selectedId = panel?.pointId;
   const selected = points.find(item => item.pointId === selectedId);
@@ -82,10 +83,13 @@ const DrawingPoints = ({
   useEffect(() => {
     if (!canEdit) dispatch({ type: 'interrupt' });
   }, [canEdit]);
-  const select = useCallback(pointId => {
-    setPanel({ pointId });
-    setHidden(false);
-  }, []);
+  const select = useCallback(
+    pointId => {
+      setPanel({ pointId });
+      onLayersVisibilityChange(true);
+    },
+    [onLayersVisibilityChange]
+  );
   const locate = useCallback(
     item => {
       select(item.pointId);
@@ -187,7 +191,7 @@ const DrawingPoints = ({
     panelRef,
     isPanelVisible,
     onSelect: positioning ? null : select,
-    hidden,
+    hidden: !areLayersVisible,
     draft,
     onMove: positioning && !movePosition.isPending ? setPosition : null
   });
@@ -204,8 +208,8 @@ const DrawingPoints = ({
         isPanelVisible={isPanelVisible}
         panel={positioning ? null : panel}
         onPanelChange={setPanel}
-        hidden={hidden}
-        onToggleMarkers={() => setHidden(!hidden)}
+        areLayersVisible={areLayersVisible}
+        onToggleLayers={() => onLayersVisibilityChange(!areLayersVisible)}
         query={query}
         pointQuery={pointQuery}
         canEdit={canEdit}
@@ -295,6 +299,8 @@ const DrawingPoints = ({
 DrawingPoints.propTypes = {
   map: PropTypes.instanceOf(LeafletMap).isRequired,
   zoomControls: PropTypes.instanceOf(HTMLElement),
+  areLayersVisible: PropTypes.bool.isRequired,
+  onLayersVisibilityChange: PropTypes.func.isRequired,
   width: PropTypes.number.isRequired,
   height: PropTypes.number.isRequired,
   fileId: PropTypes.number.isRequired,

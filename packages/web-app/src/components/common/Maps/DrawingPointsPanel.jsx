@@ -17,16 +17,19 @@ import {
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import Close from '@mui/icons-material/Close';
 import Edit from '@mui/icons-material/Edit';
+import Layers from '@mui/icons-material/Layers';
+import LayersClear from '@mui/icons-material/LayersClear';
 import OpenWith from '@mui/icons-material/OpenWith';
 import PlaceOutlined from '@mui/icons-material/PlaceOutlined';
 import RemoveCircleOutline from '@mui/icons-material/RemoveCircleOutlined';
-import Visibility from '@mui/icons-material/Visibility';
-import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import AppLink from '@/components/common/AppLink';
 import ContributionMarkdown from '@/components/common/Contribution/ContributionMarkdown';
 import CustomIcon from '@/components/common/CustomIcon';
 import FormSubmissionError from '@/components/common/FormSubmissionError';
-import { PreviewControlDivider } from '@/components/common/MediaPreviewControls';
+import {
+  PreviewControlButton,
+  PreviewControlDivider
+} from '@/components/common/MediaPreviewControls';
 import { TitleIcon } from '@/components/common/Layouts/PageTitle';
 import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
@@ -50,8 +53,8 @@ const DrawingPointsPanel = ({
   isPanelVisible,
   panel,
   onPanelChange,
-  hidden,
-  onToggleMarkers,
+  areLayersVisible,
+  onToggleLayers,
   query,
   pointQuery,
   canEdit,
@@ -112,6 +115,18 @@ const DrawingPointsPanel = ({
                 {isDesktop ? pointsLabel : points.length}
               </Button>
             </Tooltip>
+            {points.length > 0 && (
+              <PreviewControlButton
+                testId="topography-layers"
+                label={
+                  areLayersVisible
+                    ? t({ id: 'topography.hideLayers' })
+                    : t({ id: 'topography.showLayers' })
+                }
+                onClick={onToggleLayers}>
+                {areLayersVisible ? <Layers /> : <LayersClear />}
+              </PreviewControlButton>
+            )}
           </>,
           zoomControls
         )}
@@ -238,14 +253,6 @@ const DrawingPointsPanel = ({
                       onToggle={() => onAction(mode)}
                     />
                   ))}
-                <Tooltip title={t({ id: 'drawing.visibility' })}>
-                  <IconButton
-                    aria-label={t({ id: 'drawing.visibility' })}
-                    aria-pressed={!hidden}
-                    onClick={onToggleMarkers}>
-                    {hidden ? <VisibilityOff /> : <Visibility />}
-                  </IconButton>
-                </Tooltip>
               </>
             )}
             <IconButton aria-label={t({ id: 'Close' })} onClick={toggle}>
@@ -328,8 +335,8 @@ DrawingPointsPanel.propTypes = {
   isPanelVisible: PropTypes.bool.isRequired,
   panel: PropTypes.shape({ pointId: PropTypes.number }),
   onPanelChange: PropTypes.func.isRequired,
-  hidden: PropTypes.bool.isRequired,
-  onToggleMarkers: PropTypes.func.isRequired,
+  areLayersVisible: PropTypes.bool.isRequired,
+  onToggleLayers: PropTypes.func.isRequired,
   query: PropTypes.shape({
     data: PropTypes.shape({
       points: PropTypes.arrayOf(

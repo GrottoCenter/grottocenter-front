@@ -2,6 +2,7 @@ const association = { type: 'network', id: 9, name: 'Network' };
 describe('Topographies on the entrance documents tab', () => {
   const viewer = '[data-topography-viewer]';
   const pointsButton = '[data-testid="drawing-points"]';
+  const layersButton = '[data-testid="topography-layers"]';
   const fit = '[data-testid="topography-fit"]';
   const selector = `${viewer} button[aria-haspopup="menu"]`;
   const option = '[role="menuitemradio"]';
@@ -98,6 +99,52 @@ describe('Topographies on the entrance documents tab', () => {
     beforeEach(() => {
       cy.viewport(390, 844);
       cy.loginAs();
+    });
+
+    it('toggles overlays from the toolbar without opening or closing the panel', () => {
+      const pin = `${map} [aria-label="Siphon"]`;
+      const markers = `${map} [data-testid="point-map-marker"]`;
+      openTwoPointSurvey();
+      cy.get(markers).should('have.length', 2);
+      cy.get(layersButton).should('have.attr', 'aria-label', 'Hide overlays');
+      cy.get(layersButton).click();
+      cy.get(markers).should('not.exist');
+      cy.get(map).should('be.visible');
+      cy.get(panel).should('not.exist');
+      cy.get(pointsButton).should('have.text', '2');
+      cy.get(layersButton).should('have.attr', 'aria-label', 'Show overlays');
+      cy.get(layersButton).click();
+      cy.get(markers).should('have.length', 2);
+      cy.get(pointsButton).click();
+      cy.get(layersButton).click();
+      cy.get(pin).should('not.exist');
+      cy.contains(`${panel} [role="button"]`, point.label).click();
+      cy.get(pin).should('be.visible');
+      cy.get(layersButton).should('have.attr', 'aria-label', 'Hide overlays');
+    });
+
+    it('keeps the toolbar on one line on narrow phones', () => {
+      cy.viewport(320, 700);
+      openSurvey(
+        Array.from({ length: 10 }, (_, i) => ({
+          ...point,
+          pointId: i + 1,
+          label: `Station ${i + 1}`
+        }))
+      );
+      cy.get(pointsButton).should('have.text', '10');
+      cy.get(layersButton).should(([toggle]) => {
+        const toolbar = toggle.parentElement;
+        const rect = toolbar.getBoundingClientRect();
+        expect(rect.left).to.be.at.least(0);
+        expect(rect.right).to.be.at.most(320);
+        expect(toolbar.scrollWidth).to.equal(toolbar.clientWidth);
+        toolbar.querySelectorAll('button').forEach(button => {
+          const bounds = button.getBoundingClientRect();
+          expect(bounds.top).to.equal(toggle.getBoundingClientRect().top);
+          expect(bounds.width).to.be.at.least(44);
+        });
+      });
     });
 
     it('shows an empty search result and restores the points on clear', () => {
@@ -644,6 +691,7 @@ describe('Topographies on the entrance documents tab', () => {
         '[data-testid="drawing-point-panel"] [role="status"]',
         'No points on this topography.'
       ).should('be.visible');
+      cy.get(layersButton).should('not.exist');
       cy.get(place).should(([button]) => {
         const title = button
           .closest('[data-testid="drawing-point-panel"]')

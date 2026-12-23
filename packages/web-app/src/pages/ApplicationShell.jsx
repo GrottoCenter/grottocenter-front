@@ -248,7 +248,15 @@ const ApplicationShell = () => {
           </HydratedIntlProvider>
           {ReactQueryDevtools && (
             <Suspense fallback={null}>
-              <ReactQueryDevtools initialIsOpen={false} />
+              {/* The floating launcher covers the toolbar on narrow drawings. */}
+              <Box
+                sx={{
+                  'body:has([data-topography-viewer]) &': {
+                    display: { xs: 'none', sm: 'block' }
+                  }
+                }}>
+                <ReactQueryDevtools initialIsOpen={false} />
+              </Box>
             </Suspense>
           )}
         </QueryClientProvider>

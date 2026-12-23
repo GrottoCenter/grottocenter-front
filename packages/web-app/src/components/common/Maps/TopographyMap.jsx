@@ -43,6 +43,7 @@ const TopographyMap = ({
   const { formatMessage, formatNumber } = useIntl();
   const [activeMap, setActiveMap] = useState(null);
   const [zoomControls, setZoomControls] = useState(null);
+  const [areLayersVisible, setLayersVisible] = useState(true);
   const hostRef = useRef(null);
   const viewportRef = useRef(null);
   const controlsRef = useRef(null);
@@ -281,6 +282,8 @@ const TopographyMap = ({
             <DrawingPoints
               map={activeMap}
               zoomControls={zoomControls}
+              areLayersVisible={areLayersVisible}
+              onLayersVisibilityChange={setLayersVisible}
               width={width}
               height={height}
               fileId={fileId}
@@ -382,7 +385,9 @@ const TopographyMap = ({
             bottom: 'var(--controls-bottom)'
           }}>
           {pageControls && <PreviewControls>{pageControls}</PreviewControls>}
-          <PreviewControls ref={setZoomControls}>
+          <PreviewControls
+            ref={setZoomControls}
+            sx={{ '& .MuiIconButton-root': { flexShrink: 0 } }}>
             <PreviewControlButton
               label={formatMessage({ id: 'Zoom out' })}
               testId="topography-zoom-out"
@@ -392,11 +397,15 @@ const TopographyMap = ({
             <Typography
               variant="body2"
               component="span"
-              sx={{
+              sx={theme => ({
                 fontVariantNumeric: 'tabular-nums',
                 minWidth: '6ch',
-                textAlign: 'center'
-              }}>
+                textAlign: 'center',
+                // Make room for the points controls on narrow phones.
+                [theme.breakpoints.down(360)]: {
+                  '&:has(~ [aria-expanded])': { display: 'none' }
+                }
+              })}>
               {formatNumber(2 ** zoom, {
                 style: 'percent',
                 maximumFractionDigits: zoom < -6 ? 1 : 0

@@ -4,7 +4,7 @@ import { Box, Menu, MenuItem, ListItemIcon } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import EntityIcon from '@/components/common/EntityCreationIcon';
 
-export const PLACEMENT_ACTIONS = ['associate', 'new'];
+export const PLACEMENT_ACTIONS = ['new', 'associate'];
 const CROSSHAIR_PATH = 'M10 2V7 M10 13V18 M2 10H7 M13 10H18';
 const MENU_OFFSET = 12; // Clear the 10px radius of the crosshair.
 export const placementIcon = mode => (
