@@ -7,6 +7,8 @@ import FormSubmissionError from '@/components/common/FormSubmissionError';
 import { associationType } from '@/types/point.type';
 
 export const drawingFormProps = {
+  canSave: PropTypes.bool.isRequired,
+  onSaveStart: PropTypes.func.isRequired,
   fileId: PropTypes.number.isRequired,
   position: PropTypes.shape({
     u: PropTypes.number.isRequired,

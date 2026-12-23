@@ -339,6 +339,103 @@ describe('Topographies on the entrance documents tab', () => {
       });
     });
 
+    const savePoint = '[data-testid="save-drawing-point"]';
+    const pointName = '[data-testid="point-label"] input';
+    const saveThenDisconnect = (method, pathname, response) => {
+      let release;
+      const pending = new Cypress.Promise(resolve => {
+        release = resolve;
+      });
+      let started = false;
+      cy.intercept({ method, pathname, times: 1 }, req => {
+        started = true;
+        return pending.then(() => req.reply(response));
+      }).as('pointSave');
+      cy.get(savePoint).click();
+      cy.wrap(null).should(() => expect(started).to.equal(true));
+      cy.window().then(win => win.dispatchEvent(new win.Event('offline')));
+      cy.get(savePoint).should('be.disabled');
+      cy.then(() => release());
+      cy.wait('@pointSave');
+    };
+
+    it('keeps a failed creation and its error until the user retries online', () => {
+      openSurvey();
+      cy.get(map).rightclick(70, 330, { force: true });
+      cy.get('[data-testid="drawing-new"]').click();
+      cy.get(pointName).type('P25');
+      const description = 'textarea[name="description"]';
+      cy.get(description).type('Upper gallery');
+      saveThenDisconnect('POST', '/api/v1/points', { statusCode: 500 });
+      cy.contains('form [role="alert"]', 'A server error occurred').should(
+        'be.visible'
+      );
+      cy.get(pointName).should('have.value', 'P25');
+      cy.get(description).should('have.value', 'Upper gallery');
+      cy.get(savePoint).should('be.disabled');
+      cy.intercept('POST', '/api/v1/points', { body: { id: 7 } }).as('retry');
+      cy.window().then(win => win.dispatchEvent(new win.Event('online')));
+      cy.get(savePoint).should('be.enabled').click();
+      cy.wait('@retry').its('request.body').should('include', {
+        label: 'P25',
+        description: 'Upper gallery'
+      });
+      cy.get(savePoint).should('not.exist');
+    });
+
+    it('keeps a failed association open for cancellation while offline', () => {
+      cy.intercept(
+        { method: 'GET', pathname: '/api/v1/points' },
+        {
+          body: {
+            points: [{ id: 7, label: 'P25', underground: true, association }],
+            total: 1
+          }
+        }
+      );
+      openSurvey();
+      cy.get(pointsButton).click();
+      cy.get(map).rightclick(70, 330, { force: true });
+      cy.get('[data-testid="drawing-associate"]').click();
+      cy.contains('[role="button"]', 'P25 #7').click();
+      saveThenDisconnect('PUT', '/api/v1/points/7/file-positions/92', {
+        statusCode: 500
+      });
+      cy.contains('form [role="alert"]', 'A server error occurred').should(
+        'be.visible'
+      );
+      cy.get(savePoint).should('be.disabled');
+      cy.contains('button', /^Cancel$/).click();
+      cy.get(savePoint).should('not.exist');
+      cy.get(panel).should('be.visible');
+      cy.window().then(win => win.dispatchEvent(new win.Event('online')));
+      cy.get('[data-testid="drawing-place-new"]').should('be.visible');
+      cy.get(savePoint).should('not.exist');
+    });
+
+    it('closes the edit form when a save succeeds after disconnecting', () => {
+      openTwoPointSurvey();
+      cy.get(pointsButton).click();
+      cy.contains(`${panel} [role="button"]`, point.label).click();
+      cy.get(actions).click();
+      cy.get('[data-testid="action-edit"]').click();
+      cy.get(pointName).clear();
+      cy.get(pointName).type('New label');
+      const updated = {
+        id: 1,
+        label: 'New label',
+        underground: true,
+        association
+      };
+      cy.intercept('GET', '/api/v1/points/1', { body: updated });
+      saveThenDisconnect('PATCH', '/api/v1/points/1', { body: updated });
+      cy.get(savePoint).should('not.exist');
+      cy.get(`${panel} a[href$="/points/1"]`).should(
+        'have.text',
+        updated.label
+      );
+    });
+
     ['failure', 'success'].forEach(outcome => {
       it(`handles a pending removal's ${outcome} after switching points offline`, () => {
         let releaseRemoval;

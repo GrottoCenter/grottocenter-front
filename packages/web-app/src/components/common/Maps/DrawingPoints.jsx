@@ -75,14 +75,17 @@ const DrawingPoints = ({
   const removePosition = useFilePosition();
   const isRemoveDialogOpen = canEdit && mode === 'remove';
   const isMenuOpen = mode === 'menu' && canPlace;
+  // The form owns the pending request, its inline error and the user's draft.
+  // Keep them together until success or cancellation, even after a disconnect.
+  const canShowForm = canEdit || (isAuth && Boolean(interaction.hasSubmitted));
   const isPlacementOpen =
-    isMenuOpen || (canEdit && PLACEMENT_ACTIONS.includes(mode));
+    isMenuOpen || (canShowForm && PLACEMENT_ACTIONS.includes(mode));
   const isPanelVisible =
     Boolean(panel) && !positioning && (isDesktop || !isPlacementOpen);
 
   useEffect(() => {
-    if (!canEdit) dispatch({ type: 'interrupt' });
-  }, [canEdit]);
+    if (!canShowForm) dispatch({ type: 'interrupt' });
+  }, [canShowForm]);
   const select = useCallback(
     pointId => {
       setPanel({ pointId });
@@ -146,6 +149,7 @@ const DrawingPoints = ({
     }
   };
   const finish = () => dispatch({ type: 'cancel' });
+  const handleSaveStart = () => dispatch({ type: 'submit' });
   const saved = id => {
     finish();
     select(id);
@@ -240,8 +244,10 @@ const DrawingPoints = ({
           onPlace={action => dispatch({ type: 'place', action })}
         />
       )}
-      {canEdit && mode === 'associate' && (
+      {canShowForm && mode === 'associate' && (
         <DrawingPointAssociationForm
+          canSave={canEdit}
+          onSaveStart={handleSaveStart}
           associations={associations}
           placedPointIds={new Set(points.map(item => item.pointId))}
           fileId={fileId}
@@ -250,16 +256,19 @@ const DrawingPoints = ({
           onSaved={saved}
         />
       )}
-      {canEdit && (mode === 'new' || (mode === 'edit' && pointQuery.data)) && (
-        <DrawingPointForm
-          point={mode === 'edit' ? pointQuery.data : null}
-          associations={associations}
-          fileId={fileId}
-          position={position}
-          onClose={finish}
-          onSaved={saved}
-        />
-      )}
+      {canShowForm &&
+        (mode === 'new' || (mode === 'edit' && pointQuery.data)) && (
+          <DrawingPointForm
+            canSave={canEdit}
+            onSaveStart={handleSaveStart}
+            point={mode === 'edit' ? pointQuery.data : null}
+            associations={associations}
+            fileId={fileId}
+            position={position}
+            onClose={finish}
+            onSaved={saved}
+          />
+        )}
       {isRemoveDialogOpen && (
         <ConfirmationDialog
           open

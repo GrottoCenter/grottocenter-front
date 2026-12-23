@@ -26,6 +26,8 @@ export const drawingInteractionReducer = (state, event) => {
     case 'edit':
     case 'remove':
       return { mode: event.type, pointId: event.pointId };
+    case 'submit':
+      return { ...state, hasSubmitted: true };
     case 'removed':
       // A delayed response may arrive after the user opened another action.
       return state.mode === 'remove' && state.pointId === event.pointId

@@ -16,6 +16,8 @@ const DrawingPointForm = ({
   point,
   position,
   associations,
+  canSave,
+  onSaveStart,
   onClose,
   onSaved
 }) => {
@@ -37,8 +39,10 @@ const DrawingPointForm = ({
   const update = useUpdatePoint();
   const mutation = point ? update : create;
   const busy = isSubmitting || mutation.isPending;
+  const disabled = !canSave || (!point && !target);
   const save = ({ label, description }) => {
-    if (busy || (!point && !target)) return;
+    if (busy || disabled) return;
+    onSaveStart();
     const fields = {
       label: label.trim(),
       description: description.trim() || null
@@ -66,7 +70,7 @@ const DrawingPointForm = ({
       title={t({ id: point ? 'Edit' : 'drawing.newPoint' })}
       onClose={onClose}
       busy={busy}
-      disabled={!point && !target}
+      disabled={disabled}
       onSubmit={handleSubmit(save)}
       error={mutation.error}>
       {!point && selector}

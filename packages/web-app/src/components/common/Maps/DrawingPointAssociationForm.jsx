@@ -25,6 +25,8 @@ const DrawingPointAssociationForm = ({
   position,
   associations,
   placedPointIds,
+  canSave,
+  onSaveStart,
   onClose,
   onSaved
 }) => {
@@ -45,7 +47,7 @@ const DrawingPointAssociationForm = ({
     ...targetParams(target),
     page,
     size: PAGE_SIZE,
-    enabled: Boolean(target) && query === search
+    enabled: canSave && Boolean(target) && query === search
   });
   const candidates =
     results.data?.points?.filter(
@@ -57,6 +59,7 @@ const DrawingPointAssociationForm = ({
 
   const placement = useFilePosition();
   const valid = Boolean(
+    canSave &&
     target &&
     query === search &&
     !results.isError &&
@@ -67,6 +70,7 @@ const DrawingPointAssociationForm = ({
   const save = event => {
     event.preventDefault();
     if (!valid || placement.isPending) return;
+    onSaveStart();
     placement.mutate(
       { operation: 'place', pointId: choice, fileId, position },
       { onSuccess: () => onSaved(choice) }

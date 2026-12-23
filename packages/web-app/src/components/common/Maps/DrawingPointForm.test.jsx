@@ -33,6 +33,8 @@ it.each([
   render(
     <IntlProvider messages={messages} locale="en">
       <DrawingPointForm
+        canSave
+        onSaveStart={vi.fn()}
         point={point}
         fileId={8}
         position={{ u: 0.5, v: 0.5 }}
@@ -51,6 +53,7 @@ it.each([
 
 it('never enables a global query and places only a valid underground point of the chosen cave', async () => {
   const mutate = vi.fn();
+  const onSaveStart = vi.fn();
   useFilePosition.mockReturnValue({ mutate });
   usePoints.mockReturnValue({
     isSuccess: true,
@@ -98,6 +101,8 @@ it('never enables a global query and places only a valid underground point of th
   render(
     <IntlProvider messages={messages} locale="en">
       <DrawingPointAssociationForm
+        canSave
+        onSaveStart={onSaveStart}
         fileId={8}
         position={{ u: 0, v: 1 }}
         associations={[
@@ -130,6 +135,7 @@ it('never enables a global query and places only a valid underground point of th
   expect(dialog.queryByLabelText('Documents (0)')).toBeNull();
   fireEvent.click(dialog.getByText(/South/));
   fireEvent.click(dialog.getByTestId('save-drawing-point'));
+  expect(onSaveStart).toHaveBeenCalledTimes(1);
   expect(mutate).toHaveBeenCalledWith(
     { operation: 'place', fileId: 8, pointId: 2, position: { u: 0, v: 1 } },
     expect.anything()
@@ -141,11 +147,14 @@ it.each([null, { id: 5, label: 'Station' }])(
   async point => {
     const user = userEvent.setup();
     const mutate = vi.fn();
+    const onSaveStart = vi.fn();
     const hook = point ? useUpdatePoint : useCreatePoint;
     hook.mockReturnValue({ mutate });
     render(
       <IntlProvider messages={messages} locale="en">
         <DrawingPointForm
+          canSave
+          onSaveStart={onSaveStart}
           fileId={8}
           point={point}
           position={point ? undefined : { u: 0, v: 1 }}
@@ -162,6 +171,7 @@ it.each([null, { id: 5, label: 'Station' }])(
     await waitFor(() => expect(input).toHaveFocus());
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(mutate).not.toHaveBeenCalled();
+    expect(onSaveStart).not.toHaveBeenCalled();
     await user.type(input, 'P25 ');
     await user.type(
       screen.getByRole('textbox', { name: 'Description' }),
@@ -175,6 +185,7 @@ it.each([null, { id: 5, label: 'Station' }])(
           underground: true,
           initialPosition: { u: 0, v: 1, fileId: 8, pageNumber: 1 }
         };
+    expect(onSaveStart).toHaveBeenCalledTimes(1);
     expect(mutate).toHaveBeenCalledWith(
       { ...target, label: 'P25', description: 'Shaft' },
       expect.anything()
