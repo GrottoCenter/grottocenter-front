@@ -20,6 +20,7 @@ vi.mock('@mui/icons-material', () => {
     InsertDriveFile: MockIcon,
     PictureAsPdf: MockIcon,
     PlayArrow: MockIcon,
+    ThreeSixty: MockIcon,
     TableChart: MockIcon,
     ZoomIn: MockIcon,
     ZoomOut: MockIcon
@@ -258,9 +259,17 @@ describe('GLB attachment thumbnails', () => {
           </MemoryRouter>
         </IntlProvider>
       );
-      const poster = screen.queryByTestId('model-preview-poster');
+      const thumbnail = screen.getByRole('button', { name: 'scan.GLB' });
+      expect(thumbnail).toHaveAccessibleDescription('View in 3D');
+      expect(thumbnail).toContainElement(
+        screen.getByTestId('model-thumbnail-badge')
+      );
+      expect(screen.queryByTestId('model-preview')).toBeNull();
+      const poster = thumbnail.querySelector('img');
       if (expected) {
-        expect(poster).toHaveAttribute('src', expected);
+        expect(poster).toHaveAttribute('src', small);
+        expect(poster.getAttribute('srcset')).toContain(expected);
+        expect(poster.getAttribute('srcset')).not.toContain(source);
       } else {
         expect(poster).not.toBeInTheDocument();
       }
@@ -276,6 +285,15 @@ describe('GLB attachment thumbnails', () => {
         screen.getByRole('link', { name: 'scan.GLB' })
       ).not.toHaveAttribute('download');
       expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
+      fireEvent.click(thumbnail);
+      expect(screen.getByRole('dialog')).toBeVisible();
+      if (expected) {
+        expect(screen.getByTestId('model-preview-poster')).toHaveAttribute(
+          'src',
+          expected
+        );
+      }
+      expect(screen.queryByTestId('model-viewer')).toBeNull();
       expect(
         screen.getByRole('button', { name: 'View in 3D' })
       ).toHaveAccessibleDescription(
@@ -301,7 +319,7 @@ describe('GLB attachment thumbnails', () => {
           </MemoryRouter>
         </IntlProvider>
       );
-      expect(screen.getByRole('button', { name: 'View in 3D' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'scan.GLB' })).toBeEnabled();
       expect(screen.getByRole('link', { name: 'scan.GLB' })).toHaveAttribute(
         'href',
         source

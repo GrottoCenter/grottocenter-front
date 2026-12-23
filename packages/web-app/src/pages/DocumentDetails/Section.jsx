@@ -15,7 +15,6 @@ import {
   withLinkedPdf
 } from '@/utils/topography';
 import PdfPreview from '@/components/common/PdfPreview';
-import ModelPreview from '@/components/common/ModelPreview';
 import VideoPreview from '@/components/common/VideoPreview';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import InfoSection from '@/components/common/InfoSection';
@@ -23,6 +22,7 @@ import {
   getMediaThumbnailSources,
   getVideoPoster,
   isAudioFile,
+  isModelFile,
   isVideoFile
 } from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
@@ -37,7 +37,6 @@ import Property from '../../components/common/Properties/Property';
 import {
   decodeFileName,
   getFileExtension,
-  getThumbnailSources,
   isPreviewableImageFile,
   isSvgFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
@@ -221,6 +220,8 @@ EventDateSection.propTypes = { date: PropTypes.string };
 
 export const FilesSection = ({
   files,
+  documentTitle,
+  description,
   externalPdfUrl,
   topographyTitle,
   documentId
@@ -228,15 +229,6 @@ export const FilesSection = ({
   const { openTopography, topographyViewer } = useTopographyViewer();
   const { formatMessage } = useIntl();
   const [lightboxIndex, setLightboxIndex] = useState(null);
-  const closeActiveModel = useRef(null);
-  const activateModel = close => {
-    closeActiveModel.current?.();
-    closeActiveModel.current = close;
-    return () => {
-      if (closeActiveModel.current === close) closeActiveModel.current = null;
-    };
-  };
-
   const fileList = useMemo(() => files ?? [], [files]);
 
   const isTopography = topographyTitle != null;
@@ -263,12 +255,13 @@ export const FilesSection = ({
       Number(params.get('point')) || undefined
     );
   }, [documentId, link, topographies, topographyTitle, openTopography]);
-  const images = useMemo(
+  const media = useMemo(
     () =>
       fileList.filter(
         f =>
-          isPreviewableImageFile(f.fileName) &&
-          !(isTopography && isTopographyImage(f))
+          isModelFile(f.fileName) ||
+          (isPreviewableImageFile(f.fileName) &&
+            !(isTopography && isTopographyImage(f)))
       ),
     [fileList, isTopography]
   );
@@ -287,7 +280,7 @@ export const FilesSection = ({
     () => fileList.filter(f => isAudioFile(f.fileName)),
     [fileList]
   );
-  const others = useMemo(
+  const downloadFiles = useMemo(
     () =>
       fileList.filter(
         f =>
@@ -295,14 +288,9 @@ export const FilesSection = ({
           !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
           !(isTopography && isTopographySheet(f)) &&
-          !['.pdf', '.glb'].includes(getFileExtension(f.fileName))
+          getFileExtension(f.fileName) !== '.pdf'
       ),
     [fileList, isTopography]
-  );
-
-  const models = useMemo(
-    () => fileList.filter(f => getFileExtension(f.fileName) === '.glb'),
-    [fileList]
   );
 
   if (fileList.length === 0 && topographies.length === 0) {
@@ -318,10 +306,10 @@ export const FilesSection = ({
 
   return (
     <Stack spacing={2}>
-      {images.length > 0 && (
-        <ThumbnailsGrid $count={images.length}>
-          {images.map((file, idx) => {
-            const { src, srcSet } = getThumbnailSources(file);
+      {media.length > 0 && (
+        <ThumbnailsGrid $count={media.length}>
+          {media.map((file, idx) => {
+            const { src, srcSet } = getMediaThumbnailSources(file);
             return (
               <MediaThumbnail
                 key={file.completePath}
@@ -329,6 +317,7 @@ export const FilesSection = ({
                 srcSet={srcSet}
                 maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
                 alt={decodeFileName(file.fileName)}
+                isModel={isModelFile(file.fileName)}
                 isSvg={isSvgFile(file.fileName)}
                 isPanorama={file.isPanorama === true}
                 onClick={() => setLightboxIndex(idx)}
@@ -406,9 +395,9 @@ export const FilesSection = ({
           <AudioPreview controls preload="metadata" src={file.completePath} />
         </Box>
       ))}
-      {others.length > 0 && (
+      {downloadFiles.length > 0 && (
         <Stack spacing={0.5}>
-          {others.map(file => (
+          {downloadFiles.map(file => (
             <FileRow key={file.completePath}>
               {getFileMarker(file.fileName)}
               <Box sx={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
@@ -420,34 +409,13 @@ export const FilesSection = ({
           ))}
         </Stack>
       )}
-      {models.map(file => (
-        <Box key={file.completePath}>
-          <FileRow sx={{ mb: 0.5 }}>
-            {getFileMarker(file.fileName)}
-            <AppLink
-              href={file.completePath}
-              sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-              {decodeFileName(file.fileName)}
-            </AppLink>
-          </FileRow>
-          <ModelPreview
-            src={file.modelPreviewUrl}
-            originalSrc={file.completePath}
-            onActivate={activateModel}
-            title={decodeFileName(file.fileName)}
-            poster={
-              file.thumbnails?.large ||
-              file.thumbnails?.medium ||
-              file.thumbnails?.small
-            }
-          />
-        </Box>
-      ))}
-      {images.length > 0 && (
+      {media.length > 0 && (
         <MediaLightbox
           open={lightboxIndex !== null}
           onClose={() => setLightboxIndex(null)}
-          media={images}
+          media={media}
+          documentTitle={documentTitle}
+          description={description}
           initialIndex={lightboxIndex ?? 0}
         />
       )}
@@ -455,6 +423,8 @@ export const FilesSection = ({
   );
 };
 FilesSection.propTypes = {
+  documentTitle: PropTypes.string,
+  description: PropTypes.string,
   documentId: PropTypes.number,
   topographyTitle: PropTypes.string,
   files: PropTypes.arrayOf(FilePropTypes),

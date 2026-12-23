@@ -10,6 +10,8 @@ import {
   useTheme
 } from '@mui/material';
 import { styled } from '@mui/material/styles';
+import Fullscreen from '@mui/icons-material/Fullscreen';
+import FullscreenExit from '@mui/icons-material/FullscreenExit';
 import Info from '@mui/icons-material/Info';
 import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import NavigateBefore from '@mui/icons-material/NavigateBefore';
@@ -18,18 +20,23 @@ import { useIntl } from 'react-intl';
 import {
   OverlayButton,
   overlaySurface,
-  PreviewActions
+  PreviewActions,
+  PreviewControlButton
 } from '@/components/common/MediaPreviewControls';
 import VideoPreview from '@/components/common/VideoPreview';
 import ModelPreview from '@/components/common/ModelPreview';
 import PanoramaPreview from '@/components/common/PanoramaPreview';
 import { getVideoPoster, isVideoFile, isModelFile } from '@/utils/mediaUtils';
+import useFullscreen from '@/hooks/useFullscreen';
 import AppLink from '@/components/common/AppLink';
 import { getDocumentTypeIcon } from '@/utils/documentTypeHelpers';
 import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 import FlatImagePreview from './FlatImagePreview';
 import { decodeFileName, downloadFile } from './utils/imageUtils';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
+
+const SHORT_LANDSCAPE =
+  '(orientation: landscape) and (max-height: 500px) and (min-width: 480px)';
 
 const LightboxDialog = styled(Dialog)`
   .MuiDialog-paper {
@@ -78,7 +85,7 @@ const TopBar = styled(Box)`
 
 const BottomBar = styled(Box, {
   shouldForwardProp: prop => prop[0] !== '$'
-})(({ theme, $isStacked, $isPanorama, $isCaptionVisible }) => ({
+})(({ theme, $isVideo, $isInteractive, $isCaptionVisible }) => ({
   display: 'flex',
   flexDirection: 'column',
   alignItems: 'center',
@@ -87,14 +94,14 @@ const BottomBar = styled(Box, {
   textAlign: 'center',
   zIndex: 2,
   opacity: $isCaptionVisible ? 1 : 0,
-  ...($isPanorama && !$isCaptionVisible && { display: 'none' }),
+  ...($isInteractive && !$isCaptionVisible && { display: 'none' }),
   transition: theme.transitions.create('opacity', {
     duration: theme.transitions.duration.shorter
   }),
   '@media (prefers-reduced-motion: reduce)': {
     transition: 'none'
   },
-  ...($isStacked
+  ...($isVideo
     ? {
         position: 'static',
         flexShrink: 0,
@@ -106,7 +113,7 @@ const BottomBar = styled(Box, {
         background: 'none'
       }
     : {
-        position: $isPanorama ? 'static' : 'absolute',
+        position: $isInteractive ? 'static' : 'absolute',
         bottom: 0,
         width: '100%',
         left: 0,
@@ -120,13 +127,17 @@ const BottomBar = styled(Box, {
         )`,
         pointerEvents: 'none'
       }),
-  ...($isPanorama && {
+  ...($isInteractive && {
     minHeight: 0,
     maxHeight: '35%',
     overflowY: 'auto',
     overflowWrap: 'anywhere',
     pointerEvents: 'auto',
-    touchAction: 'pan-y'
+    touchAction: 'pan-y',
+    [`@media ${SHORT_LANDSCAPE}`]: {
+      maxHeight: '23%',
+      padding: theme.spacing(1.5, 2, 1)
+    }
   }),
   // Keep labels legible even on bright pixels at the gradient's top edge.
   '& > *': {
@@ -166,8 +177,17 @@ const MediaLightbox = ({
     });
   }
   const currentIndex = navigation.index ?? initialIndex;
-  const [isCaptionVisible, setIsCaptionVisible] = useState(true);
+  const [captionPreference, setCaptionPreference] = useState(null);
   const [modelActionsContainer, setModelActionsContainer] = useState(null);
+  // Remember only the last successful lightweight URL, never decoded assets.
+  const [lastPreview, setLastPreview] = useState(null);
+  const {
+    fullscreenRef,
+    isFullscreen,
+    canFullscreen,
+    toggleFullscreen,
+    exitFullscreen
+  } = useFullscreen(open);
   const captionId = useId();
   const captionTitleId = useId();
 
@@ -175,26 +195,34 @@ const MediaLightbox = ({
   const isMobile = useMediaQuery(useTheme().breakpoints.down('sm'));
   const isTouch = useMediaQuery('(pointer: coarse)');
   const isTouchLayout = isMobile || isTouch;
-  const toggleCaption = useCallback(
-    () => setIsCaptionVisible(visible => !visible),
-    []
-  );
+  const isShortLandscape = useMediaQuery(SHORT_LANDSCAPE);
 
   useEffect(() => {
-    if (open) setIsCaptionVisible(true);
+    if (open) setCaptionPreference(null);
   }, [open]);
 
   const currentMedia = media[currentIndex];
   const isVideo = isVideoFile(currentMedia?.fileName);
   const isModel = isModelFile(currentMedia?.fileName);
-  const isStacked = isVideo || isModel;
-  const isPanorama = !isStacked && currentMedia?.isPanorama === true;
+  const isPanorama = !isVideo && !isModel && currentMedia?.isPanorama === true;
+  const isInteractive = isModel || isPanorama;
+  // On a short screen a stacked caption and navigation would put the
+  // toolbar over the centre of the scene. Keep manual caption choices.
+  const isCompactLandscape = isInteractive && isShortLandscape;
+  const isCaptionVisible = captionPreference ?? !isCompactLandscape;
+  const toggleCaption = useCallback(
+    () => setCaptionPreference(!isCaptionVisible),
+    [isCaptionVisible]
+  );
   const hasNonImages = media.some(
     file => isVideoFile(file.fileName) || isModelFile(file.fileName)
   );
   const hasMultipleMedia = media.length > 1;
   const hasFooterNavigation =
-    isTouchLayout && (isStacked || isPanorama) && hasMultipleMedia;
+    isTouchLayout &&
+    !isCompactLandscape &&
+    (isVideo || isInteractive) &&
+    hasMultipleMedia;
 
   const navigate = useCallback(
     step => {
@@ -268,17 +296,39 @@ const MediaLightbox = ({
   const nextLabel = formatMessage({
     id: hasNonImages ? 'media.next' : 'Next image'
   });
+  const fullscreenLabel = formatMessage({
+    id: isFullscreen ? 'Exit full screen' : 'Full screen'
+  });
+  const fullscreenControl = (canFullscreen || isFullscreen) && (
+    <PreviewControlButton
+      label={fullscreenLabel}
+      testId="lightbox-fullscreen"
+      onClick={toggleFullscreen}>
+      {isFullscreen ? <FullscreenExit /> : <Fullscreen />}
+    </PreviewControlButton>
+  );
+  // A direct selection may start its preview. Browsing past a new GLB
+  // must never start a potentially expensive download.
+  let initialPreviewUrl;
+  if (
+    currentMedia.modelPreviewUrl &&
+    lastPreview?.source === currentMedia.modelPreviewUrl
+  ) {
+    initialPreviewUrl = lastPreview.url;
+  } else if (navigation.index === null) {
+    initialPreviewUrl = currentMedia.modelPreviewUrl;
+  }
   const footer = (
     <>
       <BottomBar
-        $isStacked={isStacked}
-        $isPanorama={isPanorama}
+        $isVideo={isVideo}
+        $isInteractive={isInteractive}
         $isCaptionVisible={isCaptionVisible}
         data-testid="lightbox-caption"
         id={captionId}
-        role={isPanorama ? 'group' : undefined}
-        aria-labelledby={isPanorama ? captionTitleId : undefined}
-        tabIndex={isPanorama && isCaptionVisible ? 0 : undefined}
+        role={isInteractive ? 'group' : undefined}
+        aria-labelledby={isInteractive ? captionTitleId : undefined}
+        tabIndex={isInteractive && isCaptionVisible ? 0 : undefined}
         aria-hidden={!isCaptionVisible}
         inert={!isCaptionVisible}>
         <Typography
@@ -312,7 +362,7 @@ const MediaLightbox = ({
             sx={{
               color: 'rgba(255,255,255,0.85)',
               maxWidth: '85ch',
-              ...(!isPanorama && { overflowY: 'auto', maxHeight: '20dvh' }),
+              ...(!isInteractive && { overflowY: 'auto', maxHeight: '20dvh' }),
               pointerEvents: 'auto'
             }}>
             {captionDescription}
@@ -338,7 +388,7 @@ const MediaLightbox = ({
             flexShrink: 0,
             pointerEvents: 'auto',
             maxWidth: '100%',
-            ...(isPanorama &&
+            ...(isInteractive &&
               isCaptionVisible && {
                 width: '100%',
                 bgcolor: 'rgba(0, 0, 0, 0.85)'
@@ -363,16 +413,20 @@ const MediaLightbox = ({
         <MediaCounter
           size="small"
           label={mediaCounterLabel}
-          sx={
-            isStacked || isPanorama
-              ? {
-                  position: 'static',
-                  transform: 'none',
-                  flexShrink: 0,
-                  mb: 1.5
-                }
-              : undefined
-          }
+          sx={{
+            ...((isVideo || isInteractive) && {
+              position: 'static',
+              transform: 'none',
+              flexShrink: 0,
+              mb: 1.5
+            }),
+            ...(isCompactLandscape && {
+              position: 'absolute',
+              top: theme => theme.spacing(3),
+              left: theme => theme.spacing(2),
+              bottom: 'auto'
+            })
+          }}
         />
       )}
     </>
@@ -381,32 +435,37 @@ const MediaLightbox = ({
   return (
     <LightboxDialog
       open={open}
-      onClose={onClose}
+      onClose={(_event, reason) => {
+        if (reason === 'escapeKeyDown' && exitFullscreen()) return;
+        onClose();
+      }}
       fullScreen
       aria-label={decodedFileName}>
       <Box
+        ref={fullscreenRef}
+        data-testid="lightbox-stage"
         sx={{
           position: 'relative',
           width: '100%',
           height: '100%',
           display: 'flex',
-          flexDirection: isStacked ? 'column' : 'row',
+          flexDirection: isVideo ? 'column' : 'row',
           alignItems: 'center',
           justifyContent: 'center',
           overflow: 'hidden'
         }}>
         {isModel && open && (
-          <Box sx={{ width: '100%', flex: '1 1 0', minHeight: 0, pt: 9 }}>
-            <ModelPreview
-              src={currentMedia.modelPreviewUrl}
-              originalSrc={currentMedia.completePath}
-              title={decodedFileName}
-              poster={getVideoPoster(currentMedia)}
-              isLightbox
-              autoStart={navigation.index === null}
-              actionsContainer={modelActionsContainer}
-            />
-          </Box>
+          <ModelPreview
+            src={currentMedia.modelPreviewUrl}
+            originalSrc={currentMedia.completePath}
+            title={decodedFileName}
+            poster={getVideoPoster(currentMedia)}
+            initialPreviewUrl={initialPreviewUrl}
+            onPreviewChange={setLastPreview}
+            actionsContainer={modelActionsContainer}
+            fullscreenControl={fullscreenControl}
+            footer={footer}
+          />
         )}
         {isVideo ? (
           <Box
@@ -440,12 +499,13 @@ const MediaLightbox = ({
               src={currentMedia.completePath}
               previewSrc={getVideoPoster(currentMedia)}
               title={captionTitle}
+              fullscreenControl={fullscreenControl}
               footer={footer}
             />
           )
         )}
 
-        {!isStacked && !isPanorama && (
+        {!isVideo && !isInteractive && (
           <FlatImagePreview
             imageKey={`${currentIndex}:${currentMedia.completePath}`}
             src={currentMedia.completePath}
@@ -467,7 +527,16 @@ const MediaLightbox = ({
           {isModel && (
             <Box ref={setModelActionsContainer} sx={{ display: 'contents' }} />
           )}
-          <Tooltip title={captionToggleLabel}>
+          {isFullscreen && !isInteractive && (
+            <OverlayButton
+              aria-label={fullscreenLabel}
+              onClick={toggleFullscreen}>
+              <FullscreenExit />
+            </OverlayButton>
+          )}
+          <Tooltip
+            title={captionToggleLabel}
+            slotProps={{ popper: { disablePortal: true } }}>
             <OverlayButton
               onClick={toggleCaption}
               data-testid="lightbox-caption-toggle"
@@ -488,7 +557,7 @@ const MediaLightbox = ({
         {hasMultipleMedia && !hasFooterNavigation && (
           <Box
             sx={
-              isTouchLayout
+              isTouchLayout && !isCompactLandscape
                 ? { '& button:not(:focus-visible)': VISUALLY_HIDDEN }
                 : undefined
             }>
@@ -509,7 +578,7 @@ const MediaLightbox = ({
           </Box>
         )}
 
-        {!isPanorama && footer}
+        {!isInteractive && footer}
       </Box>
     </LightboxDialog>
   );

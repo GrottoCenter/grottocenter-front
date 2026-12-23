@@ -4,6 +4,7 @@ import ZoomOut from '@mui/icons-material/ZoomOut';
 import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
 import { useIntl } from 'react-intl';
 import {
+  InteractivePreviewControls,
   PreviewControls,
   PreviewControlButton,
   PreviewControlDivider,
@@ -48,3 +49,19 @@ export default {
 };
 
 export const Default = { render: ControlsStory };
+
+export const Interactive = {
+  render: () => (
+    <Box sx={{ position: 'relative', height: 240, bgcolor: 'grey.100' }}>
+      <InteractivePreviewControls
+        label="Panorama"
+        testId="panorama-preview"
+        isReady
+        onZoomIn={() => {}}
+        onZoomOut={() => {}}
+        onReset={() => {}}
+        footer={<Box sx={{ mb: 2 }}>Panorama</Box>}
+      />
+    </Box>
+  )
+};

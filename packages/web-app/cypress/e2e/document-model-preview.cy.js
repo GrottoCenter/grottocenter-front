@@ -40,6 +40,7 @@ const modelResponse = {
   }
 };
 const viewerSelector = '[data-testid="model-viewer"]';
+const openModel = () => cy.get('button[aria-label="cave-scan.glb"]').click();
 
 const interceptDocumentWithPreview = () =>
   cy.intercept(
@@ -77,7 +78,7 @@ const expectCentered = (element, frame, verticalTolerance = 2) => {
 const stubFullscreen = () => {
   // Native fullscreen rejects synthetic clicks in CI browsers. Simulate the
   // browser API so requests, fullscreenchange events and controls stay tested.
-  cy.get('[data-testid="model-preview-frame"]').then(([frame]) => {
+  cy.get('[data-testid="lightbox-stage"]').then(([frame]) => {
     const doc = frame.ownerDocument;
     let fullscreenElement = null;
     const changeFullscreen = element => {
@@ -148,7 +149,7 @@ describe('Document 3D preview', () => {
             })
         );
         visitDocument();
-        cy.get('[data-testid="model-preview-start"]').click();
+        openModel();
         cy.wrap(null, { timeout: 30000 }).should(() =>
           expect(releaseModel).to.be.a('function')
         );
@@ -294,26 +295,25 @@ describe('Document 3D preview', () => {
       delay: 500
     }).as('modelFile');
     visitDocument();
-    cy.get('[data-testid="model-preview"]').should(
-      'have.attr',
-      'data-status',
-      'idle'
-    );
+    cy.get('[data-testid="model-preview"]').should('not.exist');
     cy.get(viewerSelector).should('not.exist');
-    cy.get('[data-testid="model-preview-poster"]').should('be.visible');
+    cy.get('[data-testid="model-thumbnail-badge"]').should('be.visible');
+    cy.get('img[alt="cave-scan.glb"]').should('be.visible');
     cy.wait('@thumbnail')
       .its('request.url')
-      .should('eq', modelFile.thumbnails.large);
+      .should('be.oneOf', [
+        modelFile.thumbnails.medium,
+        modelFile.thumbnails.large
+      ]);
     cy.get('[data-testid="model-preview-background"]').should('not.exist');
     cy.get('@modelFile.all').should('have.length', 0);
     cy.get('@modelRuntime.all').should('have.length', 0);
-    cy.get('[data-testid="model-preview-start"]').should(([button]) => {
-      expectCentered(
-        button,
-        button.closest('[data-testid="model-preview-overlay"]')
-      );
-    });
-    cy.get('[data-testid="model-preview-start"]').click();
+    cy.contains('a', 'cave-scan.glb')
+      .should('be.visible')
+      .and('have.attr', 'href', modelUrl)
+      .and('have.attr', 'target', '_blank')
+      .and('not.have.attr', 'download');
+    openModel();
     cy.wait('@modelRuntime');
     cy.get('[data-testid="model-preview-overlay"] [role="progressbar"]').should(
       ([spinner]) => {
@@ -343,6 +343,12 @@ describe('Document 3D preview', () => {
     cy.get('[data-testid="model-preview-frame"]')
       .should('have.attr', 'data-background', 'light')
       .and('have.css', 'background-color', 'rgb(245, 245, 245)');
+    cy.get('[data-testid="lightbox-caption"]').should(
+      'contain.text',
+      'Cave scan'
+    );
+    cy.get('[data-testid="lightbox-caption-toggle"]').click();
+    cy.get('[data-testid="lightbox-caption"]').should('not.be.visible');
     cy.get('[data-testid="model-preview-controls"]').should(([controls]) => {
       const rect = controls.getBoundingClientRect();
       const frame = controls.parentElement.getBoundingClientRect();
@@ -421,7 +427,7 @@ describe('Document 3D preview', () => {
   it('keeps download and retry available after a failed load', () => {
     cy.intercept(modelRequest, { statusCode: 404 }).as('missingModel');
     visitDocument();
-    cy.get('[data-testid="model-preview-start"]').click();
+    openModel();
     cy.wait('@missingModel', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
       'have.attr',
@@ -432,11 +438,9 @@ describe('Document 3D preview', () => {
       .find('[role="alert"]')
       .should('be.visible');
     cy.get('[data-testid="model-preview-start"]').should('have.text', 'Retry');
-    cy.contains('a', 'cave-scan.glb')
-      .should('be.visible')
-      .and('have.attr', 'href', modelUrl)
-      .and('have.attr', 'target', '_blank')
-      .and('not.have.attr', 'download');
+    cy.get(
+      '[data-testid="lightbox-actions"] button[aria-label="Download"]'
+    ).should('be.visible');
     cy.intercept(modelRequest, modelResponse);
     cy.get('[data-testid="model-preview-start"]').click();
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
@@ -454,7 +458,7 @@ describe('Document 3D preview', () => {
     cy.get('@original.all').should('have.length', 0);
     cy.get('@previewFailure.all').should('have.length', 0);
     cy.get('[data-testid="model-preview-original"]').should('not.exist');
-    cy.get('[data-testid="model-preview-start"]').click();
+    openModel();
     cy.wait('@previewFailure', { requestTimeout: 30000 })
       .its('request.url')
       .should('eq', previewUrl);
@@ -477,18 +481,19 @@ describe('Document 3D preview', () => {
     );
     cy.get('@original.all').should('have.length', 0);
 
-    cy.get('[data-testid="model-preview-close"]').should(([button]) => {
-      const bounds = button.getBoundingClientRect();
-      const frame = button
-        .closest('[data-testid="model-preview-frame"]')
-        .getBoundingClientRect();
-      expect(bounds.top - frame.top).to.be.at.least(16);
-      expect(frame.right - bounds.right).to.be.at.least(16);
+    cy.get('[data-testid="model-preview-frame"]').should(([frame]) => {
+      const stage = frame.closest('[data-testid="lightbox-stage"]');
+      expect(frame.getBoundingClientRect().height).to.equal(
+        stage.getBoundingClientRect().height
+      );
+      expect(frame.getBoundingClientRect().width).to.equal(
+        stage.getBoundingClientRect().width
+      );
     });
     stubFullscreen();
-    cy.get('[data-testid="model-preview-fullscreen"]').click();
+    cy.get('[data-testid="lightbox-fullscreen"]').click();
     cy.get('@requestFullscreen').should('have.been.calledOnce');
-    cy.get('[data-testid="model-preview-controls"]')
+    cy.get('[data-testid="lightbox-actions"]')
       .find('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'View original in 3D')
       .click();
@@ -501,12 +506,12 @@ describe('Document 3D preview', () => {
     cy.get(viewerSelector).should(([viewer]) => {
       expect(viewer.src).to.equal(modelUrl);
     });
-    cy.get('[data-testid="model-preview-fullscreen"]').should(
+    cy.get('[data-testid="lightbox-fullscreen"]').should(
       'have.attr',
       'aria-label',
       'Exit full screen'
     );
-    cy.get('[data-testid="model-preview-controls"]')
+    cy.get('[data-testid="lightbox-actions"]')
       .find('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'Preview')
       .and('have.css', 'color', 'rgb(255, 255, 255)')
@@ -527,10 +532,10 @@ describe('Document 3D preview', () => {
       'View original in 3D'
     );
     cy.get('@exitFullscreen').should('not.have.been.called');
-    cy.get('[data-testid="model-preview-close"]').click();
+    cy.get('[role="dialog"] button[aria-label="Close"]').click();
     cy.get('@exitFullscreen').should('have.been.calledOnce');
     cy.get(viewerSelector).should('not.exist');
-    cy.get('[data-testid="model-preview-poster"]').should('be.visible');
+    cy.get('[data-testid="model-thumbnail-badge"]').should('be.visible');
     cy.get('[data-testid="model-preview-original"]').should('not.exist');
   });
 
@@ -558,29 +563,71 @@ describe('Document 3D preview', () => {
     cy.intercept(modelRequest, modelResponse).as('firstModel');
     cy.intercept(secondModelUrl, modelResponse).as('secondModel');
     visitDocument();
-    cy.get('[data-testid="model-preview"]').should('have.length', 2);
+    cy.get('[data-testid="model-thumbnail-badge"]').should('have.length', 2);
     cy.contains('a', 'cave-scan.glb').should('be.visible');
     cy.contains('a', 'second-scan.GLB').should('be.visible');
-    cy.get('[data-testid="model-preview-start"]').first().click();
+    openModel();
     cy.wait('@firstModel', { requestTimeout: 30000 });
-    // The final query owns the assertion timeout; first() otherwise resets
-    // it to 4 seconds, which is too short for the real 3D engine in CI.
-    cy.get('[data-testid="model-preview"]')
-      .first({ timeout: 30000 })
-      .should('have.attr', 'data-status', 'ready');
-    cy.get('[data-testid="model-preview"]')
-      .eq(1)
-      .should('have.attr', 'data-status', 'idle');
-    cy.get(viewerSelector).should('have.length', 1);
+    cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
+      'have.attr',
+      'data-status',
+      'ready'
+    );
+    stubFullscreen();
+    cy.get('[data-testid="lightbox-fullscreen"]').click();
+    cy.get('[aria-label="Next media"]').click();
+    cy.get(viewerSelector).should('not.exist');
+    cy.get('@secondModel.all').should('have.length', 0);
     cy.get('[data-testid="model-preview-start"]').click();
     cy.wait('@secondModel');
-    cy.get('[data-testid="model-preview"]')
-      .first()
-      .should('have.attr', 'data-status', 'idle');
+    cy.get('[data-testid="lightbox-fullscreen"]').should(
+      'have.attr',
+      'aria-label',
+      'Exit full screen'
+    );
+    cy.get('@exitFullscreen').should('not.have.been.called');
     cy.get(viewerSelector).should(viewers => {
       expect(viewers).to.have.length(1);
       expect(viewers[0].src).to.equal(secondModelUrl);
     });
+  });
+
+  it('shares fullscreen with a panorama and leaves the dialog open on the first Escape', () => {
+    const panorama = {
+      fileName: 'sphere.jpg',
+      completePath: '/panorama-tests/sphere.jpg',
+      isPanorama: true
+    };
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/1' },
+      { body: { ...document, files: [modelFile, panorama] } }
+    );
+    cy.intercept(modelRequest, modelResponse);
+    cy.intercept(panorama.completePath, {
+      fixture: 'panorama-preview.jpg,null',
+      headers: { 'content-type': 'image/jpeg' }
+    });
+    visitDocument();
+    openModel();
+    cy.get('[data-testid="model-preview-controls"]', { timeout: 30000 }).should(
+      'be.visible'
+    );
+    stubFullscreen();
+    cy.get('[data-testid="lightbox-fullscreen"]').click();
+    cy.get('[aria-label="Next media"]').click();
+    cy.get('[data-testid="panorama-preview-controls"]', { timeout: 30000 })
+      .find('[data-testid="lightbox-fullscreen"]')
+      .should('have.attr', 'aria-label', 'Exit full screen');
+    cy.get('@exitFullscreen').should('not.have.been.called');
+    cy.get('[role="dialog"]').trigger('keydown', { key: 'Escape' });
+    cy.get('@exitFullscreen').should('have.been.calledOnce');
+    cy.get('[data-testid="lightbox-fullscreen"]').should(
+      'have.attr',
+      'aria-label',
+      'Full screen'
+    );
+    cy.get('[role="dialog"]').trigger('keydown', { key: 'Escape' });
+    cy.get('[role="dialog"]').should('not.exist');
   });
 
   it('does not inject a model into documents with only other attachments', () => {
@@ -624,12 +671,16 @@ describe('Document 3D preview', () => {
     );
     cy.intercept(modelRequest, modelResponse).as('modelFile');
     visitDocument();
-    cy.get('[data-testid="model-preview-poster"]').should('not.exist');
+    cy.get('[data-testid="model-thumbnail-badge"]').should('be.visible');
+    cy.get('img[alt="cave-scan.glb"]').should('not.exist');
     cy.get('@modelFile.all').should('have.length', 0);
     cy.contains('a', 'cave-scan.glb')
       .should('have.attr', 'href', modelUrl)
       .and('have.attr', 'target', '_blank');
+    openModel();
     cy.get('[data-testid="model-preview-original"]').should('not.exist');
+    cy.contains('The original uses more memory').should('be.visible');
+    cy.get('@modelFile.all').should('have.length', 0);
     cy.get('[data-testid="model-preview-start"]')
       .should('have.text', 'View in 3D')
       .click();
@@ -644,21 +695,21 @@ describe('Document 3D preview', () => {
   it('keeps the viewer usable when the browser rejects fullscreen', () => {
     cy.intercept(modelRequest, modelResponse).as('modelFile');
     visitDocument();
-    cy.get('[data-testid="model-preview-start"]').click();
+    openModel();
     cy.wait('@modelFile', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
       'have.attr',
       'data-status',
       'ready'
     );
-    cy.get('[data-testid="model-preview-frame"]').then(([frame]) => {
+    cy.get('[data-testid="lightbox-stage"]').then(([frame]) => {
       cy.stub(frame, 'requestFullscreen')
         .rejects(new TypeError('Fullscreen request denied'))
         .as('requestFullscreen');
     });
-    cy.get('[data-testid="model-preview-fullscreen"]').click();
+    cy.get('[data-testid="lightbox-fullscreen"]').click();
     cy.get('@requestFullscreen').should('have.been.calledOnce');
-    cy.get('[data-testid="model-preview-fullscreen"]').should('not.exist');
+    cy.get('[data-testid="lightbox-fullscreen"]').should('not.exist');
     cy.get('[data-testid="model-preview"]').should(
       'have.attr',
       'data-status',
@@ -670,13 +721,57 @@ describe('Document 3D preview', () => {
       .and('have.attr', 'target', '_blank');
   });
 
+  it('keeps the scene clear on short landscape screens without native fullscreen', () => {
+    cy.viewport(740, 360);
+    cy.intercept(modelRequest, modelResponse);
+    cy.intercept(
+      { method: 'GET', pathname: '/api/v1/documents/1' },
+      {
+        body: {
+          ...document,
+          description: 'Survey of the main passage',
+          files: [
+            modelFile,
+            { fileName: 'other.glb', completePath: '/other.glb' }
+          ]
+        }
+      }
+    );
+    visitDocument(win => {
+      Object.defineProperty(win.document, 'fullscreenEnabled', {
+        value: false
+      });
+    });
+    openModel();
+    cy.get('[data-testid="model-preview-controls"]', { timeout: 30000 }).should(
+      ([controls]) => {
+        expect(controls.getBoundingClientRect().top).to.be.greaterThan(180);
+      }
+    );
+    cy.get('[data-testid="lightbox-fullscreen"]').should('not.exist');
+    cy.get('[aria-label="Next media"]').should('be.visible');
+    cy.get('[data-testid="lightbox-caption"]').should('not.be.visible');
+    cy.get('[data-testid="lightbox-caption-toggle"]').click();
+    cy.get('[data-testid="lightbox-caption"]')
+      .should('be.visible')
+      .and('contain.text', 'Survey of the main passage');
+    cy.get('[data-testid="model-preview-controls"]').should(([controls]) => {
+      const caption = controls.ownerDocument.querySelector(
+        '[data-testid="lightbox-caption"]'
+      );
+      expect(controls.getBoundingClientRect().bottom).to.be.lessThan(
+        caption.getBoundingClientRect().top
+      );
+    });
+  });
+
   it('keeps icon tooltips, long press and fullscreen controls usable on mobile', () => {
     cy.viewport(320, 640);
     interceptDocumentWithPreview();
     cy.intercept(previewRequest, modelResponse).as('modelFile');
     visitDocument();
     cy.get('[data-testid="model-preview-controls"]').should('not.exist');
-    cy.get('[data-testid="model-preview-start"]').click();
+    openModel();
     cy.wait('@modelFile', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
       'have.attr',
@@ -693,14 +788,14 @@ describe('Document 3D preview', () => {
       touches: [],
       changedTouches: [{ clientX: 200, clientY: 400 }]
     });
-    cy.get('[data-testid="model-preview-fullscreen"]').click();
+    cy.get('[data-testid="lightbox-fullscreen"]').click();
     cy.get('@requestFullscreen').should('have.been.calledOnce');
     cy.document().should(doc => {
       expect(doc.fullscreenElement, 'active fullscreen frame').to.equal(
-        doc.querySelector('[data-testid="model-preview-frame"]')
+        doc.querySelector('[data-testid="lightbox-stage"]')
       );
     });
-    cy.get('[data-testid="model-preview-fullscreen"]')
+    cy.get('[data-testid="lightbox-fullscreen"]')
       .should('have.attr', 'aria-label', 'Exit full screen')
       .click();
     cy.get('@exitFullscreen').should('have.been.calledOnce');
@@ -711,8 +806,8 @@ describe('Document 3D preview', () => {
       expect(bounds.left).to.be.greaterThan(frame.left);
       expect(bounds.right).to.be.lessThan(frame.right);
       const buttons = controls.querySelectorAll('button');
-      expect(buttons).to.have.length(6);
-      expect(buttons[3].dataset.testid).to.equal('model-preview-original');
+      expect(buttons).to.have.length(5);
+      expect(buttons[4].dataset.testid).to.equal('lightbox-fullscreen');
       buttons.forEach(button => {
         const { width, height } = button.getBoundingClientRect();
         expect(width).to.be.at.least(44);
@@ -727,7 +822,7 @@ describe('Document 3D preview', () => {
     visitDocument(win => {
       getContext = cy.spy(win.HTMLCanvasElement.prototype, 'getContext');
     });
-    cy.get('[data-testid="model-preview-start"]').click();
+    openModel();
     cy.wait('@modelFile', { requestTimeout: 30000 });
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
       'have.attr',

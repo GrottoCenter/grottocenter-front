@@ -1,5 +1,8 @@
 import PropTypes from 'prop-types';
-import { Divider, IconButton, Tooltip } from '@mui/material';
+import { Box, Divider, IconButton, Tooltip } from '@mui/material';
+import ZoomIn from '@mui/icons-material/ZoomIn';
+import ZoomOut from '@mui/icons-material/ZoomOut';
+import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
 import Close from '@mui/icons-material/Close';
 import Download from '@mui/icons-material/Download';
 import { useIntl } from 'react-intl';
@@ -31,12 +34,14 @@ export const PreviewActions = ({ onDownload, onClose, downloadLabel }) => {
   const close = formatMessage({ id: 'Close' });
   return (
     <>
-      <Tooltip title={downloadLabel || download}>
+      <Tooltip
+        title={downloadLabel || download}
+        slotProps={{ popper: { disablePortal: true } }}>
         <OverlayButton aria-label={download} onClick={onDownload}>
           <Download />
         </OverlayButton>
       </Tooltip>
-      <Tooltip title={close}>
+      <Tooltip title={close} slotProps={{ popper: { disablePortal: true } }}>
         <OverlayButton aria-label={close} onClick={onClose}>
           <Close />
         </OverlayButton>
@@ -96,4 +101,84 @@ PreviewControlButton.propTypes = {
   onClick: PropTypes.func.isRequired,
   testId: PropTypes.string.isRequired,
   children: PropTypes.node.isRequired
+};
+
+// Stack the controls and caption over the scene so toggling the caption
+// never resizes the canvas or intercepts gestures outside the controls.
+export const InteractivePreviewControls = ({
+  label,
+  testId,
+  isReady,
+  onZoomIn,
+  onZoomOut,
+  onReset,
+  children,
+  fullscreenControl,
+  footer
+}) => {
+  const { formatMessage } = useIntl();
+  return (
+    <Box
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: 2,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        pointerEvents: 'none'
+      }}>
+      {isReady && (
+        <PreviewControls
+          role="group"
+          aria-label={label}
+          data-testid={`${testId}-controls`}
+          sx={{
+            position: 'static',
+            transform: 'none',
+            flexShrink: 0,
+            pointerEvents: 'auto',
+            mb: 2,
+            maxWidth: theme => `calc(100% - ${theme.spacing(2)})`,
+            flexWrap: 'wrap',
+            justifyContent: 'center'
+          }}>
+          <PreviewControlButton
+            label={formatMessage({ id: 'Zoom in' })}
+            testId={`${testId}-zoom-in`}
+            onClick={onZoomIn}>
+            <ZoomIn />
+          </PreviewControlButton>
+          <PreviewControlButton
+            label={formatMessage({ id: 'Zoom out' })}
+            testId={`${testId}-zoom-out`}
+            onClick={onZoomOut}>
+            <ZoomOut />
+          </PreviewControlButton>
+          <PreviewControlButton
+            label={formatMessage({ id: 'Reset' })}
+            testId={`${testId}-reset`}
+            onClick={onReset}>
+            <CenterFocusStrong />
+          </PreviewControlButton>
+          {children}
+          {fullscreenControl}
+        </PreviewControls>
+      )}
+      {footer}
+    </Box>
+  );
+};
+
+InteractivePreviewControls.propTypes = {
+  label: PropTypes.string.isRequired,
+  testId: PropTypes.string.isRequired,
+  isReady: PropTypes.bool.isRequired,
+  onZoomIn: PropTypes.func.isRequired,
+  onZoomOut: PropTypes.func.isRequired,
+  onReset: PropTypes.func.isRequired,
+  children: PropTypes.node,
+  fullscreenControl: PropTypes.node,
+  footer: PropTypes.node
 };

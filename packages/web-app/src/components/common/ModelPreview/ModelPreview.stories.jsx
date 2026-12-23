@@ -5,7 +5,14 @@ import ModelPreview from './index';
 const meta = {
   title: 'Common/ModelPreview',
   component: ModelPreview,
-  parameters: { layout: 'padded' }
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    Story => (
+      <div style={{ height: '100dvh' }}>
+        <Story />
+      </div>
+    )
+  ]
 };
 export default meta;
 
@@ -19,7 +26,7 @@ export const WithThumbnail = {
 };
 
 export const WithoutThumbnail = {
-  args: { src: MODEL_URL, title: 'Triangle.glb' }
+  args: { originalSrc: MODEL_URL, title: 'Triangle.glb' }
 };
 
 export const Unavailable = {

@@ -17,6 +17,7 @@ vi.mock('./modelViewer', () => ({
 }));
 
 const MODEL_URL = 'https://models.example.org/scan.glb';
+const ORIGINAL_URL = 'https://models.example.org/original.glb';
 const POSTER_URL = 'https://models.example.org/thumbnail.webp';
 const Wrapper = ({ children }) => (
   <IntlProvider locale="en" messages={messages}>
@@ -30,12 +31,15 @@ const renderPreview = () =>
     { wrapper: Wrapper }
   );
 
-const startPreview = async () => {
-  fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
-  await waitFor(() =>
-    expect(screen.getByTestId('model-viewer').src).toBe(MODEL_URL)
-  );
+// The load listener is installed just before the effect assigns the URL.
+const waitForViewer = async url => {
+  await waitFor(() => expect(screen.getByTestId('model-viewer').src).toBe(url));
   return screen.getByTestId('model-viewer');
+};
+
+const startPreview = () => {
+  fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
+  return waitForViewer(MODEL_URL);
 };
 
 describe('ModelPreview sessions', () => {
@@ -56,7 +60,8 @@ describe('ModelPreview sessions', () => {
     render(
       <ModelPreview
         src={MODEL_URL}
-        originalSrc="https://models.example.org/original.glb"
+        originalSrc={ORIGINAL_URL}
+        actionsContainer={document.body}
         title="scan.glb"
       />,
       { wrapper: Wrapper }
@@ -68,12 +73,12 @@ describe('ModelPreview sessions', () => {
     expect(hdButton).toContainElement(screen.getByTestId('HdIcon'));
 
     fireEvent.click(hdButton);
-    fireEvent.load(await screen.findByTestId('model-viewer'));
+    fireEvent.load(await waitForViewer(ORIGINAL_URL));
     const sdButton = screen.getByRole('button', { name: 'Preview' });
     expect(sdButton).toContainElement(screen.getByTestId('SdIcon'));
 
     fireEvent.click(sdButton);
-    fireEvent.load(await screen.findByTestId('model-viewer'));
+    fireEvent.load(await waitForViewer(MODEL_URL));
     expect(screen.getByTestId('HdIcon')).toBeVisible();
   });
 
@@ -221,7 +226,7 @@ describe('ModelPreview sessions', () => {
   );
 
   it('discards a pending camera operation when the viewer closes', async () => {
-    renderPreview();
+    const { unmount } = renderPreview();
     const viewer = await startPreview();
     let finishUpdate;
     viewer.updateComplete = new Promise(resolve => {
@@ -230,12 +235,11 @@ describe('ModelPreview sessions', () => {
     viewer.jumpCameraToGoal = vi.fn();
     fireEvent.load(viewer);
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    unmount();
     await act(async () => finishUpdate());
 
     expect(viewer.jumpCameraToGoal).not.toHaveBeenCalled();
     expect(viewer).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'View in 3D' })).toBeEnabled();
-    expect(screen.getByTestId('model-preview-poster')).toBeVisible();
+    expect(viewer.src).toBeNull();
   });
 });
