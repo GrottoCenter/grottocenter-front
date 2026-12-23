@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button, Portal, Tooltip, Typography } from '@mui/material';
+import {
+  Box,
+  Button,
+  IconButton,
+  Portal,
+  Tooltip,
+  Typography
+} from '@mui/material';
 import { alpha, styled } from '@mui/material/styles';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import CloseIcon from '@mui/icons-material/Close';
@@ -28,6 +35,7 @@ const Frame = styled('div')(({ theme }) => ({
   '--model-overlay-start': alpha(theme.palette.common.white, 0.25),
   '--model-overlay-end': alpha(theme.palette.common.white, 0.56),
   position: 'relative',
+  containerType: 'inline-size',
   width: '100%',
   height: 360,
   background: 'var(--model-background)',
@@ -116,10 +124,13 @@ const ModelPreviewSession = ({
     !!viewerAttempt && viewerAttempt.source === originalSrc;
   const showQualityControl =
     isLoaded && src && originalSrc && src !== originalSrc;
+  const showFullscreenControl =
+    !isLightbox && document.fullscreenEnabled && !hasFullscreenError;
   const qualityLabel = formatMessage({
     id: isOriginalActive ? 'Preview' : 'modelPreview.viewOriginal'
   });
   const QualityIcon = isOriginalActive ? SdIcon : HdIcon;
+  const QualityButton = isLightbox ? OverlayButton : IconButton;
   const originalWarning = formatMessage({ id: 'modelPreview.originalWarning' });
   const previewLabel = formatMessage({ id: 'View in 3D' });
   const closeLabel = formatMessage({ id: 'Close' });
@@ -292,16 +303,21 @@ const ModelPreviewSession = ({
   const qualityControl = showQualityControl && (
     <Tooltip
       title={isOriginalActive ? qualityLabel : originalWarning}
+      placement={isLightbox ? 'bottom' : 'top'}
+      slotProps={{ popper: { disablePortal: !isLightbox } }}
       describeChild
       enterTouchDelay={500}>
       <Box component="span" sx={{ display: 'inline-flex' }}>
-        <OverlayButton
+        <QualityButton
           aria-label={qualityLabel}
           aria-describedby={isOriginalActive ? undefined : warningId}
           data-testid="model-preview-original"
           onClick={() => handleStart(isOriginalActive ? src : originalSrc)}>
-          <QualityIcon fontSize="large" />
-        </OverlayButton>
+          <QualityIcon
+            fontSize="large"
+            sx={isLightbox ? undefined : { width: 1, height: 1 }}
+          />
+        </QualityButton>
         <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
           {originalWarning}
         </Box>
@@ -405,32 +421,32 @@ const ModelPreviewSession = ({
             )}
           </Centered>
         )}
-        {!isLightbox && (qualityControl || canClose) && (
-          <Box
-            sx={theme => ({
-              position: 'absolute',
-              top: theme.spacing(2),
-              right: theme.spacing(2),
-              display: 'flex',
-              gap: 1
-            })}>
-            {qualityControl}
-            {canClose && (
-              <Tooltip title={closeLabel} enterTouchDelay={500}>
-                <OverlayButton
-                  aria-label={closeLabel}
-                  data-testid="model-preview-close"
-                  onClick={handleClose}>
-                  <CloseIcon />
-                </OverlayButton>
-              </Tooltip>
-            )}
-          </Box>
+        {!isLightbox && canClose && (
+          <Tooltip title={closeLabel} enterTouchDelay={500}>
+            <OverlayButton
+              aria-label={closeLabel}
+              data-testid="model-preview-close"
+              onClick={handleClose}
+              sx={theme => ({
+                position: 'absolute',
+                top: theme.spacing(2),
+                right: theme.spacing(2)
+              })}>
+              <CloseIcon />
+            </OverlayButton>
+          </Tooltip>
         )}
         {isLoaded && (
           <Controls
             role="group"
             aria-label={title}
+            sx={
+              // Six 44px targets plus gaps and padding take 292px. Keep
+              // the touch targets intact when the frame has little room.
+              showQualityControl && showFullscreenControl
+                ? { '@container (width < 308px)': { gap: 0 } }
+                : undefined
+            }
             data-testid="model-preview-controls">
             <ControlButton
               label={formatMessage({ id: 'Zoom in' })}
@@ -450,18 +466,7 @@ const ModelPreviewSession = ({
               onClick={handleReset}>
               <CenterFocusStrongIcon />
             </ControlButton>
-            {!isLightbox &&
-              document.fullscreenEnabled &&
-              !hasFullscreenError && (
-                <ControlButton
-                  label={formatMessage({
-                    id: isFullscreen ? 'Exit full screen' : 'Full screen'
-                  })}
-                  testId="model-preview-fullscreen"
-                  onClick={handleFullscreen}>
-                  {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
-                </ControlButton>
-              )}
+            {!isLightbox && qualityControl}
             <ControlButton
               label={formatMessage({
                 id: isDarkBackground ? 'Light background' : 'Dark background'
@@ -470,6 +475,16 @@ const ModelPreviewSession = ({
               onClick={() => setIsDarkBackground(current => !current)}>
               {isDarkBackground ? <LightModeIcon /> : <DarkModeIcon />}
             </ControlButton>
+            {showFullscreenControl && (
+              <ControlButton
+                label={formatMessage({
+                  id: isFullscreen ? 'Exit full screen' : 'Full screen'
+                })}
+                testId="model-preview-fullscreen"
+                onClick={handleFullscreen}>
+                {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
+              </ControlButton>
+            )}
           </Controls>
         )}
       </Frame>

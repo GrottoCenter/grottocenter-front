@@ -41,6 +41,17 @@ const modelResponse = {
 };
 const viewerSelector = '[data-testid="model-viewer"]';
 
+const interceptDocumentWithPreview = () =>
+  cy.intercept(
+    { method: 'GET', pathname: '/api/v1/documents/1' },
+    {
+      body: {
+        ...document,
+        files: [{ ...modelFile, modelPreviewUrl: previewUrl }]
+      }
+    }
+  );
+
 const triggerPointer = (name, button, buttons, clientX, clientY) =>
   cy.get(viewerSelector).shadow().find('.userInput').trigger(name, {
     eventConstructor: 'PointerEvent',
@@ -436,15 +447,7 @@ describe('Document 3D preview', () => {
   });
 
   it('loads the lighter model on demand and preserves fullscreen across quality changes', () => {
-    cy.intercept(
-      { method: 'GET', pathname: '/api/v1/documents/1' },
-      {
-        body: {
-          ...document,
-          files: [{ ...modelFile, modelPreviewUrl: previewUrl }]
-        }
-      }
-    );
+    interceptDocumentWithPreview();
     cy.intercept(modelRequest, modelResponse).as('original');
     cy.intercept(previewRequest, { statusCode: 404 }).as('previewFailure');
     visitDocument();
@@ -485,7 +488,8 @@ describe('Document 3D preview', () => {
     stubFullscreen();
     cy.get('[data-testid="model-preview-fullscreen"]').click();
     cy.get('@requestFullscreen').should('have.been.calledOnce');
-    cy.get('[data-testid="model-preview-original"]')
+    cy.get('[data-testid="model-preview-controls"]')
+      .find('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'View original in 3D')
       .click();
     cy.wait('@original').its('request.url').should('eq', modelUrl);
@@ -502,7 +506,8 @@ describe('Document 3D preview', () => {
       'aria-label',
       'Exit full screen'
     );
-    cy.get('[data-testid="model-preview-original"]')
+    cy.get('[data-testid="model-preview-controls"]')
+      .find('[data-testid="model-preview-original"]')
       .should('have.attr', 'aria-label', 'Preview')
       .and('have.css', 'color', 'rgb(255, 255, 255)')
       .click();
@@ -666,8 +671,9 @@ describe('Document 3D preview', () => {
   });
 
   it('keeps icon tooltips, long press and fullscreen controls usable on mobile', () => {
-    cy.viewport(390, 844);
-    cy.intercept(modelRequest, modelResponse).as('modelFile');
+    cy.viewport(320, 640);
+    interceptDocumentWithPreview();
+    cy.intercept(previewRequest, modelResponse).as('modelFile');
     visitDocument();
     cy.get('[data-testid="model-preview-controls"]').should('not.exist');
     cy.get('[data-testid="model-preview-start"]').click();
@@ -704,6 +710,14 @@ describe('Document 3D preview', () => {
       const bounds = controls.getBoundingClientRect();
       expect(bounds.left).to.be.greaterThan(frame.left);
       expect(bounds.right).to.be.lessThan(frame.right);
+      const buttons = controls.querySelectorAll('button');
+      expect(buttons).to.have.length(6);
+      expect(buttons[3].dataset.testid).to.equal('model-preview-original');
+      buttons.forEach(button => {
+        const { width, height } = button.getBoundingClientRect();
+        expect(width).to.be.at.least(44);
+        expect(height).to.be.at.least(44);
+      });
     });
   });
 
