@@ -195,6 +195,40 @@ describe('Topographies on the entrance documents tab', () => {
       cy.get(`${panel} a[href$="/points/1"]`).should('have.text', point.label);
     });
 
+    it('restores hidden overlays only after a move succeeds', () => {
+      const pin = `${map} [aria-label="Siphon"]`;
+      const otherPin = `${map} [aria-label="Gallery"]`;
+      const movePanel = '[data-testid="drawing-move-panel"]';
+      const positionUrl = '/api/v1/points/1/file-positions/92';
+      const startMove = () => {
+        cy.get(actions).click();
+        cy.get('[data-testid="action-move"]').click();
+        cy.get('[data-testid="drawing-move-handle"]').should('be.visible');
+        cy.get(map).click(110, 510, { force: true });
+      };
+
+      openTwoPointSurvey();
+      cy.get(pin).click();
+      cy.get(layersButton).click();
+      cy.get(pin).should('not.exist');
+      startMove();
+      cy.intercept('PUT', positionUrl, { statusCode: 500 });
+      cy.contains(`${movePanel} button`, 'Confirm').click();
+      cy.get(`${movePanel} [role="alert"]`).should('be.visible');
+      cy.get(otherPin).should('not.exist');
+      cy.contains(`${movePanel} button`, 'Cancel').click();
+      cy.get(layersButton).should('have.attr', 'aria-label', 'Show overlays');
+      cy.get(pin).should('not.exist');
+
+      startMove();
+      mockSurveyPoints([{ ...point, u: 0.27, v: 0.62 }, otherPoint]);
+      cy.intercept('PUT', positionUrl, req => req.reply({ body: req.body }));
+      cy.contains(`${movePanel} button`, 'Confirm').click();
+      cy.get(layersButton).should('have.attr', 'aria-label', 'Hide overlays');
+      cy.get(pin).should('be.visible');
+      cy.get(otherPin).should('exist');
+    });
+
     it('refreshes the thumbnail when another point is added during a move', () => {
       const badge = '#documents [data-testid="topography-thumbnail-badge"]';
       mockEntrance(2);

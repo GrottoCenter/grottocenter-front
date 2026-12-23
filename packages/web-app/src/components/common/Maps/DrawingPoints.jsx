@@ -161,7 +161,7 @@ const DrawingPoints = ({
     }
     movePosition.mutate(
       { operation: 'move', pointId: interaction.pointId, fileId, position },
-      { onSuccess: finish }
+      { onSuccess: () => saved(interaction.pointId) }
     );
   };
   const openMenu = useCallback(
