@@ -22,7 +22,7 @@ import {
   GOAL_MARKER_COLOR,
   VISITED_MARKER_COLOR
 } from '@/components/common/Maps/common/mapMarkerColors';
-import { GoalIcon } from './PracticeIcons';
+import { GoalIcon, HelmetIcon } from './PracticeIcons';
 
 const labels = {
   [NONE]: 'practice.markAs',
@@ -81,7 +81,8 @@ const EntrancePracticeButton = ({
   if (isProfileError) {
     label = 'Retry';
     icon = <ReplayIcon />;
-  } else if (isGoal) icon = <GoalIcon />;
+  } else if (status === NONE) icon = <HelmetIcon />;
+  else if (isGoal) icon = <GoalIcon />;
   else if (isVisited)
     icon = <CheckCircleIcon data-testid="entrance-visited-check-icon" />;
 
