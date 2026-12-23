@@ -1,5 +1,6 @@
+import poster from '@/../cypress/fixtures/model-preview.svg?url';
 import panoramaSource from '@/../cypress/fixtures/panorama-preview.jpg?url';
-import MediaThumbnail from './MediaThumbnail';
+import MediaThumbnail, { GalleryThumbnail } from './MediaThumbnail';
 
 const meta = {
   title: 'Common/MediaThumbnail',
@@ -26,4 +27,21 @@ export const Panorama = {
 
 export const PanoramaWithoutThumbnail = {
   args: { isPanorama: true, alt: 'sphere.jpg' }
+};
+
+export const Model = {
+  args: { isModel: true, alt: 'scan.glb', src: poster }
+};
+
+export const ModelWithoutThumbnail = {
+  args: { isModel: true, alt: 'scan.glb' }
+};
+
+export const Gallery = {
+  render: () => (
+    <GalleryThumbnail
+      file={{ fileName: 'scan.glb', thumbnails: { small: poster } }}
+      onClick={() => {}}
+    />
+  )
 };

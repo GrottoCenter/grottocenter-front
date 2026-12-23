@@ -20,12 +20,8 @@ import DocumentSortSelect from '@/components/common/DocumentSortSelect';
 import DocumentTitle from '@/components/common/DocumentsList/DocumentTitle';
 import Files from '@/components/common/DocumentsList/Files';
 import { useExpandableList } from '@/components/common/DocumentsList/useExpandableList';
-import MediaThumbnail from '@/components/common/DocumentsList/MediaThumbnail';
+import { GalleryThumbnail } from '@/components/common/DocumentsList/MediaThumbnail';
 import TopographyFiles from '@/components/common/Maps/TopographyFiles';
-import {
-  decodeFileName,
-  isSvgFile
-} from '@/components/common/DocumentsList/utils/imageUtils';
 import { useMeasuredWidth } from '@/hooks/useMeasuredWidth';
 import { DocumentChildPropTypes, FilePropTypes } from '@/types/document.type';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
@@ -34,17 +30,12 @@ import {
   getArticleMetadata
 } from '@/utils/documentReference';
 import { DOCUMENT_SORT_ORDERS, sortDocuments } from '@/utils/documentSort';
-import {
-  getMediaThumbnailSources,
-  isModelFile,
-  isVideoFile
-} from '@/utils/mediaUtils';
+import { getDocumentMedia } from '@/utils/mediaUtils';
 import { getEntityDocumentSections } from '@/utils/entityGallery';
 import { findDocumentPdfUrl } from '@/utils/pdfUrl';
 import {
   getDocumentWebUrl,
   getTopographyPreview,
-  isTopographyPdf,
   isTopographySheet
 } from '@/utils/topography';
 import Publication from './Publication';
@@ -351,32 +342,15 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
         })
       })}
       renderItems={items =>
-        items.map((file, index) => {
-          const { src, srcSet } = getMediaThumbnailSources(file);
-          return (
-            <MediaThumbnail
-              key={JSON.stringify([
-                file.documentId,
-                file.id,
-                file.completePath
-              ])}
-              src={src}
-              srcSet={srcSet}
-              useNaturalRatio={items.length === 2}
-              maxHeight={items.length > 6 ? 220 : 340}
-              alt={
-                decodeFileName(file.fileName) ||
-                file.documentTitle ||
-                formatMessage({ id: 'Image' })
-              }
-              isPanorama={file.isPanorama === true}
-              isSvg={isSvgFile(file.fileName)}
-              isVideo={isVideoFile(file.fileName)}
-              isModel={isModelFile(file.fileName)}
-              onClick={() => onMediaClick(gallery, index)}
-            />
-          );
-        })
+        items.map((file, index) => (
+          <GalleryThumbnail
+            key={JSON.stringify([file.documentId, file.id, file.completePath])}
+            file={file}
+            useNaturalRatio={items.length === 2}
+            maxHeight={items.length > 6 ? 220 : 340}
+            onClick={() => onMediaClick(gallery, index)}
+          />
+        ))
       }
     />
   );
@@ -427,7 +401,6 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
     />
   );
 
-  // PDF placeholders occupy the same space as illustrated sheets.
   const illustratedRows = [
     topographies.slice(0, 2),
     topographies.slice(2, 4)
@@ -436,7 +409,7 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
       files
         .filter(isTopographySheet)
         .slice(0, previewLimit)
-        .some(file => isTopographyPdf(file) || getTopographyPreview(file).src)
+        .some(file => getTopographyPreview(file).src)
     )
   ).length;
   const isGalleryBesideDrawings =
@@ -507,10 +480,11 @@ const DocumentSections = ({ documents, onUnlink, onMediaClick, onExplore }) => {
                 <Files
                   compact
                   files={files}
-                  documentId={document.id}
                   documentType={document.type}
-                  description={document.description}
                   documentTitle={document.title}
+                  onMediaClick={index =>
+                    onMediaClick(getDocumentMedia([document]), index)
+                  }
                 />
                 {url && !files.some(file => file.completePath === url) && (
                   <AppLink

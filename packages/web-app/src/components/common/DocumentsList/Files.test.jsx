@@ -4,14 +4,12 @@ import { IntlProvider } from 'react-intl';
 import messages from '@/../public/lang/en.json';
 import Files from './Files';
 
-vi.mock('./MediaLightbox', () => ({ default: () => null }));
-
 const modelFile = {
   fileName: 'cave-scan.GLB',
   completePath: 'https://files.example.org/cave-scan.glb'
 };
 
-const renderFiles = ({ files, onMediaClick, mediaIndexOffset }) =>
+const renderFiles = ({ files, onMediaClick = vi.fn(), mediaIndexOffset }) =>
   render(
     <IntlProvider locale="en" messages={messages}>
       <MemoryRouter>
@@ -54,7 +52,7 @@ describe('Document file thumbnails', () => {
     }
   );
   it.each(['avi', 'MPEG'])(
-    'keeps %s attachments as file links and out of gallery indexes',
+    'opens %s in the gallery without loading the original in its tile',
     extension => {
       const onMediaClick = vi.fn();
       const fileName = `video.${extension}`;
@@ -67,16 +65,14 @@ describe('Document file thumbnails', () => {
         mediaIndexOffset: 4
       });
 
-      expect(screen.getByRole('link', { name: fileName })).toHaveAttribute(
-        'href',
-        `/video.${extension}`
-      );
       expect(container.querySelector('video')).toBeNull();
-      expect(
-        screen.queryByRole('button', { name: `Open video: ${fileName}` })
-      ).not.toBeInTheDocument();
+      expect(screen.queryByAltText(fileName)).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: `Play video: ${fileName}` })
+      );
       fireEvent.click(screen.getByRole('button', { name: 'plan.png' }));
-      expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(4);
+      expect(onMediaClick).toHaveBeenNthCalledWith(1, 4);
+      expect(onMediaClick).toHaveBeenNthCalledWith(2, 5);
     }
   );
 
@@ -173,7 +169,7 @@ describe('Document file thumbnails', () => {
         mediaIndexOffset: 4
       });
       const button = screen.getByRole('button', {
-        name: `Open video: ${video.fileName}`
+        name: `Play video: ${video.fileName}`
       });
       expect(button.querySelector('img')).toBeNull();
       expect(container.querySelector('video')).toBeNull();
@@ -204,7 +200,7 @@ describe('Document file thumbnails', () => {
     fireEvent.error(poster);
     expect(screen.queryByText('video.mp4')).not.toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Open video: video.mp4' })
+      screen.getByRole('button', { name: 'Play video: video.mp4' })
     );
     expect(onMediaClick).toHaveBeenCalledExactlyOnceWith(0);
   });

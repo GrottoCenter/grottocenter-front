@@ -7,6 +7,13 @@ import PlayCircleOutline from '@mui/icons-material/PlayCircleOutlined';
 import { useIntl } from 'react-intl';
 import ViewInAr from '@mui/icons-material/ViewInAr';
 import AppLink from '@/components/common/AppLink';
+import { FilePropTypes } from '@/types/document.type';
+import {
+  getMediaThumbnailSources,
+  isModelFile,
+  isVideoFile
+} from '@/utils/mediaUtils';
+import { decodeFileName, isSvgFile, openFilePreview } from './utils/imageUtils';
 
 // Preview count at which tiles stop sharing one card and get a tiling of their
 // own. DocumentsList imports it to give those documents the full row, so the
@@ -124,14 +131,15 @@ const MediaThumbnail = ({
   src,
   srcSet,
   href,
-  fallback,
   sizes = DEFAULT_SIZES,
   maxHeight = DEFAULT_MAX_HEIGHT,
   objectFit = 'cover',
   useNaturalRatio = false,
   alt,
   onClick,
+  onImageError,
   badge = null,
+  isPdf = false,
   isSvg = false,
   isModel = false,
   isVideo = false,
@@ -156,8 +164,8 @@ const MediaThumbnail = ({
     };
   }
   const FallbackIcon = isModel ? ViewInAr : Description;
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [status, setStatus] = useState('loading');
+  const isLoading = status === 'loading';
   const Fallback = isVideo ? VideoFallback : FallbackIconWrapper;
 
   const [aspectRatio, setAspectRatio] = useState(null);
@@ -174,26 +182,12 @@ const MediaThumbnail = ({
       // Keep a usable touch target for panoramas and exceptionally tall scans.
       setAspectRatio(Math.min(2, Math.max(0.6, naturalWidth / naturalHeight)));
     }
-    setLoading(false);
+    setStatus('ready');
   };
 
   const handleError = () => {
-    setLoading(false);
-    setError(true);
-  };
-
-  const handleLinkClick = event => {
-    // Keep modified clicks and the context menu available for the source file.
-    if (
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      event.altKey
-    )
-      return;
-    event.preventDefault();
-    onClick();
+    setStatus('error');
+    onImageError?.();
   };
 
   return (
@@ -206,11 +200,11 @@ const MediaThumbnail = ({
         target={href ? '_blank' : undefined}
         title={href ? alt : undefined}
         aria-haspopup={href ? 'dialog' : undefined}
-        onClick={href ? handleLinkClick : onClick}
+        onClick={href ? event => openFilePreview(event, onClick) : onClick}
         aria-describedby={thumbnailBadge ? badgeDescriptionId : undefined}
         aria-label={
           isVideo
-            ? formatMessage({ id: 'media.openVideo' }, { name: alt })
+            ? formatMessage({ id: 'media.playVideo' }, { name: alt })
             : alt
         }
         sx={{
@@ -229,21 +223,19 @@ const MediaThumbnail = ({
             }
           }
         }}>
-        {error || !src ? (
-          (fallback ?? (
-            <Fallback>
-              {isVideo ? (
-                <VideoPlayControl>
-                  <PlayArrow sx={{ fontSize: 40 }} />
-                </VideoPlayControl>
-              ) : (
-                <FallbackIcon color="action" fontSize="large" />
-              )}
-            </Fallback>
-          ))
+        {status === 'error' || !src ? (
+          <Fallback>
+            {isVideo ? (
+              <VideoPlayControl>
+                <PlayArrow sx={{ fontSize: 40 }} />
+              </VideoPlayControl>
+            ) : (
+              <FallbackIcon color="action" fontSize="large" />
+            )}
+          </Fallback>
         ) : (
           <>
-            {loading && (
+            {isLoading && (
               <Skeleton
                 variant="rectangular"
                 width="100%"
@@ -280,8 +272,8 @@ const MediaThumbnail = ({
               onError={handleError}
               style={{
                 objectFit: isModel || isSvg ? 'contain' : objectFit,
-                backgroundColor: isSvg ? 'white' : undefined,
-                opacity: loading ? 0 : 1,
+                backgroundColor: isPdf || isSvg ? 'white' : undefined,
+                opacity: isLoading ? 0 : 1,
                 transition: 'opacity 0.3s'
               }}
             />
@@ -329,23 +321,59 @@ MediaThumbnail.propTypes = {
   src: PropTypes.string,
   srcSet: PropTypes.string,
   href: PropTypes.string,
-  fallback: PropTypes.node,
   sizes: PropTypes.string,
   maxHeight: PropTypes.number,
   useNaturalRatio: PropTypes.bool,
   objectFit: PropTypes.oneOf(['cover', 'contain']),
   alt: PropTypes.string.isRequired,
   onClick: PropTypes.func.isRequired,
+  onImageError: PropTypes.func,
   badge: PropTypes.shape({
     icon: PropTypes.node.isRequired,
     label: PropTypes.string.isRequired,
     description: PropTypes.string,
     testId: PropTypes.string
   }),
+  isPdf: PropTypes.bool,
   isSvg: PropTypes.bool,
   isModel: PropTypes.bool,
   isVideo: PropTypes.bool,
   isPanorama: PropTypes.bool
+};
+
+export const GalleryThumbnail = ({
+  file,
+  maxHeight,
+  useNaturalRatio,
+  onClick
+}) => {
+  const { formatMessage } = useIntl();
+  const { src, srcSet } = getMediaThumbnailSources(file);
+  return (
+    <MediaThumbnail
+      src={src}
+      srcSet={srcSet}
+      alt={
+        decodeFileName(file.fileName) ||
+        file.documentTitle ||
+        formatMessage({ id: 'Image' })
+      }
+      isSvg={isSvgFile(file.fileName)}
+      isVideo={isVideoFile(file.fileName)}
+      isModel={isModelFile(file.fileName)}
+      isPanorama={file.isPanorama === true}
+      maxHeight={maxHeight}
+      useNaturalRatio={useNaturalRatio}
+      onClick={onClick}
+    />
+  );
+};
+
+GalleryThumbnail.propTypes = {
+  file: FilePropTypes.isRequired,
+  maxHeight: PropTypes.number,
+  useNaturalRatio: PropTypes.bool,
+  onClick: PropTypes.func.isRequired
 };
 
 export default MediaThumbnail;

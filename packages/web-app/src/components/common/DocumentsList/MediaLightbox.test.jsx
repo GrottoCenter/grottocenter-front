@@ -27,15 +27,21 @@ const media = [
   { fileName: 'second.mp4', completePath: '/second.mp4' }
 ];
 
-const viewer = (open = true) => (
+const viewer = (open = true, initialIndex = 0, items = media) => (
   <IntlProvider locale="en" messages={messages}>
     <MemoryRouter>
-      <MediaLightbox media={media} open={open} onClose={() => {}} />
+      <MediaLightbox
+        media={items}
+        open={open}
+        initialIndex={initialIndex}
+        onClose={() => {}}
+      />
     </MemoryRouter>
   </IntlProvider>
 );
 
 beforeEach(() => {
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 });
@@ -46,10 +52,29 @@ afterEach(() => {
 });
 
 describe('Mixed media lightbox', () => {
-  it('starts on a direct click, defers adjacent scans and reuses only successful cached models', async () => {
+  it('only listens for navigation while the gallery is open', () => {
+    const add = vi.spyOn(window, 'addEventListener');
+    const remove = vi.spyOn(window, 'removeEventListener');
+    const { rerender } = render(viewer(false));
+    expect(add).not.toHaveBeenCalledWith('keydown', expect.any(Function));
+    rerender(viewer());
+    const listener = add.mock.calls.find(([type]) => type === 'keydown')[1];
+    rerender(viewer(false));
+    expect(remove).toHaveBeenCalledWith('keydown', listener);
+  });
+
+  it('starts a lightweight preview on a direct click and only reopens the last successful preview on navigation', async () => {
     const models = [
-      { fileName: 'first.glb', completePath: '/first.glb' },
-      { fileName: 'second.GLB', completePath: '/second.GLB' }
+      {
+        fileName: 'first.glb',
+        completePath: '/first.glb',
+        modelPreviewUrl: '/previews/first.glb'
+      },
+      {
+        fileName: 'second.GLB',
+        completePath: '/second.GLB',
+        modelPreviewUrl: '/previews/second.GLB'
+      }
     ];
     const gallery = (open, initialIndex) => (
       <IntlProvider locale="en" messages={messages}>
@@ -66,7 +91,8 @@ describe('Mixed media lightbox', () => {
     // ModelPreview assigns src and attaches its load listener in an effect
     // after the custom element has mounted.
     const waitForModel = async model => {
-      const expected = new URL(model.completePath, window.location.href).href;
+      const expected = new URL(model.modelPreviewUrl, window.location.href)
+        .href;
       await waitFor(() =>
         expect(screen.getByTestId('model-viewer').src).toBe(expected)
       );
@@ -92,6 +118,102 @@ describe('Mixed media lightbox', () => {
     rerender(gallery(false, 0));
     rerender(gallery(true, 1));
     await waitForModel(models[1]);
+  });
+
+  it('resets the model when the API replaces either source at the same index', async () => {
+    const model = {
+      fileName: 'scan.glb',
+      completePath: '/large.glb',
+      modelPreviewUrl: '/small.glb'
+    };
+    const gallery = file => (
+      <IntlProvider locale="en" messages={messages}>
+        <MediaLightbox media={[file]} open onClose={() => {}} />
+      </IntlProvider>
+    );
+    const { rerender } = render(gallery(model));
+    const first = await screen.findByTestId('model-viewer');
+    fireEvent.load(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Dark background' }));
+    rerender(gallery({ ...model, completePath: '/new.glb' }));
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByTestId('model-preview-frame')).toHaveAttribute(
+      'data-background',
+      'light'
+    );
+    const second = await screen.findByTestId('model-viewer');
+    rerender(
+      gallery({ ...model, completePath: '/new.glb', modelPreviewUrl: null })
+    );
+    expect(second).not.toBeInTheDocument();
+    expect(screen.getByTestId('model-preview')).toHaveAttribute(
+      'data-status',
+      'idle'
+    );
+    expect(screen.queryByTestId('model-preview-controls')).toBeNull();
+  });
+
+  it('keeps the original downloadable and asks before opening it when the preview is missing', async () => {
+    const download = vi.spyOn(imageUtils, 'downloadFile').mockResolvedValue();
+    const model = {
+      fileName: 'without-preview.glb',
+      completePath: '/original.glb'
+    };
+    render(
+      <IntlProvider locale="en" messages={messages}>
+        <MemoryRouter>
+          <MediaLightbox media={[model]} open onClose={() => {}} />
+        </MemoryRouter>
+      </IntlProvider>
+    );
+
+    expect(screen.queryByTestId('model-viewer')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(download).toHaveBeenCalledWith(model.completePath, model.fileName);
+    expect(screen.queryByTestId('model-preview-original')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
+    await waitFor(() =>
+      expect(screen.getByTestId('model-viewer').src).toBe(
+        new URL(model.completePath, window.location.href).href
+      )
+    );
+  });
+
+  it('keeps the player usable when the browser blocks playback on opening', async () => {
+    const { play } = HTMLMediaElement.prototype;
+    play.mockRejectedValueOnce(new DOMException('Blocked', 'NotAllowedError'));
+    render(viewer(true, 1));
+    expect(play).toHaveBeenCalledTimes(1);
+    const video = await screen.findByTestId('video-preview');
+    expect(video).toHaveAttribute('controls');
+    expect(video).toHaveAttribute('src', '/cave.webm');
+    expect(screen.queryByRole('status')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide media caption' }));
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start a replacement video when the gallery refreshes', () => {
+    const { rerender } = render(viewer(true, 1));
+    rerender(viewer(true, 1, [media[0], media[2]]));
+    expect(screen.getByTestId('video-preview')).toHaveAttribute(
+      'src',
+      '/second.mp4'
+    );
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays on the selected video when it ends and leaves it paused when revisited', () => {
+    render(viewer(true, 1));
+    const video = screen.getByTestId('video-preview');
+    fireEvent.ended(video);
+    expect(screen.getByTestId('video-preview')).toBe(video);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous media' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next media' }));
+    expect(screen.getByTestId('video-preview')).toHaveAttribute(
+      'src',
+      '/cave.webm'
+    );
+    expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(1);
   });
 
   it('restores the video source after StrictMode replays its cleanup', () => {
@@ -151,6 +273,7 @@ describe('Mixed media lightbox', () => {
     expect(video).not.toHaveAttribute('src');
     const nextVideo = screen.getByTestId('video-preview');
     expect(nextVideo).toHaveAttribute('src', '/second.mp4');
+    expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Download' }));
     expect(download).toHaveBeenLastCalledWith('/second.mp4', 'second.mp4');
     rerender(viewer(false));

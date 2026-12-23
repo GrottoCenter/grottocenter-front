@@ -95,7 +95,15 @@ describe('Document image viewer', () => {
     );
     cy.get('@original.all').should('have.length', 1);
 
-    cy.get('[aria-label="Next image"]').click();
+    cy.get('[data-testid="lightbox-counter"]')
+      .should('be.visible')
+      .and('contain', '1 / 2');
+    cy.get('[aria-label="Hide media caption"]').click();
+    cy.get('[data-testid="lightbox-caption"]').should('not.be.visible');
+    cy.get('[aria-label="Next media"]').click();
+    cy.get('[data-testid="lightbox-counter"]')
+      .should('be.visible')
+      .and('contain', '2 / 2');
     cy.wait('@original').its('request.url').should('eq', files[1].completePath);
     cy.get('[data-testid="lightbox-image"]')
       .should('have.attr', 'src', files[1].completePath)
@@ -183,7 +191,7 @@ describe('Document image viewer', () => {
       })
       .trigger('wheel', { deltaY: -100 });
     cy.get('[aria-label="Reset zoom"]').should('contain', '120%');
-    cy.get('[aria-label="Next image"]').click();
+    cy.get('[aria-label="Next media"]').click();
     cy.get('[data-testid="lightbox-image"]').should(
       'have.attr',
       'src',
@@ -244,14 +252,14 @@ describe('Document image viewer', () => {
       const close = dialog
         .querySelector('[aria-label="Close"]')
         .getBoundingClientRect();
-      const captionToggle = dialog
-        .querySelector('[data-testid="lightbox-caption-toggle"]')
+      const firstAction = dialog
+        .querySelector('[data-testid="lightbox-actions"] button')
         .getBoundingClientRect();
       expect(zoom.top + zoom.height / 2).to.be.closeTo(
         close.top + close.height / 2,
         1
       );
-      expect(zoom.right).to.be.lessThan(captionToggle.left);
+      expect(zoom.right).to.be.lessThan(firstAction.left);
     });
     cy.get('[aria-label="Reset zoom"]').click();
     expectImageFit();

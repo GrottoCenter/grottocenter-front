@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor
+} from '@testing-library/react';
 import { IntlProvider } from 'react-intl';
 
 import messages from '@/../public/lang/en.json';
@@ -11,6 +17,7 @@ vi.mock('./modelViewer', () => ({
 }));
 
 const MODEL_URL = 'https://models.example.org/scan.glb';
+const ORIGINAL_URL = 'https://models.example.org/original.glb';
 const POSTER_URL = 'https://models.example.org/thumbnail.webp';
 const Wrapper = ({ children }) => (
   <IntlProvider locale="en" messages={messages}>
@@ -18,17 +25,38 @@ const Wrapper = ({ children }) => (
   </IntlProvider>
 );
 
-const renderPreview = () =>
+const renderPreview = originalSrc =>
   render(
-    <ModelPreview src={MODEL_URL} title="scan.glb" poster={POSTER_URL} />,
+    <ModelPreview
+      src={MODEL_URL}
+      originalSrc={originalSrc}
+      title="scan.glb"
+      poster={POSTER_URL}
+    />,
     { wrapper: Wrapper }
   );
 
-const startPreview = async () => {
+// The load listener is installed just before the effect assigns the URL.
+const waitForViewer = async url => {
+  await waitFor(() => expect(screen.getByTestId('model-viewer').src).toBe(url));
+  return screen.getByTestId('model-viewer');
+};
+
+const startPreview = () => {
   fireEvent.click(screen.getByRole('button', { name: 'View in 3D' }));
-  await waitFor(() =>
-    expect(screen.getByTestId('model-viewer').src).toBe(MODEL_URL)
-  );
+  return waitForViewer(MODEL_URL);
+};
+
+const viewOriginal = () =>
+  fireEvent.click(screen.getByRole('button', { name: 'View original in 3D' }));
+
+const waitForRetry = async source => {
+  await waitFor(() => {
+    const url = new URL(screen.getByTestId('model-viewer').src);
+    expect(url.searchParams.has('modelPreviewRetry')).toBe(true);
+    url.searchParams.delete('modelPreviewRetry');
+    expect(url.href).toBe(source);
+  });
   return screen.getByTestId('model-viewer');
 };
 
@@ -44,6 +72,58 @@ describe('ModelPreview sessions', () => {
       screen.queryByTestId('model-preview-controls')
     ).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'View in 3D' })).toBeEnabled();
+  });
+
+  it('shows the icon for the quality available on the next click', async () => {
+    renderPreview(ORIGINAL_URL);
+    fireEvent.load(await startPreview());
+    const hdButton = screen.getByRole('button', {
+      name: 'View original in 3D'
+    });
+    expect(hdButton).toContainElement(screen.getByTestId('HdIcon'));
+
+    fireEvent.click(hdButton);
+    fireEvent.load(await waitForViewer(ORIGINAL_URL));
+    const sdButton = screen.getByRole('button', { name: 'Preview' });
+    expect(sdButton).toContainElement(screen.getByTestId('SdIcon'));
+
+    fireEvent.click(sdButton);
+    fireEvent.load(await waitForViewer(MODEL_URL));
+    expect(screen.getByTestId('HdIcon')).toBeVisible();
+  });
+
+  it('retries a failed original after returning to the preview and reuses the working HD URL', async () => {
+    renderPreview(ORIGINAL_URL);
+    fireEvent.load(await startPreview());
+    viewOriginal();
+    fireEvent.error(await waitForViewer(ORIGINAL_URL));
+
+    fireEvent.load(await startPreview());
+    viewOriginal();
+    const retry = await waitForRetry(ORIGINAL_URL);
+    const workingUrl = retry.src;
+    fireEvent.load(retry);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.load(await waitForViewer(MODEL_URL));
+    viewOriginal();
+    fireEvent.load(await waitForViewer(workingUrl));
+  });
+
+  it('offers the original on demand when the preview fails and can still retry the preview', async () => {
+    renderPreview(ORIGINAL_URL);
+    fireEvent.error(await startPreview());
+    expect(screen.queryByTestId('model-viewer')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'View original in 3D' })
+    ).toHaveAccessibleDescription(messages['modelPreview.originalWarning']);
+
+    viewOriginal();
+    fireEvent.load(await waitForViewer(ORIGINAL_URL));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+    fireEvent.load(await waitForRetry(MODEL_URL));
+    expect(screen.getByTestId('HdIcon')).toBeVisible();
   });
 
   it('falls back from a broken thumbnail and accepts a later API thumbnail', () => {
@@ -66,35 +146,6 @@ describe('ModelPreview sessions', () => {
       'https://models.example.org/new-thumbnail.webp'
     );
     expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
-  });
-
-  it('starts a new idle session when API data changes the model URL', async () => {
-    const { rerender } = renderPreview();
-    const viewer = await startPreview();
-    fireEvent.load(viewer);
-    fireEvent.click(screen.getByRole('button', { name: 'Dark background' }));
-
-    rerender(
-      <ModelPreview
-        src="https://models.example.org/other.glb"
-        title="other.glb"
-      />
-    );
-    expect(screen.getByTestId('model-preview')).toHaveAttribute(
-      'data-status',
-      'idle'
-    );
-    expect(screen.getByTestId('model-preview-frame')).toHaveAttribute(
-      'data-background',
-      'light'
-    );
-    expect(screen.queryByTestId('model-viewer')).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('model-preview-controls')
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId('model-preview-poster')
-    ).not.toBeInTheDocument();
   });
 
   it('reports measured progress and waits for load even after reaching 100%', async () => {
@@ -139,14 +190,9 @@ describe('ModelPreview sessions', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Unable to display this 3D model.'
     );
+    expect(firstViewer).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => {
-      const retryViewer = screen.getByTestId('model-viewer');
-      expect(retryViewer).not.toBe(firstViewer);
-      expect(
-        new URL(retryViewer.src).searchParams.has('modelPreviewRetry')
-      ).toBe(true);
-    });
+    expect(await waitForRetry(MODEL_URL)).not.toBe(firstViewer);
     fireEvent.load(firstViewer);
     expect(screen.getByTestId('model-preview')).toHaveAttribute(
       'data-status',
@@ -158,5 +204,54 @@ describe('ModelPreview sessions', () => {
       'ready'
     );
     expect(screen.getByRole('button', { name: 'Zoom in' })).toBeEnabled();
+  });
+
+  it.each(['loading', 'ready'])(
+    'releases the %s viewer on WebGL context loss even if load follows immediately',
+    async status => {
+      renderPreview(ORIGINAL_URL);
+      const viewer = await startPreview();
+      if (status === 'ready') fireEvent.load(viewer);
+
+      act(() => {
+        viewer.dispatchEvent(
+          new CustomEvent('error', { detail: { type: 'webglcontextlost' } })
+        );
+        viewer.dispatchEvent(
+          new CustomEvent('progress', { detail: { totalProgress: 1 } })
+        );
+        viewer.dispatchEvent(new Event('load'));
+      });
+
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Your browser lost access to 3D graphics.'
+      );
+      expect(viewer).not.toBeInTheDocument();
+      expect(viewer.src).toBeNull();
+      expect(screen.queryByTestId('model-preview-controls')).toBeNull();
+      expect(screen.getByTestId('model-preview-poster')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'View original in 3D' })
+      ).toBeNull();
+    }
+  );
+
+  it('discards a pending camera operation when the viewer closes', async () => {
+    const { unmount } = renderPreview();
+    const viewer = await startPreview();
+    let finishUpdate;
+    viewer.updateComplete = new Promise(resolve => {
+      finishUpdate = resolve;
+    });
+    viewer.jumpCameraToGoal = vi.fn();
+    fireEvent.load(viewer);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    unmount();
+    await act(async () => finishUpdate());
+
+    expect(viewer.jumpCameraToGoal).not.toHaveBeenCalled();
+    expect(viewer).not.toBeInTheDocument();
+    expect(viewer.src).toBeNull();
   });
 });

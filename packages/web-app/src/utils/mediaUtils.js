@@ -5,7 +5,7 @@ import {
   isRasterImageFile
 } from '@/components/common/DocumentsList/utils/imageUtils';
 
-const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv']);
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.ogv', '.avi', '.mpeg']);
 const AUDIO_EXTENSIONS = new Set([
   '.mp3',
   '.ogg',
@@ -38,7 +38,7 @@ export const getDocumentMedia = documents =>
         documentId: document.id,
         documentType: document.type,
         documentTitle: document.title,
-        description: document.description
+        description: file.description || document.description
       }))
   );
 
@@ -55,7 +55,7 @@ export const getFeaturedImageCandidates = documents =>
         .map(file => ({ ...file, documentTitle: document.title }))
     );
 
-export const getVideoPoster = file =>
+export const getMediaPoster = file =>
   file.thumbnails?.large ||
   file.thumbnails?.medium ||
   file.thumbnails?.small ||

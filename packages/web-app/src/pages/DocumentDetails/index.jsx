@@ -658,6 +658,8 @@ const Document = ({
   // shows the attached files.
   let bodySection = documentData && (
     <FilesSection
+      documentTitle={documentData.title}
+      description={documentData.description}
       documentId={hideActions ? undefined : documentData.id}
       files={allFiles}
       externalPdfUrl={allFiles.length ? ownPdfUrl : externalPdfUrl}

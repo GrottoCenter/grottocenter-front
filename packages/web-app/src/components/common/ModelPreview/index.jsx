@@ -1,20 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button, Typography } from '@mui/material';
+import { Box, IconButton, Tooltip, Typography } from '@mui/material';
 import { alpha, styled } from '@mui/material/styles';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
-import FullscreenIcon from '@mui/icons-material/Fullscreen';
-import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
-import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
-import ZoomInIcon from '@mui/icons-material/ZoomIn';
-import ZoomOutIcon from '@mui/icons-material/ZoomOut';
+import Refresh from '@mui/icons-material/Refresh';
+import HdIcon from '@mui/icons-material/Hd';
+import SdIcon from '@mui/icons-material/Sd';
 import DarkModeIcon from '@mui/icons-material/DarkMode';
 import LightModeIcon from '@mui/icons-material/LightMode';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
+import { VISUALLY_HIDDEN } from '@/utils/visuallyHidden';
 
 import {
-  PreviewControls as Controls,
+  PreviewActionButton,
+  InteractivePreviewControls,
   PreviewControlButton as ControlButton
 } from '@/components/common/MediaPreviewControls';
 
@@ -24,21 +24,15 @@ const Frame = styled('div')(({ theme }) => ({
   '--model-overlay-end': alpha(theme.palette.common.white, 0.56),
   position: 'relative',
   width: '100%',
-  height: 360,
+  height: '100%',
   background: 'var(--model-background)',
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
   overflow: 'hidden',
-  [theme.breakpoints.up('sm')]: { height: 480 },
-  [theme.breakpoints.up('md')]: { height: 600 },
-  '&[data-lightbox="true"]': { height: '100%', border: 0, borderRadius: 0 },
   '&[data-background="dark"]': {
     '--model-background': theme.palette.grey[900],
     '--model-overlay-start': alpha(theme.palette.grey[900], 0.25),
     '--model-overlay-end': alpha(theme.palette.grey[900], 0.56),
     color: theme.palette.common.white
-  },
-  '&:fullscreen': { width: '100%', height: '100dvh', border: 0 }
+  }
 }));
 
 // Emotion's HTML prop filter otherwise drops camera-controls and the other
@@ -67,125 +61,182 @@ const Centered = styled('div')(({ theme }) => ({
     'linear-gradient(135deg, var(--model-overlay-start), var(--model-overlay-end))'
 }));
 
-// Match modelCacheSize below. Only reuse a successful load, including its
-// actual retry URL. Starting a different scan can evict the previous one.
-let lastLoadedModel = null;
-
-const ModelPreviewSession = ({
+const ModelPreview = ({
   src,
+  originalSrc,
   title,
-  poster = null,
-  isLightbox,
-  autoStart
+  poster,
+  initialPreviewUrl,
+  onPreviewChange,
+  footer
 }) => {
   const { formatMessage } = useIntl();
-  const frameRef = useRef(null);
+  const warningId = useId();
   const viewerRef = useRef(null);
-  const [cachedUrl] = useState(() =>
-    isLightbox && lastLoadedModel?.src === src ? lastLoadedModel.url : null
-  );
-  const [attempt, setAttempt] = useState(autoStart || cachedUrl ? 1 : 0);
-  const [status, setStatus] = useState(attempt ? 'loading' : 'idle');
-  const [isViewerReady, setIsViewerReady] = useState(false);
+  const activeAttempt = useRef(null);
+  const [initialUrl] = useState(initialPreviewUrl);
+  // Keep the working URL for each quality. A null value marks a failed load.
+  const sourceUrls = useRef(new Map());
+  const [status, setStatus] = useState(initialUrl ? 'loading' : 'idle');
+  const [viewerAttempt, setViewerAttempt] = useState(null);
+  const [failure, setFailure] = useState(null);
   const [progress, setProgress] = useState(null);
-  const [hasFullscreenError, setHasFullscreenError] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(false);
   const [isDarkBackground, setIsDarkBackground] = useState(false);
   const [failedPoster, setFailedPoster] = useState(null);
   const isLoaded = status === 'ready';
+  const isLoading = status === 'loading';
+  const contextLostSource = failure?.contextLost ? failure.source : null;
+  const primarySource = src || originalSrc;
+  const canStart = primarySource && contextLostSource !== primarySource;
+  const isRetry = failure?.source === primarySource;
+  const isOriginalOnly = !src && !!originalSrc;
+  const isOriginalActive =
+    !!viewerAttempt && viewerAttempt.source === originalSrc;
+  const hasBothQualities = src && originalSrc && src !== originalSrc;
+  const canTryOriginal = hasBothQualities && canStart && isRetry;
+  const qualityLabel = formatMessage({
+    id: isOriginalActive ? 'Preview' : 'modelPreview.viewOriginal'
+  });
+  const QualityIcon = isOriginalActive ? SdIcon : HdIcon;
+  const originalWarning = formatMessage({ id: 'modelPreview.originalWarning' });
+  const previewLabel = formatMessage({ id: 'View in 3D' });
 
-  useEffect(() => {
-    const handleFullscreenChange = () =>
-      setIsFullscreen(document.fullscreenElement === frameRef.current);
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
-    return () =>
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
-  }, []);
+  useEffect(
+    () => () => {
+      activeAttempt.current = null;
+    },
+    []
+  );
 
-  const handleStart = () => {
-    setStatus('loading');
-    setProgress(null);
-    setAttempt(current => current + 1);
-  };
+  const failAttempt = useCallback(
+    (attempt, contextLost = false) => {
+      if (activeAttempt.current !== attempt) return;
+      activeAttempt.current = null;
+      sourceUrls.current.set(attempt.source, null);
+      if (attempt.source === src) onPreviewChange?.(null);
+      setViewerAttempt(null);
+      setFailure({ source: attempt.source, contextLost });
+      setStatus('error');
+    },
+    [src, onPreviewChange]
+  );
 
-  useEffect(() => {
-    if (!attempt || isViewerReady) return undefined;
-    let active = true;
-    import('./modelViewer').then(
-      viewerModule => {
-        if (!active) return;
-        const { ModelViewerElement } = viewerModule;
-        ModelViewerElement.modelCacheSize = 1;
-        setIsViewerReady(true);
-      },
-      () => {
-        if (active) setStatus('error');
+  const startAttempt = useCallback(
+    async (source, defaultUrl = source) => {
+      const attempt = { source };
+      activeAttempt.current = attempt;
+      setViewerAttempt(null);
+      setStatus('loading');
+      setProgress(null);
+      try {
+        // Register the web component only after the user requests a preview.
+        const { ModelViewerElement } = await import('./modelViewer');
+        if (activeAttempt.current !== attempt) return;
+        // Keep assets for mounted viewers only. Even one unused scan can be large.
+        ModelViewerElement.modelCacheSize = 0;
+        const previousUrl = sourceUrls.current.get(source);
+        const url = new URL(previousUrl ?? defaultUrl, window.location.href);
+        // A manual retry must bypass the library's cache of failed loads.
+        if (previousUrl === null) {
+          url.searchParams.set('modelPreviewRetry', String(Date.now()));
+        }
+        attempt.url = url.href;
+        setViewerAttempt(attempt);
+      } catch (_error) {
+        failAttempt(attempt);
       }
-    );
-    return () => {
-      active = false;
-    };
-  }, [attempt, isViewerReady]);
+    },
+    [failAttempt]
+  );
 
   useEffect(() => {
-    if (!isViewerReady) return undefined;
-    const viewer = viewerRef.current;
-    const modelUrl = new URL(cachedUrl ?? src, window.location.href);
-    if (attempt > 1) {
-      modelUrl.searchParams.set('modelPreviewRetry', String(Date.now()));
+    if (initialUrl) startAttempt(src, initialUrl);
+  }, [initialUrl, src, startAttempt]);
+
+  useEffect(() => {
+    if (!viewerAttempt || activeAttempt.current !== viewerAttempt) {
+      return undefined;
     }
-    if (lastLoadedModel?.url !== modelUrl.href) lastLoadedModel = null;
+    const viewer = viewerRef.current;
+    let hasLoaded = false;
+    const isCurrent = () => activeAttempt.current === viewerAttempt;
     const handleLoad = () => {
-      lastLoadedModel = { src, url: modelUrl.href };
+      if (!isCurrent() || hasLoaded) return;
+      hasLoaded = true;
+      sourceUrls.current.set(viewerAttempt.source, viewerAttempt.url);
+      if (viewerAttempt.source === src) {
+        onPreviewChange?.({ source: src, url: viewerAttempt.url });
+      }
+      setFailure(null);
       setStatus('ready');
     };
-    const handleError = () => setStatus('error');
-    const handleProgress = event =>
-      setProgress(Math.round(event.detail.totalProgress * 100));
+    const handleError = event =>
+      failAttempt(viewerAttempt, event.detail?.type === 'webglcontextlost');
+    const handleProgress = event => {
+      if (isCurrent() && !hasLoaded) {
+        setProgress(Math.round(event.detail.totalProgress * 100));
+      }
+    };
     viewer.addEventListener('load', handleLoad);
     viewer.addEventListener('error', handleError);
     viewer.addEventListener('progress', handleProgress);
     // Subscribe before setting src: a cached model can finish immediately.
-    // The library caches failed loads too. A retry needs a fresh URL and element.
-    viewer.src = modelUrl.href;
+    viewer.src = viewerAttempt.url;
     return () => {
       viewer.removeEventListener('load', handleLoad);
       viewer.removeEventListener('error', handleError);
       viewer.removeEventListener('progress', handleProgress);
+      viewer.src = null;
       viewer.removeAttribute('src');
     };
-  }, [isViewerReady, src, cachedUrl, attempt]);
+  }, [viewerAttempt, failAttempt, src, onPreviewChange]);
 
   const handleReset = useCallback(async () => {
     const viewer = viewerRef.current;
+    const attempt = activeAttempt.current;
+    if (!viewer || !attempt) return;
     viewer.cameraOrbit = '0deg 75deg auto';
     viewer.cameraTarget = 'auto auto auto';
     viewer.fieldOfView = 'auto';
     await viewer.updateComplete;
-    viewer.jumpCameraToGoal();
+    if (activeAttempt.current === attempt) {
+      viewer.jumpCameraToGoal();
+    }
   }, []);
 
-  const handleFullscreen = async () => {
-    try {
-      if (document.fullscreenElement === frameRef.current) {
-        await document.exitFullscreen();
-      } else {
-        await frameRef.current.requestFullscreen();
-      }
-    } catch (_error) {
-      setHasFullscreenError(true);
-    }
+  const handleZoom = delta => {
+    if (activeAttempt.current) viewerRef.current?.zoom(delta);
   };
+
+  const qualityControl = isLoaded && hasBothQualities && (
+    <Tooltip
+      title={isOriginalActive ? qualityLabel : originalWarning}
+      slotProps={{ popper: { disablePortal: true } }}
+      placement="top"
+      describeChild
+      enterTouchDelay={500}>
+      <Box component="span" sx={{ display: 'inline-flex' }}>
+        <IconButton
+          aria-label={qualityLabel}
+          aria-describedby={isOriginalActive ? undefined : warningId}
+          data-testid="model-preview-original"
+          onClick={() => startAttempt(isOriginalActive ? src : originalSrc)}>
+          <QualityIcon />
+        </IconButton>
+        <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
+          {originalWarning}
+        </Box>
+      </Box>
+    </Tooltip>
+  );
 
   return (
     <Box
       data-testid="model-preview"
       data-status={status}
-      sx={isLightbox ? { height: '100%' } : undefined}>
+      sx={{ width: '100%', height: '100%' }}>
       <Frame
-        ref={frameRef}
-        data-lightbox={isLightbox}
-        aria-busy={status === 'loading'}
+        aria-busy={isLoading}
         data-background={isDarkBackground ? 'dark' : 'light'}
         data-testid="model-preview-frame">
         {!isLoaded && poster && failedPoster !== poster && (
@@ -199,26 +250,26 @@ const ModelPreviewSession = ({
             sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
           />
         )}
-        {isViewerReady && (
+        {viewerAttempt && (
           <Viewer
-            key={attempt}
+            key={viewerAttempt.url}
             ref={viewerRef}
             data-testid="model-viewer"
             alt={title}
             camera-controls=""
             camera-orbit="0deg 75deg auto"
-            touch-action={isLightbox ? 'none' : 'pan-y'}
+            touch-action="none"
             interaction-prompt="none"
             loading="eager">
             {/* The centered overlay above the canvas owns loading feedback. */}
             <span slot="progress-bar" />
           </Viewer>
         )}
-        {!isLoaded && (
+        {!isLoaded && (isLoading || status === 'error' || canStart) && (
           <Centered
             data-testid="model-preview-overlay"
             sx={
-              status === 'loading'
+              isLoading
                 ? {
                     background: theme =>
                       alpha(
@@ -230,115 +281,78 @@ const ModelPreviewSession = ({
                   }
                 : undefined
             }>
-            {status === 'loading' ? (
+            {isLoading ? (
               <LoadingIndicator progress={progress} />
             ) : (
               <>
                 {status === 'error' && (
                   <Typography variant="body2" role="alert">
-                    {formatMessage({ id: 'Unable to display this 3D model.' })}
+                    {failure?.contextLost
+                      ? formatMessage({ id: 'modelPreview.contextLost' })
+                      : formatMessage({
+                          id: 'Unable to display this 3D model.'
+                        })}
                   </Typography>
                 )}
-                <Button
-                  variant="contained"
-                  startIcon={<ViewInArIcon />}
-                  data-testid="model-preview-start"
-                  sx={{
-                    width: 'fit-content',
-                    borderRadius: 8,
-                    px: 3,
-                    py: 1.5,
-                    textTransform: 'none',
-                    boxShadow: 4
-                  }}
-                  onClick={handleStart}>
-                  {formatMessage({
-                    id: status === 'error' ? 'Retry' : 'View in 3D'
-                  })}
-                </Button>
+                {canStart && (
+                  <PreviewActionButton
+                    variant="contained"
+                    startIcon={isRetry ? <Refresh /> : <ViewInArIcon />}
+                    data-testid="model-preview-start"
+                    aria-describedby={isOriginalOnly ? warningId : undefined}
+                    onClick={() => startAttempt(primarySource)}>
+                    {isRetry ? formatMessage({ id: 'Retry' }) : previewLabel}
+                  </PreviewActionButton>
+                )}
+                {canTryOriginal && (
+                  <PreviewActionButton
+                    variant="contained"
+                    startIcon={<HdIcon />}
+                    aria-describedby={warningId}
+                    onClick={() => startAttempt(originalSrc)}>
+                    {qualityLabel}
+                  </PreviewActionButton>
+                )}
+                {((canStart && isOriginalOnly) || canTryOriginal) && (
+                  <Typography id={warningId} variant="body2">
+                    {originalWarning}
+                  </Typography>
+                )}
               </>
             )}
           </Centered>
         )}
-        {isLoaded && (
-          <Controls
-            role="group"
-            aria-label={title}
-            data-testid="model-preview-controls">
-            <ControlButton
-              label={formatMessage({ id: 'Zoom in' })}
-              testId="model-preview-zoom-in"
-              onClick={() => viewerRef.current.zoom(3)}>
-              <ZoomInIcon />
-            </ControlButton>
-            <ControlButton
-              label={formatMessage({ id: 'Zoom out' })}
-              testId="model-preview-zoom-out"
-              onClick={() => viewerRef.current.zoom(-3)}>
-              <ZoomOutIcon />
-            </ControlButton>
-            <ControlButton
-              label={formatMessage({ id: 'Reset' })}
-              testId="model-preview-reset"
-              onClick={handleReset}>
-              <CenterFocusStrongIcon />
-            </ControlButton>
-            {!isLightbox &&
-              document.fullscreenEnabled &&
-              !hasFullscreenError && (
-                <ControlButton
-                  label={formatMessage({
-                    id: isFullscreen ? 'Exit full screen' : 'Full screen'
-                  })}
-                  testId="model-preview-fullscreen"
-                  onClick={handleFullscreen}>
-                  {isFullscreen ? <FullscreenExitIcon /> : <FullscreenIcon />}
-                </ControlButton>
-              )}
-            <ControlButton
-              label={formatMessage({
-                id: isDarkBackground ? 'Light background' : 'Dark background'
-              })}
-              testId="model-preview-background"
-              onClick={() => setIsDarkBackground(current => !current)}>
-              {isDarkBackground ? <LightModeIcon /> : <DarkModeIcon />}
-            </ControlButton>
-          </Controls>
-        )}
+        <InteractivePreviewControls
+          label={title}
+          testId="model-preview"
+          isReady={isLoaded}
+          onZoomIn={() => handleZoom(3)}
+          onZoomOut={() => handleZoom(-3)}
+          onReset={handleReset}
+          footer={footer}>
+          <ControlButton
+            label={formatMessage({
+              id: isDarkBackground ? 'Light background' : 'Dark background'
+            })}
+            testId="model-preview-background"
+            onClick={() => setIsDarkBackground(current => !current)}>
+            {isDarkBackground ? <LightModeIcon /> : <DarkModeIcon />}
+          </ControlButton>
+          {qualityControl}
+        </InteractivePreviewControls>
       </Frame>
     </Box>
   );
 };
 
-const modelPreviewPropTypes = {
-  src: PropTypes.string.isRequired,
+ModelPreview.propTypes = {
+  src: PropTypes.string,
+  originalSrc: PropTypes.string,
   title: PropTypes.string.isRequired,
   poster: PropTypes.string,
-  isLightbox: PropTypes.bool,
-  autoStart: PropTypes.bool
+  initialPreviewUrl: PropTypes.string,
+  onPreviewChange: PropTypes.func,
+  footer: PropTypes.node
 };
-
-ModelPreviewSession.propTypes = modelPreviewPropTypes;
-
-// A different file starts a fresh session: never show an old model or retain
-// its loading/error/background state when API data replaces the source URL.
-const ModelPreview = ({
-  src,
-  title,
-  poster = null,
-  isLightbox = false,
-  autoStart = false
-}) => (
-  <ModelPreviewSession
-    key={src}
-    src={src}
-    title={title}
-    poster={poster}
-    isLightbox={isLightbox}
-    autoStart={autoStart}
-  />
-);
-
-ModelPreview.propTypes = modelPreviewPropTypes;
 
 export default ModelPreview;

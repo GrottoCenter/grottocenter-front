@@ -1,21 +1,13 @@
-import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import PropTypes from 'prop-types';
 import { Box, Button, ListItem } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import { DocumentTypes } from '@/utils/documentTypeHelpers';
-import {
-  getMediaThumbnailSources,
-  isAudioFile,
-  isGalleryFile,
-  isModelFile,
-  isVideoFile
-} from '@/utils/mediaUtils';
-import MediaThumbnail, { ThumbnailsGrid } from './MediaThumbnail';
-import MediaLightbox from './MediaLightbox';
+import { isAudioFile, isGalleryFile } from '@/utils/mediaUtils';
+import { GalleryThumbnail, ThumbnailsGrid } from './MediaThumbnail';
 import { useExpandableList } from './useExpandableList';
-import { decodeFileName, isSvgFile } from './utils/imageUtils';
+import { decodeFileName } from './utils/imageUtils';
 import { getFileMarker } from './utils/fileIcons';
 import { ThumbnailsPropTypes } from '../../../types/document.type';
 
@@ -120,16 +112,11 @@ AttachmentGrid.propTypes = {
 const Files = ({
   files = [],
   compact = false,
-  description,
   documentTitle,
-  documentId,
   documentType,
   onMediaClick,
   mediaIndexOffset = 0
 }) => {
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState(0);
-
   if (files.length === 0) return null;
 
   const mediaFiles = files.filter(file => isGalleryFile(file.fileName));
@@ -205,15 +192,6 @@ const Files = ({
     );
   });
 
-  const handleThumbnailClick = index => {
-    if (onMediaClick) {
-      onMediaClick(mediaIndexOffset + index);
-    } else {
-      setLightboxIndex(index);
-      setLightboxOpen(true);
-    }
-  };
-
   return (
     <>
       {mediaFiles.length > 0 && (
@@ -228,23 +206,13 @@ const Files = ({
                 }
               : { mb: 1 }
           }>
-          {mediaFiles.map((file, index) => {
-            const isVideo = isVideoFile(file.fileName);
-            const { src, srcSet } = getMediaThumbnailSources(file);
-            return (
-              <MediaThumbnail
-                key={file.completePath}
-                src={src}
-                srcSet={srcSet}
-                alt={decodeFileName(file.fileName)}
-                isSvg={isSvgFile(file.fileName)}
-                isVideo={isVideo}
-                isPanorama={file.isPanorama === true}
-                isModel={isModelFile(file.fileName)}
-                onClick={() => handleThumbnailClick(index)}
-              />
-            );
-          })}
+          {mediaFiles.map((file, index) => (
+            <GalleryThumbnail
+              key={file.completePath}
+              file={file}
+              onClick={() => onMediaClick(mediaIndexOffset + index)}
+            />
+          ))}
         </ThumbnailsGrid>
       )}
       {compact && links.length > 0 ? (
@@ -253,24 +221,6 @@ const Files = ({
         </AttachmentGrid>
       ) : (
         links
-      )}
-      {/*
-        Standalone callers keep a local gallery; DocumentsList supplies the
-        shared cross-document gallery callback instead.
-      */}
-      {!onMediaClick && mediaFiles.length > 0 && (
-        <MediaLightbox
-          open={lightboxOpen}
-          onClose={() => setLightboxOpen(false)}
-          media={
-            documentId
-              ? mediaFiles.map(file => ({ ...file, documentId, documentType }))
-              : mediaFiles
-          }
-          initialIndex={lightboxIndex}
-          description={description}
-          documentTitle={documentTitle}
-        />
       )}
     </>
   );
@@ -286,11 +236,9 @@ Files.propTypes = {
       thumbnails: ThumbnailsPropTypes
     })
   ),
-  description: PropTypes.string,
   documentTitle: PropTypes.string,
-  documentId: PropTypes.number,
   documentType: PropTypes.string,
-  onMediaClick: PropTypes.func,
+  onMediaClick: PropTypes.func.isRequired,
   mediaIndexOffset: PropTypes.number
 };
 

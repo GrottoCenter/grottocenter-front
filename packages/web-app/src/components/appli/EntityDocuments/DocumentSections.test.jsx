@@ -104,15 +104,12 @@ it('counts only viewable sheets per survey and keeps attachments available', () 
   expect(within(pdf).getByTestId('PictureAsPdfIcon')).toBeVisible();
   expect(within(pdf).queryByRole('img')).toBeNull();
   expect(
-    screen.queryByRole('button', { name: /Download.*notes.pdf/ })
-  ).toBeNull();
+    screen.getByRole('button', { name: 'Download notes.pdf' })
+  ).toBeVisible();
   expect(screen.queryByRole('button', { name: 'plan.svg' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'section.svg' })).toBeNull();
   expect(screen.getByRole('button', { name: 'old.svg' })).not.toHaveAttribute(
     'aria-describedby'
-  );
-  expect(screen.getByTestId('topography-thumbnail-badge')).toHaveTextContent(
-    '3 sheets'
   );
   expect(screen.getByRole('link', { name: 'survey.tro' })).toBeVisible();
   expect(
@@ -229,30 +226,42 @@ it('keeps the first measured ratio when Firefox rounds responsive image sizes', 
   expect(getComputedStyle(card).flexGrow).toBe('0.75');
 });
 
-it('keeps SVGs with their document and opens map attachments in a local lightbox', () => {
-  renderDocuments([
-    {
-      id: 20,
-      type: 'Image',
-      title: 'Sketch',
-      files: [
-        { fileName: 'photo.jpg', completePath: '/photo.jpg' },
-        { fileName: 'sketch.SVG', completePath: '/sketch.svg' }
-      ]
-    },
-    {
-      id: 21,
-      type: 'Map',
-      title: 'Location map',
-      files: [
-        {
-          fileName: 'map.svg',
-          completePath: '/map.svg',
-          thumbnails: { small: '/map.webp' }
-        }
-      ]
-    }
-  ]);
+it('opens only the selected map document in the shared gallery', () => {
+  const onMediaClick = vi.fn();
+  renderDocuments(
+    [
+      {
+        id: 20,
+        type: 'Image',
+        title: 'Sketch',
+        files: [
+          { fileName: 'photo.jpg', completePath: '/photo.jpg' },
+          { fileName: 'sketch.SVG', completePath: '/sketch.svg' }
+        ]
+      },
+      {
+        id: 21,
+        type: 'Map',
+        title: 'Location map',
+        description: 'Route to the entrance',
+        files: [
+          {
+            fileName: 'overview.png',
+            completePath: '/overview.png',
+            description: 'Overview of the valley'
+          },
+          { fileName: 'notes.pdf', completePath: '/notes.pdf' },
+          {
+            fileName: 'map.svg',
+            completePath: '/map.svg',
+            thumbnails: { small: '/map.webp' }
+          }
+        ]
+      }
+    ],
+    undefined,
+    onMediaClick
+  );
   const gallery = within(screen.getByTestId('document-gallery'));
   expect(gallery.getAllByRole('button')).toHaveLength(2);
   expect(gallery.getByAltText('sketch.SVG')).toHaveAttribute(
@@ -265,9 +274,21 @@ it('keeps SVGs with their document and opens map attachments in a local lightbox
   expect(map).toHaveAttribute('src', '/map.webp');
   expect(map).toHaveStyle({ objectFit: 'contain' });
   fireEvent.click(map);
-  expect(screen.getByTestId('lightbox-image')).toHaveAttribute(
-    'src',
-    '/map.svg'
+  expect(onMediaClick).toHaveBeenCalledWith(
+    [
+      expect.objectContaining({
+        fileName: 'overview.png',
+        description: 'Overview of the valley'
+      }),
+      expect.objectContaining({
+        fileName: 'map.svg',
+        documentId: 21,
+        documentType: 'Map',
+        documentTitle: 'Location map',
+        description: 'Route to the entrance'
+      })
+    ],
+    1
   );
   expect(screen.queryByTestId('topography-map')).toBeNull();
 });

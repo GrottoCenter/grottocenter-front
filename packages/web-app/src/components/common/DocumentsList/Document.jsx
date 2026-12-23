@@ -212,9 +212,7 @@ const Document = ({
             }}>
             <Files
               files={document.files}
-              description={document.description}
               documentTitle={document.title}
-              documentId={document.id}
               documentType={document.type}
               onMediaClick={onMediaClick}
               mediaIndexOffset={mediaIndexOffset}
@@ -230,7 +228,7 @@ Document.propTypes = {
   compact: PropTypes.bool,
   hasSnapshotButton: PropTypes.bool,
   onUnlink: PropTypes.func,
-  onMediaClick: PropTypes.func,
+  onMediaClick: PropTypes.func.isRequired,
   mediaIndexOffset: PropTypes.number,
   document: PropTypes.shape({
     id: PropTypes.number,

@@ -15,27 +15,24 @@ import {
   withLinkedPdf
 } from '@/utils/topography';
 import PdfPreview from '@/components/common/PdfPreview';
-import ModelPreview from '@/components/common/ModelPreview';
-import VideoPreview from '@/components/common/VideoPreview';
 import { INFO_SECTION_DIVIDER_SX } from '@/components/common/InfoPanel';
 import InfoSection from '@/components/common/InfoSection';
-import { getVideoPoster, isAudioFile, isVideoFile } from '@/utils/mediaUtils';
+import { isAudioFile, isGalleryFile } from '@/utils/mediaUtils';
 import MediaLightbox from '@/components/common/DocumentsList/MediaLightbox';
-import MediaThumbnail, {
+import {
+  GalleryThumbnail,
   ThumbnailsGrid
 } from '@/components/common/DocumentsList/MediaThumbnail';
 import { getFileMarker } from '@/components/common/DocumentsList/utils/fileIcons';
+import { FilePropTypes } from '@/types/document.type';
 import AppLink from '../../components/common/AppLink';
 import linkifyOptions from '../../helpers/linkifyOptions';
 import Property from '../../components/common/Properties/Property';
 import {
   decodeFileName,
   getFileExtension,
-  getThumbnailSources,
-  isPreviewableImageFile,
-  isSvgFile
+  isPreviewableImageFile
 } from '../../components/common/DocumentsList/utils/imageUtils';
-import { ThumbnailsPropTypes } from '../../types/document.type';
 
 // Takes the raw text and linkifies it itself. Callers used to pass
 // `<Linkify>{description}</Linkify>`, which made `children` a truthy element
@@ -140,9 +137,7 @@ DetailItem.propTypes = {
   fullWidth: PropTypes.bool
 };
 
-// The images *are* the document here, not entries in a list, so they get a
-// taller cap than the documents list default — the ceiling VideoPreview below
-// uses at `md`.
+// Give the main document gallery more space than list thumbnails.
 const DOCUMENT_IMAGE_MAX_HEIGHT = 600;
 
 const AudioPreview = styled('audio')`
@@ -216,6 +211,8 @@ EventDateSection.propTypes = { date: PropTypes.string };
 
 export const FilesSection = ({
   files,
+  documentTitle,
+  description,
   externalPdfUrl,
   topographyTitle,
   documentId
@@ -223,7 +220,6 @@ export const FilesSection = ({
   const { openTopography, topographyViewer } = useTopographyViewer();
   const { formatMessage } = useIntl();
   const [lightboxIndex, setLightboxIndex] = useState(null);
-
   const fileList = useMemo(() => files ?? [], [files]);
 
   const isTopography = topographyTitle != null;
@@ -250,12 +246,11 @@ export const FilesSection = ({
       Number(params.get('point')) || undefined
     );
   }, [documentId, link, topographies, topographyTitle, openTopography]);
-  const images = useMemo(
+  const media = useMemo(
     () =>
       fileList.filter(
         f =>
-          isPreviewableImageFile(f.fileName) &&
-          !(isTopography && isTopographyImage(f))
+          isGalleryFile(f.fileName) && !(isTopography && isTopographyImage(f))
       ),
     [fileList, isTopography]
   );
@@ -266,30 +261,21 @@ export const FilesSection = ({
         : fileList.filter(f => getFileExtension(f.fileName) === '.pdf'),
     [fileList, isTopography]
   );
-  const videos = useMemo(
-    () => fileList.filter(f => isVideoFile(f.fileName)),
-    [fileList]
-  );
   const audios = useMemo(
     () => fileList.filter(f => isAudioFile(f.fileName)),
     [fileList]
   );
-  const others = useMemo(
+  // Keep direct links to original models and videos even with a gallery preview.
+  const downloadFiles = useMemo(
     () =>
       fileList.filter(
         f =>
           !isPreviewableImageFile(f.fileName) &&
-          !isVideoFile(f.fileName) &&
           !isAudioFile(f.fileName) &&
           !(isTopography && isTopographySheet(f)) &&
-          !['.pdf', '.glb'].includes(getFileExtension(f.fileName))
+          getFileExtension(f.fileName) !== '.pdf'
       ),
     [fileList, isTopography]
-  );
-
-  const models = useMemo(
-    () => fileList.filter(f => getFileExtension(f.fileName) === '.glb'),
-    [fileList]
   );
 
   if (fileList.length === 0 && topographies.length === 0) {
@@ -305,23 +291,16 @@ export const FilesSection = ({
 
   return (
     <Stack spacing={2}>
-      {images.length > 0 && (
-        <ThumbnailsGrid $count={images.length}>
-          {images.map((file, idx) => {
-            const { src, srcSet } = getThumbnailSources(file);
-            return (
-              <MediaThumbnail
-                key={file.completePath}
-                src={src}
-                srcSet={srcSet}
-                maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
-                alt={decodeFileName(file.fileName)}
-                isSvg={isSvgFile(file.fileName)}
-                isPanorama={file.isPanorama === true}
-                onClick={() => setLightboxIndex(idx)}
-              />
-            );
-          })}
+      {media.length > 0 && (
+        <ThumbnailsGrid $count={media.length}>
+          {media.map((file, idx) => (
+            <GalleryThumbnail
+              key={file.completePath}
+              file={file}
+              maxHeight={DOCUMENT_IMAGE_MAX_HEIGHT}
+              onClick={() => setLightboxIndex(idx)}
+            />
+          ))}
         </ThumbnailsGrid>
       )}
       {topographies.length > 0 && (
@@ -353,28 +332,6 @@ export const FilesSection = ({
           <PdfPreview src={file.completePath} />
         </Box>
       ))}
-      {videos.map(file => (
-        <Box key={file.completePath}>
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 0.5,
-              mb: 0.5
-            }}>
-            {getFileMarker(file.fileName)}
-            <AppLink href={file.completePath}>
-              {decodeFileName(file.fileName)}
-            </AppLink>
-          </Box>
-          <VideoPreview
-            key={file.completePath}
-            src={file.completePath}
-            title={decodeFileName(file.fileName)}
-            poster={getVideoPoster(file)}
-          />
-        </Box>
-      ))}
       {audios.map(file => (
         <Box key={file.completePath}>
           <Box
@@ -392,9 +349,9 @@ export const FilesSection = ({
           <AudioPreview controls preload="metadata" src={file.completePath} />
         </Box>
       ))}
-      {others.length > 0 && (
+      {downloadFiles.length > 0 && (
         <Stack spacing={0.5}>
-          {others.map(file => (
+          {downloadFiles.map(file => (
             <FileRow key={file.completePath}>
               {getFileMarker(file.fileName)}
               <Box sx={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }}>
@@ -406,32 +363,13 @@ export const FilesSection = ({
           ))}
         </Stack>
       )}
-      {models.map(file => (
-        <Box key={file.completePath}>
-          <FileRow sx={{ mb: 0.5 }}>
-            {getFileMarker(file.fileName)}
-            <AppLink
-              href={file.completePath}
-              sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-              {decodeFileName(file.fileName)}
-            </AppLink>
-          </FileRow>
-          <ModelPreview
-            src={file.completePath}
-            title={decodeFileName(file.fileName)}
-            poster={
-              file.thumbnails?.large ||
-              file.thumbnails?.medium ||
-              file.thumbnails?.small
-            }
-          />
-        </Box>
-      ))}
-      {images.length > 0 && (
+      {media.length > 0 && (
         <MediaLightbox
           open={lightboxIndex !== null}
           onClose={() => setLightboxIndex(null)}
-          media={images}
+          media={media}
+          documentTitle={documentTitle}
+          description={description}
           initialIndex={lightboxIndex ?? 0}
         />
       )}
@@ -439,16 +377,10 @@ export const FilesSection = ({
   );
 };
 FilesSection.propTypes = {
+  documentTitle: PropTypes.string,
+  description: PropTypes.string,
   documentId: PropTypes.number,
   topographyTitle: PropTypes.string,
-  files: PropTypes.arrayOf(
-    PropTypes.shape({
-      fileName: PropTypes.string,
-      completePath: PropTypes.string,
-      description: PropTypes.string,
-      isPanorama: PropTypes.bool,
-      thumbnails: ThumbnailsPropTypes
-    })
-  ),
+  files: PropTypes.arrayOf(FilePropTypes),
   externalPdfUrl: PropTypes.string
 };

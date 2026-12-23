@@ -88,6 +88,20 @@ export const downloadFile = async (url, fileName) => {
   }
 };
 
+// Keep modified clicks and the context menu available for the source file.
+export const openFilePreview = (event, onOpen) => {
+  if (
+    event.button !== 0 ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  onOpen();
+};
+
 const RASTER_IMAGE_EXTENSIONS = new Set([
   '.jpg',
   '.jpeg',

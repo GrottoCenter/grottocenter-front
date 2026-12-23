@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
-import { Box, Button } from '@mui/material';
-import ZoomIn from '@mui/icons-material/ZoomIn';
-import ZoomOut from '@mui/icons-material/ZoomOut';
-import CenterFocusStrong from '@mui/icons-material/CenterFocusStrong';
+import { Box } from '@mui/material';
+import Refresh from '@mui/icons-material/Refresh';
 import LoadingIndicator from '@/components/common/LoadingIndicator';
 
 import {
-  PreviewControls,
-  PreviewControlButton
+  InteractivePreviewControls,
+  PreviewActionButton
 } from '@/components/common/MediaPreviewControls';
 
-const PanoramaPreviewSession = ({ src, title, previewSrc, footer }) => {
+const PanoramaPreview = ({ src, title, previewSrc, footer }) => {
   const { formatMessage } = useIntl();
   const containerRef = useRef(null);
   const viewerRef = useRef(null);
@@ -73,6 +71,7 @@ const PanoramaPreviewSession = ({ src, title, previewSrc, footer }) => {
         position: 'relative',
         width: '100%',
         height: '100%',
+        '& .pnlm-container': { background: 'none' },
         '& .pnlm-load-box, & .pnlm-error-msg': { display: 'none !important' }
       }}>
       {status === 'loading' && previewSrc && previewSrc !== failedPreview && (
@@ -95,6 +94,7 @@ const PanoramaPreviewSession = ({ src, title, previewSrc, footer }) => {
       )}
       <Box
         ref={containerRef}
+        data-panorama-viewer
         role="region"
         aria-label={title}
         sx={{ width: '100%', height: '100%', touchAction: 'none' }}
@@ -119,94 +119,41 @@ const PanoramaPreviewSession = ({ src, title, previewSrc, footer }) => {
           ) : (
             <>
               <Box role="alert">{formatMessage({ id: 'panorama.error' })}</Box>
-              <Button
-                color="inherit"
+              <PreviewActionButton
+                variant="contained"
+                startIcon={<Refresh />}
                 onClick={() => {
                   setStatus('loading');
                   setAttempt(value => value + 1);
                 }}>
                 {formatMessage({ id: 'Retry' })}
-              </Button>
+              </PreviewActionButton>
             </>
           )}
         </Box>
       )}
-      <Box
-        sx={{
-          position: 'absolute',
-          inset: 0,
-          zIndex: 2,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'flex-end',
-          pointerEvents: 'none'
-        }}>
-        {status === 'ready' && (
-          <PreviewControls
-            role="group"
-            aria-label={formatMessage({ id: 'panorama.view' })}
-            data-testid="panorama-preview-controls"
-            sx={{
-              zIndex: 2,
-              position: 'static',
-              transform: 'none',
-              flexShrink: 0,
-              pointerEvents: 'auto',
-              mb: 2,
-              maxWidth: theme => `calc(100% - ${theme.spacing(2)})`,
-              flexWrap: 'wrap',
-              justifyContent: 'center'
-            }}>
-            <PreviewControlButton
-              label={formatMessage({ id: 'Zoom in' })}
-              testId="panorama-preview-zoom-in"
-              onClick={() =>
-                viewerRef.current.setHfov(viewerRef.current.getHfov() - 10)
-              }>
-              <ZoomIn />
-            </PreviewControlButton>
-            <PreviewControlButton
-              label={formatMessage({ id: 'Zoom out' })}
-              testId="panorama-preview-zoom-out"
-              onClick={() =>
-                viewerRef.current.setHfov(viewerRef.current.getHfov() + 10)
-              }>
-              <ZoomOut />
-            </PreviewControlButton>
-            <PreviewControlButton
-              label={formatMessage({ id: 'Reset' })}
-              testId="panorama-preview-reset"
-              onClick={() => viewerRef.current.lookAt(0, 0, 100, false)}>
-              <CenterFocusStrong />
-            </PreviewControlButton>
-          </PreviewControls>
-        )}
-        {footer}
-      </Box>
+      <InteractivePreviewControls
+        isReady={status === 'ready'}
+        label={formatMessage({ id: 'panorama.view' })}
+        testId="panorama-preview"
+        onZoomIn={() =>
+          viewerRef.current.setHfov(viewerRef.current.getHfov() - 10)
+        }
+        onZoomOut={() =>
+          viewerRef.current.setHfov(viewerRef.current.getHfov() + 10)
+        }
+        onReset={() => viewerRef.current.lookAt(0, 0, 100, false)}
+        footer={footer}
+      />
     </Box>
   );
 };
 
-const panoramaPreviewPropTypes = {
+PanoramaPreview.propTypes = {
   src: PropTypes.string.isRequired,
   previewSrc: PropTypes.string,
   footer: PropTypes.node,
   title: PropTypes.string.isRequired
 };
-
-PanoramaPreviewSession.propTypes = panoramaPreviewPropTypes;
-
-const PanoramaPreview = ({ src, title, previewSrc, footer }) => (
-  <PanoramaPreviewSession
-    key={src}
-    src={src}
-    title={title}
-    previewSrc={previewSrc}
-    footer={footer}
-  />
-);
-
-PanoramaPreview.propTypes = panoramaPreviewPropTypes;
 
 export default PanoramaPreview;

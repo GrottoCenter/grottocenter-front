@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { Button } from '@mui/material';
 import videoSource from '@/../cypress/fixtures/media-preview.webm';
 import panoramaSource from '@/../cypress/fixtures/panorama-preview.jpg?url';
-import modelSource from '@/../cypress/fixtures/model-preview.glb?url';
+import modelSource from '@/../cypress/fixtures/model-preview.glb?url&no-inline';
 import MediaLightbox from './MediaLightbox';
 
 const media = [
   {
     fileName: 'scan.glb',
     completePath: modelSource,
+    modelPreviewUrl: `${modelSource}#preview`,
+    description:
+      'Switch between the preview and original, or navigate to the panorama in fullscreen.',
     documentTitle: '3D scan'
   },
   {

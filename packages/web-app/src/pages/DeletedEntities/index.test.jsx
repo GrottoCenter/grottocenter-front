@@ -276,6 +276,45 @@ it('preselects the existing destination and passes it to the deletion hook', asy
   );
 });
 
+it.each([
+  [
+    'Cannot merge a document with pending attachments. Review the attachments first.',
+    messages['documentMerge.pendingAttachments']
+  ],
+  ['Merge destination has changed.', 'Merge destination has changed.']
+])('keeps the merge target after a 409 for "%s"', async (message, expected) => {
+  source = { ...source, title: 'Deleted document', redirectTo: 43 };
+  apiGet.mockImplementation(url =>
+    Promise.resolve(
+      url.endsWith('/43') ? { id: 43, title: 'Destination document' } : source
+    )
+  );
+  apiDelete.mockRejectedValueOnce({
+    status: 409,
+    body: { message }
+  });
+  renderPage('documents');
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Permanently delete' })
+  );
+  const dialog = within(screen.getByRole('dialog'));
+  const confirm = await dialog.findByRole('button', {
+    name: 'Merge and permanently delete'
+  });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+  expect(await dialog.findByRole('alert')).toHaveTextContent(expected);
+  expect(dialog.getByText('Destination document')).toBeVisible();
+  expect(screen.getByTestId('deleted-document-42')).toBeVisible();
+  fireEvent.click(confirm);
+  await screen.findByText(messages['deletedEntities.empty']);
+  expect(
+    apiDelete.mock.calls.map(([url]) =>
+      new URL(url).searchParams.get('entityId')
+    )
+  ).toEqual(['43', '43']);
+});
+
 it('requires a merge destination for caves with attached entrances', async () => {
   source = { ...source, entrances: [{ id: 17 }], nbEntrances: 1 };
   renderPage('caves');
