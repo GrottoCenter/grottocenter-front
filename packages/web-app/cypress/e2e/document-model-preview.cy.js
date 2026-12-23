@@ -461,7 +461,9 @@ describe('Document 3D preview', () => {
       expect(bounds.top - frame.top).to.be.at.least(16);
       expect(frame.right - bounds.right).to.be.at.least(16);
     });
-    cy.get('[data-testid="model-preview-original"]').click();
+    cy.get('[data-testid="model-preview-original"]')
+      .should('have.attr', 'aria-label', 'View original in 3D')
+      .click();
     cy.wait('@original').its('request.url').should('eq', modelUrl);
     cy.get('[data-testid="model-preview"]', { timeout: 30000 }).should(
       'have.attr',
@@ -472,7 +474,8 @@ describe('Document 3D preview', () => {
       expect(viewer.src).to.equal(modelUrl);
     });
     cy.get('[data-testid="model-preview-original"]')
-      .should('have.attr', 'aria-pressed', 'true')
+      .should('have.attr', 'aria-label', 'Preview')
+      .and('have.css', 'color', 'rgb(255, 255, 255)')
       .click();
     cy.get('@workingPreviewUrl').then(url => {
       cy.get(viewerSelector).should(([viewer]) => {
@@ -486,8 +489,8 @@ describe('Document 3D preview', () => {
     );
     cy.get('[data-testid="model-preview-original"]').should(
       'have.attr',
-      'aria-pressed',
-      'false'
+      'aria-label',
+      'View original in 3D'
     );
     cy.get('[data-testid="model-preview-close"]').click();
     cy.get(viewerSelector).should('not.exist');

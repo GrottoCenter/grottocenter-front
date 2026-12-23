@@ -6,6 +6,7 @@ import { alpha, styled } from '@mui/material/styles';
 import ViewInArIcon from '@mui/icons-material/ViewInAr';
 import CloseIcon from '@mui/icons-material/Close';
 import HdIcon from '@mui/icons-material/Hd';
+import SdIcon from '@mui/icons-material/Sd';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import CenterFocusStrongIcon from '@mui/icons-material/CenterFocusStrong';
@@ -115,7 +116,10 @@ const ModelPreviewSession = ({
     !!viewerAttempt && viewerAttempt.source === originalSrc;
   const showQualityControl =
     isLoaded && src && originalSrc && src !== originalSrc;
-  const originalLabel = formatMessage({ id: 'modelPreview.viewOriginal' });
+  const qualityLabel = formatMessage({
+    id: isOriginalActive ? 'Preview' : 'modelPreview.viewOriginal'
+  });
+  const QualityIcon = isOriginalActive ? SdIcon : HdIcon;
   const originalWarning = formatMessage({ id: 'modelPreview.originalWarning' });
   const previewLabel = formatMessage({ id: 'View in 3D' });
   const closeLabel = formatMessage({ id: 'Close' });
@@ -287,18 +291,16 @@ const ModelPreviewSession = ({
 
   const qualityControl = showQualityControl && (
     <Tooltip
-      title={isOriginalActive ? previewLabel : originalWarning}
+      title={isOriginalActive ? qualityLabel : originalWarning}
       describeChild
       enterTouchDelay={500}>
       <Box component="span" sx={{ display: 'inline-flex' }}>
         <OverlayButton
-          aria-label={originalLabel}
+          aria-label={qualityLabel}
           aria-describedby={isOriginalActive ? undefined : warningId}
-          aria-pressed={isOriginalActive}
           data-testid="model-preview-original"
-          onClick={() => handleStart(isOriginalActive ? src : originalSrc)}
-          sx={isOriginalActive ? { color: 'primary.light' } : undefined}>
-          <HdIcon fontSize="large" />
+          onClick={() => handleStart(isOriginalActive ? src : originalSrc)}>
+          <QualityIcon fontSize="large" />
         </OverlayButton>
         <Box component="span" id={warningId} sx={VISUALLY_HIDDEN}>
           {originalWarning}

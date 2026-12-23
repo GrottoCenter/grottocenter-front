@@ -52,6 +52,31 @@ describe('ModelPreview sessions', () => {
     expect(screen.getByRole('button', { name: 'View in 3D' })).toBeEnabled();
   });
 
+  it('shows the icon for the quality available on the next click', async () => {
+    render(
+      <ModelPreview
+        src={MODEL_URL}
+        originalSrc="https://models.example.org/original.glb"
+        title="scan.glb"
+      />,
+      { wrapper: Wrapper }
+    );
+    fireEvent.load(await startPreview());
+    const hdButton = screen.getByRole('button', {
+      name: 'View original in 3D'
+    });
+    expect(hdButton).toContainElement(screen.getByTestId('HdIcon'));
+
+    fireEvent.click(hdButton);
+    fireEvent.load(await screen.findByTestId('model-viewer'));
+    const sdButton = screen.getByRole('button', { name: 'Preview' });
+    expect(sdButton).toContainElement(screen.getByTestId('SdIcon'));
+
+    fireEvent.click(sdButton);
+    fireEvent.load(await screen.findByTestId('model-viewer'));
+    expect(screen.getByTestId('HdIcon')).toBeVisible();
+  });
+
   it('falls back from a broken thumbnail and accepts a later API thumbnail', () => {
     const { rerender } = renderPreview();
     fireEvent.error(screen.getByTestId('model-preview-poster'));
