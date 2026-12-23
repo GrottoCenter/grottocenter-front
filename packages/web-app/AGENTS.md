@@ -6,19 +6,8 @@
 
 ## 🗂️ Path Aliases
 
-The `@` alias is configured in `vite.config.mjs` and points to `src/`. Use it in all new files for any import that would require two or more `../` hops.
-
-```javascript
-// ✅
-import { fetchCave } from '@/actions/Cave';
-import grottoTheme from '@/conf/grottoTheme';
-import ActionButton from '@/components/common/ActionButton';
-
-// ❌ Do not write new relative deep imports
-import { fetchCave } from '../../../actions/Cave';
-```
-
-The alias also works in `vite.config.mjs` test configuration (Vitest resolves it via the same config). Existing `../` imports are migrated progressively in a dedicated `tech/path-aliases` PR — do not mix with feature or fix work.
+Follow the [root alias convention](../../AGENTS.md#path-aliases) in app code
+and tests. Vite and Vitest both resolve `@` to `packages/web-app/src/`.
 
 ---
 
@@ -355,51 +344,26 @@ onError(error.body?.message); // might contain stack traces
 
 ## 🧪 Testing
 
-### E2E — Cypress
+Follow the [testing guide](../../docs/testing.md) when choosing coverage.
+Migrate overlapping Cypress cases one feature at a time. Prove the replacement
+catches the same regression before removing a case.
 
-```bash
-yarn start          # start the app first
-yarn e2e:open       # interactive mode
-yarn e2e:run        # headless
-```
+### Vitest and React Testing Library
 
-Best practices:
+- Co-locate unit tests for logic and integration tests for interactions,
+  permissions, form validation, and API responses. Exercise the real submission
+  path and assert visible outcomes. Use `src/test/renderWithProviders.jsx` for
+  Redux, React Query and React Intl.
+- Vitest runs in jsdom with globals. Use `vi.*`, top-level ESM imports and
+  `{ default: ... }` when mocking a default export.
 
-- Use `data-testid` attributes for selectors — never CSS class selectors
-- Use `cy.intercept()` to mock API calls
-- Tests must be isolated and independent
+### Cypress
 
-```javascript
-describe('Cave page', () => {
-  beforeEach(() => {
-    cy.visit('/');
-  });
-
-  it('navigates to cave page', () => {
-    cy.get('[data-testid="cave-link"]').click();
-    cy.url().should('include', '/caves');
-  });
-});
-```
-
-### Unit — Vitest + React Testing Library
-
-Tests run on **Vitest** (`yarn test`, jsdom env, globals enabled — `describe`,
-`it`, `expect`, `vi` need no import). Use `vi.*` instead of `jest.*`. When a
-factory mocks a module imported as `default`, return `{ default: ... }`. Prefer
-top-level ESM `import` over `require()` inside tests (`vi.mock` is hoisted, so the
-import already receives the mock).
-
-```javascript
-import { render, screen, fireEvent } from '@testing-library/react';
-
-it('calls onClick when clicked', () => {
-  const handleClick = vi.fn();
-  render(<ActionButton label="Click me" onClick={handleClick} />);
-  fireEvent.click(screen.getByText('Click me'));
-  expect(handleClick).toHaveBeenCalledTimes(1);
-});
-```
+- Add a case for a critical journey or an observable browser behavior. Keep the
+  viewport, role or response variants that exercise distinct browser risks.
+- Run specs independently. Register `cy.mockApiCatchAll()` before specific
+  `cy.intercept()` handlers, use `data-testid` selectors and wait for an alias or
+  visible result. Keep requests away from production.
 
 ### Storybook
 

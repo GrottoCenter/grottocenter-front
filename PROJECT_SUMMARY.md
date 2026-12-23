@@ -18,7 +18,7 @@ Grottocenter is a web application frontend for the speleology (cave exploration)
 - **Yarn 4.5** with workspaces - Package management
 - **ESLint 10** (flat config) + **Prettier 3** - Code quality
 - **Storybook 10** - Component development
-- **Cypress 15** - E2E testing
+- **Vitest**, **React Testing Library** and **Cypress** - Automated tests
 - **Husky 9** - Git hooks
 
 ## Project Structure
@@ -185,22 +185,8 @@ Arabic, Bulgarian, Catalan, German, Greek, English, Spanish, French, Hebrew, Ind
 
 ## Test Organization
 
-### E2E Testing (Cypress)
-- **Location**: `packages/web-app/cypress/e2e/`
-- **Configuration**: `cypress.config.js`
-- **Base URL**: `http://localhost:3000/ui`
-- **Test Pattern**: `browse-all-pages.cy.js` - Navigation testing
-
-### Component Testing (Storybook)
-- **Stories Location**: `src/**/_stories.js` or `src/**/*.stories.js`
-- **Configuration**: `.storybook/main.js`
-- **Addons**: Links, essentials, knobs, actions, viewport
-- **Usage**: Component isolation and visual testing
-
-### Unit Testing
-- **Framework**: Vitest + React Testing Library
-- **Setup**: `src/setupTests.js`
-- **Pattern**: Co-located test files
+See [Testing](docs/testing.md) for co-located Vitest tests, Cypress journeys
+and CI. Use Storybook for isolated component examples and visual checks.
 
 ## Implementation Patterns & Conventions
 

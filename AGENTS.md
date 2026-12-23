@@ -28,8 +28,9 @@ grottocenter-front/
 ├── packages/
 │   ├── web-app/                      # Main React application
 │   │   ├── src/
-│   │   │   ├── actions/              # Redux action creators (by feature)
-│   │   │   ├── reducers/             # Redux reducers (75+ reducers)
+│   │   │   ├── api/                  # API client and TanStack Query keys
+│   │   │   ├── actions/              # Redux client and session actions
+│   │   │   ├── reducers/             # Redux client and session state
 │   │   │   ├── components/
 │   │   │   │   ├── appli/            # Complex components with logic (hooks/Redux)
 │   │   │   │   └── common/           # Small, reusable UI components
@@ -98,13 +99,14 @@ A person can have 0, 1 or more roles (`t_group` table):
 
 ### Core
 
-| Technology       | Usage                   |
-| ---------------- | ----------------------- |
-| **React 19**     | UI library              |
-| **React Router** | Client-side routing     |
-| **Redux 5**      | State management        |
-| **React-Redux**  | Redux bindings          |
-| **Redux-Thunk**  | Async action middleware |
+| Technology         | Usage                    |
+| ------------------ | ------------------------ |
+| **React 19**       | UI library               |
+| **React Router**   | Client-side routing      |
+| **TanStack Query** | Server state             |
+| **Redux 5**        | Client and session state |
+| **React-Redux**    | Redux bindings           |
+| **Redux-Thunk**    | Async action middleware  |
 
 ### UI & Styling
 
@@ -117,19 +119,20 @@ A person can have 0, 1 or more roles (`t_group` table):
 
 ### Key Libraries
 
-| Technology                  | Usage                   |
-| --------------------------- | ----------------------- |
-| **Leaflet / React-Leaflet** | Interactive maps        |
-| **D3 + d3-hexbin**          | Data visualization      |
-| **proj4**                   | Coordinate projections  |
-| **React-Hook-Form**         | Form management         |
-| **React-Intl**              | i18n                    |
-| **date-fns**                | Date manipulation       |
-| **Ramda**                   | Functional programming  |
-| **Notistack**               | Notifications/toasts    |
-| **@reactour/tour**          | Guided tours            |
-| **Cypress**                 | E2E testing             |
-| **Storybook**               | Component documentation |
+| Technology                   | Usage                      |
+| ---------------------------- | -------------------------- |
+| **Leaflet / React-Leaflet**  | Interactive maps           |
+| **D3 + d3-hexbin**           | Data visualization         |
+| **proj4**                    | Coordinate projections     |
+| **React-Hook-Form**          | Form management            |
+| **React-Intl**               | i18n                       |
+| **date-fns**                 | Date manipulation          |
+| **Ramda**                    | Functional programming     |
+| **Notistack**                | Notifications/toasts       |
+| **@reactour/tour**           | Guided tours               |
+| **Vitest + Testing Library** | Unit and integration tests |
+| **Cypress**                  | Browser and journey tests  |
+| **Storybook**                | Component documentation    |
 
 ---
 
@@ -193,11 +196,10 @@ The `@` alias resolves to `packages/web-app/src/`. **All new code must use it** 
 
 ```javascript
 // ✅ New code
-import { fetchCave } from '@/actions/Cave';
-import CaveForm from '@/components/appli/CaveForm';
+import { useCave } from '@/hooks';
 
 // ❌ Legacy — do not reproduce
-import { fetchCave } from '../../../actions/Cave';
+import { useCave } from '../../../hooks';
 ```
 
 Existing `../` imports are left in place and migrated progressively (dedicated `tech/path-aliases` PR). Do not mix alias migration with feature or fix PRs.
@@ -256,63 +258,17 @@ Prettier: single quotes, semicolons, 80-char width, 2-space indent, no trailing 
 
 ---
 
-## 🎯 Redux Patterns
+## State and testing
 
-### Action Structure
+Use TanStack Query hooks for server data and React Redux hooks for client
+and session state. Follow the [web app conventions](packages/web-app/AGENTS.md)
+for existing exceptions, providers and test doubles.
 
-```javascript
-export const FETCH_CAVE = 'FETCH_CAVE';
-export const FETCH_CAVE_SUCCESS = 'FETCH_CAVE_SUCCESS';
-export const FETCH_CAVE_FAILURE = 'FETCH_CAVE_FAILURE';
-
-export const fetchCave = id => async dispatch => {
-  dispatch({ type: FETCH_CAVE });
-  try {
-    const data = await fetch(`/api/caves/${id}`).then(r => r.json());
-    dispatch({ type: FETCH_CAVE_SUCCESS, payload: data });
-  } catch (error) {
-    dispatch({
-      type: FETCH_CAVE_FAILURE,
-      error: {
-        code: error.body?.code || null,
-        message: error.body?.message || error.message,
-        details: error.body?.metadata?.details || [],
-        status: error.status || null
-      }
-    });
-  }
-};
-```
-
-### Reducer Structure
-
-```javascript
-const initialState = { data: null, loading: false, error: null };
-
-const caveReducer = (state = initialState, action) => {
-  switch (action.type) {
-    case FETCH_CAVE:
-      return { ...state, loading: true, error: null };
-    case FETCH_CAVE_SUCCESS:
-      return { ...state, loading: false, data: action.payload };
-    case FETCH_CAVE_FAILURE:
-      return { ...state, loading: false, error: action.error };
-    default:
-      return state;
-  }
-};
-```
-
-### Preferred: Hooks (not HOC containers)
-
-```javascript
-// ✅ Use hooks
-const cave = useSelector(state => state.cave.data);
-const dispatch = useDispatch();
-
-// ❌ Deprecated: connect()
-export default connect(mapStateToProps)(Component);
-```
+Choose the lowest test level that can reproduce the regression. Cover logic
+with Vitest, component interactions with React Testing Library, and critical
+journeys or real browser behavior with Cypress. When touching a feature,
+migrate overlapping E2E cases incrementally after verifying equivalent
+coverage. Keep browser-specific regressions. See [Testing](docs/testing.md).
 
 ---
 
@@ -367,7 +323,7 @@ Use the `.github/pull_request_template.md`. Create PRs targeting `develop`.
 ```bash
 yarn start                              # Vite dev server (port 3000)
 yarn build                              # Vite production build (outputs to dist/)
-yarn test                               # Vitest (unit tests)
+yarn test                               # Vitest unit and integration tests
 yarn lint                               # ESLint check
 yarn lint:fix                           # Auto-fix
 yarn e2e:open                           # Cypress interactive
@@ -402,7 +358,7 @@ Before submitting any change:
 - [ ] Commit message conforms to CommitLint
 - [ ] No `console.log` left in code
 - [ ] No `// eslint-disable` without written justification
-- [ ] E2E tests updated if new page or user-facing feature
+- [ ] Changes covered at the appropriate level, with a clear reason for each new E2E case
 - [ ] Storybook story created if new reusable component
 
 ### Patterns to Avoid
