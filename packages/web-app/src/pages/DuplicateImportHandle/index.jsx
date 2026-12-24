@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useIntl } from 'react-intl';
 import { styled } from '@mui/material/styles';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 import DuplicatesList from '../../components/appli/Duplicates/DuplicatesList';
 import HeaderTabs from './HeaderTabs';
@@ -21,6 +22,7 @@ const StyledActionButton = styled(ActionButton)`
 `;
 
 const DuplicateImportHandle = () => {
+  usePageTitle({ messageId: 'Duplicates Tool' });
   const { onSuccess } = useNotification();
   const [selectedTab, setSelectedTab] = useState(0);
   const [currentStep, setCurrentStep] = useState(1);

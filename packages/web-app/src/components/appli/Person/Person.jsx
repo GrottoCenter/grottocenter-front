@@ -34,6 +34,7 @@ import CaverBody from './CaverBody';
 
 const Person = ({
   isLoading,
+  title = '',
   person,
   error,
   isPaused = false,
@@ -81,14 +82,6 @@ const Person = ({
     });
     onDeleted(entityId);
   };
-
-  let title = '';
-  if (person) {
-    title =
-      person.name && person.surname
-        ? `${person.name} ${person.surname}`
-        : (person.nickname ?? '');
-  }
 
   // The API consistently returns "type": "CAVER" or "type": "AUTHOR" on person responses,
   // undocumented in the API spec. Authors are placeholders used to attribute documents to
@@ -213,6 +206,7 @@ const Person = ({
 };
 
 Person.propTypes = {
+  title: PropTypes.string,
   isLoading: PropTypes.bool.isRequired,
   error: PropTypes.shape({}),
   isPaused: PropTypes.bool,

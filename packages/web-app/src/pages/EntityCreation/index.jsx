@@ -2,6 +2,7 @@ import { Outlet, useNavigate } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { Alert, Box, Button } from '@mui/material';
 import { useIntl } from 'react-intl';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 import { usePermissions } from '../../hooks';
 import { displayLoginDialog } from '../../actions/Login';
@@ -11,6 +12,9 @@ const EntitiesCreation = () => {
   const navigate = useNavigate();
   const { formatMessage } = useIntl();
   const dispatch = useDispatch();
+
+  // Signed-in users get the title from the selected form in the outlet.
+  usePageTitle({ messageId: permissions.isAuth ? null : 'Create new entity' });
 
   if (!permissions.isAuth) {
     return (

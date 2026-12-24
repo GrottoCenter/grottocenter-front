@@ -1,6 +1,7 @@
 import { useIntl } from 'react-intl';
 import { CircularProgress } from '@mui/material';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useEntrance } from '../../../hooks';
 import { EntranceForm } from '../../../components/appli/EntitiesForm';
 import Layout from '../../../components/common/Layouts/Fixed/FixedContent';
@@ -11,6 +12,8 @@ const EntranceEdit = () => {
   const navigate = useNavigate();
   const { formatMessage } = useIntl();
   const { data: entrance, error } = useEntrance(entranceId);
+
+  usePageTitle({ title: error ? null : entrance?.name, isEditing: true });
 
   let content;
   if (error) {

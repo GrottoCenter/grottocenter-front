@@ -55,6 +55,7 @@ import SearchEntranceForm from '@/components/appli/SearchEntranceForm';
 import PointAssociationForm from '@/components/appli/Point/PointAssociationForm';
 import SectionCreateButton from '@/components/common/SectionCreateButton';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import AppLink from '../../components/common/AppLink';
 import BibliographicReference from './BibliographicReference';
 import DocumentModerationNotice from './DocumentModerationNotice';
@@ -1299,6 +1300,12 @@ const DocumentDetails = ({
   // costs nothing: React Query dedupes the two into a single request.
   const { isPending: isLanguagesPending } = useLanguages();
 
+  const isEmbedded = isPreview || hideActions;
+  usePageTitle({
+    title:
+      isEmbedded || detailsError || details?.isDeleted ? null : details?.title
+  });
+
   const fetchError = detailsError ?? childrenError;
   const onRetry = useCallback(() => {
     refetchDetails();
@@ -1332,7 +1339,7 @@ const DocumentDetails = ({
       onRetry={onRetry}
       documentData={documentData ?? details}
       documentChildren={children}
-      hideActions={hideActions || isPreview}
+      hideActions={isEmbedded}
       isPreview={isPreview}
     />
   );

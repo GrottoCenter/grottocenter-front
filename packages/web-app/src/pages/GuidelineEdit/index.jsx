@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import GuidelineForm from '@/components/appli/EntitiesForm/Guideline';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useGuideline, usePatchGuideline } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 
@@ -15,6 +16,8 @@ const GuidelineEdit = () => {
   const { data, error, isPending, fetchStatus, refetch } =
     useGuideline(guidelineId);
   const mutation = usePatchGuideline();
+
+  usePageTitle({ title: error ? null : data?.title, isEditing: true });
 
   const handleSubmit = async ({
     title,

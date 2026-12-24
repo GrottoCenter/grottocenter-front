@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 import { Skeleton } from '@mui/material';
 import FetchErrorState from '@/components/common/FetchErrorState';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 import PersonForm from '../../components/appli/EntitiesForm/Person';
 import Alert from '../../components/common/Alert';
@@ -34,7 +35,7 @@ const PersonEdit = () => {
     }
   }, [isOurAccount, navigate]);
 
-  let title = isFetching ? <Skeleton /> : '';
+  let title = '';
   if (person) {
     title = formatMessage(
       { id: 'Editing {person}', defaultMessage: 'Editing {person}' },
@@ -42,9 +43,11 @@ const PersonEdit = () => {
     );
   }
 
+  usePageTitle({ title: isAllowed && !error ? title : null });
+
   return (
     <Layout
-      title={title}
+      title={!person && isFetching ? <Skeleton /> : title}
       content={
         <>
           {isFetching && (

@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
 import { useNavigate } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import { isPasswordValid, isValidEmail } from '../../conf/config';
 import { localeToLanguageId } from '../../utils/languageMapping';
@@ -11,6 +12,7 @@ import SignUpForm from '../../pages/SignUpForm';
 const captchaSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 const SignUp = () => {
+  usePageTitle({ messageId: 'Sign up' });
   const { formatMessage } = useIntl();
   const signUpMutation = useSignUp();
   const { locale } = useSelector(state => state.intl);

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { Alert, Box, Button, Card, Typography } from '@mui/material';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { EntityNameWithId } from '@/components/common/EntityId';
 import AuthorIcon from '@/components/common/AuthorIcon';
 import PageContainer from '@/components/common/Layouts/PageContainer';
@@ -19,6 +20,7 @@ import { getPersonName } from '@/utils/personDuplicates';
 import DuplicatePair from './DuplicatePair';
 
 const AuthorManagementContent = () => {
+  const pageTitle = usePageTitle({ messageId: 'authorDuplicates.title' });
   const { formatMessage } = useIntl();
   const isOnline = useOnlineStatus();
   const scan = useAuthorDuplicateScan({ enabled: isOnline });
@@ -76,10 +78,7 @@ const AuthorManagementContent = () => {
   };
   return (
     <PageContainer>
-      <PageHeader
-        title={formatMessage({ id: 'authorDuplicates.title' })}
-        icon={<AuthorIcon />}
-      />
+      <PageHeader title={pageTitle} icon={<AuthorIcon />} />
       <Card
         component="section"
         aria-label={formatMessage({ id: 'duplicates.heading' })}

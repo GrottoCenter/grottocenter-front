@@ -8,6 +8,7 @@ import ManageHistoryIcon from '@mui/icons-material/ManageHistory';
 
 import AppLink from '@/components/common/AppLink';
 import PageBreadcrumbs from '@/components/common/Layouts/PageBreadcrumbs';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import PageContainer from '../../../common/Layouts/PageContainer';
 import PageHeader from '../../../common/Layouts/PageHeader';
 import SectionStack from '../../../common/Layouts/SectionStack';
@@ -222,6 +223,8 @@ const SnapshotPage = () => {
                 })
         }
       );
+
+  usePageTitle({ title: pageTitle });
 
   // Prefer the exact page the history was opened from (passed as `backTo`).
   // Fall back to a rebuilt URL for older links that predate the param.

@@ -47,6 +47,13 @@ describe('editing a pending document', () => {
     expect(onCancel).toHaveBeenCalled();
   });
 
+  it('keeps the moderation page title when editing a pending document', () => {
+    const { title } = document;
+    useDocument.mockReturnValue({ data: { ...current, title: 'Cave survey' } });
+    renderEdit();
+    expect(document.title).toBe(title);
+  });
+
   it('passes existing rename states to the form', () => {
     useDocument.mockImplementation((_id, options) => ({
       data: options?.requireUpdate

@@ -1239,6 +1239,7 @@
   "Ecuador": "Equador",
   "edit": "editar",
   "Edit": "Modificar",
+  "Edit {name}": "Editar {name}",
   "Edit document": "Editar documento",
   "Edit organization {name} in new tab": "Editar a organização {name} (abre num novo separador)",
   "Edit polygons": "Editar polígonos",

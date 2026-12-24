@@ -1,7 +1,8 @@
+import PropTypes from 'prop-types';
 import { useIntl } from 'react-intl';
 import Skeleton from '@mui/material/Skeleton';
 
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { isEmpty } from 'ramda';
 import { Box, Divider } from '@mui/material';
 import NetworkDefinition from '@/components/common/NetworkDefinition';
@@ -11,12 +12,9 @@ import MoveEntranceToCaveForm from './MoveEntranceToCaveForm';
 import Alert from '../../common/Alert';
 import AuthChecker from '../AuthChecker';
 
-const MoveEntranceToCave = () => {
+const MoveEntranceToCave = ({ title, isDetach }) => {
   const { formatMessage } = useIntl();
   const { id: entranceId } = useParams();
-  const [searchParams] = useSearchParams();
-  // The page title reflects the chosen action (deep-linked via ?mode=).
-  const isDetach = searchParams.get('mode') === 'detach';
   const {
     isPending: fetchLoading,
     data: entrance,
@@ -25,9 +23,7 @@ const MoveEntranceToCave = () => {
 
   return (
     <Layout
-      title={formatMessage({
-        id: isDetach ? 'Detach the entrance' : 'Attach the entrance'
-      })}
+      title={title}
       content={
         <AuthChecker
           componentToDisplay={
@@ -69,6 +65,9 @@ const MoveEntranceToCave = () => {
   );
 };
 
-MoveEntranceToCave.propTypes = {};
+MoveEntranceToCave.propTypes = {
+  title: PropTypes.string.isRequired,
+  isDetach: PropTypes.bool.isRequired
+};
 
 export default MoveEntranceToCave;

@@ -22,6 +22,7 @@ import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
 import SectionStack from '@/components/common/Layouts/SectionStack';
 import ScrollableContent from '@/components/common/Layouts/Fixed/ScrollableContent';
 import { useSnapshotUrl } from '@/components/appli/Entry/Snapshots/UtilityFunction';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import {
   useDeleteGuideline,
   useGuideline,
@@ -115,6 +116,8 @@ const GuidelinePage = ({ id: previewId = null, isPreview = false }) => {
   const isDeleted = Boolean(data?.isDeleted);
   const hasError =
     (!data && Boolean(error)) || (!data && fetchStatus === 'paused');
+  usePageTitle({ title: isPreview || error || isDeleted ? null : data?.title });
+
   const snapshotUrl = useSnapshotUrl({
     id: Number(guidelineId),
     type: 'guidelines',

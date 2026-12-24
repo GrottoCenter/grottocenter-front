@@ -1,6 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
+import { renderWithProviders } from '@/test/renderWithProviders';
+import messages from '@/../public/lang/en.json';
 import DocumentsSearchPage from './Documents';
 
 vi.mock('../components/appli/AdvancedSearch/EntitySearchPage', () => ({
@@ -29,13 +31,14 @@ vi.mock('./EntityCreation/entityConfig', () => ({
 }));
 
 it('injects a document reference query as a locked search filter', () => {
-  render(
+  renderWithProviders(
     <MemoryRouter
       initialEntries={[
         '/ui/documents?authorsOrganization.name=Clan+des+Tritons'
       ]}>
       <DocumentsSearchPage />
-    </MemoryRouter>
+    </MemoryRouter>,
+    { messages }
   );
 
   expect(screen.getByTestId('page-filter')).toHaveTextContent(
@@ -47,10 +50,11 @@ it('injects a document reference query as a locked search filter', () => {
 });
 
 it('uses no initial or locked filters without document reference query parameters', () => {
-  render(
+  renderWithProviders(
     <MemoryRouter initialEntries={['/ui/documents']}>
       <DocumentsSearchPage />
-    </MemoryRouter>
+    </MemoryRouter>,
+    { messages }
   );
 
   expect(screen.getByTestId('page-filter')).toHaveTextContent('{}');

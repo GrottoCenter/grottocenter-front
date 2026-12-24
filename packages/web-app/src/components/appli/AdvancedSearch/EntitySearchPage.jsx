@@ -1,6 +1,5 @@
 import { Children, cloneElement, isValidElement } from 'react';
 import PropTypes from 'prop-types';
-import { useIntl } from 'react-intl';
 import { Divider } from '@mui/material';
 import useAdvancedSearchNavigation from '@/hooks/useAdvancedSearchNavigation';
 import FixedContent from '../../common/Layouts/Fixed/FixedContent';
@@ -26,7 +25,6 @@ const EntitySearchPage = ({
   children,
   initialFilter = EMPTY_FILTER
 }) => {
-  const { formatMessage } = useIntl();
   const iconType = ENTITY_ICON_TYPE[entityType] ?? 'entrance';
   const form = Children.toArray(children).find(isValidElement);
   const lockedFilter = form?.props.lockedFilter ?? EMPTY_LOCKED_FILTER;
@@ -38,13 +36,10 @@ const EntitySearchPage = ({
     initialSearch.matchAllFields
   ]);
 
-  const resolvedTitle =
-    typeof title === 'string' ? formatMessage({ id: title }) : title;
-
   return (
     <FixedContent
       icon={icon ?? <CustomIcon type={iconType} />}
-      title={resolvedTitle}
+      title={title}
       subheader={subheader}
       action={actions}
       scrollRestorationKey={scrollRestorationKey}

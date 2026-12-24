@@ -1,9 +1,11 @@
 import { useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { DEFAULT_PERSON_TYPE, isPersonType } from '@/utils/personTypes';
 import EntitySearchPage from '../components/appli/AdvancedSearch/EntitySearchPage';
 import PersonSearch from '../components/appli/AdvancedSearch/PersonSearch';
 
 const PersonsSearchPage = () => {
+  const title = usePageTitle({ messageId: 'Persons' });
   const [searchParams] = useSearchParams();
   const requestedType = searchParams.get('type');
   const initialType = isPersonType(requestedType)
@@ -12,7 +14,7 @@ const PersonsSearchPage = () => {
   return (
     <EntitySearchPage
       key={initialType}
-      title="Persons"
+      title={title}
       entityType="persons"
       initialFilter={{ type: initialType }}>
       <PersonSearch initialType={initialType} />

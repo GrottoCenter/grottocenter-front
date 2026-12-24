@@ -15,6 +15,7 @@ import PermMediaIcon from '@mui/icons-material/PermMedia';
 import EditIcon from '@mui/icons-material/Edit';
 import DoNotDisturbIcon from '@mui/icons-material/DoNotDisturb';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import EntityId from '@/components/common/EntityId';
 import AppLink from '@/components/common/AppLink';
 import FetchErrorState from '@/components/common/FetchErrorState';
@@ -38,6 +39,7 @@ const IGNORED_KEY = 'documentManagement.ignoredPdfOffsets';
 const SCAN_KEY = documentKeys.missingPdfOffsets(PDF_OFFSET_DOCUMENT_TYPES);
 
 const DocumentManagement = () => {
+  const pageTitle = usePageTitle({ messageId: 'Document management' });
   const { formatMessage, formatNumber } = useIntl();
   const { isAuth, isModerator } = usePermissions();
   const isOnline = useOnlineStatus();
@@ -140,10 +142,7 @@ const DocumentManagement = () => {
 
   return (
     <PageContainer>
-      <PageHeader
-        title={formatMessage({ id: 'Document management' })}
-        icon={<PermMediaIcon />}
-      />
+      <PageHeader title={pageTitle} icon={<PermMediaIcon />} />
       <Card sx={{ p: { xs: 1.5, sm: 2 } }}>
         <Typography variant="h2" sx={{ mb: 1 }}>
           {formatMessage({ id: 'PDFs without a page offset' })}

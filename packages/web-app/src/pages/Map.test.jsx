@@ -1,7 +1,9 @@
 import { act, render, screen } from '@testing-library/react';
+import { IntlProvider } from 'react-intl';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import messages from '@/../public/lang/en.json';
 import store from '@/store';
 import { fetchLoginSuccess, logout } from '@/actions/Login';
 import {
@@ -100,10 +102,17 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+const renderMap = () =>
+  render(
+    <IntlProvider locale="en" messages={messages}>
+      <MapPage />
+    </IntlProvider>
+  );
+
 const moveMap = async () => {
   // Resolve the lazy map while retaining the real Map page and its debounce.
   await act(async () => {
-    render(<MapPage />);
+    renderMap();
   });
   act(() => screen.getByRole('button', { name: 'Move map' }).click());
 };
@@ -117,6 +126,7 @@ it.each([
 ])('updates the shareable URL after settling on %s', async pathname => {
   window.history.replaceState(null, '', pathname);
   await moveMap();
+  expect(document.title).toBe('Map – Grottocenter');
   act(() => vi.advanceTimersByTime(999));
   expect(navigate).not.toHaveBeenCalled();
   act(() => vi.advanceTimersByTime(1));
@@ -154,7 +164,7 @@ it.each([
 it('cancels a pending URL update when the map unmounts', async () => {
   let view;
   await act(async () => {
-    view = render(<MapPage />);
+    view = renderMap();
   });
   act(() => screen.getByRole('button', { name: 'Move map' }).click());
   view.unmount();
@@ -170,7 +180,7 @@ it('loads all four bulk datasets and retries the viewport after mounting during 
   const dispatch = vi.fn(mapStore.dispatch);
   useDispatch.mockReturnValue(dispatch);
   recordMapRateLimit({ retryAt: Date.now() + 5000 });
-  await act(async () => render(<MapPage />));
+  await act(async () => renderMap());
   expect(fetchMock).not.toHaveBeenCalled();
   expect(refetchMapViewport).not.toHaveBeenCalled();
   await act(() => vi.advanceTimersByTimeAsync(4999));
@@ -187,7 +197,7 @@ it('loads all four bulk datasets and retries the viewport after mounting during 
 
 it('does not reload an unmounted map when the pause expires', async () => {
   recordMapRateLimit({ retryAt: Date.now() + 5000 });
-  const view = render(<MapPage />);
+  const view = renderMap();
   view.unmount();
   await act(() => vi.advanceTimersByTimeAsync(5000));
   expect(refetchMapViewport).not.toHaveBeenCalled();
@@ -256,7 +266,7 @@ it('retries only a failed bulk dataset while preserving the successful ones', as
         : new Response('[]')
     )
   );
-  await act(async () => render(<MapPage />));
+  await act(async () => renderMap());
   expect(fetch).toHaveBeenCalledTimes(4);
   vi.mocked(fetch).mockClear();
   vi.mocked(fetch).mockImplementation(() =>
@@ -301,7 +311,7 @@ describe.each([
       store.dispatch(logout());
       const stopMonitoring = observeMapRateLimit();
       try {
-        await act(async () => render(<MapPage />));
+        await act(async () => renderMap());
         expect(fetch).toHaveBeenCalledTimes(4);
         expect(
           Object.keys(mapStore.getState().map.loadedCoordinates)
@@ -351,7 +361,7 @@ describe.each([
 });
 
 it('still refreshes all bulk datasets on network reconnection', async () => {
-  await act(async () => render(<MapPage />));
+  await act(async () => renderMap());
   vi.mocked(fetch).mockClear();
   const [reloadMap] = useRefetchOnReconnect.mock.lastCall;
   await act(async () => reloadMap());

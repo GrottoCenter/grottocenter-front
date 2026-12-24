@@ -1,6 +1,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
 import { DocumentSubmission } from '@/components/appli/EntitiesForm/Document';
 import DocumentFormProvider, {
@@ -79,6 +80,7 @@ const DocumentCreationForm = () => {
 };
 
 const AddDocument = () => {
+  usePageTitle({ messageId: 'New document' });
   const { key } = useLocation();
   return <DocumentCreationForm key={key} />;
 };

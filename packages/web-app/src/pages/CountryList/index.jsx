@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import countryList from 'react-select-country-list';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import CountryList from '../../components/appli/Country/CountryList';
 
 const CountryListPage = () => {
+  usePageTitle({ messageId: 'Countries' });
   const getCountries = () =>
     countryList()
       .getData()

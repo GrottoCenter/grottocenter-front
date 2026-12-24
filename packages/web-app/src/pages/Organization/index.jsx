@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Organization from '../../components/appli/Organization';
 import { useOrganization, usePermissions } from '../../hooks';
 import {
@@ -16,6 +17,10 @@ const OrganizationPage = () => {
     isFetching,
     isPaused
   } = useOrganization(organizationId);
+
+  usePageTitle({
+    title: error || organization?.isDeleted ? null : organization?.name
+  });
 
   return organization?.isDeleted &&
     !permissions.isModerator &&

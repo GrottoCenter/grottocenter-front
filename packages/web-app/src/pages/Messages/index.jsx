@@ -26,6 +26,7 @@ import ArchiveIcon from '@mui/icons-material/Archive';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import { styled } from '@mui/material/styles';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import PageContainer from '@/components/common/Layouts/PageContainer';
 import UserAvatar from '@/components/common/UserAvatar';
 import FetchErrorState from '@/components/common/FetchErrorState';
@@ -118,6 +119,7 @@ const StyledCardContent = styled(CardContent)({
 });
 
 const MessagesPage = () => {
+  usePageTitle({ messageId: 'My messages' });
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const isOnline = useOnlineStatus();

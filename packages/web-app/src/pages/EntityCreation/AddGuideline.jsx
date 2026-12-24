@@ -1,6 +1,6 @@
-import { useIntl } from 'react-intl';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import GuidelineForm from '@/components/appli/EntitiesForm/Guideline';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
 import { usePostGuideline } from '@/hooks';
@@ -9,7 +9,7 @@ import { EntityIcon } from './entityConfig';
 const SCOPE_TYPES = ['countries', 'regions', 'massifs'];
 
 const AddGuideline = () => {
-  const { formatMessage } = useIntl();
+  const pageTitle = usePageTitle({ messageId: 'guidelines.create_new' });
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const mutation = usePostGuideline();
@@ -39,7 +39,7 @@ const AddGuideline = () => {
   return (
     <Layout
       icon={<EntityIcon iconType="guidelines" />}
-      title={formatMessage({ id: 'guidelines.create_new' })}
+      title={pageTitle}
       content={
         <GuidelineForm
           isNew

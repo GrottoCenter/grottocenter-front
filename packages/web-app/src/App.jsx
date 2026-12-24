@@ -38,9 +38,7 @@ const DuplicateImportHandle = lazy(
   () => import('./pages/DuplicateImportHandle')
 );
 const Faq = lazy(() => import('./components/appli/Faq'));
-const LatestBlogNewsSection = lazy(
-  () => import('./pages/homepage/LatestBlogNewsSection')
-);
+const NewsPage = lazy(() => import('./pages/homepage/NewsPage'));
 const ChangePassword = lazy(() => import('./components/appli/ChangePassword'));
 const SignUp = lazy(() => import('./components/appli/SignUp'));
 const ForgotPassword = lazy(() => import('./components/appli/ForgotPassword'));
@@ -155,7 +153,7 @@ const router = createBrowserRouter(
       <Route path="/ui/guidelines/:guidelineId" element={<GuidelinePage />} />
       <Route path="/ui/messages" element={<MessagesPage />} />
       <Route path="/ui/messages/:conversationId" element={<MessagesPage />} />
-      <Route path="/ui/test" element={<LatestBlogNewsSection />} />
+      <Route path="/ui/test" element={<NewsPage />} />
       <Route
         path="/ui/organizations/:organizationId"
         element={<OrganizationPage />}

@@ -16,6 +16,7 @@ import {
   useSearchParams
 } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { getMapRateLimit, subscribeMapRateLimit } from '@/api/mapClient';
 import { subscribeOrganizationMapChanges } from '@/utils/organizationCache';
 import PageLoader from '../components/common/PageLoader';
@@ -95,6 +96,7 @@ function decodeMapTarget(target) {
 }
 
 const Map = () => {
+  usePageTitle({ messageId: 'Map' });
   const { search, hash, state: locationState } = useLocation();
   const navigate = useNavigate();
   const dispatch = useDispatch();

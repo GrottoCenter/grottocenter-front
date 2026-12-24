@@ -3,12 +3,14 @@ import { useDispatch } from 'react-redux';
 import { useIntl } from 'react-intl';
 
 import { useLocation } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { isPasswordValid } from '../../conf/config';
 import { useChangePassword, useNotification } from '../../hooks';
 import { logout } from '../../actions/Login';
 import ChangePasswordForm from '../../pages/ChangePasswordForm';
 
 const ChangePassword = () => {
+  usePageTitle({ messageId: 'Change password' });
   const dispatch = useDispatch();
   const { formatMessage } = useIntl();
   const changePasswordMutation = useChangePassword();

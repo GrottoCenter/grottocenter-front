@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Typography } from '@mui/material';
-import { useIntl } from 'react-intl';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import SearchResults from '@/components/appli/AdvancedSearch/SearchResults';
 import { getStoredRowsPerPage } from '@/components/common/EntityTable';
 import { useUserProperties, startAdvancedSearch } from '../../hooks';
@@ -15,8 +15,8 @@ const showContributionDate = columns =>
   );
 
 const ContributionsPage = () => {
+  const pageTitle = usePageTitle({ messageId: 'My contributions' });
   const userId = useUserProperties()?.id;
-  const { formatMessage } = useIntl();
 
   useEffect(() => {
     if (!userId) return;
@@ -29,7 +29,7 @@ const ContributionsPage = () => {
 
   return (
     <Layout
-      title={formatMessage({ id: 'My contributions' })}
+      title={pageTitle}
       content={
         <AuthChecker
           componentToDisplay={

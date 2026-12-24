@@ -17,6 +17,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import DeleteForeverIcon from '@mui/icons-material/DeleteForever';
 import RestoreIcon from '@mui/icons-material/RestoreFromTrash';
 import VisibilityIcon from '@mui/icons-material/Visibility';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import EntityId from '@/components/common/EntityId';
 import AppLink from '@/components/common/AppLink';
 import CustomIcon from '@/components/common/CustomIcon';
@@ -42,6 +43,7 @@ import EntityPreview from './EntityPreview';
 import MergeDestination from './MergeDestination';
 
 const DeletedEntitiesContent = () => {
+  const pageTitle = usePageTitle({ messageId: 'deletedEntities.heading' });
   const { formatMessage } = useIntl();
   const [searchParams, setSearchParams] = useSearchParams();
   const permissions = usePermissions();
@@ -362,10 +364,7 @@ const DeletedEntitiesContent = () => {
   );
   return (
     <PageContainer>
-      <PageHeader
-        title={formatMessage({ id: 'deletedEntities.heading' })}
-        icon={<DeleteIcon />}
-      />
+      <PageHeader title={pageTitle} icon={<DeleteIcon />} />
       <PageTabs
         tabs={tabs}
         searchParam="type"

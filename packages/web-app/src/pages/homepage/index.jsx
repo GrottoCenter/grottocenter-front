@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import { styled } from '@mui/material/styles';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { displayLoginDialog } from '../../actions/Login';
 import { usePermissions } from '../../hooks';
 
@@ -28,14 +29,14 @@ const HomepageWrapper = styled('div')(({ theme }) => ({
 
 const HomePage = () => {
   const location = useLocation();
+  const isLogin =
+    location.pathname === '/ui/login' || location.pathname === '/ui/login/';
+  usePageTitle({ messageId: isLogin ? 'Log in' : null });
   const dispatch = useDispatch();
   const permissions = usePermissions();
 
   useEffect(() => {
-    if (
-      !permissions.isAuth &&
-      (location.pathname === '/ui/login' || location.pathname === '/ui/login/')
-    ) {
+    if (!permissions.isAuth && isLogin) {
       dispatch(displayLoginDialog());
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

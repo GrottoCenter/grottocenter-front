@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { Button, CircularProgress, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 
 const SpacedCenteredButton = styled(Button)`
@@ -17,6 +18,7 @@ const VerifyEmailPage = ({
   error,
   onGoToLogin
 }) => {
+  const title = usePageTitle({ messageId: 'Email Verification' });
   const { formatMessage } = useIntl();
 
   let content;
@@ -96,14 +98,7 @@ const VerifyEmailPage = ({
     );
   }
 
-  return (
-    <Layout
-      title={formatMessage({
-        id: 'Email Verification'
-      })}
-      content={content}
-    />
-  );
+  return <Layout title={title} content={content} />;
 };
 
 VerifyEmailPage.propTypes = {

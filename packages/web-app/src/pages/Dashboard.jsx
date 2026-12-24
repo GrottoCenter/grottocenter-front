@@ -23,6 +23,7 @@ import BusinessIcon from '@mui/icons-material/Business';
 import PermMediaIcon from '@mui/icons-material/PermMedia';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { styled } from '@mui/material/styles';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import AuthorIcon from '@/components/common/AuthorIcon';
 import RoleChip from '@/components/common/RoleChip';
 
@@ -265,6 +266,7 @@ DBExportCard.propTypes = {
 };
 
 const Dashboard = () => {
+  const pageTitle = usePageTitle({ messageId: 'Management tools' });
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const permissions = usePermissions();
@@ -294,7 +296,7 @@ const Dashboard = () => {
 
   return (
     <Layout
-      title={formatMessage({ id: 'Management tools' })}
+      title={pageTitle}
       subheader={
         <Typography
           variant="body2"

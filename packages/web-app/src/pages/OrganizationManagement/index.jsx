@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import BusinessIcon from '@mui/icons-material/Business';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Organization from '@/components/appli/Organization';
 import PageContainer from '@/components/common/Layouts/PageContainer';
 import PageHeader from '@/components/common/Layouts/PageHeader';
@@ -40,15 +41,12 @@ OrganizationPreview.propTypes = {
 };
 
 const OrganizationManagementContent = () => {
-  const { formatMessage } = useIntl();
+  const pageTitle = usePageTitle({ messageId: 'Organization management' });
   const [previewId, setPreviewId] = useState(null);
 
   return (
     <PageContainer>
-      <PageHeader
-        title={formatMessage({ id: 'Organization management' })}
-        icon={<BusinessIcon />}
-      />
+      <PageHeader title={pageTitle} icon={<BusinessIcon />} />
       <DuplicatesSection onPreview={setPreviewId} />
       {previewId != null && (
         <OrganizationPreview

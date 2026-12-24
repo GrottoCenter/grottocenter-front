@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useCountry, useMassif, useRegion } from '../../hooks';
 import getLocalizedCountryName from '../../helpers/countryName';
 import EntitySearchPage from '../../components/appli/AdvancedSearch/EntitySearchPage';
@@ -78,6 +79,8 @@ const EntrancesListPage = () => {
       pageIcon = <EntranceBadgeIcon badge={flag} />;
     }
   }
+
+  usePageTitle({ title: pageTitle });
 
   if (searchKey === 'open' && (countryId || massifId)) return null;
 
