@@ -1239,6 +1239,7 @@
   "Ecuador": "エクアドル",
   "edit": "編集",
   "Edit": "編集",
+  "Edit {name}": "{name}を編集",
   "Edit document": "文書を編集",
   "Edit organization {name} in new tab": "団体 {name} を編集（新しいタブで開きます）",
   "Edit polygons": "ポリゴンを編集",

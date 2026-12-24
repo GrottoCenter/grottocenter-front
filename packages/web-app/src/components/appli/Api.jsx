@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
 import { useNavigate } from 'react-router-dom';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { withBase } from '@/utils/publicUrl';
 import AppLink from '../common/AppLink';
 import InternationalizedLink from '../common/InternationalizedLink';
@@ -18,6 +19,7 @@ const PaddedButton = styled(Button)`
 `;
 
 const Api = () => {
+  usePageTitle({ messageId: 'API' });
   const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const { locale } = useSelector(state => state.intl);

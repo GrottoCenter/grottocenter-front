@@ -16,6 +16,7 @@ import {
 import CustomIcon from '@/components/common/CustomIcon';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useCave, usePoint, useCreatePoint, useUpdatePoint } from '@/hooks';
 import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import { hasPreviousAppPage } from '@/utils/installedApp';
@@ -35,6 +36,15 @@ const PointEdit = ({ isNew = false }) => {
   const updateMutation = useUpdatePoint();
   const mutation = isNew ? createMutation : updateMutation;
   const target = isNew ? '/ui/points' : `/ui/points/${pointId}`;
+
+  usePageTitle(
+    isNew
+      ? { messageId: 'points.create' }
+      : {
+          title: pointQuery.error ? null : pointQuery.data?.label,
+          isEditing: true
+        }
+  );
 
   const handleSubmit = async body => {
     const point = await mutation.mutateAsync(

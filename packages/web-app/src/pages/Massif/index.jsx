@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Massif from '../../components/appli/Massif/Massif';
 import { useMassif, usePermissions } from '../../hooks';
 import {
@@ -17,6 +18,8 @@ const MassifPage = () => {
     error,
     refetch
   } = useMassif(massifId);
+
+  usePageTitle({ title: error || massif?.isDeleted ? null : massif?.name });
 
   return massif?.isDeleted &&
     !permissions.isModerator &&

@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useIntl } from 'react-intl';
 import { useNavigate } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { isValidEmail } from '../../conf/config';
 import {
   useBoolean,
@@ -11,6 +12,7 @@ import {
 import ForgotPasswordPage from '../../pages/ForgotPassword';
 
 const ForgotPassword = () => {
+  usePageTitle({ messageId: 'Forgot password?' });
   const { formatMessage } = useIntl();
   const forgotPasswordMutation = useForgotPassword();
   const {

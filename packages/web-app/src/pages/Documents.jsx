@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import EntitySearchPage from '../components/appli/AdvancedSearch/EntitySearchPage';
 import DocumentSearch from '../components/appli/AdvancedSearch/DocumentSearch';
 import NewEntityButton from '../components/common/NewEntityButton';
@@ -8,6 +9,7 @@ import { getDocumentReferenceFilter } from '../utils/documentReferenceSearch';
 import { EntityIcon } from './EntityCreation/entityConfig';
 
 const DocumentsSearchPage = () => {
+  const title = usePageTitle({ messageId: 'Documents' });
   const [searchParams] = useSearchParams();
   const search = searchParams.toString();
   const initialFilter = useMemo(
@@ -22,7 +24,7 @@ const DocumentsSearchPage = () => {
   return (
     <EntitySearchPage
       key={JSON.stringify(initialFilter)}
-      title="Documents"
+      title={title}
       entityType="documents"
       initialFilter={initialFilter}
       actions={

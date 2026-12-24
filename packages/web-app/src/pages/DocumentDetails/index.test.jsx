@@ -872,6 +872,18 @@ it('offers unlink actions for massifs, entrances and points, but not caves', () 
   expect(screen.getAllByRole('button', { name: /^unlink / })).toHaveLength(3);
 });
 
+it('uses the document title only on the standalone page', () => {
+  const { unmount } = renderPage();
+  expect(window.document.title).toBe('Cave survey – Grottocenter');
+  unmount();
+  const originalTitle = window.document.title;
+  const preview = renderPage(false, true);
+  expect(window.document.title).toBe(originalTitle);
+  preview.unmount();
+  renderPage(true);
+  expect(window.document.title).toBe(originalTitle);
+});
+
 it('renders the document title as a smaller heading when embedded in the moderation result', () => {
   renderPage(false, true);
   expect(

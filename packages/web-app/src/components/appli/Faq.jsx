@@ -11,6 +11,7 @@ import { alpha, styled } from '@mui/material/styles';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { useIntl } from 'react-intl';
 import { useSelector } from 'react-redux';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import AppLink from '../common/AppLink';
 import InternationalizedLink from '../common/InternationalizedLink';
 import { contributorsLink, contributeLinks } from '../../conf/externalLinks';
@@ -73,6 +74,7 @@ const FAQ_ITEMS = [
 ];
 
 const Faq = () => {
+  usePageTitle({ messageId: 'FAQ' });
   const { formatMessage } = useIntl();
   const { locale } = useSelector(state => state.intl);
   const contributeLink =

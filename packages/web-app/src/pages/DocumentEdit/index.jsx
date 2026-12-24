@@ -4,6 +4,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import FetchErrorState from '@/components/common/FetchErrorState';
 import { prepareDocumentEdit } from '@/utils/documentModeration';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import DocumentSubmission from '../../components/appli/EntitiesForm/Document';
 import { useDocument } from '../../hooks';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
@@ -28,6 +29,11 @@ const DocumentEdit = ({
     refetch
   } = useDocument(documentId, { requireUpdate });
   const currentQuery = useDocument(requireUpdate ? documentId : null);
+
+  usePageTitle({
+    title: documentIdFromRoute && !error ? details?.title : null,
+    isEditing: true
+  });
 
   // Either the parent (DocumentValidation modal) handles the success — closing
   // the modal — or we navigate to the freshly saved document. DocumentSubmission

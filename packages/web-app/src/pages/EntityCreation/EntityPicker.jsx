@@ -1,10 +1,12 @@
 import { useIntl } from 'react-intl';
 import { Box, Card, CardContent, Typography } from '@mui/material';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 import AppLink from '../../components/common/AppLink';
 import { ENTITIES, EntityIcon } from './entityConfig';
 
 const EntityPicker = () => {
+  usePageTitle({ messageId: 'Create new entity' });
   const { formatMessage } = useIntl();
 
   return (

@@ -20,6 +20,7 @@ import PageHeader from '@/components/common/Layouts/PageHeader';
 import EntityPageTabs from '@/components/common/Layouts/EntityPageTabs';
 import ResponsiveActions from '@/components/common/Layouts/ResponsiveActions';
 import SectionStack from '@/components/common/Layouts/SectionStack';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import {
   useDeletePoint,
   useRestorePoint,
@@ -58,6 +59,8 @@ const Point = () => {
   const canModerate = permissions.isModerator || permissions.isAdmin;
   const hasError = query.error || query.isPaused;
   const isActionLoading = deleteMutation.isPending || restoreMutation.isPending;
+
+  usePageTitle({ title: hasError || isDeleted ? null : point?.label });
 
   const handleDelete = async () => {
     await deleteMutation.mutateAsync({

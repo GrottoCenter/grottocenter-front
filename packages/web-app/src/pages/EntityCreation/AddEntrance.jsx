@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { useIntl } from 'react-intl';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useNotification, usePermissions } from '@/hooks';
 import { useDeletePersonalMarker } from '@/hooks/usePersonalMarkers';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
@@ -9,6 +10,7 @@ import { EntranceForm } from '../../components/appli/EntitiesForm';
 import { EntityIcon } from './entityConfig';
 
 const AddEntrance = () => {
+  usePageTitle({ messageId: 'New entrance' });
   const navigate = useNavigate();
   const { formatMessage } = useIntl();
   const [searchParams] = useSearchParams();

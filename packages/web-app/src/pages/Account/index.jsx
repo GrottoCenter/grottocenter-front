@@ -39,6 +39,7 @@ import NoAccountsOutlinedIcon from '@mui/icons-material/NoAccountsOutlined';
 import StorageOutlinedIcon from '@mui/icons-material/StorageOutlined';
 import { styled } from '@mui/material/styles';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import EntityId from '@/components/common/EntityId';
 import { TEXT_LENGTH_LIMITS } from '@/utils/textLengthLimits';
 import AvatarEditor from '@/components/common/AvatarEditor/AvatarEditor';
@@ -1411,6 +1412,7 @@ const AccountDeletionSection = () => {
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 const AccountPage = () => {
+  const pageTitle = usePageTitle({ messageId: 'My Account' });
   const { formatMessage } = useIntl();
   const userProperties = useUserProperties();
   const userId = userProperties?.id ?? null;
@@ -1516,7 +1518,7 @@ const AccountPage = () => {
   return (
     <PageContainer>
       <PageHeader
-        title={formatMessage({ id: 'My Account' })}
+        title={pageTitle}
         icon={
           <AccountBoxIcon fontSize="inherit" sx={{ color: 'secondary.main' }} />
         }

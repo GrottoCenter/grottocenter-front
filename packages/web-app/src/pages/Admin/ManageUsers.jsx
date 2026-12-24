@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { Divider, Typography } from '@mui/material';
 import { styled } from '@mui/material/styles';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import { useBannedCavers, useGroups, useInvalidEmailCavers } from '../../hooks';
 
 import AuthChecker from '../../components/appli/AuthChecker';
@@ -36,6 +37,7 @@ UserList.propTypes = {
 };
 
 const ManageUsers = () => {
+  usePageTitle({ messageId: 'Manage users' });
   const { formatMessage } = useIntl();
 
   const { data: groups, isPending: isLoading } = useGroups();

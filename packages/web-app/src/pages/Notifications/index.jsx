@@ -3,6 +3,7 @@ import { useIntl } from 'react-intl';
 import { Box, Button, Tooltip } from '@mui/material';
 import DoneAllIcon from '@mui/icons-material/DoneAll';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Layout from '../../components/common/Layouts/Fixed/FixedContent';
 import EntityTable from '../../components/common/EntityTable';
 import AuthChecker from '../../components/appli/AuthChecker';
@@ -16,6 +17,7 @@ import {
 import makeNotifications from './transformers';
 
 const NotificationsPage = () => {
+  usePageTitle({ messageId: 'Notifications' });
   const { formatMessage } = useIntl();
   const { onError } = useNotification();
   const [pagination, setPagination] = useState({ limit: 50, skip: 0 });

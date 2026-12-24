@@ -31,7 +31,6 @@ import {
   useSubscriptions,
   useSharePage
 } from '../../../hooks';
-import getLocalizedCountryName from '../../../helpers/countryName';
 import CustomIcon from '../../common/CustomIcon';
 import Guidelines from '../Guidelines';
 import RegionsList from './RegionsList';
@@ -42,6 +41,7 @@ const PdfExport = lazy(() => import('@/components/appli/PdfExport'));
 const Country = ({
   canSubscribe,
   country,
+  title,
   error,
   isPaused = false,
   isFetching = false,
@@ -49,7 +49,7 @@ const Country = ({
   onSubscribe,
   onUnsubscribe
 }) => {
-  const { formatMessage, locale } = useIntl();
+  const { formatMessage } = useIntl();
   const navigate = useNavigate();
   const [isPdfExportOpen, setIsPdfExportOpen] = useState(false);
   const [hasOpenedPdfExport, setHasOpenedPdfExport] = useState(false);
@@ -76,12 +76,6 @@ const Country = ({
     if (!isSubscribed) onSubscribe();
     else onUnsubscribe();
   };
-
-  let title = '';
-  if (isLoading) title = undefined;
-  if (country) {
-    title = getLocalizedCountryName(country.id, locale, country.nativeName);
-  }
 
   const pdfEntity = useMemo(
     () => (country ? { ...country, name: title } : null),
@@ -132,7 +126,7 @@ const Country = ({
     <PageContainer>
       <div>
         <PageHeader
-          title={title}
+          title={isLoading ? undefined : title}
           icon={<CustomIcon type="country" />}
           subheader={breadcrumb}
           actions={actions}

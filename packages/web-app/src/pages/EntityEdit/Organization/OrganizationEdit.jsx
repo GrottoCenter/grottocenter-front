@@ -2,6 +2,7 @@ import { isNil } from 'ramda';
 import { useIntl } from 'react-intl';
 import { CircularProgress } from '@mui/material';
 import { useParams, useNavigate } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import OrganizationForm from '../../../components/appli/EntitiesForm/Organization';
 import { makeOrganizationValueData } from '../../../components/appli/EntitiesForm/Organization/transformers';
 import Layout from '../../../components/common/Layouts/Fixed/FixedContent';
@@ -14,6 +15,8 @@ const OrganizationEdit = () => {
   const { formatMessage } = useIntl();
 
   const { data: organization, error } = useOrganization(organizationId);
+
+  usePageTitle({ title: error ? null : organization?.name, isEditing: true });
 
   if (!isNil(error)) {
     return (

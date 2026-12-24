@@ -1,5 +1,5 @@
-import { useIntl } from 'react-intl';
 import { Skeleton } from '@mui/material';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import CavingPracticeContent from '@/components/appli/CavingPractice';
 import { HelmetIcon } from '@/components/appli/CavingPractice/PracticeIcons';
 import FetchErrorState from '@/components/common/FetchErrorState';
@@ -8,7 +8,7 @@ import PageHeader from '@/components/common/Layouts/PageHeader';
 import { usePerson, useRefetchOnReconnect, useUserProperties } from '@/hooks';
 
 const CavingPracticePage = () => {
-  const { formatMessage } = useIntl();
+  const pageTitle = usePageTitle({ messageId: 'My caving practice' });
   const userId = useUserProperties()?.id;
   const { data: person, error, isPaused, refetch } = usePerson(userId);
   useRefetchOnReconnect(refetch, !person && Boolean(error));
@@ -16,7 +16,7 @@ const CavingPracticePage = () => {
   return (
     <PageContainer>
       <PageHeader
-        title={formatMessage({ id: 'My caving practice' })}
+        title={pageTitle}
         icon={
           <HelmetIcon
             fontSize="inherit"

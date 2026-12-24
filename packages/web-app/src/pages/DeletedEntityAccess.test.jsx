@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { IntlProvider } from 'react-intl';
 import { MemoryRouter } from 'react-router-dom';
 import {
   useCave,
@@ -54,6 +55,14 @@ describe.each([
   ['Massif', MassifPage, useMassif],
   ['Organization', OrganizationPage, useOrganization]
 ])('%s deleted-page access', (name, Page, queryHook) => {
+  const renderPage = () => (
+    <MemoryRouter>
+      <IntlProvider locale="en">
+        <Page />
+      </IntlProvider>
+    </MemoryRouter>
+  );
+
   it.each([
     ['administrator only', { isAdmin: true, isModerator: false }],
     ['moderator only', { isAdmin: false, isModerator: true }]
@@ -61,17 +70,16 @@ describe.each([
     'keeps the detail view through delete and restore for %s',
     (_role, roles) => {
       usePermissions.mockReturnValue({ isAuth: true, ...roles });
-      queryHook.mockReturnValue({ data: { id: 7, isDeleted: false } });
-      const renderPage = () => (
-        <MemoryRouter>
-          <Page />
-        </MemoryRouter>
-      );
+      queryHook.mockReturnValue({ data: { id: 7, name, isDeleted: false } });
       const { rerender } = render(renderPage());
+      expect(document.title).toBe(`${name} – Grottocenter`);
 
       [true, false].forEach(isDeleted => {
-        queryHook.mockReturnValue({ data: { id: 7, isDeleted } });
+        queryHook.mockReturnValue({ data: { id: 7, name, isDeleted } });
         rerender(renderPage());
+        expect(document.title).toBe(
+          isDeleted ? 'Grottocenter' : `${name} – Grottocenter`
+        );
         expect(screen.getByText(`${name} detail`)).toBeVisible();
         expect(
           screen.queryByText('Restricted deleted view')
@@ -88,12 +96,9 @@ describe.each([
         isAdmin: false,
         isModerator: false
       });
-      queryHook.mockReturnValue({ data: { id: 7, isDeleted: true } });
-      render(
-        <MemoryRouter>
-          <Page />
-        </MemoryRouter>
-      );
+      queryHook.mockReturnValue({ data: { id: 7, name, isDeleted: true } });
+      render(renderPage());
+      expect(document.title).not.toContain(name);
       expect(screen.getByText('Restricted deleted view')).toBeVisible();
       expect(screen.queryByText(`${name} detail`)).not.toBeInTheDocument();
     }

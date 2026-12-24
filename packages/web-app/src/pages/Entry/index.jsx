@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { useParams } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Entry from '../../components/appli/Entry';
 import { useCave, useEntrance, usePermissions } from '../../hooks';
 import {
@@ -11,6 +12,12 @@ const EntryPage = () => {
   const { entranceId } = useParams();
   const permissions = usePermissions();
   const { data, isPending, isPaused, error, refetch } = useEntrance(entranceId);
+
+  const name = data?.name?.trim();
+  // Browser history can outlive an administrator's access to sensitive locations.
+  const city = data?.isSensitive ? null : data?.city?.trim();
+  const title = name && city ? `${name} (${city})` : name;
+  usePageTitle({ title: error || data?.isDeleted ? null : title });
 
   const caveSummary = data?.cave;
   const isNetworkEntrance = caveSummary?.entrances?.length > 1;

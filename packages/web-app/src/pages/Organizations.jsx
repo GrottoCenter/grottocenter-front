@@ -1,4 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import {
   DEFAULT_ORGANIZATION_TYPE,
   isOrganizationType
@@ -9,6 +10,7 @@ import NewEntityButton from '../components/common/NewEntityButton';
 import { EntityIcon } from './EntityCreation/entityConfig';
 
 const OrganizationsSearchPage = () => {
+  const title = usePageTitle({ messageId: 'Organizations' });
   const [searchParams] = useSearchParams();
   const requestedType = searchParams.get('type');
   let initialType = DEFAULT_ORGANIZATION_TYPE;
@@ -18,7 +20,7 @@ const OrganizationsSearchPage = () => {
   return (
     <EntitySearchPage
       key={initialType}
-      title="Organizations"
+      title={title}
       entityType="organizations"
       initialFilter={initialType ? { type: initialType } : {}}
       actions={

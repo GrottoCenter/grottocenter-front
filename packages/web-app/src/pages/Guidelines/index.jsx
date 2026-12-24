@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Alert, Typography } from '@mui/material';
 import { useIntl } from 'react-intl';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import EntityTable from '@/components/common/EntityTable';
 import CustomIcon from '@/components/common/CustomIcon';
 import Layout from '@/components/common/Layouts/Fixed/FixedContent';
@@ -10,6 +11,7 @@ import { EntityIcon } from '@/pages/EntityCreation/entityConfig';
 import { useGuidelines, useNotification } from '@/hooks';
 
 const GuidelinesPage = () => {
+  const pageTitle = usePageTitle({ messageId: 'Guidelines' });
   const { formatMessage } = useIntl();
   const { onError } = useNotification();
   const [pagination, setPagination] = useState({ limit: 20, skip: 0 });
@@ -55,7 +57,7 @@ const GuidelinesPage = () => {
 
   return (
     <Layout
-      title={formatMessage({ id: 'Guidelines' })}
+      title={pageTitle}
       icon={<CustomIcon type="guidelines" size={32} />}
       action={
         // Keep creation discoverable on public catalogue pages, consistently

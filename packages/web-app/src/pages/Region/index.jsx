@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { usePageTitle } from '@/hooks/usePageTitle';
 import Region from '../../components/appli/Region';
 import {
   usePermissions,
@@ -21,6 +22,8 @@ const RegionPage = () => {
     isFetching,
     isPaused
   } = useRegion(countryId, regionId);
+  usePageTitle({ title: error ? null : region?.name });
+
   const subscribeMutation = useSubscribeToRegion();
   const unsubscribeMutation = useUnsubscribeFromRegion();
   const onSubscribe = () => subscribeMutation.mutate({ countryId, regionId });

@@ -44,6 +44,20 @@ Do not add non-hook utilities (constants, pure functions, icon maps) to `src/hoo
 
 ---
 
+## Browser titles
+
+The active page owns the browser title. Call `usePageTitle` from
+`@/hooks/usePageTitle` in the page component. Use `{ messageId: 'Map' }`
+for a translated label or `{ title: cave?.name }` for data already loaded
+by the page. The hook returns the label without the site suffix for reuse in
+the heading. Add `isEditing: true` for a localized edit action.
+
+Keep the hook out of shared views and dialogs. If a page doubles as a preview,
+pass a null title when embedded so the parent keeps its title. Never include a
+sensitive entrance's municipality, even for administrators.
+
+---
+
 ## 🌍 Internationalization (i18n)
 
 ### Overview

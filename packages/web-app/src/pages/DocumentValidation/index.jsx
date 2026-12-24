@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useMediaQuery } from '@mui/material';
+import { usePageTitle } from '@/hooks/usePageTitle';
 import DiscardChangesDialog from '@/components/common/DiscardChangesDialog';
 import {
   ANOMALY_STATUSES,
@@ -30,6 +31,7 @@ const retainActiveDrafts = (drafts, selectedIds, detailedView) =>
   );
 
 const DocumentValidationPage = () => {
+  usePageTitle({ messageId: 'Document validation' });
   const { formatMessage } = useIntl();
   const permissions = usePermissions();
   // Viewport-based rather than UA-based so DevTools emulation, tablets and
