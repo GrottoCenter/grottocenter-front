@@ -2189,9 +2189,9 @@ __metadata:
     d3: "npm:^7.9.2"
     d3-polygon: "npm:^3.0.2"
     date-fns: "npm:^4.4.0"
-    diff: "npm:^9.0.0"
+    diff: "npm:^10.0.1"
     exifr: "npm:^7.1.3"
-    fast-check: "npm:4.11.0"
+    fast-check: "npm:5.0.1"
     hast-util-to-jsx-runtime: "npm:^2.3.7"
     jay-peg: "npm:1.1.2"
     jsdom: "npm:^31.0.1"
@@ -2567,6 +2567,13 @@ __metadata:
   version: 1.1.0
   resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.0"
   checksum: 10/ef0e63803b1621f67242e0947bbc316998fc67aabe902be2b7139a818f5350ebfd3a878d535615862acbf6fb0d7de30fdc258c64b910d58c97c7a486dad40dfd
+  languageName: node
+  linkType: hard
+
+"@isaacs/nonrecursive-glob-match@npm:^1.1.15":
+  version: 1.1.15
+  resolution: "@isaacs/nonrecursive-glob-match@npm:1.1.15"
+  checksum: 10/794fdc359780c727fd2ff6a43311a2fc33d836c0a1cfa8d0c3e3ee1f7adac0faeee359d8c9b03fa924c16c624f9587def64d265a5eb20583a0aac04db4dea46b
   languageName: node
   linkType: hard
 
@@ -6976,6 +6983,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"brace-expansion@npm:^5.1.6":
+  version: 5.1.6
+  resolution: "brace-expansion@npm:5.1.6"
+  dependencies:
+    balanced-match: "npm:^4.0.2"
+  checksum: 10/866be7cd4fb312524ff1da81d618c05c69b71c91971482584e9957a9c6b935c1426e68aba845e486b61654122ed8e4284eb8783c9623355840c8d506049997d6
+  languageName: node
+  linkType: hard
+
 "brotli@npm:^2.1.0":
   version: 2.2.0
   resolution: "brotli@npm:2.2.0"
@@ -8319,10 +8335,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"diff@npm:^9.0.0":
-  version: 9.0.0
-  resolution: "diff@npm:9.0.0"
-  checksum: 10/f8b5e38a6a7ec73d1850ccb7ff19cda1d02502dc0f2c562ada0f40d7211bfb3075c2f3742104619a1f8f47ae333d48a6c77bffb080a2df900db36935080ea4fb
+"diff@npm:^10.0.1":
+  version: 10.0.1
+  resolution: "diff@npm:10.0.1"
+  checksum: 10/fefd85848cb2a6e44cc80427bfb686fdd170b9dba5978435af3cbf2f78c14c82f36ae903f8c60e3a4a986d46cd5c671467d0af12db0150625c9287ceffd63d8f
   languageName: node
   linkType: hard
 
@@ -9334,12 +9350,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fast-check@npm:4.11.0":
-  version: 4.11.0
-  resolution: "fast-check@npm:4.11.0"
+"fast-check@npm:5.0.1":
+  version: 5.0.1
+  resolution: "fast-check@npm:5.0.1"
   dependencies:
     pure-rand: "npm:^8.0.0"
-  checksum: 10/3a774ca9995fa1fd5b622d225a99870fc987a20401dc2442005b9d7cfef3160ed5c01546d48af3ec4b30fd7e51af6f0818396d67dd00979771b06977723f280f
+  checksum: 10/186360a2ceaf2685905dc9cde2a008af2d5329b7fdef5c5023c0ea2d2cc58fa47a1dd09704e85802791e1657cd0a0b0b79bc05a5f52ebfa9c08b9fee41b86a0f
   languageName: node
   linkType: hard
 
@@ -9836,14 +9852,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.6":
-  version: 14.0.6
-  resolution: "glob@npm:14.0.6"
+"glob@npm:^15.0.17":
+  version: 15.0.17
+  resolution: "glob@npm:15.0.17"
   dependencies:
-    minimatch: "npm:^11.0.5"
-    minipass: "npm:^7.1.3"
-    path-scurry: "npm:^3.0.0"
-  checksum: 10/6674454c61d4146ce33c9bfa7980273c16f14893538805ca4c38ca4de7fc1823f01ea4db10da8db4e2d18391fa58c9ad6b72b59b0598ac60b8bce746429e84ea
+    minimatch: "npm:^11.0.28"
+    path-scurry: "npm:^4.1.6"
+  checksum: 10/8025104aaf32adc587422abec7af32bdddc77dd30fc368eff4cc07850051f50ab892574a1796c3240104e9a2e09863710966ed1f5342c73318d08ee2c6080b0b
   languageName: node
   linkType: hard
 
@@ -9936,7 +9951,7 @@ __metadata:
     eslint-plugin-react-hooks: "npm:7.1.1"
     eslint-plugin-storybook: "npm:10.6.9"
     git-cliff: "npm:2.14.2"
-    glob: "npm:^14.0.6"
+    glob: "npm:^15.0.17"
     globals: "npm:17.14.0"
     html-entities: "npm:^2.6.0"
     husky: "npm:^9.1.7"
@@ -12222,6 +12237,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"minimatch@npm:^11.0.28":
+  version: 11.0.33
+  resolution: "minimatch@npm:11.0.33"
+  dependencies:
+    "@isaacs/nonrecursive-glob-match": "npm:^1.1.15"
+    brace-expansion: "npm:^5.1.6"
+  checksum: 10/8adc54a6170a033d36aae23ac01b6bf759971ee1f57235635a59db2423671e1da3b2ad3015fac434cc342c6d24984e7ac0e12094f1f4cd74b314cecb71775eed
+  languageName: node
+  linkType: hard
+
 "minimatch@npm:^3.1.2, minimatch@npm:^3.1.5":
   version: 3.1.5
   resolution: "minimatch@npm:3.1.5"
@@ -12931,13 +12956,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^3.0.0":
-  version: 3.0.0
-  resolution: "path-scurry@npm:3.0.0"
-  dependencies:
-    lru-cache: "npm:^11.0.0"
-    minipass: "npm:^7.1.2"
-  checksum: 10/2b70c2ddf6ee9d41e7d669d15be02d0e2526f37800f06764e772f65ea1a46e5127aa41fc9532d21f0e20b0c2e7c5a0f3ba00f6d7c2f4bf753eef04525663c09a
+"path-scurry@npm:^4.1.6":
+  version: 4.1.8
+  resolution: "path-scurry@npm:4.1.8"
+  checksum: 10/18b09199bfc4f947b00cf81c824a011bdc59d797ad7360f4cbaf45966a42f6a8c359a22f84e700fc2c91ee177bec9b6ae583f1cd433040848fdaf16f4bf5165f
   languageName: node
   linkType: hard
 
